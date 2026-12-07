@@ -14,7 +14,8 @@
     sensusHri: {
       numbersOnly: { type: "boolean", def: true, label: "Sensus HRI: numbers only" },
       specialChars: { type: "boolean", def: false, label: "Sensus HRI: include special characters" },
-      removeSpaces: { type: "boolean", def: true, label: "Sensus HRI: remove spaces" }
+      removeSpaces: { type: "boolean", def: true, label: "Sensus HRI: remove spaces" },
+      letterCase: { type: "string", def: "upper", label: "Sensus HRI: letters (upper, lower or asRead)" }
     }
   };
 

@@ -85,6 +85,7 @@
   .status.warn { background: var(--warn-bg); color: var(--warn-text); }
   label.check { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 0.95rem; }
   label.check input { width: 22px; height: 22px; }
+  label.check select { font-size: 0.95rem; padding: 6px 8px; border-radius: 6px; }
 
   /* Readings */
   .sub { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
@@ -150,6 +151,13 @@
     <label class="check"><input type="checkbox" id="digitsOnly" checked> Numbers only</label>
     <label class="check"><input type="checkbox" id="specialChars"> Include special characters (! # $ % * / \ : etc.)</label>
     <label class="check"><input type="checkbox" id="removeSpaces" checked> Remove spaces</label>
+    <label class="check">Letters:
+      <select id="letterCase">
+        <option value="upper">Change to ALL CAPS</option>
+        <option value="lower">Change to lower case</option>
+        <option value="asRead">Keep as read</option>
+      </select>
+    </label>
     <div class="row" style="margin-top:8px"><button id="rereadBtn" disabled>Read again</button></div>
   </div>
 
@@ -481,6 +489,11 @@
     v = String(v || "");
     return $("removeSpaces").checked ? v.replace(/\s+/g, "") : v.trim().replace(/\s+/g, " ");
   }
+  // Apply the Letters choice: ALL CAPS, lower case, or keep as read.
+  function applyCase(v) {
+    const c = $("letterCase").value;
+    return c === "upper" ? v.toUpperCase() : c === "lower" ? v.toLowerCase() : v;
+  }
   async function runOcr() {
     if (!lastCrop) return;
     setStatus("warn", "Reading…");
@@ -489,7 +502,7 @@
     catch (e) { setStatus("warn", "Couldn't load the text reader. Check you're online, then tap Read again. You can also type the number."); return; }
     const digits = $("digitsOnly").checked;
     const specials = $("specialChars").checked;
-    const allowed = "0123456789" + (digits ? "" : "ABCDEFGHIJKLMNOPQRSTUVWXYZ") + (specials ? SPECIAL_CHARS : "");
+    const allowed = "0123456789" + (digits ? "" : "ABCDEFGHIJKLMNOPQRSTUVWXYZ" + ($("letterCase").value === "upper" ? "" : "abcdefghijklmnopqrstuvwxyz")) + (specials ? SPECIAL_CHARS : "");
     try {
       await worker.setParameters({
         tessedit_char_whitelist: allowed,
@@ -534,17 +547,19 @@
     $("digitsOnly").checked = s.numbersOnly;
     $("specialChars").checked = s.specialChars;
     $("removeSpaces").checked = s.removeSpaces;
+    $("letterCase").value = ["upper", "lower", "asRead"].includes(s.letterCase) ? s.letterCase : "upper";
   }
   const saveOcrOptions = () => {
-    if (window.PhoneSettings) PhoneSettings.set("sensusHri", { numbersOnly: $("digitsOnly").checked, specialChars: $("specialChars").checked, removeSpaces: $("removeSpaces").checked });
+    if (window.PhoneSettings) PhoneSettings.set("sensusHri", { numbersOnly: $("digitsOnly").checked, specialChars: $("specialChars").checked, removeSpaces: $("removeSpaces").checked, letterCase: $("letterCase").value });
     runOcr();
   };
   $("digitsOnly").onchange = saveOcrOptions;
   $("specialChars").onchange = saveOcrOptions;
   $("removeSpaces").onchange = saveOcrOptions;
+  $("letterCase").onchange = saveOcrOptions;
 
   $("saveBtn").onclick = () => {
-    const v = tidySpaces($("serialInput").value);
+    const v = applyCase(tidySpaces($("serialInput").value));
     const ss = $("saveStatus");
     if (!v) { ss.className = "status warn"; ss.textContent = "There's no number to save. Read it, or type it in."; return; }
     saved.push({ serial: v, at: stamp(), source: sourceOf(v), t1: slots.t1, t2: slots.t2, bc: slots.bc, qr: slots.qr }); persist(); renderSaved();
@@ -561,7 +576,7 @@
   const NAMES = { t1: "Text 1", t2: "Text 2", bc: "Barcode", qr: "QR code" };
   let slots = { t1: "", t2: "", bc: "", qr: "" };
   let ocrTarget = "t1", cropTarget = "t1", detector = null;
-  const clean = (v) => tidySpaces(String(v || "").toUpperCase());
+  const clean = (v) => applyCase(tidySpaces(v));
 
   function resetReadings() {
     slots = { t1: "", t2: "", bc: "", qr: "" }; ocrTarget = "t1"; lastCrop = null;
