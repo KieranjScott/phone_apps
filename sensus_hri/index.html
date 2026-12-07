@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sensus HRI Reader</title>
+<meta name="description" content="Photograph a nameplate, mark the serial number, read it with text recognition and save it to a CSV.">
+<meta name="theme-color" content="#0f766e">
+<link rel="manifest" href="../manifest.json">
+<link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+<style>
+  :root {
+    --bg: #f4f5f7; --card: #ffffff; --text: #15181d; --muted: #5d6470; --line: #d9dce1;
+    --accent: #0f766e; --accent-text: #ffffff;
+    --ok-bg: #e3f6e8; --ok-text: #0f5d2a; --warn-bg: #fff4d6; --warn-text: #6b4a00;
+    --low: #d11a1a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111317; --card: #1b1e24; --text: #eceef2; --muted: #9aa1ad; --line: #2e333b;
+      --accent: #2dd4bf; --accent-text: #04201c;
+      --ok-bg: #11331d; --ok-text: #8ee4a8; --warn-bg: #3a2e0c; --warn-text: #f5d37a;
+      --low: #ff6b6b;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: 16px 16px calc(24px + env(safe-area-inset-bottom));
+    max-width: 560px; margin: 0 auto;
+  }
+  a.home { display: inline-block; color: var(--accent); text-decoration: none; font-weight: 600; padding: 6px 0; }
+  h1 { font-size: 1.35rem; margin: 4px 0 14px; }
+  h2 { font-size: 1rem; margin: 0 0 10px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 14px; }
+  .muted { color: var(--muted); font-size: 0.9rem; }
+  button, .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 48px; padding: 0 14px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--card); color: var(--text);
+    font: inherit; font-weight: 600; cursor: pointer;
+  }
+  button.primary, .btn.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  button.on { outline: 3px solid var(--accent); outline-offset: 1px; }
+  button:disabled { opacity: 0.45; cursor: default; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .row > * { flex: 1 1 0; }
+  .file-label input { display: none; }
+  .hidden { display: none !important; }
+
+  /* Photo viewer */
+  #viewer {
+    position: relative; margin-top: 12px; height: 62vh; min-height: 300px;
+    background: #000; border-radius: 12px; overflow: hidden;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  #viewer canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .guide-h, .guide-v { position: absolute; pointer-events: none; }
+  .guide-h { left: 0; right: 0; top: 50%; border-top: 2px dashed #22c55e; }
+  .guide-v { top: 0; bottom: 0; left: 50%; border-left: 2px dashed #22c55e; }
+  #hint {
+    position: absolute; left: 8px; right: 8px; top: 8px; text-align: center;
+    color: #fff; background: rgba(0,0,0,0.55); border-radius: 8px; padding: 6px 8px;
+    font-size: 0.92rem; pointer-events: none;
+  }
+  #tools { margin-top: 8px; }
+
+  /* Reading */
+  #cropImg { display: block; max-width: 100%; max-height: 120px; margin: 0 auto 10px; border-radius: 6px; border: 1px solid var(--line); background: #fff; }
+  #ocrPreview {
+    font-family: ui-monospace, "Roboto Mono", Consolas, monospace;
+    font-size: clamp(1.4rem, 7vw, 2.2rem); font-weight: 700; text-align: center;
+    word-break: break-all; min-height: 1.4em; letter-spacing: 0.03em;
+  }
+  #ocrPreview .low { color: var(--low); text-decoration: underline wavy; }
+  #serialInput {
+    width: 100%; min-height: 56px; padding: 0 12px; margin-top: 10px;
+    border-radius: 10px; border: 2px solid var(--accent); background: var(--bg); color: var(--text);
+    font: 700 1.3rem ui-monospace, "Roboto Mono", Consolas, monospace; letter-spacing: 0.03em;
+  }
+  .status { border-radius: 10px; padding: 10px 12px; margin-top: 10px; font-size: 0.95rem; }
+  .status.ok { background: var(--ok-bg); color: var(--ok-text); }
+  .status.warn { background: var(--warn-bg); color: var(--warn-text); }
+  label.check { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 0.95rem; }
+  label.check input { width: 22px; height: 22px; }
+
+  /* Saved list */
+  #saved { list-style: none; margin: 0; padding: 0; }
+  #saved li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+  #saved li:first-child { border-top: 0; }
+  #saved .s { flex: 1; font-family: ui-monospace, "Roboto Mono", Consolas, monospace; word-break: break-all; }
+  #saved .t { font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
+  #saved button { min-height: 36px; padding: 0 10px; }
+</style>
+</head>
+<body>
+<a class="home" href="../">‹ Home</a>
+<h1>Sensus HRI Serial Reader</h1>
+
+<!-- 1. Photo -->
+<section class="card">
+  <h2>1. Photo</h2>
+  <div class="row">
+    <label class="btn primary file-label" id="photoBtn">Take photo<input type="file" id="photoInput" accept="image/*" capture="environment"></label>
+    <label class="btn file-label">From gallery<input type="file" id="galleryInput" accept="image/*"></label>
+  </div>
+  <div id="viewerWrap" class="hidden">
+    <div id="viewer">
+      <canvas id="canvas"></canvas>
+      <div class="guide-h"></div><div class="guide-v"></div>
+      <div id="hint">Two fingers: pinch to zoom, twist to rotate. Line the serial number up with the green lines.</div>
+    </div>
+    <div class="row" id="tools">
+      <button id="rotBtn">Rotate 90°</button>
+      <button id="resetBtn">Reset view</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="primary" id="markBtn">Mark serial number</button>
+    </div>
+  </div>
+</section>
+
+<!-- 2. Read -->
+<section class="card hidden" id="readCard">
+  <h2>2. Reading</h2>
+  <img id="cropImg" alt="The marked area">
+  <div id="ocrPreview"></div>
+  <div id="ocrStatus" class="status warn hidden"></div>
+  <input type="text" id="serialInput" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Serial number">
+  <p class="muted" style="margin:6px 0 0">Check the number against the nameplate and fix any wrong characters before saving. Red underlined characters are ones the reader wasn't sure about.</p>
+  <label class="check"><input type="checkbox" id="digitsOnly" checked> Numbers only</label>
+  <div class="row" style="margin-top:10px">
+    <button class="primary" id="saveBtn">Save number</button>
+    <button id="rereadBtn">Read again</button>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <button id="remarkBtn">Mark again</button>
+  </div>
+</section>
+
+<!-- 3. Saved -->
+<section class="card">
+  <h2>3. Saved numbers <span class="muted" id="count"></span></h2>
+  <p class="muted" id="emptyNote">Nothing saved yet. Numbers you save are kept on this phone until you clear them.</p>
+  <ul id="saved"></ul>
+  <div class="row" style="margin-top:10px">
+    <button class="primary" id="downloadBtn" disabled>Download CSV</button>
+    <button id="shareBtn" class="hidden" disabled>Share</button>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <label class="btn file-label">Continue a CSV<input type="file" id="openCsv" accept=".csv,text/csv,text/plain"></label>
+    <button id="clearBtn" disabled>Clear list</button>
+  </div>
+  <p class="muted" style="margin:8px 0 0">Saves as <b>hri_serial_numbers.csv</b> with the serial number and the date and time.</p>
+</section>
+
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+
+  // ================= Saved readings =================
+  const STORE = "sensusHri.v1";
+  let saved = [];   // { serial, at }
+  try { saved = JSON.parse(localStorage.getItem(STORE) || "[]") || []; } catch (e) { saved = []; }
+  function persist() { try { localStorage.setItem(STORE, JSON.stringify(saved)); } catch (e) {} }
+  function stamp() {
+    const d = new Date(), p = (x) => String(x).padStart(2, "0");
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  }
+  function renderSaved() {
+    const ul = $("saved"); ul.innerHTML = "";
+    saved.forEach((r, i) => {
+      const li = document.createElement("li");
+      const s = document.createElement("span"); s.className = "s"; s.textContent = r.serial;
+      const t = document.createElement("span"); t.className = "t"; t.textContent = r.at;
+      const del = document.createElement("button"); del.textContent = "✕"; del.setAttribute("aria-label", "Delete " + r.serial);
+      del.onclick = () => { saved.splice(i, 1); persist(); renderSaved(); };
+      li.append(s, t, del); ul.prepend(li);
+    });
+    const has = saved.length > 0;
+    $("emptyNote").classList.toggle("hidden", has);
+    $("count").textContent = has ? `(${saved.length})` : "";
+    $("downloadBtn").disabled = !has; $("shareBtn").disabled = !has; $("clearBtn").disabled = !has;
+    clearArmed = false; $("clearBtn").textContent = "Clear list";
+  }
+  function csvField(v) { v = String(v ?? ""); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+  function toCSV() {
+    return ["Serial Number,Date Time"].concat(saved.map(r => csvField(r.serial) + "," + csvField(r.at))).join("\r\n") + "\r\n";
+  }
+  const FILE = "hri_serial_numbers.csv";
+  $("downloadBtn").onclick = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([toCSV()], { type: "text/csv" })); a.download = FILE;
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  };
+  try { if (navigator.canShare && navigator.canShare({ files: [new File(["x"], "t.csv", { type: "text/csv" })] })) $("shareBtn").classList.remove("hidden"); } catch (e) {}
+  $("shareBtn").onclick = async () => { try { await navigator.share({ files: [new File([toCSV()], FILE, { type: "text/csv" })], title: FILE }); } catch (e) {} };
+  let clearArmed = false;
+  $("clearBtn").onclick = () => {
+    if (!clearArmed) { clearArmed = true; $("clearBtn").textContent = "Tap again to clear"; setTimeout(() => { clearArmed = false; $("clearBtn").textContent = "Clear list"; }, 3000); return; }
+    saved = []; persist(); renderSaved();
+  };
+  $("openCsv").addEventListener("change", async (ev) => {
+    const f = ev.target.files[0]; ev.target.value = ""; if (!f) return;
+    const text = (await f.text()).replace(/^﻿/, "");
+    const rows = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(parseLine);
+    if (rows.length && /serial/i.test(rows[0][0])) rows.shift();
+    saved = rows.filter(r => r[0]).map(r => ({ serial: r[0], at: r[1] || "" }));
+    persist(); renderSaved();
+  });
+  function parseLine(line) {
+    const out = []; let f = "", q = false;
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i];
+      if (q) { if (c === '"' && line[i + 1] === '"') { f += '"'; i++; } else if (c === '"') q = false; else f += c; }
+      else if (c === '"') q = true; else if (c === ",") { out.push(f); f = ""; } else f += c;
+    }
+    out.push(f); return out;
+  }
+  renderSaved();
+
+  // ================= Photo viewer =================
+  const viewer = $("viewer"), canvas = $("canvas"), ctx = canvas.getContext("2d");
+  let img = null;                // ImageBitmap
+  let M = new DOMMatrix();       // image px -> viewer CSS px
+  let mode = "adjust";           // "adjust" | "mark1" | "mark2"
+  let mark1 = null, mark2 = null;// in image coords
+  let dpr = 1;
+
+  function sizeCanvas() {
+    dpr = window.devicePixelRatio || 1;
+    const r = viewer.getBoundingClientRect();
+    canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr);
+    draw();
+  }
+  function fitView() {
+    const r = viewer.getBoundingClientRect();
+    const s = Math.min(r.width / img.width, r.height / img.height);
+    M = new DOMMatrix().translate(r.width / 2, r.height / 2).scale(s).translate(-img.width / 2, -img.height / 2);
+  }
+  function draw() {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (!img) return;
+    ctx.setTransform(new DOMMatrix().scale(dpr).multiply(M));
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, 0, 0);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const pts = [mark1, mark2].filter(Boolean).map(p => M.transformPoint(p));
+    if (pts.length === 2) {
+      const b = boxFrom(pts[0], pts[1]);
+      ctx.strokeStyle = "#facc15"; ctx.lineWidth = 3; ctx.setLineDash([]);
+      ctx.strokeRect(b.x, b.y, b.w, b.h);
+    }
+    for (const p of pts) {
+      ctx.beginPath(); ctx.arc(p.x, p.y, 10, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(250,204,21,0.35)"; ctx.fill();
+      ctx.strokeStyle = "#facc15"; ctx.lineWidth = 3; ctx.stroke();
+    }
+  }
+  function boxFrom(a, b) {
+    const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+    return { x, y, w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) };
+  }
+  window.addEventListener("resize", () => { if (img) sizeCanvas(); });
+
+  async function loadPhoto(file) {
+    if (!file) return;
+    let bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const MAX = 4000, long = Math.max(bmp.width, bmp.height);
+    if (long > MAX) {
+      const k = MAX / long;
+      const small = await createImageBitmap(bmp, { resizeWidth: Math.round(bmp.width * k), resizeHeight: Math.round(bmp.height * k), resizeQuality: "high" });
+      bmp.close(); bmp = small;
+    }
+    if (img) img.close();
+    img = bmp; mark1 = mark2 = null; setMode("adjust");
+    $("viewerWrap").classList.remove("hidden");
+    $("readCard").classList.add("hidden");
+    sizeCanvas(); fitView(); draw();
+    viewer.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  $("photoInput").addEventListener("change", (e) => { loadPhoto(e.target.files[0]); e.target.value = ""; });
+  $("galleryInput").addEventListener("change", (e) => { loadPhoto(e.target.files[0]); e.target.value = ""; });
+
+  // ---- gestures: one finger pans, two fingers pinch-zoom and twist-rotate ----
+  const pointers = new Map();   // id -> {x, y}
+  let tapStart = null, moved = 0;
+  function local(e) { const r = viewer.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+  viewer.addEventListener("pointerdown", (e) => {
+    viewer.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, local(e));
+    if (pointers.size === 1) { tapStart = local(e); moved = 0; } else { tapStart = null; }
+  });
+  viewer.addEventListener("pointermove", (e) => {
+    if (!pointers.has(e.pointerId) || !img) return;
+    const prev = pointers.get(e.pointerId), cur = local(e);
+    if (pointers.size === 1) {
+      M = new DOMMatrix().translate(cur.x - prev.x, cur.y - prev.y).multiply(M);
+      moved += Math.hypot(cur.x - prev.x, cur.y - prev.y);
+    } else if (pointers.size === 2) {
+      const otherId = [...pointers.keys()].find(k => k !== e.pointerId);
+      const o = pointers.get(otherId);
+      const d0 = Math.hypot(prev.x - o.x, prev.y - o.y), d1 = Math.hypot(cur.x - o.x, cur.y - o.y);
+      if (d0 > 4 && d1 > 4) {
+        const s = d1 / d0;
+        const a = Math.atan2(cur.y - o.y, cur.x - o.x) - Math.atan2(prev.y - o.y, prev.x - o.x);
+        const m0 = { x: (prev.x + o.x) / 2, y: (prev.y + o.y) / 2 }, m1 = { x: (cur.x + o.x) / 2, y: (cur.y + o.y) / 2 };
+        const cur_s = Math.sqrt(Math.abs(M.a * M.d - M.b * M.c));
+        const sClamped = Math.max(0.02 / cur_s, Math.min(s, 40 / cur_s));
+        M = new DOMMatrix().translate(m1.x, m1.y).rotate(a * 180 / Math.PI).scale(sClamped).translate(-m0.x, -m0.y).multiply(M);
+      }
+    }
+    pointers.set(e.pointerId, cur);
+    if (mode === "adjust" && moved > 20 || pointers.size === 2) $("hint").classList.toggle("hidden", mode === "adjust");
+    draw();
+  });
+  function endPointer(e) {
+    if (!pointers.has(e.pointerId)) return;
+    const wasSingle = pointers.size === 1;
+    pointers.delete(e.pointerId);
+    if (wasSingle && tapStart && moved < 10 && img) handleTap(local(e));
+    tapStart = null;
+  }
+  viewer.addEventListener("pointerup", endPointer);
+  viewer.addEventListener("pointercancel", (e) => { pointers.delete(e.pointerId); tapStart = null; });
+  // Mouse wheel zoom for testing on a laptop.
+  viewer.addEventListener("wheel", (e) => {
+    if (!img) return; e.preventDefault();
+    const p = local(e), s = Math.exp(-e.deltaY * 0.0015);
+    M = new DOMMatrix().translate(p.x, p.y).scale(s).translate(-p.x, -p.y).multiply(M); draw();
+  }, { passive: false });
+
+  $("rotBtn").onclick = () => {
+    if (!img) return;
+    const r = viewer.getBoundingClientRect();
+    M = new DOMMatrix().translate(r.width / 2, r.height / 2).rotate(90).translate(-r.width / 2, -r.height / 2).multiply(M); draw();
+  };
+  $("resetBtn").onclick = () => { if (img) { fitView(); draw(); } };
+
+  // ---- marking the serial number ----
+  function setMode(m) {
+    mode = m;
+    const hint = $("hint");
+    hint.classList.remove("hidden");
+    if (m === "adjust") {
+      hint.textContent = "Two fingers: pinch to zoom, twist to rotate. Line the serial number up with the green lines.";
+      $("markBtn").textContent = "Mark serial number"; $("markBtn").classList.remove("on");
+    } else if (m === "mark1") {
+      hint.textContent = "Tap the TOP-LEFT corner of the serial number.";
+      $("markBtn").textContent = "Cancel marking"; $("markBtn").classList.add("on");
+    } else if (m === "mark2") {
+      hint.textContent = "Now tap the BOTTOM-RIGHT corner.";
+    }
+  }
+  $("markBtn").onclick = () => {
+    if (mode === "adjust") { mark1 = mark2 = null; setMode("mark1"); }
+    else { mark1 = mark2 = null; setMode("adjust"); }
+    draw();
+  };
+  function handleTap(p) {
+    if (mode === "mark1") { mark1 = M.inverse().transformPoint(p); mark2 = null; setMode("mark2"); draw(); }
+    else if (mode === "mark2") { mark2 = M.inverse().transformPoint(p); setMode("adjust"); draw(); readMarked(); }
+  }
+  $("remarkBtn").onclick = () => { mark1 = mark2 = null; setMode("mark1"); draw(); viewer.scrollIntoView({ behavior: "smooth", block: "start" }); };
+
+  // Render the marked box (as it looks on screen, so rotation is applied) at full photo resolution.
+  function cropMarked() {
+    const a = M.transformPoint(mark1), b = M.transformPoint(mark2);
+    let box = boxFrom(a, b);
+    if (box.w < 8 || box.h < 4) return null;
+    const padX = box.w * 0.08 + 4, padY = box.h * 0.25 + 4;
+    box = { x: box.x - padX, y: box.y - padY, w: box.w + 2 * padX, h: box.h + 2 * padY };
+    const viewScale = Math.sqrt(Math.abs(M.a * M.d - M.b * M.c));
+    let k = Math.max(1, 1 / viewScale);           // keep the photo's own detail
+    k = Math.max(k, 60 / box.h);                   // text at least ~60px tall
+    k = Math.min(k, 2400 / box.w, 800 / box.h);    // but not huge
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(box.w * k)); c.height = Math.max(1, Math.round(box.h * k));
+    const g = c.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+    g.setTransform(new DOMMatrix().scale(k).translate(-box.x, -box.y).multiply(M));
+    g.imageSmoothingQuality = "high";
+    g.drawImage(img, 0, 0);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    // Greyscale and stretch the contrast: helps the text reader on dull or shiny plates.
+    const d = g.getImageData(0, 0, c.width, c.height), px = d.data;
+    let lo = 255, hi = 0;
+    const grey = new Uint8ClampedArray(px.length / 4);
+    for (let i = 0, j = 0; i < px.length; i += 4, j++) {
+      const v = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+      grey[j] = v; if (v < lo) lo = v; if (v > hi) hi = v;
+    }
+    if (hi - lo < 40) { lo = 0; hi = 255; }      // nearly flat area: don't blow up the noise
+    const span = Math.max(1, hi - lo);
+    for (let i = 0, j = 0; i < px.length; i += 4, j++) {
+      const v = (grey[j] - lo) * 255 / span;
+      px[i] = px[i + 1] = px[i + 2] = v;
+    }
+    g.putImageData(d, 0, 0);
+    return c;
+  }
+
+  // ================= Text recognition (Tesseract.js, loaded on first use) =================
+  const TESS_URL = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+  let workerPromise = null;
+  function loadScript(src) {
+    return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.head.append(s); });
+  }
+  function getWorker() {
+    if (!workerPromise) {
+      workerPromise = (async () => {
+        if (!window.Tesseract) await loadScript(TESS_URL);
+        return await Tesseract.createWorker("eng", 1, {
+          logger: (m) => { if (m.status && m.progress != null) setStatus("warn", `Getting the text reader ready: ${m.status} ${Math.round(m.progress * 100)}%`); }
+        });
+      })();
+      workerPromise.catch(() => { workerPromise = null; });
+    }
+    return workerPromise;
+  }
+  function setStatus(kind, text) {
+    const s = $("ocrStatus");
+    if (!text) { s.classList.add("hidden"); return; }
+    s.className = "status " + kind; s.textContent = text;
+  }
+  let lastCrop = null;
+  async function readMarked() {
+    const c = cropMarked();
+    if (!c) { setStatus("warn", "That box is too small. Mark the corners again."); $("readCard").classList.remove("hidden"); return; }
+    lastCrop = c;
+    $("cropImg").src = c.toDataURL("image/png");
+    $("readCard").classList.remove("hidden");
+    $("ocrPreview").textContent = "";
+    $("serialInput").value = "";
+    $("readCard").scrollIntoView({ behavior: "smooth", block: "start" });
+    await runOcr();
+  }
+  async function runOcr() {
+    if (!lastCrop) return;
+    setStatus("warn", "Reading…");
+    let worker;
+    try { worker = await getWorker(); }
+    catch (e) { setStatus("warn", "Couldn't load the text reader. Check you're online, then tap Read again. You can also type the number."); return; }
+    const digits = $("digitsOnly").checked;
+    try {
+      await worker.setParameters({
+        tessedit_char_whitelist: digits ? "0123456789" : "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-/",
+        tessedit_pageseg_mode: "7",          // a single line of text
+        preserve_interword_spaces: "0"
+      });
+      const { data } = await worker.recognize(lastCrop);
+      const symbols = collectSymbols(data);
+      const text = (data.text || "").replace(/\s+/g, "");
+      showPreview(symbols, text);
+      $("serialInput").value = text;
+      if (!text) setStatus("warn", "No text found. Try zooming in so the number fills the box, or mark it again.");
+      else {
+        const conf = Math.round(data.confidence || 0);
+        setStatus(conf >= 75 ? "ok" : "warn", conf >= 75 ? `Read with ${conf}% confidence. Check it, then save.` : `Only ${conf}% sure. Check every character against the nameplate.`);
+      }
+    } catch (e) {
+      setStatus("warn", "Reading failed. Tap Read again, or type the number.");
+    }
+  }
+  function collectSymbols(data) {
+    if (Array.isArray(data.symbols) && data.symbols.length) return data.symbols;
+    const out = [];
+    for (const b of data.blocks || []) for (const p of b.paragraphs || []) for (const l of p.lines || [])
+      for (const w of l.words || []) for (const s of w.symbols || []) out.push(s);
+    return out;
+  }
+  function showPreview(symbols, text) {
+    const box = $("ocrPreview"); box.innerHTML = "";
+    if (!symbols.length) { box.textContent = text; return; }
+    for (const s of symbols) {
+      const ch = (s.text || "").trim(); if (!ch) continue;
+      const span = document.createElement("span");
+      span.textContent = ch;
+      if ((s.confidence ?? 100) < 70) span.className = "low";
+      box.append(span);
+    }
+  }
+  $("rereadBtn").onclick = runOcr;
+  $("digitsOnly").onchange = runOcr;
+
+  $("saveBtn").onclick = () => {
+    const v = $("serialInput").value.trim().replace(/\s+/g, "");
+    if (!v) { setStatus("warn", "There's no number to save. Type it in, or read it again."); return; }
+    saved.push({ serial: v, at: stamp() }); persist(); renderSaved();
+    setStatus("ok", `Saved ${v}. Take the next photo when you're ready.`);
+    if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) {} }
+  };
+  $("serialInput").addEventListener("keydown", (e) => { if (e.key === "Enter") $("saveBtn").click(); });
+
+  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("../sw.js", { scope: "../" }).catch(() => {});
+})();
+</script>
+</body>
+</html>

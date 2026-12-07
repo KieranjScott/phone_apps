@@ -6,8 +6,8 @@
 <title>Serial Checker</title>
 <meta name="description" content="Scan a QR code or barcode, check the serial number against a CSV list, and save the result.">
 <meta name="theme-color" content="#1d4ed8">
-<link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="../manifest.json">
+<link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
 <style>
   :root {
     --bg: #f4f5f7;
@@ -147,11 +147,13 @@
   }
   .nf-actions { display: grid; gap: 10px; margin-top: 18px; }
   .nf-actions button { min-height: 54px; font-size: 1.05rem; }
+  a.home { display: inline-block; color: var(--accent); text-decoration: none; font-weight: 600; padding: 6px 0; }
   .dirty { color: var(--warn-text); background: var(--warn-bg); border-radius: 8px; padding: 6px 10px; margin-top: 10px; font-size: 0.9rem; }
 </style>
 </head>
 <body>
 
+<a class="home" href="../">‹ Home</a>
 <h1>Serial Checker</h1>
 
 <!-- 1. Load the list -->
@@ -602,7 +604,7 @@
 
   // ---------- start ----------
   if ("serviceWorker" in navigator && location.protocol === "https:") {
-    navigator.serviceWorker.register("sw.js").catch(() => {});
+    navigator.serviceWorker.register("../sw.js", { scope: "../" }).catch(() => {});
   }
   (async function init() {
     const saved = load();
