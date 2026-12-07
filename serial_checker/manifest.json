@@ -1,0 +1,13 @@
+{
+  "name": "Serial Checker",
+  "short_name": "Serials",
+  "description": "Scan a QR code or barcode and check the serial number against a CSV list.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f5f7",
+  "theme_color": "#1d4ed8",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

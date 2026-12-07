@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phone Apps</title>
+<style>
+  :root { --bg:#f4f5f7; --card:#fff; --text:#15181d; --muted:#5d6470; --line:#d9dce1; --accent:#1d4ed8; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111317; --card:#1b1e24; --text:#eceef2; --muted:#9aa1ad; --line:#2e333b; --accent:#5b8cff; } }
+  body { margin:0 auto; max-width:560px; padding:16px; background:var(--bg); color:var(--text); font:16px/1.45 system-ui, sans-serif; }
+  a.app { display:block; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin:10px 0; color:var(--text); text-decoration:none; }
+  a.app b { color:var(--accent); font-size:1.1rem; }
+  p { color:var(--muted); }
+</style>
+</head>
+<body>
+<h1>Phone Apps</h1>
+<p>Small web apps for my Android phone. Open one in Chrome, then use the menu and "Add to Home screen".</p>
+<a class="app" href="serial_checker/"><b>Serial Checker</b><br>Scan a QR code or barcode and check the serial against a CSV list.</a>
+</body>
+</html>
