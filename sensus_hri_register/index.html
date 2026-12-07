@@ -8,21 +8,309 @@
 <link rel="manifest" href="../manifest.json">
 <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
 <style>
-  :root { --bg:#f4f5f7; --card:#fff; --text:#15181d; --muted:#5d6470; --line:#d9dce1; --accent:#1d4ed8; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#111317; --card:#1b1e24; --text:#eceef2; --muted:#9aa1ad; --line:#2e333b; --accent:#5b8cff; } }
+  :root { --bg:#f4f5f7; --card:#fff; --text:#15181d; --muted:#5d6470; --line:#d9dce1; --accent:#1d4ed8; --accent-text:#fff;
+    --ok-bg:#e3f6e8; --ok-text:#0f5d2a; --warn-bg:#fff4d6; --warn-text:#6b4a00; --bad-bg:#fde7e7; --bad-text:#8f1d1d; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111317; --card:#1b1e24; --text:#eceef2; --muted:#9aa1ad; --line:#2e333b; --accent:#5b8cff; --accent-text:#0b1020;
+    --ok-bg:#11331d; --ok-text:#8ee4a8; --warn-bg:#3a2e0c; --warn-text:#ffd98a; --bad-bg:#3a1616; --bad-text:#ffaaaa; } }
   * { box-sizing: border-box; }
-  body { margin:0 auto; max-width:560px; padding:16px; background:var(--bg); color:var(--text); font:16px/1.45 system-ui, sans-serif; }
+  body { margin:0 auto; max-width:900px; padding:12px 16px 32px; background:var(--bg); color:var(--text); font:16px/1.45 system-ui, sans-serif; }
   a.back { display:inline-flex; align-items:center; min-height:44px; color:var(--accent); text-decoration:none; font-weight:600; }
-  h1 { font-size:1.4rem; margin:8px 0 4px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; margin:16px 0; }
-  .card p { color:var(--muted); margin:0; }
+  h1 { font-size:1.3rem; margin:4px 0 8px; }
+  .muted { color:var(--muted); font-size:0.9rem; margin:0 0 8px; }
+  .tpls { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:10px; }
+  button, .btn { display:inline-flex; align-items:center; justify-content:center; min-height:48px; padding:0 14px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--text); font:inherit; font-weight:600; cursor:pointer; }
+  button.sel, button.primary { background:var(--accent); color:var(--accent-text); border-color:var(--accent); }
+  button:disabled { opacity:0.5; }
+  .btn input { display:none; }
+  .row { display:flex; gap:8px; margin:10px 0; }
+  .row > * { flex:1 1 0; }
+  .stage { position:relative; margin:0 auto; background:#000; border-radius:12px; overflow:hidden; width:100%; max-width:calc(78vh * var(--ar)); aspect-ratio:var(--ar); }
+  .stage video, .stage canvas { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .stage svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  .stage .msg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; padding:20px; color:#ddd; }
+  .status { margin:8px 0; padding:8px 10px; border-radius:8px; font-size:0.92rem; }
+  .status.ok { background:var(--ok-bg); color:var(--ok-text); }
+  .status.warn { background:var(--warn-bg); color:var(--warn-text); }
+  .status.bad { background:var(--bad-bg); color:var(--bad-text); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; margin:12px 0; }
+  .res { display:flex; flex-direction:column; gap:2px; padding:8px 0; border-top:1px solid var(--line); }
+  .res:first-of-type { border-top:0; }
+  .res span { font-size:0.82rem; font-weight:700; color:var(--muted); }
+  .res code { font:600 1.15rem ui-monospace, monospace; word-break:break-all; }
+  .res img { max-width:100%; max-height:70px; align-self:flex-start; border:1px solid var(--line); border-radius:6px; background:#fff; }
+  #serial { width:100%; min-height:52px; font:700 1.4rem ui-monospace, monospace; padding:0 10px; border-radius:10px; border:2px solid var(--accent); background:var(--bg); color:var(--text); }
+  .hidden { display:none !important; }
 </style>
 </head>
 <body>
 <a class="back" href="../">‹ Home</a>
 <h1>Register Sensus HRI</h1>
-<div class="card">
-  <p>This tool is still being designed. It will show green dashed template guides for the front and back of a Sensus HRI, so you can line up the unit and read its serial number and barcode in one go.</p>
+<p class="muted">Pick a template, line the unit up with the green guides so the serial number sits level, then tap Capture.</p>
+<div class="tpls" role="group" aria-label="Template">
+  <button data-t="back">Back</button>
+  <button data-t="backclose">Back close-up (sideways)</button>
+  <button data-t="front">Front</button>
+  <button data-t="close">Front close-up</button>
 </div>
+<div class="stage" id="stage">
+  <video id="video" playsinline muted></video>
+  <canvas id="still" class="hidden"></canvas>
+  <div class="msg" id="msg">Tap Start camera</div>
+  <svg id="overlay" aria-hidden="true"></svg>
+</div>
+<div class="row">
+  <button class="primary" id="camBtn">Start camera</button>
+  <label class="btn" id="photoBtn">Use a photo<input type="file" id="photoInput" accept="image/*"></label>
+</div>
+<div id="status" class="status hidden"></div>
+<section class="card hidden" id="results">
+  <div id="resList"></div>
+  <div class="res"><span>Serial number to save (you can fix it)</span><input id="serial" inputmode="numeric" autocomplete="off" spellcheck="false"></div>
+  <div class="row"><button id="againBtn">Try again</button><button class="primary" id="sendBtn">Add to file</button></div>
+  <p class="muted" style="margin:0">Add to file opens the Serial No./Barcode/QR Code Reader with this number filled in, ready to add to your HRI CSV file.</p>
+</section>
+
+<script src="../settings.js"></script>
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  // Templates traced from photos of a Sensus HRI-B4/8L, each turned so the serial number is level.
+  // Points are fractions of the frame (w x h). "backclose" is drawn for holding the phone sideways.
+  const TPL = {"back":{"w":725,"h":1288,"outline":[[0.2276,0.3455],[0.2897,0.3261],[0.4138,0.3144],[0.5793,0.3106],[0.7172,0.33],[0.8276,0.361],[0.9034,0.396],[0.9172,0.4154],[0.8897,0.4581],[0.8414,0.5047],[0.8069,0.5357],[0.7448,0.559],[0.7241,0.5939],[0.6207,0.6599],[0.5241,0.7259],[0.4759,0.7415],[0.4276,0.7298],[0.2207,0.6677],[0.1448,0.6483],[0.1352,0.6211],[0.1076,0.5745],[0.0855,0.528],[0.091,0.5008],[0.1379,0.4503],[0.1793,0.4037],[0.2069,0.3649]],"lines":[],"shapes":[],"boxes":{"Barcode":[[0.2414,0.4464],[0.4483,0.4464],[0.4483,0.4752],[0.2414,0.4752]],"Serial":[[0.5655,0.4519],[0.7752,0.4519],[0.7752,0.472],[0.5655,0.472]]},"fills":{}},"front":{"w":725,"h":1288,"outline":[[0.1517,0.2873],[0.2483,0.2702],[0.4138,0.2717],[0.5517,0.2873],[0.6897,0.3183],[0.7862,0.3571],[0.8552,0.4037],[0.8759,0.4348],[0.8579,0.4891],[0.8345,0.5512],[0.7862,0.5901],[0.731,0.6832],[0.6483,0.7182],[0.5655,0.7415],[0.4966,0.7492],[0.4,0.7453],[0.2759,0.7259],[0.2069,0.7026],[0.1903,0.6599],[0.1628,0.5823],[0.149,0.4814],[0.1379,0.3882],[0.1352,0.3261]],"lines":[],"shapes":[[[0.1821,0.3455],[0.2069,0.3222],[0.2621,0.3121],[0.3862,0.3144],[0.5103,0.33],[0.6207,0.3571],[0.7172,0.3921],[0.7793,0.4309],[0.7931,0.4697],[0.7724,0.493],[0.7241,0.4984],[0.6621,0.4852],[0.5931,0.4581],[0.5241,0.4309],[0.4414,0.4076],[0.3448,0.3998],[0.2345,0.396],[0.1931,0.3843]]],"boxes":{"Serial":[[0.2069,0.3463],[0.4331,0.3463],[0.4331,0.3703],[0.2069,0.3703]]},"fills":{}},"backclose":{"w":1288,"h":725,"outline":[],"lines":[[[0.0217,1.0],[0.0116,0.3172],[0.0311,0.1241],[0.0815,0.0]],[[0.8075,0.0],[0.9161,0.0759],[1.0,0.1793]]],"shapes":[[[0.1126,0.2855],[0.8967,0.2924],[0.9099,0.3172],[0.9099,0.549],[0.8967,0.5724],[0.1126,0.5683],[0.1009,0.549],[0.1009,0.3062]]],"boxes":{"Barcode":[[0.146,0.4455],[0.4255,0.4455],[0.4255,0.5545],[0.146,0.5545]],"Serial":[[0.5916,0.4731],[0.8602,0.4731],[0.8602,0.5407],[0.5916,0.5407]]},"fills":{}},"close":{"w":725,"h":1288,"outline":[[0.0083,1.0],[0.0055,0.1786],[0.0276,0.1165],[0.0966,0.087],[1.0,0.0947],[1.0,1.0]],"lines":[],"shapes":[[[0.0966,0.2562],[0.1517,0.2329],[0.4138,0.2275],[0.6897,0.2368],[1.0,0.2562],[1.0,0.5357],[0.8966,0.5047],[0.7172,0.4736],[0.5517,0.4581],[0.3448,0.4488],[0.1655,0.4387],[0.0897,0.4076],[0.0662,0.3339]]],"boxes":{"Serial":[[0.1876,0.3043],[0.7669,0.3043],[0.7669,0.3665],[0.1876,0.3665]]},"fills":{"Sensus":[[0.251,0.2391],[0.6372,0.2391],[0.6372,0.3012],[0.251,0.3012]],"HRI-B4/8L":[[0.1959,0.382],[0.72,0.382],[0.72,0.4332],[0.1959,0.4332]]}}};
+  const NAMES = { back: "Back", backclose: "Back close-up", front: "Front", close: "Front close-up" };
+  const HAS_BARCODE = { back: true, backclose: true, front: false, close: false };
+  const KEY = "sensusHriRegister.template";
+  let tKey = "back";
+  try { const k = localStorage.getItem(KEY); if (TPL[k]) tKey = k; } catch (e) {}
+
+  let stream = null, frozen = false;
+  const video = $("video"), still = $("still"), svg = $("overlay");
+
+  // The back close-up is drawn landscape. If the screen stays upright while the phone is held sideways,
+  // the guides are turned a quarter turn to match the camera picture.
+  const turned = () => tKey === "backclose" && innerHeight > innerWidth;
+  function frameSize() { const t = TPL[tKey]; return turned() ? { w: t.h, h: t.w } : { w: t.w, h: t.h }; }
+  const pt = ([u, v]) => turned() ? [1 - v, u] : [u, v];
+  function boxRect(poly) {   // axis-aligned box in frame fractions
+    const p = poly.map(pt), xs = p.map(q => q[0]), ys = p.map(q => q[1]);
+    return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+  }
+
+  function draw() {
+    const t = TPL[tKey], f = frameSize();
+    $("stage").style.setProperty("--ar", f.w / f.h);
+    svg.setAttribute("viewBox", `0 0 ${f.w} ${f.h}`);
+    const P = (poly) => poly.map(pt).map(([x, y]) => `${(x * f.w).toFixed(1)},${(y * f.h).toFixed(1)}`).join(" ");
+    const sw = Math.max(f.w, f.h) / 260;
+    let s = "";
+    const line = (poly, closed, w) => s += `<${closed ? "polygon" : "polyline"} points="${P(poly)}" fill="none" stroke="#00e63c" stroke-width="${w}" stroke-dasharray="${w * 4} ${w * 2.5}" stroke-linejoin="round"/>`;
+    if (t.outline.length) line(t.outline, true, sw * 1.3);
+    t.lines.forEach(l => line(l, false, sw * 1.3));
+    t.shapes.forEach(l => line(l, true, sw));
+    for (const [name, poly] of Object.entries(t.fills)) {
+      s += `<polygon points="${P(poly)}" fill="rgba(0,230,60,0.28)" stroke="#00e63c" stroke-width="${sw * 0.7}" stroke-dasharray="${sw * 3} ${sw * 2}"/>`;
+    }
+    for (const [name, poly] of Object.entries(t.boxes)) {
+      line(poly, true, sw * 0.9);
+      const r = boxRect(poly), fs = sw * 5.5;
+      const x = r.x * f.w, y = (r.y + r.h) * f.h + fs * 1.1;
+      s += `<text x="${x}" y="${y}" fill="#00e63c" font-size="${fs}" font-weight="700" font-family="system-ui,sans-serif" stroke="#000" stroke-width="${fs / 12}" paint-order="stroke">${name}</text>`;
+    }
+    svg.innerHTML = s;
+    document.querySelectorAll(".tpls button").forEach(b => b.classList.toggle("sel", b.dataset.t === tKey));
+  }
+  document.querySelectorAll(".tpls button").forEach(b => b.onclick = () => {
+    tKey = b.dataset.t; try { localStorage.setItem(KEY, tKey); } catch (e) {}
+    if (frozen) unfreeze();
+    draw();
+  });
+  addEventListener("resize", draw);
+
+  function setStatus(kind, text) { const s = $("status"); s.className = "status " + kind; s.textContent = text; }
+
+  // ---- Camera ----
+  async function startCamera() {
+    if (stream) return;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1920 } } });
+    } catch (e) { setStatus("bad", "Couldn't open the camera. Allow camera access for this site in Chrome, or use a photo instead."); return; }
+    video.srcObject = stream; await video.play().catch(() => {});
+    $("msg").classList.add("hidden");
+    $("camBtn").textContent = "Capture";
+  }
+  function stopCamera() { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } $("camBtn").textContent = "Start camera"; }
+  document.addEventListener("visibilitychange", () => { if (document.hidden && !frozen) { stopCamera(); $("msg").classList.remove("hidden"); } });
+
+  // Copy what the frame shows (the source is cropped to the frame like object-fit: cover) onto the still canvas.
+  function grab(src, sw, sh) {
+    const f = frameSize(), ar = f.w / f.h;
+    let cw = sw, ch = sw / ar; if (ch > sh) { ch = sh; cw = sh * ar; }
+    const scale = Math.min(1, 2400 / Math.max(cw, ch));
+    still.width = Math.round(cw * scale); still.height = Math.round(ch * scale);
+    still.getContext("2d").drawImage(src, (sw - cw) / 2, (sh - ch) / 2, cw, ch, 0, 0, still.width, still.height);
+  }
+  function freeze() { frozen = true; still.classList.remove("hidden"); video.classList.add("hidden"); $("msg").classList.add("hidden"); }
+  function unfreeze() {
+    frozen = false; still.classList.add("hidden"); video.classList.remove("hidden"); $("results").classList.add("hidden"); $("status").classList.add("hidden");
+    if (!stream) $("msg").classList.remove("hidden");
+  }
+
+  $("camBtn").onclick = async () => {
+    if (frozen) unfreeze();
+    if (!stream) { await startCamera(); return; }
+    if (!video.videoWidth) return;
+    grab(video, video.videoWidth, video.videoHeight); freeze(); stopCamera(); read();
+  };
+  $("photoInput").onchange = async (e) => {
+    const file = e.target.files[0]; e.target.value = ""; if (!file) return;
+    try {
+      const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+      stopCamera(); grab(bmp, bmp.width, bmp.height); bmp.close(); freeze(); read();
+    } catch (err) { setStatus("bad", "Couldn't open that photo."); }
+  };
+  $("againBtn").onclick = async () => { unfreeze(); await startCamera(); window.scrollTo({ top: 0, behavior: "smooth" }); };
+
+  // Cut a box out of the still (with a margin), turned upright if the guides were turned.
+  function crop(poly, margin, minH) {
+    const r = boxRect(poly), W = still.width, H = still.height;
+    const mx = r.w * margin, my = r.h * margin;
+    const x = Math.max(0, (r.x - mx) * W), y = Math.max(0, (r.y - my) * H);
+    const w = Math.min(W - x, (r.w + 2 * mx) * W), h = Math.min(H - y, (r.h + 2 * my) * H);
+    const rot = turned();
+    const k = Math.max(1, minH / (rot ? w : h));
+    const c = document.createElement("canvas");
+    c.width = Math.round((rot ? h : w) * k); c.height = Math.round((rot ? w : h) * k);
+    const g = c.getContext("2d");
+    if (rot) { g.translate(0, c.height); g.rotate(-Math.PI / 2); }
+    g.drawImage(still, x, y, w, h, 0, 0, rot ? c.height : c.width, rot ? c.width : c.height);
+    return c;
+  }
+
+  // ---- Remove-text list (shared with the reader), then keep the serial number's digits ----
+  function removals() { try { return PhoneSettings.get("sensusHri").removals || []; } catch (e) { return []; } }
+  function tidy(v) {
+    v = String(v || "").replace(/\s+/g, "");
+    for (const r of removals()) {
+      const t = r.text.replace(/\s+/g, ""); if (!t) continue; const low = t.toLowerCase();
+      if (r.where === "start") { if (v.toLowerCase().startsWith(low)) v = v.slice(t.length); }
+      else if (r.where === "end") { if (v.toLowerCase().endsWith(low)) v = v.slice(0, v.length - t.length); }
+      else v = v.replace(new RegExp(low.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), "");
+    }
+    return v;
+  }
+  // The serial is the longest run of digits (e.g. "SEN 43180385" gives 43180385).
+  const digits = (v) => (String(v || "").match(/\d+/g) || []).sort((a, b) => b.length - a.length)[0] || "";
+
+  // ---- Text reader (same engine as the reader page, stored in this repo) ----
+  let workerPromise = null;
+  function getWorker() {
+    if (!workerPromise) {
+      workerPromise = new Promise((resolve, reject) => {
+        const w = new Worker("../vendor/tesseract/ocr-worker.js");
+        const pending = new Map(); let nextId = 0, starting = true;
+        const call = (cmd, args) => new Promise((res, rej) => { const id = ++nextId; pending.set(id, { res, rej }); w.postMessage({ id, cmd, args }); });
+        w.onmessage = (e) => {
+          const m = e.data;
+          if (m.type === "progress") { if (starting && m.status !== "recognizing text") setStatus("warn", `Getting the text reader ready: ${m.status} ${Math.round(m.progress * 100)}%`); return; }
+          const p = pending.get(m.id); if (!p) return; pending.delete(m.id);
+          if (m.type === "error") p.rej(new Error(m.message)); else p.res(m.result);
+        };
+        w.onerror = (e) => { e.preventDefault(); for (const p of pending.values()) p.rej(new Error("Text reader stopped")); pending.clear(); };
+        const worker = {
+          setParameters: (params) => call("setParameters", params),
+          recognize: async (canvas) => {
+            const blob = await new Promise((res) => canvas.toBlob(res, "image/png"));
+            return call("recognize", new Uint8Array(await blob.arrayBuffer()));
+          }
+        };
+        call("setParameters", {}).then(() => { starting = false; resolve(worker); }, (err) => { w.terminate(); reject(err); });
+      });
+      workerPromise.catch(() => { workerPromise = null; });
+    }
+    return workerPromise;
+  }
+
+  let detector = null;
+  const detectorReady = (async () => {
+    if (!("BarcodeDetector" in window)) return;
+    try { const f = await BarcodeDetector.getSupportedFormats(); if (f.length) detector = new BarcodeDetector({ formats: f.filter(x => x !== "qr_code") }); } catch (e) {}
+  })();
+
+  // Barcode: look inside the box first; if not found, look at the whole picture and take the barcode nearest the box.
+  async function readBarcode(poly) {
+    await detectorReady;
+    if (!detector) return { value: "", note: "This browser can't read barcodes. Use Chrome on Android." };
+    const c = crop(poly, 0.25, 0);
+    let found = (await detector.detect(c).catch(() => [])) || [];
+    if (found.length) return { value: found[0].rawValue, pic: c };
+    found = (await detector.detect(still).catch(() => [])) || [];
+    if (!found.length) return { value: "", pic: c, note: "No barcode found. Hold steady, closer, and avoid glare." };
+    const r = boxRect(poly), cx = (r.x + r.w / 2) * still.width, cy = (r.y + r.h / 2) * still.height;
+    const d = (b) => { const q = b.boundingBox; return Math.hypot(q.x + q.width / 2 - cx, q.y + q.height / 2 - cy); };
+    found.sort((a, b) => d(a) - d(b));
+    return { value: found[0].rawValue, pic: c, note: "Found just outside the barcode box." };
+  }
+  async function readText(poly) {
+    const c = crop(poly, 0.18, 90);
+    // Grey and stretch the contrast; helps with dirty labels.
+    const g = c.getContext("2d"), im = g.getImageData(0, 0, c.width, c.height), d = im.data;
+    let lo = 255, hi = 0;
+    for (let i = 0; i < d.length; i += 4) { const v = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; d[i] = v; if (v < lo) lo = v; if (v > hi) hi = v; }
+    const k = 255 / Math.max(1, hi - lo);
+    for (let i = 0; i < d.length; i += 4) { const v = (d[i] - lo) * k; d[i] = d[i + 1] = d[i + 2] = v; }
+    g.putImageData(im, 0, 0);
+    const worker = await getWorker();
+    await worker.setParameters({ tessedit_char_whitelist: " 0123456789SEN", tessedit_pageseg_mode: "7" });
+    const r = await worker.recognize(c);
+    return { raw: String(r.text || "").trim(), value: digits(tidy(r.text)), conf: Math.round(r.confidence || 0), pic: c };
+  }
+
+  async function read() {
+    const t = TPL[tKey];
+    $("results").classList.add("hidden");
+    setStatus("warn", "Reading…");
+    const list = $("resList"); list.innerHTML = "";
+    let bc = null, tx = null;
+    if (HAS_BARCODE[tKey] && t.boxes.Barcode) bc = await readBarcode(t.boxes.Barcode);
+    try { tx = await readText(t.boxes.Serial); }
+    catch (e) { tx = { value: "", raw: "", note: "Couldn't load the text reader. Check you're online, then try again." }; }
+
+    const add = (label, value, pic, note) => {
+      const div = document.createElement("div"); div.className = "res";
+      const s = document.createElement("span"); s.textContent = label;
+      const c = document.createElement("code"); c.textContent = value || "–";
+      div.append(s, c);
+      if (pic) { const i = document.createElement("img"); i.alt = ""; i.src = pic.toDataURL("image/jpeg", 0.8); div.append(i); }
+      if (note) { const n = document.createElement("span"); n.style.fontWeight = "400"; n.textContent = note; div.append(n); }
+      list.append(div);
+    };
+    const bcVal = bc ? digits(tidy(bc.value)) || tidy(bc.value) : "";
+    if (bc) add("Barcode", bcVal, bc.pic, bc.note);
+    add("Serial number text", tx.value, tx.pic, tx.note || (tx.raw && tx.raw !== tx.value ? `As read: ${tx.raw}${tx.conf ? ` (${tx.conf}% sure)` : ""}` : (tx.conf ? `${tx.conf}% sure` : "")));
+
+    const best = bcVal || tx.value;
+    $("serial").value = best;
+    if (bc && bcVal && tx.value) {
+      if (bcVal === tx.value) setStatus("ok", `Barcode and text agree: ${bcVal}`);
+      else setStatus("warn", `Barcode (${bcVal}) and text (${tx.value}) differ. The barcode is usually right; check before adding.`);
+    } else if (best) setStatus("ok", `Read ${best}. Check it matches the label before adding.`);
+    else setStatus("bad", "Nothing read. Line the unit up with the guides and try again, or type the number.");
+    $("results").classList.remove("hidden");
+    $("results").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  // Hand the number to the reader page, which does the saving (same file, lists and duplicate check).
+  $("sendBtn").onclick = () => {
+    const v = $("serial").value.trim();
+    if (!v) { setStatus("bad", "There's no serial number to add."); return; }
+    try { localStorage.setItem("sensusHri.handoff", JSON.stringify({ serial: v, at: Date.now(), from: NAMES[tKey] })); } catch (e) {}
+    location.href = "../sensus_hri/";
+  };
+
+  draw();
+  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("../sw.js", { scope: "../" }).catch(() => {});
+})();
+</script>
 </body>
 </html>

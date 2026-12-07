@@ -1521,6 +1521,18 @@
   }
   renderSlots();
   renderFields(); renderSaved(); showScreen();
+  // A serial number sent from the Register Sensus HRI page: fill it in, ready to add to the file.
+  try {
+    const h = JSON.parse(localStorage.getItem("sensusHri.handoff") || "null");
+    localStorage.removeItem("sensusHri.handoff");
+    if (h && typeof h.serial === "string" && h.serial && Date.now() - (h.at || 0) < 15 * 60 * 1000) {
+      clearAll();
+      $("readCard").classList.remove("hidden");
+      userPicked = true; useValue(clean(h.serial.slice(0, 100)), "identified");
+      setStatus("ok", `Serial number from Register Sensus HRI${h.from ? " (" + h.from + ")" : ""}. Check it, then add it to the file.`);
+      setTimeout(() => $("readCard").scrollIntoView({ behavior: "smooth", block: "start" }), 300);
+    }
+  } catch (e) {}
   // Bring back the save folder and current file from last time.
   (async () => {
     folderHandle = (await idbGet("folder")) || null;
