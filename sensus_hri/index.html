@@ -163,11 +163,10 @@
   #preview { border-collapse: separate; border-spacing: 0; font-size: 0.85rem; min-width: 100%; }
   #preview th, #preview td { padding: 6px 8px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); white-space: nowrap; text-align: left; background: var(--card); }
   #preview th { position: sticky; top: 0; z-index: 2; background: var(--bg); font-weight: 700; }
-  #preview .c0 { position: sticky; left: 0; z-index: 1; width: 4.2em; min-width: 4.2em; max-width: 4.2em; text-align: right; }
-  #preview .c1 { position: sticky; left: 4.2em; z-index: 1; box-shadow: 2px 0 0 var(--line); }
-  #preview td.c1 { font: 700 0.9rem ui-monospace, monospace; }
-  #preview th.c0 { white-space: normal; line-height: 1.15; }
-  #preview th.c0, #preview th.c1 { z-index: 3; }
+  /* The serial number column stays in view when you swipe sideways. */
+  #preview .sn { position: sticky; left: 0; z-index: 1; box-shadow: 2px 0 0 var(--line), -2px 0 0 var(--line); }
+  #preview td.sn { font: 700 0.9rem ui-monospace, monospace; }
+  #preview th.sn { z-index: 3; }
   #preview td.dup { color: var(--low); }
   #preview td button { min-height: 32px; padding: 0 8px; font-size: 0.8rem; }
 
@@ -304,9 +303,9 @@
   <details id="rowVals">
     <summary>Values for new rows <span class="chev" aria-hidden="true">›</span></summary>
     <p class="muted" style="margin:0 0 6px">Every serial number you add gets these values. Pick from a list, or choose <b>Add new…</b> at the bottom of it.</p>
-    <div class="fixed">Item Number counts up by itself. Assessed Date is the day you add it.</div>
+    <div class="fixed">TrackingId counts up by itself. Current Status Date is the day you add the row. Device SN or ICCID is the number you read.</div>
     <div id="fields"></div>
-    <label class="switch"><span>Warn about duplicate serial numbers<span class="hint">A repeated serial is always marked [duplicate] in its Comment, even with this off</span></span><input type="checkbox" id="dupWarning"></label>
+    <label class="switch"><span>Warn about duplicate serial numbers<span class="hint">A repeated serial is always marked [duplicate] in its Notes, even with this off</span></span><input type="checkbox" id="dupWarning"></label>
   </details>
 </section>
 
@@ -323,7 +322,7 @@
     <button id="clearBtn" disabled>Clear list</button>
   </div>
   <div id="fileStatus" class="status hidden"></div>
-  <p class="muted" style="margin:8px 0 0">Saves as <b>hri_serial_numbers.csv</b> with the columns Item Number, Serial Number, Equipment Type, Assessed By, Assessed Date, Project, Current Location and Comment. <b>Open a CSV</b> loads an earlier file so you can keep adding to it.</p>
+  <p class="muted" style="margin:8px 0 0">Saves as <b>hri_serial_numbers.csv</b> laid out like the fleet tracker: the guidelines note in row 3, the headings in row 5 starting at column B (TrackingId, Contract, Device SN or ICCID, Device Type, Current Location, Current Status, Current Status Date, Updated By, Notes), then one row per device. <b>Open a CSV</b> loads an earlier file so you can keep adding to it.</p>
 </section>
 </div>
 
@@ -337,21 +336,27 @@
 
   // ================= The file: saved rows =================
   // Fixed columns. "key" is the field name each saved row uses.
+  // Same headings, in the same order, as row 5 of the fleet tracker spreadsheet.
   const COLS = [
-    { key: "item", head: "Item Number" }, { key: "serial", head: "Serial Number" },
-    { key: "type", head: "Equipment Type" }, { key: "by", head: "Assessed By" },
-    { key: "date", head: "Assessed Date" }, { key: "project", head: "Project" },
-    { key: "location", head: "Current Location" }, { key: "comment", head: "Comment" }
+    { key: "item", head: "TrackingId" }, { key: "contract", head: "Contract" },
+    { key: "serial", head: "Device SN or ICCID" }, { key: "type", head: "Device Type" },
+    { key: "location", head: "Current Location" }, { key: "status", head: "Current Status" },
+    { key: "date", head: "Current Status Date" }, { key: "by", head: "Updated By" },
+    { key: "comment", head: "Notes" }
   ];
+  const SERIAL_COL = COLS.findIndex(c => c.key === "serial");
+  // The tracker's layout: the table starts in column B, its headings are in row 5, and row 3 holds the guidelines note.
+  const GUIDELINES = ["Guidelines", "1. DO NOT ADD any extra columns | 2. Create a new row for every change in tracking status of the device to keep historical log | 3. Keep Notes targeted and concise"];
+  const emptyRow = () => ({ item: "", contract: "", serial: "", type: "", location: "", status: "", date: "", by: "", comment: "" });
   const STORE = "sensusHri.rows.v2", OLD_STORE = "sensusHri.v1";
-  let saved = [];   // { item, serial, type, by, date, project, location, comment }
+  let saved = [];   // { item, contract, serial, type, location, status, date, by, comment }
   try { saved = JSON.parse(localStorage.getItem(STORE) || "null"); } catch (e) { saved = null; }
   if (!Array.isArray(saved)) {
     // First run after the column change: carry over numbers saved in the old layout (that copy is left as it was).
     let old = [];
     try { old = JSON.parse(localStorage.getItem(OLD_STORE) || "[]") || []; } catch (e) { old = []; }
     saved = (Array.isArray(old) ? old : []).filter(r => r && r.serial).map((r, i) => ({
-      item: String(i + 1), serial: String(r.serial), type: "", by: "", date: String(r.at || "").slice(0, 10), project: "", location: "", comment: ""
+      ...emptyRow(), item: String(i + 1), serial: String(r.serial), date: String(r.at || "").slice(0, 10)
     }));
   }
   function persist() { try { localStorage.setItem(STORE, JSON.stringify(saved)); } catch (e) {} }
@@ -362,7 +367,7 @@
   function nextItem() {
     let n = 0;
     for (const r of saved) { const k = parseInt(r.item, 10); if (k > n) n = k; }
-    return String(Math.max(n, saved.length) + 1);
+    return String(n + 1);
   }
   // Serial numbers are compared ignoring case and spaces.
   const norm = (v) => String(v || "").replace(/\s+/g, "").toUpperCase();
@@ -392,11 +397,12 @@
 
   // ---- Values for new rows: five drop-down lists ----
   const FIELDS = [
-    { key: "type", label: "Equipment Type", list: "equipmentTypes", cur: "equipmentType" },
-    { key: "by", label: "Assessed By", list: "assessors", cur: "assessedBy" },
-    { key: "project", label: "Project", list: "projects", cur: "project" },
+    { key: "contract", label: "Contract", list: "contracts", cur: "contract" },
+    { key: "type", label: "Device Type", list: "equipmentTypes", cur: "equipmentType" },
     { key: "location", label: "Current Location", list: "locations", cur: "location" },
-    { key: "comment", label: "Comment", list: "comments", cur: "comment" }
+    { key: "status", label: "Current Status", list: "statuses", cur: "status" },
+    { key: "by", label: "Updated By", list: "assessors", cur: "assessedBy" },
+    { key: "comment", label: "Notes", list: "comments", cur: "comment" }
   ];
   const ADD_NEW = "\u0000add";
   const opts = () => (window.PhoneSettings ? PhoneSettings.get("sensusHri") : { dupWarning: true });
@@ -479,13 +485,13 @@
     const thead = $("preview").tHead, tbody = $("preview").tBodies[0];
     thead.innerHTML = ""; tbody.innerHTML = "";
     const hr = thead.insertRow();
-    COLS.forEach((c, i) => { const th = document.createElement("th"); th.textContent = c.head; if (i < 2) th.className = "c" + i; hr.append(th); });
+    COLS.forEach((c, i) => { const th = document.createElement("th"); th.textContent = c.head; if (i === SERIAL_COL) th.className = "sn"; hr.append(th); });
     hr.append(document.createElement("th"));
     saved.forEach((r, idx) => {
       const tr = tbody.insertRow();
       COLS.forEach((c, i) => {
         const td = tr.insertCell(); td.textContent = r[c.key] || "";
-        if (i < 2) td.className = "c" + i;
+        if (i === SERIAL_COL) td.className = "sn";
         if (c.key === "comment" && /\[duplicate\]/.test(r.comment || "")) td.classList.add("dup");
       });
       const td = tr.insertCell(), del = document.createElement("button");
@@ -500,7 +506,10 @@
   }
   function csvField(v) { v = String(v ?? ""); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
   function toCSV() {
-    return [COLS.map(c => c.head).join(",")].concat(saved.map(r => COLS.map(c => csvField(r[c.key])).join(","))).join("\r\n") + "\r\n";
+    // Rows 1-2 empty, row 3 the guidelines note, row 4 empty, row 5 the headings; column A left empty.
+    const line = (cells) => [""].concat(cells).map(csvField).join(",");
+    return [line([]), line([]), line(GUIDELINES), line([]), line(COLS.map(c => c.head))]
+      .concat(saved.map(r => line(COLS.map(c => r[c.key])))).join("\r\n") + "\r\n";
   }
   const FILE = "hri_serial_numbers.csv";
   $("downloadBtn").onclick = () => {
@@ -518,41 +527,43 @@
 
   // ---- Open an earlier CSV: columns are matched by their headings ----
   const HEAD_MAP = {
-    itemnumber: "item", item: "item", itemno: "item",
-    serialnumber: "serial", serial: "serial", serialno: "serial",
-    equipmenttype: "type", type: "type",
-    assessedby: "by",
-    assesseddate: "date", datetime: "date", date: "date",
-    project: "project",
+    trackingid: "item", itemnumber: "item", item: "item", itemno: "item",
+    contract: "contract",
+    devicesnoriccid: "serial", serialnumber: "serial", serial: "serial", serialno: "serial",
+    devicetype: "type", equipmenttype: "type", type: "type",
     currentlocation: "location", location: "location",
-    comment: "comment", comments: "comment"
+    currentstatus: "status", status: "status",
+    currentstatusdate: "date", assesseddate: "date", datetime: "date", date: "date",
+    updatedby: "by", assessedby: "by",
+    notes: "comment", comment: "comment", comments: "comment"
   };
   $("openCsv").addEventListener("change", async (ev) => {
     const f = ev.target.files[0]; ev.target.value = ""; if (!f) return;
     const text = (await f.text()).replace(/^﻿/, "");
     const rows = text.split(/\r?\n/).filter(l => l.trim()).map(parseLine);
     if (!rows.length) { fileStatus("warn", "That file is empty."); return; }
-    let map = rows[0].map(h => HEAD_MAP[String(h).toLowerCase().replace(/[^a-z]/g, "")] || null);
-    if (map.includes("serial")) rows.shift();
+    // Find the heading row (row 5 in the tracker, row 1 in older files): the first one with a serial number heading.
+    const toMap = (r) => r.map(h => HEAD_MAP[String(h).toLowerCase().replace(/[^a-z]/g, "")] || null);
+    const hi = rows.slice(0, 20).findIndex(r => toMap(r).includes("serial"));
+    let map;
+    if (hi >= 0) { map = toMap(rows[hi]); rows.splice(0, hi + 1); }
     else map = COLS.map(c => c.key);   // no headings: assume this app's column order
     const unstrip = (v) => /^'[=+\-@]/.test(v) ? v.slice(1) : v;
     const loaded = [];
     for (const r of rows) {
-      const o = { item: "", serial: "", type: "", by: "", date: "", project: "", location: "", comment: "" };
+      const o = emptyRow();
       map.forEach((k, i) => { if (k && r[i] != null && !o[k]) o[k] = unstrip(String(r[i]).trim()); });
       if (!o.serial) continue;
       if (/\d{4}-\d\d-\d\d[ T]/.test(o.date)) o.date = o.date.slice(0, 10);
       loaded.push(o);
     }
-    if (!loaded.length) { fileStatus("warn", "No serial numbers found in that file. It needs a Serial Number column."); return; }
+    if (!loaded.length) { fileStatus("warn", "No serial numbers found in that file. It needs a Device SN or ICCID column."); return; }
     if (saved.length) {
       const r = await popup("Replace the list?", `This phone has ${saved.length} row${saved.length === 1 ? "" : "s"} that ${saved.length === 1 ? "isn't" : "aren't"} in that file. Opening it replaces them. Download them first if you need them.`,
         [{ label: "Cancel", value: "cancel" }, { label: "Replace", value: "ok", primary: true }]);
       if (r !== "ok") return;
     }
-    let n = 0;
-    for (const o of loaded) { const k = parseInt(o.item, 10); if (k > n) n = k; }
-    for (const o of loaded) if (!o.item) o.item = String(++n);
+    // Rows keep their TrackingId as it is in the file, even if blank.
     // Add any new names in the file to the drop-down lists.
     const o = opts(), upd = {};
     for (const fd of FIELDS) {
@@ -589,7 +600,7 @@
 
   // One line under "Add to file" showing what the new row will hold. Tap it to change the values.
   function renderRowLine() {
-    const v = currentValues(), parts = [`item <b>${nextItem()}</b>`];
+    const v = currentValues(), parts = [`TrackingId <b>${nextItem()}</b>`];
     for (const f of FIELDS) if (v[f.key]) parts.push(esc(v[f.key]));
     $("rowLine").innerHTML = "Adds " + parts.join(" · ") + " · today's date. <b>Change ›</b>";
   }
@@ -1070,16 +1081,16 @@
     if (!v) { ss.className = "status warn"; ss.textContent = "There's no serial number to add. Read it, or type it in."; return; }
     const dups = findDups(v);
     if (dups.length && opts().dupWarning !== false && norm(lastWarned) !== norm(v)) {
-      const r = await popup("Duplicate serial number", `${v} is already in the file (${dupWhere(dups)}). Add it again? It will be marked [duplicate] in the Comment column.`,
+      const r = await popup("Duplicate serial number", `${v} is already in the file (${dupWhere(dups)}). Add it again? It will be marked [duplicate] in the Notes column.`,
         [{ label: "Cancel", value: "cancel" }, { label: "Add anyway", value: "ok", primary: true }]);
       if (r !== "ok") return;
     }
     const cv = currentValues();
-    const row = { item: nextItem(), serial: v, type: cv.type, by: cv.by, date: today(), project: cv.project, location: cv.location,
+    const row = { ...emptyRow(), ...cv, item: nextItem(), serial: v, date: today(),
       comment: dups.length ? (cv.comment + " [duplicate]").trim() : cv.comment };
     saved.push(row); persist(); renderSaved();
     ss.className = "status ok";
-    ss.textContent = `Added ${v} as item ${row.item}${dups.length ? ", marked [duplicate]" : ""}. Take the next device's first photo when you're ready: these photos and readings clear automatically.`;
+    ss.textContent = `Added ${v} as TrackingId ${row.item}${dups.length ? ", marked [duplicate]" : ""}. Take the next device's first photo when you're ready: these photos and readings clear automatically.`;
     $("dupNote").classList.add("hidden");
     freshStart = true; renderPhotos();
     if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) {} }
@@ -1090,7 +1101,8 @@
 
   // ---- Duplicate check: runs as soon as a serial number is identified ----
   let lastWarned = "";
-  const dupWhere = (d) => d.length === 1 ? `item ${d[0].item}${d[0].date ? ", " + d[0].date : ""}` : `${d.length} times, items ${d.map(r => r.item).join(", ")}`;
+  const where1 = (r) => [r.item ? "TrackingId " + r.item : "", r.date].filter(Boolean).join(", ") || "no TrackingId";
+  const dupWhere = (d) => d.length === 1 ? where1(d[0]) : `${d.length} times`;
   async function checkDuplicate(how) {
     const note = $("dupNote"), v = clean($("serialInput").value);
     const dups = v ? findDups(v) : [];

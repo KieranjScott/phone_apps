@@ -18,16 +18,18 @@
       letterCase: { type: "string", def: "upper", label: "Sensus HRI: letters (upper = force capitals, asRead = keep as read)" },
       dupWarning: { type: "boolean", def: true, label: "Sensus HRI: warn about duplicate serial numbers" },
       // Drop-down lists on the file screen, and the value currently picked in each.
-      equipmentTypes: { type: "list", def: [], label: "Sensus HRI: equipment type list" },
-      equipmentType: { type: "string", def: "", label: "Sensus HRI: current equipment type" },
-      assessors: { type: "list", def: [], label: "Sensus HRI: assessed by list" },
-      assessedBy: { type: "string", def: "", label: "Sensus HRI: current assessed by" },
-      projects: { type: "list", def: [], label: "Sensus HRI: project list" },
-      project: { type: "string", def: "", label: "Sensus HRI: current project" },
+      contracts: { type: "list", def: [], label: "Sensus HRI: contract list" },
+      contract: { type: "string", def: "", label: "Sensus HRI: current contract" },
+      equipmentTypes: { type: "list", def: [], label: "Sensus HRI: device type list" },
+      equipmentType: { type: "string", def: "", label: "Sensus HRI: current device type" },
       locations: { type: "list", def: [], label: "Sensus HRI: current location list" },
       location: { type: "string", def: "", label: "Sensus HRI: current location" },
-      comments: { type: "list", def: [], label: "Sensus HRI: comment list" },
-      comment: { type: "string", def: "", label: "Sensus HRI: current comment" }
+      statuses: { type: "list", def: [], label: "Sensus HRI: current status list" },
+      status: { type: "string", def: "", label: "Sensus HRI: current status" },
+      assessors: { type: "list", def: [], label: "Sensus HRI: updated by list" },
+      assessedBy: { type: "string", def: "", label: "Sensus HRI: current updated by" },
+      comments: { type: "list", def: [], label: "Sensus HRI: notes list" },
+      comment: { type: "string", def: "", label: "Sensus HRI: current notes" }
     }
   };
 
