@@ -311,18 +311,20 @@
 
 <section class="card">
   <h2>Saved rows <span class="muted" id="count"></span></h2>
-  <p class="muted" id="emptyNote">Nothing added yet. Rows you add are kept on this phone until you clear them.</p>
+  <p class="muted" id="fileLine" style="margin:0 0 6px"></p>
+  <p class="muted" id="emptyNote">Nothing added yet. Rows you add are kept on this phone until you start a new CSV or open another one.</p>
   <div class="tablewrap hidden" id="tableWrap"><table id="preview"><thead></thead><tbody></tbody></table></div>
   <div class="row" style="margin-top:10px">
-    <button class="primary" id="downloadBtn" disabled>Download CSV</button>
+    <button class="primary" id="downloadBtn" disabled>Save CSV</button>
     <button id="shareBtn" class="hidden" disabled>Share</button>
   </div>
   <div class="row" style="margin-top:8px">
-    <label class="btn file-label">Open a CSV<input type="file" id="openCsv" accept=".csv,text/csv,text/plain"></label>
-    <button id="clearBtn" disabled>Clear list</button>
+    <button id="newBtn">New CSV</button>
+    <button id="openBtn">Open a CSV</button>
+    <input type="file" id="openCsv" accept=".csv,text/csv,text/plain" class="hidden">
   </div>
   <div id="fileStatus" class="status hidden"></div>
-  <p class="muted" style="margin:8px 0 0">Saves as <b>hri_serial_numbers.csv</b> laid out like the fleet tracker: the guidelines note in row 3, the headings in row 5 starting at column B (TrackingId, Contract, Device SN or ICCID, Device Type, Current Location, Current Status, Current Status Date, Updated By, Notes), then one row per device. <b>Open a CSV</b> loads an earlier file so you can keep adding to it.</p>
+  <p class="muted" style="margin:8px 0 0">Saves as <b>hri_serial_numbers.csv</b> laid out like the fleet tracker: the guidelines note in row 3, the headings in row 5 starting at column B (TrackingId, Contract, Device SN or ICCID, Device Type, Current Location, Current Status, Current Status Date, Updated By, Notes), then one row per device. <b>New CSV</b> starts an empty file: you name it and choose where it goes. <b>Open a CSV</b> loads an earlier file so you can keep adding to it.</p>
 </section>
 </div>
 
@@ -498,8 +500,8 @@
     $("tableWrap").classList.toggle("hidden", !has);
     $("count").textContent = has ? `(${saved.length})` : "";
     $("toFileBtn").textContent = has ? `File (${saved.length}) ›` : "File ›";
-    $("downloadBtn").disabled = !has; $("shareBtn").disabled = !has; $("clearBtn").disabled = !has;
-    clearArmed = false; $("clearBtn").textContent = "Clear list";
+    $("downloadBtn").disabled = !has; $("shareBtn").disabled = !has;
+    renderFileLine();
     const thead = $("preview").tHead, tbody = $("preview").tBodies[0];
     thead.innerHTML = ""; tbody.innerHTML = "";
     const hr = thead.insertRow();
@@ -516,7 +518,7 @@
       del.textContent = delArmed === idx ? "Delete?" : "✕"; del.setAttribute("aria-label", "Delete row " + (r.item || idx + 1));
       del.onclick = () => {
         if (delArmed !== idx) { delArmed = idx; renderSaved(); setTimeout(() => { if (delArmed === idx) { delArmed = -1; renderSaved(); } }, 3000); return; }
-        delArmed = -1; saved.splice(idx, 1); persist(); renderSaved(); checkDuplicate("typed");
+        delArmed = -1; saved.splice(idx, 1); persist(); setUnsaved(true); renderSaved(); checkDuplicate("typed"); if (fileHandle) saveFile(true);
       };
       td.append(del);
     });
@@ -529,18 +531,92 @@
     return [line([]), line([]), line(GUIDELINES), line([]), line(COLS.map(c => c.head))]
       .concat(saved.map(r => line(COLS.map(c => r[c.key])))).join("\r\n") + "\r\n";
   }
-  const FILE = "hri_serial_numbers.csv";
-  $("downloadBtn").onclick = () => {
+  // ---- The CSV file: its name, and (where Chrome allows it) the place you chose to save it ----
+  const NAME_KEY = "sensusHri.fileName", DIRTY_KEY = "sensusHri.unsaved";
+  let fileName = "hri_serial_numbers.csv";
+  try { fileName = localStorage.getItem(NAME_KEY) || fileName; } catch (e) {}
+  let fileHandle = null;   // set when you choose a place with Chrome's save or open picker; lasts until the app is closed
+  let unsaved = false;
+  try { unsaved = localStorage.getItem(DIRTY_KEY) === "1"; } catch (e) {}
+  const canPick = typeof window.showSaveFilePicker === "function";
+  const CSV_TYPES = [{ description: "CSV file", accept: { "text/csv": [".csv"] } }];
+  function setFileName(n) { fileName = n; try { localStorage.setItem(NAME_KEY, n); } catch (e) {} }
+  function setUnsaved(v) { unsaved = v; try { localStorage.setItem(DIRTY_KEY, v ? "1" : "0"); } catch (e) {} renderFileLine(); }
+  // Letters, digits, spaces and . _ - only, ending in .csv
+  function cleanName(n) {
+    n = String(n || "").replace(/\.csv$/i, "").replace(/[^\p{L}\p{N} ._-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+    return (n || "hri_serial_numbers") + ".csv";
+  }
+  function renderFileLine() {
+    const where = fileHandle ? "saves straight to the place you chose" : canPick ? "tap Save CSV to choose where it goes" : "Save CSV puts it in Downloads";
+    $("fileLine").innerHTML = `File: <b>${esc(fileName)}</b> · ${where}${unsaved && saved.length ? " · <b>not saved yet</b>" : ""}`;
+  }
+  async function writeToHandle() {
+    const w = await fileHandle.createWritable();
+    await w.write(new Blob([toCSV()], { type: "text/csv" })); await w.close();
+  }
+  function downloadCopy() {
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([toCSV()], { type: "text/csv" })); a.download = FILE;
+    a.href = URL.createObjectURL(new Blob([toCSV()], { type: "text/csv" })); a.download = fileName;
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  };
+  }
+  // Save CSV: write to the chosen file, or ask where to save it, or (older Chrome) download it.
+  async function saveFile(quiet) {
+    try {
+      if (!fileHandle && canPick && !quiet) {
+        fileHandle = await window.showSaveFilePicker({ suggestedName: fileName, types: CSV_TYPES });
+        setFileName(fileHandle.name);
+      }
+      if (fileHandle) { await writeToHandle(); setUnsaved(false); if (!quiet) fileStatus("ok", `Saved ${fileName}.`); return true; }
+      if (quiet) return false;
+      downloadCopy(); setUnsaved(false); fileStatus("ok", `Saved ${fileName} to your Downloads.`); return true;
+    } catch (e) {
+      if (e && e.name === "AbortError") return false;   // you cancelled the picker
+      fileHandle = null; renderFileLine();
+      fileStatus("warn", `Couldn't save to ${fileName}. Tap Save CSV to choose the place again.`);
+      return false;
+    }
+  }
+  $("downloadBtn").onclick = () => saveFile(false);
   try { if (navigator.canShare && navigator.canShare({ files: [new File(["x"], "t.csv", { type: "text/csv" })] })) $("shareBtn").classList.remove("hidden"); } catch (e) {}
-  $("shareBtn").onclick = async () => { try { await navigator.share({ files: [new File([toCSV()], FILE, { type: "text/csv" })], title: FILE }); } catch (e) {} };
-  let clearArmed = false;
-  $("clearBtn").onclick = () => {
-    if (!clearArmed) { clearArmed = true; $("clearBtn").textContent = "Tap again to clear"; setTimeout(() => { clearArmed = false; $("clearBtn").textContent = "Clear list"; }, 3000); return; }
-    saved = []; persist(); renderSaved(); checkDuplicate("typed");
+  $("shareBtn").onclick = async () => { try { await navigator.share({ files: [new File([toCSV()], fileName, { type: "text/csv" })], title: fileName }); setUnsaved(false); } catch (e) {} };
+  // Before replacing the list, warn if rows haven't been saved anywhere.
+  async function okToReplace(what) {
+    if (!saved.length || !unsaved) return true;
+    const r = await popup("Rows not saved yet", `${saved.length} row${saved.length === 1 ? "" : "s"} on this phone ${saved.length === 1 ? "hasn't" : "haven't"} been saved to a file since the last change. ${what} replaces them.`,
+      [{ label: "Cancel", value: "cancel" }, { label: "Save first", value: "save" }, { label: "Replace", value: "ok", primary: true }]);
+    if (r === "save") return await saveFile(false);
+    return r === "ok";
+  }
+
+  // ---- New CSV: name it, choose where it goes, start with an empty list ----
+  $("newBtn").onclick = async () => {
+    if (!(await okToReplace("Starting a new CSV"))) return;
+    const d = new Date(), p2 = (x) => String(x).padStart(2, "0");
+    const box = document.createElement("div");
+    const inp = document.createElement("input"); inp.type = "text"; inp.maxLength = 80;
+    inp.value = `hri_serial_numbers_${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+    inp.setAttribute("aria-label", "File name");
+    inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("modal").close("ok"); } });
+    const note = document.createElement("p"); note.className = "muted";
+    note.textContent = canPick ? "Next, choose the folder to save it in and confirm the name. Rows you add are then saved straight into it."
+      : "This Chrome can't choose a folder, so Save CSV will put it in your Downloads folder with this name.";
+    box.append(inp, note);
+    const r = await popup("New CSV", box, [{ label: "Cancel", value: "cancel" }, { label: canPick ? "Choose folder" : "Create", value: "ok", primary: true }]);
+    if (r !== "ok") return;
+    const name = cleanName(inp.value);
+    let handle = null;
+    if (canPick) {
+      try { handle = await window.showSaveFilePicker({ suggestedName: name, types: CSV_TYPES }); }
+      catch (e) { if (e && e.name === "AbortError") return; fileStatus("warn", "Couldn't open the folder picker."); return; }
+    }
+    saved = []; persist();
+    fileHandle = handle; setFileName(handle ? handle.name : name);
+    renderSaved(); checkDuplicate("typed");
+    if (handle) {
+      try { await writeToHandle(); setUnsaved(false); fileStatus("ok", `Created ${fileName}. Rows you add are saved straight into it.`); }
+      catch (e) { fileHandle = null; setUnsaved(true); fileStatus("warn", `Couldn't write ${fileName}. Tap Save CSV to try again.`); }
+    } else { setUnsaved(true); fileStatus("ok", `Started ${fileName}. Tap Save CSV to save it to Downloads.`); }
   };
 
   // ---- Open an earlier CSV: columns are matched by their headings ----
@@ -555,8 +631,16 @@
     updatedby: "by", assessedby: "by",
     notes: "comment", comment: "comment", comments: "comment"
   };
-  $("openCsv").addEventListener("change", async (ev) => {
-    const f = ev.target.files[0]; ev.target.value = ""; if (!f) return;
+  $("openBtn").onclick = async () => {
+    if (typeof window.showOpenFilePicker !== "function") { $("openCsv").click(); return; }
+    let h;
+    try { [h] = await window.showOpenFilePicker({ types: CSV_TYPES, multiple: false }); }
+    catch (e) { if (e && e.name !== "AbortError") $("openCsv").click(); return; }
+    loadCsv(await h.getFile(), h);
+  };
+  $("openCsv").addEventListener("change", (ev) => { const f = ev.target.files[0]; ev.target.value = ""; if (f) loadCsv(f, null); });
+  // Load a CSV. With a handle (from Chrome's open picker) rows you add are saved back into that same file.
+  async function loadCsv(f, handle) {
     const text = (await f.text()).replace(/^﻿/, "");
     const rows = text.split(/\r?\n/).filter(l => l.trim()).map(parseLine);
     if (!rows.length) { fileStatus("warn", "That file is empty."); return; }
@@ -576,11 +660,7 @@
       loaded.push(o);
     }
     if (!loaded.length) { fileStatus("warn", "No serial numbers found in that file. It needs a Device SN or ICCID column."); return; }
-    if (saved.length) {
-      const r = await popup("Replace the list?", `This phone has ${saved.length} row${saved.length === 1 ? "" : "s"} that ${saved.length === 1 ? "isn't" : "aren't"} in that file. Opening it replaces them. Download them first if you need them.`,
-        [{ label: "Cancel", value: "cancel" }, { label: "Replace", value: "ok", primary: true }]);
-      if (r !== "ok") return;
-    }
+    if (!(await okToReplace("Opening " + f.name))) return;
     // Rows keep their TrackingId as it is in the file, even if blank.
     // Add any new names in the file to the drop-down lists.
     const o = opts(), upd = {};
@@ -590,9 +670,11 @@
       upd[fd.list] = list;
     }
     setOpts(upd);
-    saved = loaded; persist(); renderFields(); renderSaved(); checkDuplicate("typed");
-    fileStatus("ok", `Opened ${f.name}: ${loaded.length} row${loaded.length === 1 ? "" : "s"}. New rows will be added after them.`);
-  });
+    saved = loaded; persist();
+    fileHandle = handle; setFileName(cleanName(f.name)); setUnsaved(false);
+    renderFields(); renderSaved(); checkDuplicate("typed");
+    fileStatus("ok", `Opened ${f.name}: ${loaded.length} row${loaded.length === 1 ? "" : "s"}. New rows will be added after them${handle ? " and saved back into this file" : ""}.`);
+  }
   function parseLine(line) {
     const out = []; let f = "", q = false;
     for (let i = 0; i < line.length; i++) {
@@ -1106,7 +1188,8 @@
     const cv = currentValues();
     const row = { ...emptyRow(), ...cv, item: nextItem(), serial: v, date: today(),
       comment: dups.length ? (cv.comment + " [duplicate]").trim() : cv.comment };
-    saved.push(row); persist(); renderSaved();
+    saved.push(row); persist(); setUnsaved(true); renderSaved();
+    if (fileHandle) saveFile(true);
     ss.className = "status ok";
     ss.textContent = `Added ${v} as TrackingId ${row.item}${dups.length ? ", marked [duplicate]" : ""}. Take the next device's first photo when you're ready: these photos and readings clear automatically.`;
     $("dupNote").classList.add("hidden");
