@@ -12,10 +12,10 @@
       statusColumn: { type: "string", def: "Status", label: "Serial Checker: results column" }
     },
     sensusHri: {
-      numbersOnly: { type: "boolean", def: true, label: "Sensus HRI: numbers only" },
+      numbersOnly: { type: "boolean", def: true, label: "Sensus HRI: digits only (letters switch off)" },
       specialChars: { type: "boolean", def: false, label: "Sensus HRI: include special characters" },
-      removeSpaces: { type: "boolean", def: true, label: "Sensus HRI: remove spaces" },
-      letterCase: { type: "string", def: "upper", label: "Sensus HRI: letters (upper, lower or asRead)" }
+      removeSpaces: { type: "boolean", def: true, label: "Sensus HRI: remove spaces inside the number" },
+      letterCase: { type: "string", def: "upper", label: "Sensus HRI: letters (upper = force capitals, asRead = keep as read)" }
     }
   };
 

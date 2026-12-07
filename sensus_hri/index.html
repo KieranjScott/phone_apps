@@ -105,7 +105,25 @@
   #postProc { margin-top: 10px; border: 1px solid var(--line); border-radius: 8px; padding: 0 10px 10px; }
   #postProc summary { min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; cursor: pointer; list-style: none; font-weight: 600; }
   #postProc summary::-webkit-details-marker { display: none; }
-  #postProc summary .muted { font-weight: 400; font-size: 0.85rem; }
+  #postProc:not([open]) { padding-bottom: 0; }
+  #postProc summary .chev { display: inline-block; margin-left: auto; font-size: 1.3rem; line-height: 1; transition: transform 0.15s; color: var(--muted); }
+  #postProc[open] summary .chev { transform: rotate(90deg); }
+  .presets { display: flex; gap: 6px; margin: 4px 0 6px; }
+  .presets button { flex: 1; min-height: 40px; padding: 6px 4px; font-size: 0.88rem; }
+  .presets button.sel { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  .opt-group { margin-top: 10px; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+  label.switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; border-top: 1px solid var(--line); font-size: 0.95rem; }
+  label.switch .hint { display: block; font-size: 0.8rem; color: var(--muted); }
+  label.switch.off { opacity: 0.45; }
+  label.switch input { appearance: none; -webkit-appearance: none; flex: 0 0 auto; width: 46px; height: 26px; margin: 0; border-radius: 13px; background: var(--line); position: relative; cursor: pointer; transition: background 0.15s; }
+  label.switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,0.3); transition: transform 0.15s; }
+  label.switch input:checked { background: var(--accent); }
+  label.switch input:checked::after { transform: translateX(20px); }
+  label.switch input:disabled { cursor: default; }
+  .live { margin-top: 10px; padding: 8px 10px; background: var(--bg); border-radius: 8px; font-size: 0.9rem; }
+  .live div { display: flex; gap: 8px; align-items: baseline; }
+  .live span:first-child { flex: 0 0 64px; color: var(--muted); font-size: 0.8rem; }
+  .live code { font: 600 1rem ui-monospace, monospace; word-break: break-all; }
   label.check select { font-size: 0.95rem; padding: 6px 8px; border-radius: 6px; }
 
   /* Readings */
@@ -187,23 +205,28 @@
 
   <div class="sub">
     <h3>Printed text</h3>
-    <p class="muted" style="margin:0 0 8px">The last text area you marked, as the reader saw it. Changing the post-processing options re-reads it.</p>
+    <p class="muted" style="margin:0 0 8px">The last text area you marked, as the reader saw it. Changing the character options re-reads it.</p>
     <img id="cropImg" alt="The marked area" class="hidden">
     <div id="ocrPreview"></div>
     <div id="ocrStatus" class="status warn hidden"></div>
     <div class="row" style="margin-top:8px"><button id="rereadBtn" disabled>Read again</button></div>
     <details id="postProc">
-      <summary><span style="white-space:nowrap">Post-processing ▾</span> <span class="muted" id="postSummary"></span></summary>
-      <label class="check"><input type="checkbox" id="digitsOnly" checked> Numbers only</label>
-      <label class="check"><input type="checkbox" id="specialChars"> Include special characters (! # $ % * / \ : etc.)</label>
-      <label class="check"><input type="checkbox" id="removeSpaces" checked> Remove spaces</label>
-      <label class="check">Letters:
-        <select id="letterCase">
-          <option value="upper">Change to ALL CAPS</option>
-          <option value="lower">Change to lower case</option>
-          <option value="asRead">Keep as read</option>
-        </select>
-      </label>
+      <summary>Character options <span class="chev" aria-hidden="true">›</span></summary>
+      <div class="presets" role="group" aria-label="Presets">
+        <button type="button" data-preset="digits">Digits only</button>
+        <button type="button" data-preset="alnum">Letters &amp; digits</button>
+        <button type="button" data-preset="custom">Custom</button>
+      </div>
+      <div class="opt-group">Allowed (digits always are)</div>
+      <label class="switch"><span>Letters</span><input type="checkbox" id="allowLetters"></label>
+      <label class="switch"><span>Special characters<span class="hint">! # $ % * / \ : and similar</span></span><input type="checkbox" id="specialChars"></label>
+      <label class="switch"><span>Spaces inside the number<span class="hint">Spaces at the start and end are always removed</span></span><input type="checkbox" id="keepSpaces"></label>
+      <div class="opt-group">Clean-up</div>
+      <label class="switch" id="capsRow"><span>Force CAPITALS</span><input type="checkbox" id="forceCaps"></label>
+      <div class="live" id="livePreview">
+        <div><span>As read</span><code id="liveRaw">–</code></div>
+        <div><span>Result</span><code id="liveOut">–</code></div>
+      </div>
     </details>
   </div>
 
@@ -666,12 +689,11 @@
   // Remove every space, or (box unticked) just trim the ends and squeeze runs of spaces down to one.
   function tidySpaces(v) {
     v = String(v || "");
-    return $("removeSpaces").checked ? v.replace(/\s+/g, "") : v.trim().replace(/\s+/g, " ");
+    return $("keepSpaces").checked ? v.trim().replace(/\s+/g, " ") : v.replace(/\s+/g, "");
   }
-  // Apply the Letters choice: ALL CAPS, lower case, or keep as read.
+  // Force CAPITALS on: change letters to upper case. Off: keep them as read.
   function applyCase(v) {
-    const c = $("letterCase").value;
-    return c === "upper" ? v.toUpperCase() : c === "lower" ? v.toLowerCase() : v;
+    return $("forceCaps").checked ? v.toUpperCase() : v;
   }
   // crop and key are passed in, so a slow read can't land in the wrong reading if you mark the next item meanwhile.
   async function runOcr(crop = lastCrop, key = lastKey) {
@@ -680,19 +702,20 @@
     let worker;
     try { worker = await getWorker(); }
     catch (e) { setStatus("warn", "Couldn't load the text reader. Check you're online, then tap Read again. You can also type the number."); return; }
-    const digits = $("digitsOnly").checked;
+    const digits = !$("allowLetters").checked;
     const specials = $("specialChars").checked;
     // The space must be allowed too: without it Tesseract reports 0% confidence for any serial that has a gap in it.
     // Spaces are still removed afterwards when "Remove spaces" is ticked.
-    const allowed = " 0123456789" + (digits ? "" : "ABCDEFGHIJKLMNOPQRSTUVWXYZ" + ($("letterCase").value === "upper" ? "" : "abcdefghijklmnopqrstuvwxyz")) + (specials ? SPECIAL_CHARS : "");
+    const allowed = " 0123456789" + (digits ? "" : "ABCDEFGHIJKLMNOPQRSTUVWXYZ" + ($("forceCaps").checked ? "" : "abcdefghijklmnopqrstuvwxyz")) + (specials ? SPECIAL_CHARS : "");
     try {
       await worker.setParameters({
         tessedit_char_whitelist: allowed,
         tessedit_pageseg_mode: "7",          // a single line of text
-        preserve_interword_spaces: $("removeSpaces").checked ? "0" : "1"
+        preserve_interword_spaces: $("keepSpaces").checked ? "1" : "0"
       });
       const { data } = await worker.recognize(crop);
       const symbols = collectSymbols(data);
+      lastRaw = String(data.text || "").trim(); showLive();
       const text = tidySpaces(data.text);
       showPreview(symbols, text);
       if (text) setSlot(key, text);
@@ -724,31 +747,48 @@
     }
   }
   $("rereadBtn").onclick = () => runOcr();
+  // ---- Character options: presets, switches and live preview ----
+  // Stored with the same setting names as before (numbersOnly, specialChars, removeSpaces, letterCase), so saved settings carry over.
   if (window.PhoneSettings) {
     const s = PhoneSettings.get("sensusHri");
-    $("digitsOnly").checked = s.numbersOnly;
+    $("allowLetters").checked = !s.numbersOnly;
     $("specialChars").checked = s.specialChars;
-    $("removeSpaces").checked = s.removeSpaces;
-    $("letterCase").value = ["upper", "lower", "asRead"].includes(s.letterCase) ? s.letterCase : "upper";
+    $("keepSpaces").checked = !s.removeSpaces;
+    $("forceCaps").checked = s.letterCase === "upper";
+  } else {
+    $("forceCaps").checked = true;
   }
-  // Short reminder of the current choices, shown on the Post-processing button while it's closed.
-  function showPostSummary() {
-    const parts = [$("digitsOnly").checked ? "numbers only" : "letters + numbers"];
-    if ($("specialChars").checked) parts.push("+ symbols");
-    parts.push($("removeSpaces").checked ? "no spaces" : "spaces kept");
-    if (!$("digitsOnly").checked) parts.push({ upper: "ALL CAPS", lower: "lower case", asRead: "case as read" }[$("letterCase").value]);
-    $("postSummary").textContent = "(" + parts.join(", ") + ")";
+  const PRESETS = {
+    digits: { allowLetters: false, specialChars: false, keepSpaces: false },
+    alnum: { allowLetters: true, specialChars: false, keepSpaces: false, forceCaps: true }
+  };
+  let lastRaw = "";
+  function showLive() {
+    $("liveRaw").textContent = lastRaw || "–";
+    $("liveOut").textContent = lastRaw ? clean(lastRaw) || "(nothing left)" : "–";
   }
-  showPostSummary();
+  function refreshOptionsUi() {
+    const letters = $("allowLetters").checked;
+    $("forceCaps").disabled = !letters;
+    $("capsRow").classList.toggle("off", !letters);
+    let match = "custom";
+    for (const [name, p] of Object.entries(PRESETS)) if (Object.entries(p).every(([id, v]) => $(id).checked === v)) { match = name; break; }
+    document.querySelectorAll(".presets button").forEach(btn => btn.classList.toggle("sel", btn.dataset.preset === match));
+    showLive();
+  }
   const saveOcrOptions = () => {
-    showPostSummary();
-    if (window.PhoneSettings) PhoneSettings.set("sensusHri", { numbersOnly: $("digitsOnly").checked, specialChars: $("specialChars").checked, removeSpaces: $("removeSpaces").checked, letterCase: $("letterCase").value });
+    refreshOptionsUi();
+    if (window.PhoneSettings) PhoneSettings.set("sensusHri", { numbersOnly: !$("allowLetters").checked, specialChars: $("specialChars").checked, removeSpaces: !$("keepSpaces").checked, letterCase: $("forceCaps").checked ? "upper" : "asRead" });
     runOcr();
   };
-  $("digitsOnly").onchange = saveOcrOptions;
-  $("specialChars").onchange = saveOcrOptions;
-  $("removeSpaces").onchange = saveOcrOptions;
-  $("letterCase").onchange = saveOcrOptions;
+  ["allowLetters", "specialChars", "keepSpaces", "forceCaps"].forEach(id => $(id).onchange = saveOcrOptions);
+  document.querySelectorAll(".presets button").forEach(btn => btn.onclick = () => {
+    const p = PRESETS[btn.dataset.preset];
+    if (!p) { refreshOptionsUi(); return; }  // Custom: just leaves the switches as they are, to change one by one
+    for (const [id, v] of Object.entries(p)) $(id).checked = v;
+    saveOcrOptions();
+  });
+  refreshOptionsUi();
 
   $("saveBtn").onclick = () => {
     const v = applyCase(tidySpaces($("serialInput").value));
@@ -773,6 +813,7 @@
   function resetReadings() {
     slots = { t1: "", t2: "", bc: "", qr: "" }; lastCrop = null;
     $("serialInput").value = ""; $("ocrPreview").textContent = ""; $("cropImg").classList.add("hidden");
+    lastRaw = ""; showLive();
     $("rereadBtn").disabled = true;
     ["ocrStatus", "saveStatus"].forEach(id => $(id).classList.add("hidden"));
     renderSlots();
