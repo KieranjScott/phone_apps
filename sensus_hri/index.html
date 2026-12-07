@@ -86,6 +86,18 @@
   label.check { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 0.95rem; }
   label.check input { width: 22px; height: 22px; }
 
+  /* Readings */
+  .sub { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+  h3 { font-size: 0.95rem; margin: 0 0 6px; }
+  .slot { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
+  .slot:first-child { border-top: 0; }
+  .slot.active { background: var(--ok-bg); border-radius: 8px; padding-left: 6px; padding-right: 6px; }
+  .slot-label { flex: 0 0 66px; font-size: 0.85rem; color: var(--muted); font-weight: 600; }
+  .slot-val { flex: 1; min-width: 0; font: 700 clamp(1rem, 5vw, 1.35rem) ui-monospace, "Roboto Mono", Consolas, monospace; letter-spacing: 0.03em; word-break: break-all; }
+  .slot-val.empty { font: 400 0.9rem system-ui, sans-serif; color: var(--muted); letter-spacing: 0; }
+  .slot-val .diff { background: var(--low); color: #fff; border-radius: 3px; padding: 0 1px; }
+  .slot button { min-height: 40px; padding: 0 10px; font-size: 0.9rem; }
+
   /* Saved list */
   #saved { list-style: none; margin: 0; padding: 0; }
   #saved li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
@@ -122,21 +134,41 @@
   </div>
 </section>
 
-<!-- 2. Read -->
+<!-- 2. Readings -->
 <section class="card hidden" id="readCard">
-  <h2>2. Reading</h2>
-  <img id="cropImg" alt="The marked area">
-  <div id="ocrPreview"></div>
-  <div id="ocrStatus" class="status warn hidden"></div>
-  <input type="text" id="serialInput" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Serial number">
-  <p class="muted" style="margin:6px 0 0">Check the number against the nameplate and fix any wrong characters before saving. Red underlined characters are ones the reader wasn't sure about.</p>
-  <label class="check"><input type="checkbox" id="digitsOnly" checked> Numbers only</label>
-  <div class="row" style="margin-top:10px">
-    <button class="primary" id="saveBtn">Save number</button>
-    <button id="rereadBtn">Read again</button>
+  <h2>2. Readings</h2>
+  <p class="muted" style="margin:0 0 6px">Read the same serial number up to four ways. Red shows where a reading differs from the others.</p>
+  <div id="slots"></div>
+  <div id="agreeStatus" class="status hidden"></div>
+
+  <div class="sub">
+    <h3>Printed text</h3>
+    <p class="muted" style="margin:0 0 8px">Tap <b>Mark</b> on Text 1 or Text 2, then tap the two corners of that number on the photo.</p>
+    <img id="cropImg" alt="The marked area" class="hidden">
+    <div id="ocrPreview"></div>
+    <div id="ocrStatus" class="status warn hidden"></div>
+    <label class="check"><input type="checkbox" id="digitsOnly" checked> Numbers only</label>
+    <div class="row" style="margin-top:8px"><button id="rereadBtn" disabled>Read again</button></div>
   </div>
-  <div class="row" style="margin-top:8px">
-    <button id="remarkBtn">Mark again</button>
+
+  <div class="sub">
+    <h3>Barcode and QR code</h3>
+    <p class="muted hidden" id="noDetector" style="margin:0 0 8px">This browser can't read barcodes. Use Chrome on your Android phone.</p>
+    <div class="row">
+      <button id="bcSameBtn">Read codes in this photo</button>
+      <label class="btn file-label" id="bcNewBtn">New code photo<input type="file" id="bcPhotoInput" accept="image/*" capture="environment"></label>
+    </div>
+    <div id="bcStatus" class="status warn hidden"></div>
+  </div>
+
+  <div class="sub">
+    <h3>Number to save</h3>
+    <input type="text" id="serialInput" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Serial number to save">
+    <p class="muted" style="margin:6px 0 0">Filled in with the number most readings agree on. Check it against the nameplate and fix it if needed.</p>
+    <div class="row" style="margin-top:10px">
+      <button class="primary" id="saveBtn">Save number</button>
+    </div>
+    <div id="saveStatus" class="status hidden"></div>
   </div>
 </section>
 
@@ -153,7 +185,7 @@
     <label class="btn file-label">Continue a CSV<input type="file" id="openCsv" accept=".csv,text/csv,text/plain"></label>
     <button id="clearBtn" disabled>Clear list</button>
   </div>
-  <p class="muted" style="margin:8px 0 0">Saves as <b>hri_serial_numbers.csv</b> with the serial number and the date and time.</p>
+  <p class="muted" style="margin:8px 0 0">Saves as <b>hri_serial_numbers.csv</b> with the serial number, the date and time, which readings agreed with it, and each of the four readings.</p>
 </section>
 
 <script>
@@ -188,7 +220,7 @@
   }
   function csvField(v) { v = String(v ?? ""); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
   function toCSV() {
-    return ["Serial Number,Date Time"].concat(saved.map(r => csvField(r.serial) + "," + csvField(r.at))).join("\r\n") + "\r\n";
+    return ["Serial Number,Date Time,Source,Text 1,Text 2,Barcode,QR Code"].concat(saved.map(r => [r.serial, r.at, r.source || "", r.t1 || "", r.t2 || "", r.bc || "", r.qr || ""].map(csvField).join(","))).join("\r\n") + "\r\n";
   }
   const FILE = "hri_serial_numbers.csv";
   $("downloadBtn").onclick = () => {
@@ -208,7 +240,7 @@
     const text = (await f.text()).replace(/^﻿/, "");
     const rows = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(parseLine);
     if (rows.length && /serial/i.test(rows[0][0])) rows.shift();
-    saved = rows.filter(r => r[0]).map(r => ({ serial: r[0], at: r[1] || "" }));
+    saved = rows.filter(r => r[0]).map(r => ({ serial: r[0], at: r[1] || "", source: r[2] || "", t1: r[3] || "", t2: r[4] || "", bc: r[5] || "", qr: r[6] || "" }));
     persist(); renderSaved();
   });
   function parseLine(line) {
@@ -278,8 +310,9 @@
     }
     if (img) img.close();
     img = bmp; mark1 = mark2 = null; setMode("adjust");
+    resetReadings();
     $("viewerWrap").classList.remove("hidden");
-    $("readCard").classList.add("hidden");
+    $("readCard").classList.remove("hidden");
     sizeCanvas(); fitView(); draw();
     viewer.scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -350,14 +383,15 @@
       hint.textContent = "Two fingers: pinch to zoom, twist to rotate. Line the serial number up with the green lines.";
       $("markBtn").textContent = "Mark serial number"; $("markBtn").classList.remove("on");
     } else if (m === "mark1") {
-      hint.textContent = "Tap the TOP-LEFT corner of the serial number.";
+      hint.textContent = `Text ${ocrTarget === "t2" ? 2 : 1}: tap the TOP-LEFT corner of the serial number.`;
       $("markBtn").textContent = "Cancel marking"; $("markBtn").classList.add("on");
     } else if (m === "mark2") {
       hint.textContent = "Now tap the BOTTOM-RIGHT corner.";
     }
+    if (typeof renderSlots === "function") renderSlots();
   }
   $("markBtn").onclick = () => {
-    if (mode === "adjust") { mark1 = mark2 = null; setMode("mark1"); }
+    if (mode === "adjust") { ocrTarget = !slots.t1 ? "t1" : !slots.t2 ? "t2" : ocrTarget; mark1 = mark2 = null; setMode("mark1"); renderSlots(); }
     else { mark1 = mark2 = null; setMode("adjust"); }
     draw();
   };
@@ -365,7 +399,6 @@
     if (mode === "mark1") { mark1 = M.inverse().transformPoint(p); mark2 = null; setMode("mark2"); draw(); }
     else if (mode === "mark2") { mark2 = M.inverse().transformPoint(p); setMode("adjust"); draw(); readMarked(); }
   }
-  $("remarkBtn").onclick = () => { mark1 = mark2 = null; setMode("mark1"); draw(); viewer.scrollIntoView({ behavior: "smooth", block: "start" }); };
 
   // Render the marked box (as it looks on screen, so rotation is applied) at full photo resolution.
   function cropMarked() {
@@ -430,12 +463,11 @@
   let lastCrop = null;
   async function readMarked() {
     const c = cropMarked();
-    if (!c) { setStatus("warn", "That box is too small. Mark the corners again."); $("readCard").classList.remove("hidden"); return; }
-    lastCrop = c;
-    $("cropImg").src = c.toDataURL("image/png");
-    $("readCard").classList.remove("hidden");
+    if (!c) { setStatus("warn", "That box is too small. Mark the corners again."); return; }
+    lastCrop = c; cropTarget = ocrTarget;
+    $("cropImg").src = c.toDataURL("image/png"); $("cropImg").classList.remove("hidden");
     $("ocrPreview").textContent = "";
-    $("serialInput").value = "";
+    $("rereadBtn").disabled = false;
     $("readCard").scrollIntoView({ behavior: "smooth", block: "start" });
     await runOcr();
   }
@@ -456,11 +488,11 @@
       const symbols = collectSymbols(data);
       const text = (data.text || "").replace(/\s+/g, "");
       showPreview(symbols, text);
-      $("serialInput").value = text;
+      if (text) setSlot(cropTarget, text);
       if (!text) setStatus("warn", "No text found. Try zooming in so the number fills the box, or mark it again.");
       else {
         const conf = Math.round(data.confidence || 0);
-        setStatus(conf >= 75 ? "ok" : "warn", conf >= 75 ? `Read with ${conf}% confidence. Check it, then save.` : `Only ${conf}% sure. Check every character against the nameplate.`);
+        setStatus(conf >= 75 ? "ok" : "warn", conf >= 75 ? `Text ${cropTarget === "t2" ? 2 : 1} read with ${conf}% confidence.` : `Only ${conf}% sure. Check every character against the nameplate.`);
       }
     } catch (e) {
       setStatus("warn", "Reading failed. Tap Read again, or type the number.");
@@ -489,12 +521,145 @@
 
   $("saveBtn").onclick = () => {
     const v = $("serialInput").value.trim().replace(/\s+/g, "");
-    if (!v) { setStatus("warn", "There's no number to save. Type it in, or read it again."); return; }
-    saved.push({ serial: v, at: stamp() }); persist(); renderSaved();
-    setStatus("ok", `Saved ${v}. Take the next photo when you're ready.`);
+    const ss = $("saveStatus");
+    if (!v) { ss.className = "status warn"; ss.textContent = "There's no number to save. Read it, or type it in."; return; }
+    saved.push({ serial: v, at: stamp(), source: sourceOf(v), t1: slots.t1, t2: slots.t2, bc: slots.bc, qr: slots.qr }); persist(); renderSaved();
+    ss.className = "status ok"; ss.textContent = `Saved ${v}. Take the next photo when you're ready.`;
     if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) {} }
   };
   $("serialInput").addEventListener("keydown", (e) => { if (e.key === "Enter") $("saveBtn").click(); });
+
+  // ================= Readings: Text 1, Text 2, Barcode, QR code =================
+  const SLOTS = [
+    { key: "t1", label: "Text 1" }, { key: "t2", label: "Text 2" },
+    { key: "bc", label: "Barcode" }, { key: "qr", label: "QR code" }
+  ];
+  const NAMES = { t1: "Text 1", t2: "Text 2", bc: "Barcode", qr: "QR code" };
+  let slots = { t1: "", t2: "", bc: "", qr: "" };
+  let ocrTarget = "t1", cropTarget = "t1", detector = null;
+  const clean = (v) => String(v || "").toUpperCase().replace(/\s+/g, "");
+
+  function resetReadings() {
+    slots = { t1: "", t2: "", bc: "", qr: "" }; ocrTarget = "t1"; lastCrop = null;
+    $("serialInput").value = ""; $("ocrPreview").textContent = ""; $("cropImg").classList.add("hidden");
+    $("rereadBtn").disabled = true;
+    ["ocrStatus", "bcStatus", "saveStatus"].forEach(id => $(id).classList.add("hidden"));
+    renderSlots();
+  }
+  function setSlot(key, value) {
+    slots[key] = clean(value);
+    if (key === "t1" && !slots.t2) ocrTarget = "t2";
+    $("serialInput").value = best();
+    renderSlots();
+    if (navigator.vibrate) { try { navigator.vibrate(50); } catch (e) {} }
+  }
+  // The value most readings agree on; ties go to QR code, then barcode, then text.
+  function best() {
+    const order = ["qr", "bc", "t1", "t2"], counts = {};
+    for (const k of order) if (slots[k]) counts[slots[k]] = (counts[slots[k]] || 0) + 1;
+    let pick = "", n = 0;
+    for (const k of order) { const v = slots[k]; if (v && counts[v] > n) { pick = v; n = counts[v]; } }
+    return pick;
+  }
+  function sourceOf(v) {
+    v = clean(v);
+    const agree = SLOTS.filter(s => slots[s.key] && slots[s.key] === v).map(s => s.label);
+    return agree.length ? agree.join(" + ") : "Typed or corrected";
+  }
+
+  // Edit-distance alignment, so a missing or extra character doesn't make everything after it look wrong.
+  function diffMask(a, b) {
+    const n = a.length, m = b.length, d = [];
+    for (let i = 0; i <= n; i++) d[i] = [i];
+    for (let j = 1; j <= m; j++) d[0][j] = j;
+    for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++)
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    const bad = new Array(n).fill(false); let i = n, j = m;
+    while (i > 0 || j > 0) {
+      if (i > 0 && j > 0 && d[i][j] === d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)) { if (a[i - 1] !== b[j - 1]) bad[i - 1] = true; i--; j--; }
+      else if (i > 0 && d[i][j] === d[i - 1][j] + 1) { bad[--i] = true; }
+      else { j--; if (i > 0) bad[i - 1] = true; else if (n) bad[0] = true; }
+    }
+    return { bad, dist: d[n][m] };
+  }
+  function renderSlots() {
+    const box = $("slots"); box.innerHTML = "";
+    const ref = best();
+    for (const s of SLOTS) {
+      const row = document.createElement("div");
+      row.className = "slot" + ((s.key === ocrTarget && mode !== "adjust") ? " active" : "");
+      const lab = document.createElement("span"); lab.className = "slot-label"; lab.textContent = s.label;
+      const val = document.createElement("span"); val.className = "slot-val";
+      const v = slots[s.key];
+      if (!v) { val.classList.add("empty"); val.textContent = s.key[0] === "t" ? "not read" : "not scanned"; }
+      else {
+        const mask = (ref && v !== ref) ? diffMask(v, ref).bad : [];
+        [...v].forEach((ch, k) => { const sp = document.createElement("span"); sp.textContent = ch; if (mask[k]) sp.className = "diff"; val.append(sp); });
+      }
+      row.append(lab, val);
+      if (s.key[0] === "t") {
+        const mk = document.createElement("button"); mk.textContent = "Mark";
+        mk.onclick = () => { ocrTarget = s.key; mark1 = mark2 = null; setMode("mark1"); draw(); renderSlots(); viewer.scrollIntoView({ behavior: "smooth", block: "start" }); };
+        row.append(mk);
+      }
+      if (v) {
+        const use = document.createElement("button"); use.textContent = "Use";
+        use.onclick = () => { $("serialInput").value = v; };
+        const del = document.createElement("button"); del.textContent = "✕"; del.setAttribute("aria-label", "Clear " + s.label);
+        del.onclick = () => { slots[s.key] = ""; $("serialInput").value = best(); renderSlots(); };
+        row.append(use, del);
+      }
+      box.append(row);
+    }
+    // Agreement summary
+    const vals = SLOTS.map(s => slots[s.key]).filter(Boolean);
+    const st = $("agreeStatus");
+    if (vals.length < 2) { st.classList.add("hidden"); return; }
+    const distinct = new Set(vals).size;
+    st.classList.remove("hidden");
+    if (distinct === 1) { st.className = "status ok"; st.textContent = `✓ All ${vals.length} readings agree.`; }
+    else {
+      const agreeing = vals.filter(v => v === ref).length;
+      st.className = "status warn";
+      st.textContent = agreeing > 1
+        ? `${agreeing} of ${vals.length} readings agree. Red shows where the others differ.`
+        : `The readings don't agree. Red shows the differences. Check the nameplate.`;
+    }
+  }
+
+  (async () => {
+    if ("BarcodeDetector" in window) {
+      try { const f = await BarcodeDetector.getSupportedFormats(); if (f.length) detector = new BarcodeDetector({ formats: f }); } catch (e) {}
+    }
+    if (!detector) { $("noDetector").classList.remove("hidden"); $("bcSameBtn").disabled = true; $("bcNewBtn").classList.add("hidden"); }
+  })();
+  async function detectIn(source) {
+    const bs = $("bcStatus");
+    bs.className = "status warn"; bs.textContent = "Looking for codes…";
+    try {
+      const codes = (await detector.detect(source)) || [];
+      const qr = codes.filter(c => c.format === "qr_code" || c.format === "micro_qr_code" || c.format === "data_matrix");
+      const bars = codes.filter(c => !qr.includes(c));
+      // If there are several of one kind, keep the one closest to the other readings.
+      const closest = (list) => {
+        const ref = best(); let pick = null, bestD = Infinity;
+        for (const c of list) { const v = clean(c.rawValue); if (!v) continue; const dd = ref ? diffMask(v, ref).dist : 0; if (dd < bestD) { pick = v; bestD = dd; } }
+        return pick;
+      };
+      const q = closest(qr), b = closest(bars);
+      if (q) setSlot("qr", q);
+      if (b) setSlot("bc", b);
+      if (!q && !b) bs.textContent = "No barcode or QR code found. Try a new photo, closer and straight on, without glare.";
+      else { bs.className = "status ok"; bs.textContent = "Found: " + [b && "barcode", q && "QR code"].filter(Boolean).join(" and ") + "."; }
+    } catch (e) { bs.textContent = "Couldn't read codes from that photo."; }
+  }
+  $("bcSameBtn").onclick = () => { if (detector && img) detectIn(img); };
+  $("bcPhotoInput").addEventListener("change", async (e) => {
+    const f = e.target.files[0]; e.target.value = ""; if (!f || !detector) return;
+    try { const bmp = await createImageBitmap(f, { imageOrientation: "from-image" }); await detectIn(bmp); bmp.close(); }
+    catch (err) { $("bcStatus").textContent = "Couldn't open that photo."; }
+  });
+  renderSlots();
 
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("../sw.js", { scope: "../" }).catch(() => {});
 })();
