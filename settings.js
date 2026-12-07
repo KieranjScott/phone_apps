@@ -24,7 +24,7 @@
       equipmentType: { type: "string", def: "", label: "Sensus HRI: current device type" },
       locations: { type: "list", def: ["CCW Warehouse - Christchurch", "CCW Warehouse - Auckland", "QLDC Office / Warehouse", "Veolia Office", "Foleys Office", "Disposed", "Other"], label: "Sensus HRI: current location list" },
       location: { type: "string", def: "", label: "Sensus HRI: current location" },
-      statuses: { type: "list", def: [], label: "Sensus HRI: current status list" },
+      statuses: { type: "list", def: ["To Be Assessed - Retrieved from Field", "To Be Assessed - New", "To Be Assessed - Refurbished", "Under Assessment by CCW", "In Transit - RMA", "In Transit - Subcontractors", "Under Assessment by Kallipr", "Assessed by CCW - Waiting for RMA", "Assessed by CCW - Ready for Deployment", "Assessed by CCW - To Be Disposed"], label: "Sensus HRI: current status list" },
       status: { type: "string", def: "", label: "Sensus HRI: current status" },
       assessors: { type: "list", def: [], label: "Sensus HRI: updated by list" },
       assessedBy: { type: "string", def: "", label: "Sensus HRI: current updated by" },

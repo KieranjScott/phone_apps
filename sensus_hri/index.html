@@ -408,14 +408,21 @@
   // Current Location list matching the fleet tracker's drop-down. Applied once on each phone (replacing the
   // old list); after that you can add, rename or delete items as usual.
   const LOCATIONS = ["CCW Warehouse - Christchurch", "CCW Warehouse - Auckland", "QLDC Office / Warehouse", "Veolia Office", "Foleys Office", "Disposed", "Other"];
-  const LOC_FLAG = "sensusHri.locations.tracker1";
-  try {
-    if (window.PhoneSettings && !localStorage.getItem(LOC_FLAG)) {
-      const cur = PhoneSettings.get("sensusHri").location;
-      PhoneSettings.set("sensusHri", { locations: LOCATIONS, location: LOCATIONS.includes(cur) ? cur : "" });
-      localStorage.setItem(LOC_FLAG, "1");
-    }
-  } catch (e) {}
+  const STATUSES = ["To Be Assessed - Retrieved from Field", "To Be Assessed - New", "To Be Assessed - Refurbished", "Under Assessment by CCW",
+    "In Transit - RMA", "In Transit - Subcontractors", "Under Assessment by Kallipr", "Assessed by CCW - Waiting for RMA",
+    "Assessed by CCW - Ready for Deployment", "Assessed by CCW - To Be Disposed"];
+  // Each tracker list is applied once per phone (flag), replacing whatever list was there.
+  function applyTrackerList(flag, listKey, curKey, items) {
+    try {
+      if (window.PhoneSettings && !localStorage.getItem(flag)) {
+        const cur = PhoneSettings.get("sensusHri")[curKey];
+        PhoneSettings.set("sensusHri", { [listKey]: items, [curKey]: items.includes(cur) ? cur : "" });
+        localStorage.setItem(flag, "1");
+      }
+    } catch (e) {}
+  }
+  applyTrackerList("sensusHri.locations.tracker1", "locations", "location", LOCATIONS);
+  applyTrackerList("sensusHri.statuses.tracker1", "statuses", "status", STATUSES);
   const opts = () => (window.PhoneSettings ? PhoneSettings.get("sensusHri") : { dupWarning: true });
   const setOpts = (v) => { if (window.PhoneSettings) PhoneSettings.set("sensusHri", v); };
   function currentValues() {
