@@ -18,6 +18,21 @@
   a.app .ico { flex:0 0 52px; height:52px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:1.6rem; color:#fff; }
   a.app b { display:block; color:var(--accent); font-size:1.15rem; }
   a.app span.d { color:var(--muted); font-size:0.92rem; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; margin:24px 0 12px; }
+  .card h2 { font-size:1rem; margin:0 0 6px; }
+  .card p { font-size:0.9rem; margin:0 0 10px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; }
+  .row > * { flex:1 1 0; }
+  button, .btn { display:inline-flex; align-items:center; justify-content:center; min-height:48px; padding:0 14px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--text); font:inherit; font-weight:600; cursor:pointer; }
+  .btn input { display:none; }
+  .hidden { display:none !important; }
+  dl { margin:10px 0 0; font-size:0.9rem; }
+  dt { color:var(--muted); margin-top:6px; }
+  dd { margin:0; font-weight:600; }
+  #setStatus { margin-top:10px; font-size:0.9rem; padding:8px 10px; border-radius:8px; }
+  #setStatus.ok { background:#e3f6e8; color:#0f5d2a; }
+  #setStatus.bad { background:#fde7e7; color:#8f1d1d; }
+  @media (prefers-color-scheme: dark) { #setStatus.ok { background:#11331d; color:#8ee4a8; } #setStatus.bad { background:#3a1616; color:#ffaaaa; } }
 </style>
 </head>
 <body>
@@ -31,6 +46,43 @@
   <div class="ico" style="background:#0f766e">⌖</div>
   <div><b>Sensus HRI Serial Reader</b><span class="d">Photograph a nameplate, mark the serial number, read it and save it.</span></div>
 </a>
+<section class="card" id="settingsCard">
+  <h2>Settings</h2>
+  <p>Settings are kept on this phone. Export them to a file as a backup, or to copy them to another phone, and import them back any time.</p>
+  <div class="row">
+    <button id="exportBtn">Export settings</button>
+    <label class="btn">Import settings<input type="file" id="importInput" accept=".json,application/json"></label>
+  </div>
+  <div class="row hidden" id="shareRow" style="margin-top:8px"><button id="shareSetBtn">Share settings file</button></div>
+  <div id="setStatus" class="hidden"></div>
+  <dl id="setList"></dl>
+</section>
+
+<script src="settings.js"></script>
+<script>
+  (function () {
+    const S = window.PhoneSettings, $ = (id) => document.getElementById(id);
+    function show() {
+      const all = S.all(), dl = $("setList"); dl.innerHTML = "";
+      for (const [app, keys] of Object.entries(S.schema)) for (const [k, spec] of Object.entries(keys)) {
+        const dt = document.createElement("dt"); dt.textContent = spec.label;
+        const dd = document.createElement("dd"); const v = all[app][k];
+        dd.textContent = typeof v === "boolean" ? (v ? "On" : "Off") : v;
+        dl.append(dt, dd);
+      }
+    }
+    function status(kind, text) { const s = $("setStatus"); s.className = kind; s.textContent = text; }
+    $("exportBtn").onclick = () => { S.download(); status("ok", "Saved " + S.FILE + " to your Downloads."); };
+    if (S.canShare()) $("shareRow").classList.remove("hidden");
+    $("shareSetBtn").onclick = async () => { try { await S.share(); } catch (e) {} };
+    $("importInput").onchange = async (e) => {
+      const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+      try { await S.importFile(f); show(); status("ok", "Settings imported."); }
+      catch (err) { status("bad", err.message); }
+    };
+    show();
+  })();
+</script>
 <script>
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>

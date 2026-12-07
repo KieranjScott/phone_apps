@@ -9,4 +9,6 @@ Small web apps for my phone, run in Android Chrome and hosted on GitHub Pages.
 
 The home page (`index.html`) links to each app. Install it from Chrome's menu to get a Phone Apps icon.
 
+Settings (`settings.js`) are kept in Chrome on the phone. The home page can export them to `phone_apps_settings.json` and import them back. CSV downloads put a `'` in front of any cell that starts with `= + - @` so Excel won't run it as a formula.
+
 Rules: no passwords, tokens or personal data in this repo, since it's public. App data stays on the phone.

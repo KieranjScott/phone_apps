@@ -1,0 +1,81 @@
+// Shared settings for all the phone apps.
+// Kept in Chrome's storage on the phone, and can be exported to / imported from a small JSON file.
+(function () {
+  "use strict";
+  const KEY = "phoneApps.settings.v1";
+  const FILE = "phone_apps_settings.json";
+
+  // The only settings that exist, with their types and defaults. Anything else in an imported file is ignored.
+  const SCHEMA = {
+    serialChecker: {
+      serialColumn: { type: "string", def: "Serial Number", label: "Serial Checker: serial number column" },
+      statusColumn: { type: "string", def: "Status", label: "Serial Checker: results column" }
+    },
+    sensusHri: {
+      numbersOnly: { type: "boolean", def: true, label: "Sensus HRI: numbers only" }
+    }
+  };
+
+  function readAll() {
+    let raw = {};
+    try { raw = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { raw = {}; }
+    return clean(raw);
+  }
+  function writeAll(all) {
+    try { localStorage.setItem(KEY, JSON.stringify(all)); return true; } catch (e) { return false; }
+  }
+  // Keep only known settings of the right type; fill the rest with defaults.
+  function clean(raw) {
+    const out = {};
+    for (const app of Object.keys(SCHEMA)) {
+      out[app] = {};
+      const src = (raw && typeof raw[app] === "object" && raw[app]) || {};
+      for (const [k, spec] of Object.entries(SCHEMA[app])) {
+        let v = src[k];
+        if (spec.type === "string") v = typeof v === "string" ? v.slice(0, 100) : spec.def;
+        else if (spec.type === "boolean") v = typeof v === "boolean" ? v : spec.def;
+        out[app][k] = v;
+      }
+    }
+    return out;
+  }
+
+  const PhoneSettings = {
+    schema: SCHEMA,
+    all: readAll,
+    get(app) { return readAll()[app]; },
+    set(app, values) {
+      const all = readAll();
+      all[app] = Object.assign({}, all[app], values);
+      writeAll(clean(all));
+    },
+    toFileText() {
+      return JSON.stringify({ app: "phone_apps", version: 1, exported: new Date().toISOString(), settings: readAll() }, null, 2);
+    },
+    download() {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([PhoneSettings.toFileText()], { type: "application/json" }));
+      a.download = FILE; document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    },
+    async share() {
+      const f = new File([PhoneSettings.toFileText()], FILE, { type: "application/json" });
+      await navigator.share({ files: [f], title: FILE });
+    },
+    canShare() {
+      try { return !!(navigator.canShare && navigator.canShare({ files: [new File(["{}"], FILE, { type: "application/json" })] })); } catch (e) { return false; }
+    },
+    // Returns the cleaned settings, or throws with a plain-English message.
+    async importFile(file) {
+      if (file.size > 50000) throw new Error("That file is too big to be a settings file.");
+      let data;
+      try { data = JSON.parse(await file.text()); } catch (e) { throw new Error("That file isn't a settings file."); }
+      if (!data || data.app !== "phone_apps" || typeof data.settings !== "object") throw new Error("That file isn't a Phone Apps settings file.");
+      const all = clean(data.settings);
+      if (!writeAll(all)) throw new Error("Couldn't save the settings in this browser.");
+      return all;
+    },
+    FILE
+  };
+  window.PhoneSettings = PhoneSettings;
+})();

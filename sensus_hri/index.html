@@ -188,6 +188,7 @@
   <p class="muted" style="margin:8px 0 0">Saves as <b>hri_serial_numbers.csv</b> with the serial number, the date and time, which readings agreed with it, and each of the four readings.</p>
 </section>
 
+<script src="../settings.js"></script>
 <script>
 (function () {
   "use strict";
@@ -218,7 +219,7 @@
     $("downloadBtn").disabled = !has; $("shareBtn").disabled = !has; $("clearBtn").disabled = !has;
     clearArmed = false; $("clearBtn").textContent = "Clear list";
   }
-  function csvField(v) { v = String(v ?? ""); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+  function csvField(v) { v = String(v ?? ""); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
   function toCSV() {
     return ["Serial Number,Date Time,Source,Text 1,Text 2,Barcode,QR Code"].concat(saved.map(r => [r.serial, r.at, r.source || "", r.t1 || "", r.t2 || "", r.bc || "", r.qr || ""].map(csvField).join(","))).join("\r\n") + "\r\n";
   }
@@ -517,7 +518,11 @@
     }
   }
   $("rereadBtn").onclick = runOcr;
-  $("digitsOnly").onchange = runOcr;
+  if (window.PhoneSettings) $("digitsOnly").checked = PhoneSettings.get("sensusHri").numbersOnly;
+  $("digitsOnly").onchange = () => {
+    if (window.PhoneSettings) PhoneSettings.set("sensusHri", { numbersOnly: $("digitsOnly").checked });
+    runOcr();
+  };
 
   $("saveBtn").onclick = () => {
     const v = $("serialInput").value.trim().replace(/\s+/g, "");

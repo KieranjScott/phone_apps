@@ -234,6 +234,7 @@
   </div>
 </div>
 
+<script src="../settings.js"></script>
 <script>
 (function () {
   "use strict";
@@ -287,6 +288,8 @@
   }
   function csvField(v) {
     v = v == null ? "" : String(v);
+    // Stop Excel treating a scanned value as a formula (CSV injection).
+    if (/^[=+\-@\t\r]/.test(v)) v = "'" + v;
     return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
   }
   function toCSV() {
@@ -483,9 +486,13 @@
     state.fileName = f.name;
     state.header = all[0];
     state.rows = all.slice(1);
-    const guessSerial = state.header.findIndex(h => /serial|s\/?n\b/i.test(h));
+    const pref = (window.PhoneSettings && PhoneSettings.get("serialChecker")) || {};
+    const byName = (name) => name ? state.header.findIndex(h => h.trim().toLowerCase() === name.trim().toLowerCase()) : -1;
+    let guessSerial = byName(pref.serialColumn);
+    if (guessSerial < 0) guessSerial = state.header.findIndex(h => /serial|s\/?n\b/i.test(h));
     state.serialCol = guessSerial >= 0 ? guessSerial : 0;
-    state.statusCol = state.header.findIndex(h => /status|checked|result/i.test(h));
+    state.statusCol = byName(pref.statusColumn);
+    if (state.statusCol < 0) state.statusCol = state.header.findIndex(h => /status|checked|result/i.test(h));
     state.dirty = false; state.history = [];
     rebuildIndex(); fillColumnSelects(); refreshListInfo(); renderHistory(); persist();
     $("result").innerHTML = "";
@@ -498,8 +505,14 @@
     $("result").dataset.replaceOk = "1";
     return false;
   }
-  $("serialCol").addEventListener("change", (e) => { state.serialCol = +e.target.value; rebuildIndex(); persist(); });
-  $("statusCol").addEventListener("change", (e) => { state.statusCol = +e.target.value; persist(); refreshListInfo(); });
+  function rememberColumns() {
+    if (!window.PhoneSettings) return;
+    const v = { serialColumn: state.header[state.serialCol] || "" };
+    if (state.statusCol >= 0) v.statusColumn = state.header[state.statusCol] || "";
+    PhoneSettings.set("serialChecker", v);
+  }
+  $("serialCol").addEventListener("change", (e) => { state.serialCol = +e.target.value; rebuildIndex(); persist(); rememberColumns(); });
+  $("statusCol").addEventListener("change", (e) => { state.statusCol = +e.target.value; persist(); refreshListInfo(); rememberColumns(); });
 
   // ---------- save / share ----------
   function outName() { return state.fileName || "serials.csv"; }
