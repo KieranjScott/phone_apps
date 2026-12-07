@@ -311,6 +311,10 @@
 
 <section class="card">
   <h2>Saved rows <span class="muted" id="count"></span></h2>
+  <div class="pickrow hidden" id="folderRow" style="display:flex;gap:8px;align-items:center;margin:0 0 6px">
+    <p class="muted" id="folderLine" style="margin:0;flex:1"></p>
+    <button id="folderBtn" style="flex:0 0 auto;min-height:40px">Choose folder</button>
+  </div>
   <p class="muted" id="fileLine" style="margin:0 0 6px"></p>
   <p class="muted" id="emptyNote">Nothing added yet. Rows you add are kept on this phone until you start a new CSV or open another one.</p>
   <div class="tablewrap hidden" id="tableWrap"><table id="preview"><thead></thead><tbody></tbody></table></div>
@@ -535,7 +539,34 @@
   const NAME_KEY = "sensusHri.fileName", DIRTY_KEY = "sensusHri.unsaved";
   let fileName = "hri_serial_numbers.csv";
   try { fileName = localStorage.getItem(NAME_KEY) || fileName; } catch (e) {}
-  let fileHandle = null;   // set when you choose a place with Chrome's save or open picker; lasts until the app is closed
+  let fileHandle = null;     // the CSV being added to (from the save folder, or Chrome's save/open picker)
+  let folderHandle = null;   // the save folder you chose; new CSVs go here
+  // Both are remembered in Chrome's storage on this phone (IndexedDB), so they survive closing the app.
+  // Chrome may ask once per visit to allow saving there again.
+  const canFolder = typeof window.showDirectoryPicker === "function";
+  function idb(mode, fn) {
+    return new Promise((res, rej) => {
+      const open = indexedDB.open("sensusHri", 1);
+      open.onupgradeneeded = () => open.result.createObjectStore("handles");
+      open.onerror = () => rej(open.error);
+      open.onsuccess = () => {
+        const tx = open.result.transaction("handles", mode), req = fn(tx.objectStore("handles"));
+        tx.oncomplete = () => { open.result.close(); res(req && req.result); };
+        tx.onerror = () => { open.result.close(); rej(tx.error); };
+      };
+    });
+  }
+  const idbGet = (k) => idb("readonly", (st) => st.get(k)).catch(() => null);
+  const idbSet = (k, v) => idb("readwrite", (st) => v ? st.put(v, k) : st.delete(k)).catch(() => {});
+  function setFileHandle(h) { fileHandle = h; idbSet("file", h); }
+  // Ask Chrome for permission to write, if it hasn't already been given this visit.
+  async function ensurePerm(h) {
+    if (!h || typeof h.queryPermission !== "function") return true;
+    try {
+      if (await h.queryPermission({ mode: "readwrite" }) === "granted") return true;
+      return await h.requestPermission({ mode: "readwrite" }) === "granted";
+    } catch (e) { return false; }
+  }
   let unsaved = false;
   try { unsaved = localStorage.getItem(DIRTY_KEY) === "1"; } catch (e) {}
   const canPick = typeof window.showSaveFilePicker === "function";
@@ -548,7 +579,10 @@
     return (n || "hri_serial_numbers") + ".csv";
   }
   function renderFileLine() {
-    const where = fileHandle ? "saves straight to the place you chose" : canPick ? "tap Save CSV to choose where it goes" : "Save CSV puts it in Downloads";
+    const where = fileHandle ? "rows save straight into it" : folderHandle ? `Save CSV puts it in ${esc(folderHandle.name)}` : canPick ? "tap Save CSV to choose where it goes" : "Save CSV puts it in Downloads";
+    $("folderRow").classList.toggle("hidden", !canFolder);
+    $("folderLine").innerHTML = folderHandle ? `Save folder: <b>${esc(folderHandle.name)}</b>` : "No save folder chosen yet.";
+    $("folderBtn").textContent = folderHandle ? "Change" : "Choose folder";
     $("fileLine").innerHTML = `File: <b>${esc(fileName)}</b> · ${where}${unsaved && saved.length ? " · <b>not saved yet</b>" : ""}`;
   }
   async function writeToHandle() {
@@ -563,16 +597,26 @@
   // Save CSV: write to the chosen file, or ask where to save it, or (older Chrome) download it.
   async function saveFile(quiet) {
     try {
+      if (!fileHandle && folderHandle && await ensurePerm(folderHandle)) setFileHandle(await folderHandle.getFileHandle(fileName, { create: true }));
       if (!fileHandle && canPick && !quiet) {
-        fileHandle = await window.showSaveFilePicker({ suggestedName: fileName, types: CSV_TYPES });
+        setFileHandle(await window.showSaveFilePicker({ suggestedName: fileName, types: CSV_TYPES }));
         setFileName(fileHandle.name);
       }
-      if (fileHandle) { await writeToHandle(); setUnsaved(false); if (!quiet) fileStatus("ok", `Saved ${fileName}.`); return true; }
+      if (fileHandle) {
+        if (!(await ensurePerm(fileHandle))) {
+          renderFileLine();
+          if (!quiet) fileStatus("warn", `Chrome didn't allow saving to ${fileName}. Tap Save CSV and choose Allow.`);
+          return false;
+        }
+        await writeToHandle(); setUnsaved(false);
+        if (!quiet) fileStatus("ok", `Saved ${fileName}${folderHandle ? " in " + folderHandle.name : ""}.`);
+        return true;
+      }
       if (quiet) return false;
       downloadCopy(); setUnsaved(false); fileStatus("ok", `Saved ${fileName} to your Downloads.`); return true;
     } catch (e) {
       if (e && e.name === "AbortError") return false;   // you cancelled the picker
-      fileHandle = null; renderFileLine();
+      setFileHandle(null); renderFileLine();
       fileStatus("warn", `Couldn't save to ${fileName}. Tap Save CSV to choose the place again.`);
       return false;
     }
@@ -589,6 +633,16 @@
     return r === "ok";
   }
 
+  // ---- Save folder: chosen once, remembered on this phone ----
+  $("folderBtn").onclick = async () => {
+    try {
+      folderHandle = await window.showDirectoryPicker({ id: "hriCsv", mode: "readwrite" });
+      idbSet("folder", folderHandle);
+      fileStatus("ok", `New CSVs will be saved in ${folderHandle.name}. The app remembers this folder.`);
+    } catch (e) { if (!e || e.name !== "AbortError") fileStatus("warn", "Couldn't open the folder picker."); }
+    renderFileLine();
+  };
+
   // ---- New CSV: name it, choose where it goes, start with an empty list ----
   $("newBtn").onclick = async () => {
     if (!(await okToReplace("Starting a new CSV"))) return;
@@ -599,23 +653,35 @@
     inp.setAttribute("aria-label", "File name");
     inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("modal").close("ok"); } });
     const note = document.createElement("p"); note.className = "muted";
-    note.textContent = canPick ? "Next, choose the folder to save it in and confirm the name. Rows you add are then saved straight into it."
+    note.textContent = folderHandle ? `It goes in your save folder, ${folderHandle.name}. Rows you add are saved straight into it.`
+      : canPick ? "Next, choose the folder to save it in and confirm the name. Rows you add are then saved straight into it."
       : "This Chrome can't choose a folder, so Save CSV will put it in your Downloads folder with this name.";
     box.append(inp, note);
-    const r = await popup("New CSV", box, [{ label: "Cancel", value: "cancel" }, { label: canPick ? "Choose folder" : "Create", value: "ok", primary: true }]);
+    const r = await popup("New CSV", box, [{ label: "Cancel", value: "cancel" }, { label: folderHandle || !canPick ? "Create" : "Choose folder", value: "ok", primary: true }]);
     if (r !== "ok") return;
     const name = cleanName(inp.value);
     let handle = null;
-    if (canPick) {
+    if (folderHandle && await ensurePerm(folderHandle)) {
+      // Don't overwrite a file of the same name without asking.
+      let exists = false;
+      try { await folderHandle.getFileHandle(name); exists = true; } catch (e) {}
+      if (exists) {
+        const r2 = await popup("File already exists", `${name} is already in ${folderHandle.name}. Replace it with a new, empty file?`,
+          [{ label: "Cancel", value: "cancel" }, { label: "Replace", value: "ok", primary: true }]);
+        if (r2 !== "ok") return;
+      }
+      try { handle = await folderHandle.getFileHandle(name, { create: true }); }
+      catch (e) { fileStatus("warn", `Couldn't create ${name} in ${folderHandle.name}.`); return; }
+    } else if (canPick) {
       try { handle = await window.showSaveFilePicker({ suggestedName: name, types: CSV_TYPES }); }
       catch (e) { if (e && e.name === "AbortError") return; fileStatus("warn", "Couldn't open the folder picker."); return; }
     }
     saved = []; persist();
-    fileHandle = handle; setFileName(handle ? handle.name : name);
+    setFileHandle(handle); setFileName(handle ? handle.name : name);
     renderSaved(); checkDuplicate("typed");
     if (handle) {
       try { await writeToHandle(); setUnsaved(false); fileStatus("ok", `Created ${fileName}. Rows you add are saved straight into it.`); }
-      catch (e) { fileHandle = null; setUnsaved(true); fileStatus("warn", `Couldn't write ${fileName}. Tap Save CSV to try again.`); }
+      catch (e) { setFileHandle(null); setUnsaved(true); fileStatus("warn", `Couldn't write ${fileName}. Tap Save CSV to try again.`); }
     } else { setUnsaved(true); fileStatus("ok", `Started ${fileName}. Tap Save CSV to save it to Downloads.`); }
   };
 
@@ -671,7 +737,7 @@
     }
     setOpts(upd);
     saved = loaded; persist();
-    fileHandle = handle; setFileName(cleanName(f.name)); setUnsaved(false);
+    setFileHandle(handle); setFileName(handle ? handle.name : cleanName(f.name)); setUnsaved(false);
     renderFields(); renderSaved(); checkDuplicate("typed");
     fileStatus("ok", `Opened ${f.name}: ${loaded.length} row${loaded.length === 1 ? "" : "s"}. New rows will be added after them${handle ? " and saved back into this file" : ""}.`);
   }
@@ -1383,6 +1449,13 @@
   }
   renderSlots();
   renderFields(); renderSaved(); showScreen();
+  // Bring back the save folder and current file from last time.
+  (async () => {
+    folderHandle = (await idbGet("folder")) || null;
+    const fh = (await idbGet("file")) || null;
+    if (fh && fh.name === fileName) fileHandle = fh;
+    renderFileLine();
+  })();
 
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("../sw.js", { scope: "../" }).catch(() => {});
 })();
