@@ -61,11 +61,28 @@
   .guide-h { left: 0; right: 0; top: 50%; border-top: 2px dashed #22c55e; }
   .guide-v { top: 0; bottom: 0; left: 50%; border-left: 2px dashed #22c55e; }
   #hint {
-    position: absolute; left: 8px; right: 8px; top: 8px; text-align: center;
+    position: absolute; left: 8px; right: 8px; bottom: 8px; text-align: center;
     color: #fff; background: rgba(0,0,0,0.55); border-radius: 8px; padding: 6px 8px;
     font-size: 0.92rem; pointer-events: none;
   }
   #tools { margin-top: 8px; }
+  #covers {
+    position: absolute; left: 8px; right: 8px; top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
+    color: #fff; background: rgba(0,0,0,0.62); border-radius: 8px; padding: 6px 10px; font-size: 0.92rem;
+  }
+  #covers .lead { font-weight: 600; width: 100%; }
+  #covers label { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; }
+  #covers input { width: 22px; height: 22px; margin: 0; }
+  #covers label.off { opacity: 0.45; }
+  .thumbs { display: flex; gap: 8px; margin-top: 12px; overflow-x: auto; }
+  .thumb { position: relative; flex: 0 0 auto; width: 84px; padding: 0; min-height: 0; flex-direction: column; overflow: hidden; border-radius: 10px; }
+  .thumb.on { outline: 3px solid var(--accent); outline-offset: 1px; }
+  .thumb img { display: block; width: 84px; height: 64px; object-fit: cover; background: #000; }
+  .thumb .cap { font-size: 0.72rem; font-weight: 600; padding: 3px 2px; line-height: 1.2; text-align: center; }
+  .thumb .x { position: absolute; top: 2px; right: 2px; width: 26px; height: 26px; min-height: 0; padding: 0; border-radius: 50%; font-size: 0.8rem; background: rgba(0,0,0,0.65); color: #fff; border: 0; }
+  label.btn.disabled { opacity: 0.45; pointer-events: none; }
+  .tips { margin: 12px 0 0; padding: 10px 12px 10px 28px; background: var(--bg); border-radius: 10px; font-size: 0.88rem; color: var(--muted); }
+  .tips li + li { margin-top: 4px; }
 
   /* Reading */
   #cropImg { display: block; max-width: 100%; max-height: 120px; margin: 0 auto 10px; border-radius: 6px; border: 1px solid var(--line); background: #fff; }
@@ -116,39 +133,61 @@
 <a class="home" href="../">‹ Home</a>
 <h1>Sensus HRI Serial Reader</h1>
 
-<!-- 1. Photo -->
+<!-- 1. Photos -->
 <section class="card">
-  <h2>1. Photo</h2>
+  <h2>1. Photos <span class="muted" id="photoCount"></span></h2>
+  <p class="muted" style="margin:0 0 10px">Take up to 4 photos of the device. On each photo, tick what it shows, then mark each ticked item in turn.</p>
   <div class="row">
     <label class="btn primary file-label" id="photoBtn">Take photo<input type="file" id="photoInput" accept="image/*" capture="environment"></label>
-    <label class="btn file-label">From gallery<input type="file" id="galleryInput" accept="image/*"></label>
+    <label class="btn file-label" id="galleryBtn">From gallery<input type="file" id="galleryInput" accept="image/*"></label>
   </div>
+  <div id="thumbs" class="thumbs hidden"></div>
   <div id="viewerWrap" class="hidden">
     <div id="viewer">
       <canvas id="canvas"></canvas>
       <div class="guide-h"></div><div class="guide-v"></div>
-      <div id="hint">Two fingers: pinch to zoom, twist to rotate. Line the serial number up with the green lines.</div>
+      <div id="covers">
+        <span class="lead">This photo shows (tick all that apply):</span>
+        <label><input type="checkbox" value="t1"> Text 1</label>
+        <label><input type="checkbox" value="t2"> Text 2</label>
+        <label><input type="checkbox" value="bc"> Barcode</label>
+        <label><input type="checkbox" value="qr"> QR code</label>
+      </div>
+      <div id="hint"></div>
     </div>
     <div class="row" id="tools">
       <button id="rotBtn">Rotate 90°</button>
       <button id="resetBtn">Reset view</button>
     </div>
     <div class="row" style="margin-top:8px">
-      <button class="primary" id="markBtn">Mark serial number</button>
+      <button class="primary" id="markBtn">Mark ticked items</button>
+    </div>
+    <div class="row hidden" id="codeRow" style="margin-top:8px">
+      <button id="findAnyBtn">Find it anywhere in the photo</button>
+      <button id="skipBtn">Skip this one</button>
+    </div>
+    <ul class="tips">
+      <li>These are tick boxes, not radio buttons: one photo can cover all four readings, or you can use a separate photo for each.</li>
+      <li><b>Printed text:</b> pinch to zoom until the number fills most of the width and sits on the green line, then tap its top-left and bottom-right corners.</li>
+      <li><b>Barcodes and QR codes:</b> the reader can usually find them anywhere in the photo, so a rough box is fine, or tap <b>Find it anywhere</b>. Shoot them flat and straight on, without glare, with a little blank margin around the code.</li>
+    </ul>
+    <div class="row" style="margin-top:10px">
+      <button id="newDeviceBtn">Start again (clear photos and readings)</button>
     </div>
   </div>
+  <p class="muted hidden" id="noDetector" style="margin:10px 0 0">This browser can't read barcodes or QR codes. Use Chrome on your Android phone.</p>
 </section>
 
 <!-- 2. Readings -->
 <section class="card hidden" id="readCard">
   <h2>2. Readings</h2>
-  <p class="muted" style="margin:0 0 6px">Read the same serial number up to four ways. Red shows where a reading differs from the others.</p>
+  <p class="muted" style="margin:0 0 6px">The same serial number read up to four ways. Red shows where a reading differs from the others. Tap <b>Mark</b> to redo one.</p>
   <div id="slots"></div>
   <div id="agreeStatus" class="status hidden"></div>
 
   <div class="sub">
     <h3>Printed text</h3>
-    <p class="muted" style="margin:0 0 8px">Tap <b>Mark</b> on Text 1 or Text 2, then tap the two corners of that number on the photo.</p>
+    <p class="muted" style="margin:0 0 8px">The last text area you marked, as the reader saw it. Changing the post-processing options re-reads it.</p>
     <img id="cropImg" alt="The marked area" class="hidden">
     <div id="ocrPreview"></div>
     <div id="ocrStatus" class="status warn hidden"></div>
@@ -166,16 +205,6 @@
         </select>
       </label>
     </details>
-  </div>
-
-  <div class="sub">
-    <h3>Barcode and QR code</h3>
-    <p class="muted hidden" id="noDetector" style="margin:0 0 8px">This browser can't read barcodes. Use Chrome on your Android phone.</p>
-    <div class="row">
-      <button id="bcSameBtn">Read codes in this photo</button>
-      <label class="btn file-label" id="bcNewBtn">New code photo<input type="file" id="bcPhotoInput" accept="image/*" capture="environment"></label>
-    </div>
-    <div id="bcStatus" class="status warn hidden"></div>
   </div>
 
   <div class="sub">
@@ -272,12 +301,19 @@
   }
   renderSaved();
 
-  // ================= Photo viewer =================
+  // ================= Photos (up to 4) and the viewer =================
+  let detector = null;           // BarcodeDetector, if this browser has one
+  const MAX_PHOTOS = 4, ORDER = ["t1", "t2", "bc", "qr"];
   const viewer = $("viewer"), canvas = $("canvas"), ctx = canvas.getContext("2d");
-  let img = null;                // ImageBitmap
+  let photos = [];               // { bmp, M, items: Set, thumb }
+  let cur = -1;                  // index of the photo in the viewer
+  let img = null;                // photos[cur].bmp
   let M = new DOMMatrix();       // image px -> viewer CSS px
   let mode = "adjust";           // "adjust" | "mark1" | "mark2"
   let mark1 = null, mark2 = null;// in image coords
+  let target = null;             // reading being marked: t1 | t2 | bc | qr
+  let queue = [], stepNo = 0, stepTotal = 0;
+  let freshStart = false;        // set after saving: the next photo starts a new device
   let dpr = 1;
 
   function sizeCanvas() {
@@ -317,25 +353,100 @@
   }
   window.addEventListener("resize", () => { if (img) sizeCanvas(); });
 
-  async function loadPhoto(file) {
+  function makeThumb(bmp) {
+    const c = document.createElement("canvas"), k = 168 / Math.max(bmp.width, bmp.height);
+    c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.7);
+  }
+  async function addPhoto(file) {
     if (!file) return;
-    let bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
-    const MAX = 4000, long = Math.max(bmp.width, bmp.height);
+    if (freshStart) clearAll();
+    if (photos.length >= MAX_PHOTOS) return;
+    let bmp;
+    try { bmp = await createImageBitmap(file, { imageOrientation: "from-image" }); }
+    catch (e) { setStatus("warn", "Couldn't open that photo."); return; }
+    const MAX = 3200, long = Math.max(bmp.width, bmp.height);   // 4 photos have to fit in the phone's memory
     if (long > MAX) {
       const k = MAX / long;
       const small = await createImageBitmap(bmp, { resizeWidth: Math.round(bmp.width * k), resizeHeight: Math.round(bmp.height * k), resizeQuality: "high" });
       bmp.close(); bmp = small;
     }
-    if (img) img.close();
-    img = bmp; mark1 = mark2 = null; setMode("adjust");
-    resetReadings();
+    // Start with the readings no earlier photo covers yet ticked.
+    const covered = new Set(photos.flatMap(p => [...p.items]));
+    const items = new Set(ORDER.filter(k => !covered.has(k) && (k[0] === "t" || detector)));
+    photos.push({ bmp, M: null, items, thumb: makeThumb(bmp) });
     $("viewerWrap").classList.remove("hidden");
     $("readCard").classList.remove("hidden");
-    sizeCanvas(); fitView(); draw();
+    showPhoto(photos.length - 1);
     viewer.scrollIntoView({ behavior: "smooth", block: "start" });
   }
-  $("photoInput").addEventListener("change", (e) => { loadPhoto(e.target.files[0]); e.target.value = ""; });
-  $("galleryInput").addEventListener("change", (e) => { loadPhoto(e.target.files[0]); e.target.value = ""; });
+  $("photoInput").addEventListener("change", (e) => { addPhoto(e.target.files[0]); e.target.value = ""; });
+  $("galleryInput").addEventListener("change", (e) => { addPhoto(e.target.files[0]); e.target.value = ""; });
+
+  function showPhoto(i) {
+    if (cur >= 0 && photos[cur]) photos[cur].M = M;
+    cur = i; img = photos[i].bmp;
+    mark1 = mark2 = null; target = null; queue = [];
+    sizeCanvas();
+    if (photos[i].M) M = photos[i].M; else fitView();
+    setMode("adjust"); renderPhotos(); draw();
+  }
+  function removePhoto(i) {
+    photos[i].bmp.close(); photos.splice(i, 1);
+    if (!photos.length) { cur = -1; img = null; $("viewerWrap").classList.add("hidden"); renderPhotos(); return; }
+    cur = -1; showPhoto(Math.min(i, photos.length - 1));
+  }
+  function clearAll() {
+    photos.forEach(p => p.bmp.close()); photos = []; cur = -1; img = null; freshStart = false;
+    target = null; queue = []; mark1 = mark2 = null; mode = "adjust";
+    $("viewerWrap").classList.add("hidden");
+    resetReadings(); renderPhotos();
+  }
+  let newArmed = false;
+  $("newDeviceBtn").onclick = () => {
+    if (!newArmed) { newArmed = true; $("newDeviceBtn").textContent = "Tap again to clear"; setTimeout(() => { newArmed = false; $("newDeviceBtn").textContent = "Start again (clear photos and readings)"; }, 3000); return; }
+    newArmed = false; $("newDeviceBtn").textContent = "Start again (clear photos and readings)";
+    clearAll(); window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const SHORT = { t1: "Text 1", t2: "Text 2", bc: "Barcode", qr: "QR" };
+  function renderPhotos() {
+    const box = $("thumbs"); box.innerHTML = "";
+    box.classList.toggle("hidden", !photos.length);
+    photos.forEach((p, i) => {
+      const b = document.createElement("button"); b.className = "thumb" + (i === cur ? " on" : "");
+      b.setAttribute("aria-label", `Photo ${i + 1}`);
+      const im = document.createElement("img"); im.src = p.thumb; im.alt = "";
+      const cap = document.createElement("span"); cap.className = "cap";
+      cap.textContent = p.items.size ? ORDER.filter(k => p.items.has(k)).map(k => SHORT[k]).join(", ") : `Photo ${i + 1}: nothing ticked`;
+      const x = document.createElement("span"); x.className = "x"; x.textContent = "✕"; x.setAttribute("role", "button"); x.setAttribute("aria-label", `Remove photo ${i + 1}`);
+      x.onclick = (e) => { e.stopPropagation(); removePhoto(i); };
+      b.onclick = () => { if (i !== cur) showPhoto(i); };
+      b.append(im, cap, x); box.append(b);
+    });
+    $("photoCount").textContent = photos.length ? `(${photos.length} of ${MAX_PHOTOS})` : "";
+    const full = photos.length >= MAX_PHOTOS && !freshStart;
+    for (const id of ["photoBtn", "galleryBtn"]) { $(id).classList.toggle("disabled", full); $(id).querySelector("input").disabled = full; }
+    $("photoBtn").firstChild.textContent = full ? "4 photos taken" : photos.length && !freshStart ? "Add photo" : "Take photo";
+    // Tick boxes on the photo
+    const items = cur >= 0 ? photos[cur].items : new Set();
+    for (const cb of $("covers").querySelectorAll("input")) {
+      const code = cb.value[0] !== "t", off = code && !detector;
+      cb.checked = items.has(cb.value); cb.disabled = off;
+      cb.parentElement.classList.toggle("off", off);
+    }
+    const n = items.size;
+    if (mode === "adjust") { $("markBtn").textContent = n ? `Mark ticked items (${n})` : "Tick what this photo shows"; $("markBtn").disabled = !n; }
+  }
+  // Tapping the tick boxes mustn't pan the photo or count as a corner tap.
+  $("covers").addEventListener("pointerdown", (e) => e.stopPropagation());
+  $("covers").addEventListener("change", (e) => {
+    if (cur < 0) return;
+    const it = photos[cur].items;
+    if (e.target.checked) it.add(e.target.value); else it.delete(e.target.value);
+    renderPhotos();
+  });
 
   // ---- gestures: one finger pans, two fingers pinch-zoom and twist-rotate ----
   const pointers = new Map();   // id -> {x, y}
@@ -348,25 +459,25 @@
   });
   viewer.addEventListener("pointermove", (e) => {
     if (!pointers.has(e.pointerId) || !img) return;
-    const prev = pointers.get(e.pointerId), cur = local(e);
+    const prev = pointers.get(e.pointerId), cur_p = local(e);
     if (pointers.size === 1) {
-      M = new DOMMatrix().translate(cur.x - prev.x, cur.y - prev.y).multiply(M);
-      moved += Math.hypot(cur.x - prev.x, cur.y - prev.y);
+      M = new DOMMatrix().translate(cur_p.x - prev.x, cur_p.y - prev.y).multiply(M);
+      moved += Math.hypot(cur_p.x - prev.x, cur_p.y - prev.y);
     } else if (pointers.size === 2) {
       const otherId = [...pointers.keys()].find(k => k !== e.pointerId);
       const o = pointers.get(otherId);
-      const d0 = Math.hypot(prev.x - o.x, prev.y - o.y), d1 = Math.hypot(cur.x - o.x, cur.y - o.y);
+      const d0 = Math.hypot(prev.x - o.x, prev.y - o.y), d1 = Math.hypot(cur_p.x - o.x, cur_p.y - o.y);
       if (d0 > 4 && d1 > 4) {
         const s = d1 / d0;
-        const a = Math.atan2(cur.y - o.y, cur.x - o.x) - Math.atan2(prev.y - o.y, prev.x - o.x);
-        const m0 = { x: (prev.x + o.x) / 2, y: (prev.y + o.y) / 2 }, m1 = { x: (cur.x + o.x) / 2, y: (cur.y + o.y) / 2 };
+        const a = Math.atan2(cur_p.y - o.y, cur_p.x - o.x) - Math.atan2(prev.y - o.y, prev.x - o.x);
+        const m0 = { x: (prev.x + o.x) / 2, y: (prev.y + o.y) / 2 }, m1 = { x: (cur_p.x + o.x) / 2, y: (cur_p.y + o.y) / 2 };
         const cur_s = Math.sqrt(Math.abs(M.a * M.d - M.b * M.c));
         const sClamped = Math.max(0.02 / cur_s, Math.min(s, 40 / cur_s));
         M = new DOMMatrix().translate(m1.x, m1.y).rotate(a * 180 / Math.PI).scale(sClamped).translate(-m0.x, -m0.y).multiply(M);
       }
     }
-    pointers.set(e.pointerId, cur);
-    if (mode === "adjust" && moved > 20 || pointers.size === 2) $("hint").classList.toggle("hidden", mode === "adjust");
+    pointers.set(e.pointerId, cur_p);
+    if (mode === "adjust" && (moved > 20 || pointers.size === 2)) $("hint").classList.add("hidden");
     draw();
   });
   function endPointer(e) {
@@ -392,43 +503,77 @@
   };
   $("resetBtn").onclick = () => { if (img) { fitView(); draw(); } };
 
-  // ---- marking the serial number ----
+  // ---- marking: steps through each ticked item on this photo ----
   function setMode(m) {
     mode = m;
-    const hint = $("hint");
+    const hint = $("hint"), isCode = target && target[0] !== "t";
+    const step = stepTotal > 1 ? ` (${stepNo} of ${stepTotal})` : "";
     hint.classList.remove("hidden");
+    $("covers").classList.toggle("hidden", m !== "adjust");
+    $("codeRow").classList.toggle("hidden", !(m !== "adjust" && isCode));
     if (m === "adjust") {
-      hint.textContent = "Two fingers: pinch to zoom, twist to rotate. Line the serial number up with the green lines.";
-      $("markBtn").textContent = "Mark serial number"; $("markBtn").classList.remove("on");
+      hint.textContent = "Two fingers: pinch to zoom, twist to rotate. Tick what this photo shows, then tap Mark.";
+      $("markBtn").classList.remove("on");
     } else if (m === "mark1") {
-      hint.textContent = `Text ${ocrTarget === "t2" ? 2 : 1}: tap the TOP-LEFT corner of the serial number.`;
-      $("markBtn").textContent = "Cancel marking"; $("markBtn").classList.add("on");
+      hint.textContent = isCode
+        ? `${NAMES[target]}${step}: tap the TOP-LEFT corner of the code. A rough box is fine.`
+        : `${NAMES[target]}${step}: zoom so the number sits on the green line, then tap its TOP-LEFT corner.`;
+      $("markBtn").textContent = "Cancel marking"; $("markBtn").disabled = false; $("markBtn").classList.add("on");
     } else if (m === "mark2") {
-      hint.textContent = "Now tap the BOTTOM-RIGHT corner.";
+      hint.textContent = `${NAMES[target]}${step}: now tap the BOTTOM-RIGHT corner.`;
     }
+    renderPhotos();
     if (typeof renderSlots === "function") renderSlots();
   }
+  function startQueue(keys) {
+    queue = keys.slice(); stepTotal = queue.length; stepNo = 0;
+    nextStep();
+  }
+  function nextStep() {
+    mark1 = mark2 = null;
+    if (queue.length) { target = queue.shift(); stepNo++; setMode("mark1"); draw(); return; }
+    const finished = stepTotal > 0;
+    target = null; stepTotal = 0; setMode("adjust"); draw();
+    if (finished) {
+      $("hint").textContent = photos.length < MAX_PHOTOS ? "Done. Check the readings below, or take another photo." : "Done. Check the readings below.";
+    }
+  }
   $("markBtn").onclick = () => {
-    if (mode === "adjust") { ocrTarget = !slots.t1 ? "t1" : !slots.t2 ? "t2" : ocrTarget; mark1 = mark2 = null; setMode("mark1"); renderSlots(); }
-    else { mark1 = mark2 = null; setMode("adjust"); }
-    draw();
+    if (mode === "adjust") { if (cur >= 0) startQueue(ORDER.filter(k => photos[cur].items.has(k))); }
+    else { queue = []; stepTotal = 0; target = null; mark1 = mark2 = null; setMode("adjust"); draw(); }
   };
+  $("skipBtn").onclick = () => nextStep();
+  $("findAnyBtn").onclick = () => { if (img && target) detectCodes(img, target, false); nextStep(); };
+  // Redo one reading from the Readings list: use a photo ticked for it, or tick it on the current photo.
+  function markOne(key) {
+    if (!photos.length) return;
+    let i = photos[cur] && photos[cur].items.has(key) ? cur : photos.findIndex(p => p.items.has(key));
+    if (i < 0) { i = cur; photos[i].items.add(key); }
+    if (i !== cur) showPhoto(i);
+    startQueue([key]);
+    viewer.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
   function handleTap(p) {
     if (mode === "mark1") { mark1 = M.inverse().transformPoint(p); mark2 = null; setMode("mark2"); draw(); }
-    else if (mode === "mark2") { mark2 = M.inverse().transformPoint(p); setMode("adjust"); draw(); readMarked(); }
+    else if (mode === "mark2") {
+      mark2 = M.inverse().transformPoint(p); draw();
+      if (readMarked(target)) nextStep();
+      else { mark1 = mark2 = null; setMode("mark1"); draw(); $("hint").textContent = "That box was too small. " + $("hint").textContent; }
+    }
   }
 
   // Render the marked box (as it looks on screen, so rotation is applied) at full photo resolution.
-  function cropMarked() {
+  // Text gets greyscale + contrast stretch; codes keep their colours and get a wider margin.
+  function cropMarked(forText) {
     const a = M.transformPoint(mark1), b = M.transformPoint(mark2);
     let box = boxFrom(a, b);
     if (box.w < 8 || box.h < 4) return null;
-    const padX = box.w * 0.08 + 4, padY = box.h * 0.25 + 4;
+    const padX = forText ? box.w * 0.08 + 4 : box.w * 0.12 + 8, padY = forText ? box.h * 0.25 + 4 : box.h * 0.12 + 8;
     box = { x: box.x - padX, y: box.y - padY, w: box.w + 2 * padX, h: box.h + 2 * padY };
     const viewScale = Math.sqrt(Math.abs(M.a * M.d - M.b * M.c));
     let k = Math.max(1, 1 / viewScale);           // keep the photo's own detail
-    k = Math.max(k, 60 / box.h);                   // text at least ~60px tall
-    k = Math.min(k, 2400 / box.w, 800 / box.h);    // but not huge
+    if (forText) k = Math.max(k, 60 / box.h);      // text at least ~60px tall
+    k = Math.min(k, 2400 / box.w, (forText ? 800 : 2400) / box.h);    // but not huge
     const c = document.createElement("canvas");
     c.width = Math.max(1, Math.round(box.w * k)); c.height = Math.max(1, Math.round(box.h * k));
     const g = c.getContext("2d");
@@ -437,6 +582,7 @@
     g.imageSmoothingQuality = "high";
     g.drawImage(img, 0, 0);
     g.setTransform(1, 0, 0, 1, 0, 0);
+    if (!forText) return c;
     // Greyscale and stretch the contrast: helps the text reader on dull or shiny plates.
     const d = g.getImageData(0, 0, c.width, c.height), px = d.data;
     let lo = 255, hi = 0;
@@ -478,16 +624,21 @@
     if (!text) { s.classList.add("hidden"); return; }
     s.className = "status " + kind; s.textContent = text;
   }
-  let lastCrop = null;
-  async function readMarked() {
-    const c = cropMarked();
-    if (!c) { setStatus("warn", "That box is too small. Mark the corners again."); return; }
-    lastCrop = c; cropTarget = ocrTarget;
+  let lastCrop = null, lastKey = "t1";
+  // Read the box just marked. Returns false if the box was too small (so the step is redone).
+  function readMarked(key) {
+    const isText = key[0] === "t";
+    const c = cropMarked(isText);
+    if (!c) { setStatus("warn", "That box is too small. Tap the two corners again."); return false; }
+    if (isText) showTextCrop(c, key); else detectCodes(c, key, true);
+    return true;
+  }
+  function showTextCrop(c, key) {
+    lastCrop = c; lastKey = key;
     $("cropImg").src = c.toDataURL("image/png"); $("cropImg").classList.remove("hidden");
     $("ocrPreview").textContent = "";
     $("rereadBtn").disabled = false;
-    $("readCard").scrollIntoView({ behavior: "smooth", block: "start" });
-    await runOcr();
+    runOcr(c, key);
   }
   // The usual "special characters" list for passwords (OWASP): everything printable that isn't a letter, digit or space.
   const SPECIAL_CHARS = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
@@ -501,8 +652,9 @@
     const c = $("letterCase").value;
     return c === "upper" ? v.toUpperCase() : c === "lower" ? v.toLowerCase() : v;
   }
-  async function runOcr() {
-    if (!lastCrop) return;
+  // crop and key are passed in, so a slow read can't land in the wrong reading if you mark the next item meanwhile.
+  async function runOcr(crop = lastCrop, key = lastKey) {
+    if (!crop) return;
     setStatus("warn", "Reading…");
     let worker;
     try { worker = await getWorker(); }
@@ -516,15 +668,15 @@
         tessedit_pageseg_mode: "7",          // a single line of text
         preserve_interword_spaces: $("removeSpaces").checked ? "0" : "1"
       });
-      const { data } = await worker.recognize(lastCrop);
+      const { data } = await worker.recognize(crop);
       const symbols = collectSymbols(data);
       const text = tidySpaces(data.text);
       showPreview(symbols, text);
-      if (text) setSlot(cropTarget, text);
+      if (text) setSlot(key, text);
       if (!text) setStatus("warn", "No text found. Try zooming in so the number fills the box, or mark it again.");
       else {
         const conf = Math.round(data.confidence || 0);
-        setStatus(conf >= 75 ? "ok" : "warn", conf >= 75 ? `Text ${cropTarget === "t2" ? 2 : 1} read with ${conf}% confidence.` : `Only ${conf}% sure. Check every character against the nameplate.`);
+        setStatus(conf >= 75 ? "ok" : "warn", conf >= 75 ? `${NAMES[key]} read with ${conf}% confidence.` : `${NAMES[key]}: only ${conf}% sure. Check every character against the nameplate.`);
       }
     } catch (e) {
       setStatus("warn", "Reading failed. Tap Read again, or type the number.");
@@ -548,7 +700,7 @@
       box.append(span);
     }
   }
-  $("rereadBtn").onclick = runOcr;
+  $("rereadBtn").onclick = () => runOcr();
   if (window.PhoneSettings) {
     const s = PhoneSettings.get("sensusHri");
     $("digitsOnly").checked = s.numbersOnly;
@@ -580,7 +732,8 @@
     const ss = $("saveStatus");
     if (!v) { ss.className = "status warn"; ss.textContent = "There's no number to save. Read it, or type it in."; return; }
     saved.push({ serial: v, at: stamp(), source: sourceOf(v), t1: slots.t1, t2: slots.t2, bc: slots.bc, qr: slots.qr }); persist(); renderSaved();
-    ss.className = "status ok"; ss.textContent = `Saved ${v}. Take the next photo when you're ready.`;
+    ss.className = "status ok"; ss.textContent = `Saved ${v}. Take the next device's first photo when you're ready: these photos and readings clear automatically.`;
+    freshStart = true; renderPhotos();
     if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) {} }
   };
   $("serialInput").addEventListener("keydown", (e) => { if (e.key === "Enter") $("saveBtn").click(); });
@@ -592,19 +745,17 @@
   ];
   const NAMES = { t1: "Text 1", t2: "Text 2", bc: "Barcode", qr: "QR code" };
   let slots = { t1: "", t2: "", bc: "", qr: "" };
-  let ocrTarget = "t1", cropTarget = "t1", detector = null;
   const clean = (v) => applyCase(tidySpaces(v));
 
   function resetReadings() {
-    slots = { t1: "", t2: "", bc: "", qr: "" }; ocrTarget = "t1"; lastCrop = null;
+    slots = { t1: "", t2: "", bc: "", qr: "" }; lastCrop = null;
     $("serialInput").value = ""; $("ocrPreview").textContent = ""; $("cropImg").classList.add("hidden");
     $("rereadBtn").disabled = true;
-    ["ocrStatus", "bcStatus", "saveStatus"].forEach(id => $(id).classList.add("hidden"));
+    ["ocrStatus", "saveStatus"].forEach(id => $(id).classList.add("hidden"));
     renderSlots();
   }
   function setSlot(key, value) {
     slots[key] = clean(value);
-    if (key === "t1" && !slots.t2) ocrTarget = "t2";
     $("serialInput").value = best();
     renderSlots();
     if (navigator.vibrate) { try { navigator.vibrate(50); } catch (e) {} }
@@ -643,7 +794,7 @@
     const ref = best();
     for (const s of SLOTS) {
       const row = document.createElement("div");
-      row.className = "slot" + ((s.key === ocrTarget && mode !== "adjust") ? " active" : "");
+      row.className = "slot" + ((s.key === target && mode !== "adjust") ? " active" : "");
       const lab = document.createElement("span"); lab.className = "slot-label"; lab.textContent = s.label;
       const val = document.createElement("span"); val.className = "slot-val";
       const v = slots[s.key];
@@ -653,9 +804,9 @@
         [...v].forEach((ch, k) => { const sp = document.createElement("span"); sp.textContent = ch; if (mask[k]) sp.className = "diff"; val.append(sp); });
       }
       row.append(lab, val);
-      if (s.key[0] === "t") {
+      if (photos.length && (s.key[0] === "t" || detector)) {
         const mk = document.createElement("button"); mk.textContent = "Mark";
-        mk.onclick = () => { ocrTarget = s.key; mark1 = mark2 = null; setMode("mark1"); draw(); renderSlots(); viewer.scrollIntoView({ behavior: "smooth", block: "start" }); };
+        mk.onclick = () => markOne(s.key);
         row.append(mk);
       }
       if (v) {
@@ -687,34 +838,30 @@
     if ("BarcodeDetector" in window) {
       try { const f = await BarcodeDetector.getSupportedFormats(); if (f.length) detector = new BarcodeDetector({ formats: f }); } catch (e) {}
     }
-    if (!detector) { $("noDetector").classList.remove("hidden"); $("bcSameBtn").disabled = true; $("bcNewBtn").classList.add("hidden"); }
+    if (!detector) $("noDetector").classList.remove("hidden");
+    renderPhotos();
   })();
-  async function detectIn(source) {
-    const bs = $("bcStatus");
-    bs.className = "status warn"; bs.textContent = "Looking for codes…";
+  const QR_FORMATS = ["qr_code", "micro_qr_code", "data_matrix", "aztec"];
+  // Look for a barcode (key "bc") or QR code (key "qr") in a marked box, or in the whole photo.
+  async function detectCodes(source, key, isCrop) {
+    const name = NAMES[key];
+    if (!detector) { setStatus("warn", "This browser can't read barcodes or QR codes. Use Chrome on Android."); return; }
+    const want = (c) => key === "qr" ? QR_FORMATS.includes(c.format) : !QR_FORMATS.includes(c.format);
+    // If there are several, keep the one closest to the other readings.
+    const closest = (list) => {
+      const ref = best(); let pick = null, bestD = Infinity;
+      for (const c of list) { const v = clean(c.rawValue); if (!v) continue; const dd = ref ? diffMask(v, ref).dist : 0; if (dd < bestD) { pick = v; bestD = dd; } }
+      return pick;
+    };
+    const whole = img;
+    setStatus("warn", `Looking for the ${name.toLowerCase()}…`);
     try {
-      const codes = (await detector.detect(source)) || [];
-      const qr = codes.filter(c => c.format === "qr_code" || c.format === "micro_qr_code" || c.format === "data_matrix");
-      const bars = codes.filter(c => !qr.includes(c));
-      // If there are several of one kind, keep the one closest to the other readings.
-      const closest = (list) => {
-        const ref = best(); let pick = null, bestD = Infinity;
-        for (const c of list) { const v = clean(c.rawValue); if (!v) continue; const dd = ref ? diffMask(v, ref).dist : 0; if (dd < bestD) { pick = v; bestD = dd; } }
-        return pick;
-      };
-      const q = closest(qr), b = closest(bars);
-      if (q) setSlot("qr", q);
-      if (b) setSlot("bc", b);
-      if (!q && !b) bs.textContent = "No barcode or QR code found. Try a new photo, closer and straight on, without glare.";
-      else { bs.className = "status ok"; bs.textContent = "Found: " + [b && "barcode", q && "QR code"].filter(Boolean).join(" and ") + "."; }
-    } catch (e) { bs.textContent = "Couldn't read codes from that photo."; }
+      let v = closest(((await detector.detect(source)) || []).filter(want)), where = "";
+      if (!v && isCrop && whole) { v = closest(((await detector.detect(whole)) || []).filter(want)); where = v ? " (found outside the box you marked)" : ""; }
+      if (v) { setSlot(key, v); setStatus("ok", `${name} read${where}.`); }
+      else setStatus("warn", `No ${name.toLowerCase()} found. Try a new photo: closer, flat and straight on, without glare.`);
+    } catch (e) { setStatus("warn", `Couldn't read the ${name.toLowerCase()} from that photo.`); }
   }
-  $("bcSameBtn").onclick = () => { if (detector && img) detectIn(img); };
-  $("bcPhotoInput").addEventListener("change", async (e) => {
-    const f = e.target.files[0]; e.target.value = ""; if (!f || !detector) return;
-    try { const bmp = await createImageBitmap(f, { imageOrientation: "from-image" }); await detectIn(bmp); bmp.close(); }
-    catch (err) { $("bcStatus").textContent = "Couldn't open that photo."; }
-  });
   renderSlots();
 
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("../sw.js", { scope: "../" }).catch(() => {});
