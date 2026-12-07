@@ -26,6 +26,8 @@
   .row > * { flex:1 1 0; }
   .stage { position:relative; margin:0 auto; background:#000; border-radius:12px; overflow:hidden; width:100%; max-width:calc(78vh * var(--ar)); aspect-ratio:var(--ar); }
   .stage video, .stage canvas { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .stage { touch-action:none; }
+  .stage .zoom { position:absolute; right:8px; top:8px; padding:2px 8px; border-radius:8px; background:rgba(0,0,0,0.55); color:#fff; font-size:0.85rem; font-weight:700; }
   .stage svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
   .stage .msg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; padding:20px; color:#ddd; }
   .status { margin:8px 0; padding:8px 10px; border-radius:8px; font-size:0.92rem; }
@@ -45,7 +47,7 @@
 <body>
 <a class="back" href="../">‹ Home</a>
 <h1>Register Sensus HRI</h1>
-<p class="muted">Pick a template, line the unit up with the green guides so the serial number sits level, then tap Capture.</p>
+<p class="muted">Pick a template, line the unit up with the green guides so the serial number sits level, then tap Capture. Pinch the picture to zoom the camera; the guides stay put.</p>
 <div class="tpls" role="group" aria-label="Template">
   <button data-t="back">Back</button>
   <button data-t="backclose">Back close-up (sideways)</button>
@@ -57,6 +59,7 @@
   <canvas id="still" class="hidden"></canvas>
   <div class="msg" id="msg">Tap Start camera</div>
   <svg id="overlay" aria-hidden="true"></svg>
+  <div class="zoom hidden" id="zoomTag"></div>
 </div>
 <div class="row">
   <button class="primary" id="camBtn">Start camera</button>
@@ -91,14 +94,23 @@
   // the guides are turned a quarter turn to match the camera picture.
   const turned = () => tKey === "backclose" && innerHeight > innerWidth;
   function frameSize() { const t = TPL[tKey]; return turned() ? { w: t.h, h: t.w } : { w: t.w, h: t.h }; }
-  const pt = ([u, v]) => turned() ? [1 - v, u] : [u, v];
+  const turn = ([u, v]) => turned() ? [1 - v, u] : [u, v];
+  // The guides are scaled so the unit fills about 90% of the frame's width (never more than 95% of its height).
+  function fitOf() {
+    const t = TPL[tKey], all = [...t.outline, ...t.lines.flat(), ...t.shapes.flat()].map(turn);
+    const xs = all.map(q => q[0]), ys = all.map(q => q[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    return { k: Math.min(0.9 / (x1 - x0), 0.95 / (y1 - y0)), cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+  }
+  let fit = null, photoMode = false;   // a picked photo uses the guides at the size they were traced
+  const pt = (q) => { const [x, y] = turn(q); return [(x - fit.cx) * fit.k + 0.5, (y - fit.cy) * fit.k + 0.5]; };
   function boxRect(poly) {   // axis-aligned box in frame fractions
     const p = poly.map(pt), xs = p.map(q => q[0]), ys = p.map(q => q[1]);
     return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
   }
 
   function draw() {
-    const t = TPL[tKey], f = frameSize();
+    const t = TPL[tKey], f = frameSize(); fit = photoMode ? { k: 1, cx: 0.5, cy: 0.5 } : fitOf();
     $("stage").style.setProperty("--ar", f.w / f.h);
     svg.setAttribute("viewBox", `0 0 ${f.w} ${f.h}`);
     const P = (poly) => poly.map(pt).map(([x, y]) => `${(x * f.w).toFixed(1)},${(y * f.h).toFixed(1)}`).join(" ");
@@ -136,22 +148,57 @@
       stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1920 } } });
     } catch (e) { setStatus("bad", "Couldn't open the camera. Allow camera access for this site in Chrome, or use a photo instead."); return; }
     video.srcObject = stream; await video.play().catch(() => {});
+    zoom = 1; zoomCaps(); applyZoom();
     $("msg").classList.add("hidden");
     $("camBtn").textContent = "Capture";
   }
-  function stopCamera() { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } $("camBtn").textContent = "Start camera"; }
+  // ---- Pinch to zoom the camera only (the guides don't move) ----
+  // Uses the camera's own zoom where Chrome offers it; otherwise enlarges the picture and crops to match.
+  let zoom = 1, hwZoom = null;
+  const pointers = new Map(); let pinch0 = null;
+  function zoomCaps() {
+    hwZoom = null;
+    try { const c = stream.getVideoTracks()[0].getCapabilities(); if (c.zoom && c.zoom.max > c.zoom.min) hwZoom = c.zoom; } catch (e) {}
+  }
+  const maxZoom = () => hwZoom ? hwZoom.max / Math.max(hwZoom.min, 0.01) : 5;
+  let zoomBusy = false, zoomWant = null;
+  async function applyZoom() {
+    zoom = Math.min(maxZoom(), Math.max(1, zoom));
+    $("zoomTag").textContent = zoom.toFixed(1) + "×"; $("zoomTag").classList.toggle("hidden", zoom <= 1.01 || !stream);
+    if (hwZoom && stream) {
+      zoomWant = Math.min(hwZoom.max, hwZoom.min * zoom); if (zoomBusy) return; zoomBusy = true;
+      while (zoomWant !== null) { const z = zoomWant; zoomWant = null; try { await stream.getVideoTracks()[0].applyConstraints({ advanced: [{ zoom: z }] }); } catch (e) {} }
+      zoomBusy = false; video.style.transform = "";
+    } else video.style.transform = zoom > 1 ? `scale(${zoom})` : "";
+  }
+  const stage = $("stage");
+  stage.addEventListener("pointerdown", (e) => {
+    if (!stream || frozen) return;
+    stage.setPointerCapture(e.pointerId); pointers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch0 = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: zoom }; }
+  });
+  stage.addEventListener("pointermove", (e) => {
+    if (!pointers.has(e.pointerId)) return; pointers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pointers.size === 2 && pinch0) { const [a, b] = [...pointers.values()]; zoom = pinch0.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / Math.max(20, pinch0.d); applyZoom(); }
+  });
+  const up = (e) => { pointers.delete(e.pointerId); if (pointers.size < 2) pinch0 = null; };
+  stage.addEventListener("pointerup", up); stage.addEventListener("pointercancel", up);
+
+  function stopCamera() { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } video.style.transform = ""; $("zoomTag").classList.add("hidden"); $("camBtn").textContent = "Start camera"; }
   document.addEventListener("visibilitychange", () => { if (document.hidden && !frozen) { stopCamera(); $("msg").classList.remove("hidden"); } });
 
   // Copy what the frame shows (the source is cropped to the frame like object-fit: cover) onto the still canvas.
-  function grab(src, sw, sh) {
+  function grab(src, sw, sh, z = 1) {
     const f = frameSize(), ar = f.w / f.h;
     let cw = sw, ch = sw / ar; if (ch > sh) { ch = sh; cw = sh * ar; }
+    cw /= z; ch /= z;   // picture enlarged on screen: take the middle part that was showing
     const scale = Math.min(1, 2400 / Math.max(cw, ch));
     still.width = Math.round(cw * scale); still.height = Math.round(ch * scale);
     still.getContext("2d").drawImage(src, (sw - cw) / 2, (sh - ch) / 2, cw, ch, 0, 0, still.width, still.height);
   }
   function freeze() { frozen = true; still.classList.remove("hidden"); video.classList.add("hidden"); $("msg").classList.add("hidden"); }
   function unfreeze() {
+    if (photoMode) { photoMode = false; draw(); }
     frozen = false; still.classList.add("hidden"); video.classList.remove("hidden"); $("results").classList.add("hidden"); $("status").classList.add("hidden");
     if (!stream) $("msg").classList.remove("hidden");
   }
@@ -160,13 +207,13 @@
     if (frozen) unfreeze();
     if (!stream) { await startCamera(); return; }
     if (!video.videoWidth) return;
-    grab(video, video.videoWidth, video.videoHeight); freeze(); stopCamera(); read();
+    grab(video, video.videoWidth, video.videoHeight, hwZoom ? 1 : zoom); freeze(); stopCamera(); read();
   };
   $("photoInput").onchange = async (e) => {
     const file = e.target.files[0]; e.target.value = ""; if (!file) return;
     try {
       const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
-      stopCamera(); grab(bmp, bmp.width, bmp.height); bmp.close(); freeze(); read();
+      stopCamera(); photoMode = true; draw(); grab(bmp, bmp.width, bmp.height); bmp.close(); freeze(); read();
     } catch (err) { setStatus("bad", "Couldn't open that photo."); }
   };
   $("againBtn").onclick = async () => { unfreeze(); await startCamera(); window.scrollTo({ top: 0, behavior: "smooth" }); };
