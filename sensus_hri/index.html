@@ -148,6 +148,7 @@
     <div id="ocrPreview"></div>
     <div id="ocrStatus" class="status warn hidden"></div>
     <label class="check"><input type="checkbox" id="digitsOnly" checked> Numbers only</label>
+    <label class="check"><input type="checkbox" id="specialChars"> Include special characters (- / . : # etc.)</label>
     <div class="row" style="margin-top:8px"><button id="rereadBtn" disabled>Read again</button></div>
   </div>
 
@@ -479,9 +480,11 @@
     try { worker = await getWorker(); }
     catch (e) { setStatus("warn", "Couldn't load the text reader. Check you're online, then tap Read again. You can also type the number."); return; }
     const digits = $("digitsOnly").checked;
+    const specials = $("specialChars").checked;
+    const allowed = "0123456789" + (digits ? "" : "ABCDEFGHIJKLMNOPQRSTUVWXYZ") + (specials ? "-/.:#_()+*&" : "");
     try {
       await worker.setParameters({
-        tessedit_char_whitelist: digits ? "0123456789" : "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-/",
+        tessedit_char_whitelist: allowed,
         tessedit_pageseg_mode: "7",          // a single line of text
         preserve_interword_spaces: "0"
       });
@@ -518,11 +521,17 @@
     }
   }
   $("rereadBtn").onclick = runOcr;
-  if (window.PhoneSettings) $("digitsOnly").checked = PhoneSettings.get("sensusHri").numbersOnly;
-  $("digitsOnly").onchange = () => {
-    if (window.PhoneSettings) PhoneSettings.set("sensusHri", { numbersOnly: $("digitsOnly").checked });
+  if (window.PhoneSettings) {
+    const s = PhoneSettings.get("sensusHri");
+    $("digitsOnly").checked = s.numbersOnly;
+    $("specialChars").checked = s.specialChars;
+  }
+  const saveOcrOptions = () => {
+    if (window.PhoneSettings) PhoneSettings.set("sensusHri", { numbersOnly: $("digitsOnly").checked, specialChars: $("specialChars").checked });
     runOcr();
   };
+  $("digitsOnly").onchange = saveOcrOptions;
+  $("specialChars").onchange = saveOcrOptions;
 
   $("saveBtn").onclick = () => {
     const v = $("serialInput").value.trim().replace(/\s+/g, "");

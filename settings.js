@@ -12,7 +12,8 @@
       statusColumn: { type: "string", def: "Status", label: "Serial Checker: results column" }
     },
     sensusHri: {
-      numbersOnly: { type: "boolean", def: true, label: "Sensus HRI: numbers only" }
+      numbersOnly: { type: "boolean", def: true, label: "Sensus HRI: numbers only" },
+      specialChars: { type: "boolean", def: false, label: "Sensus HRI: include special characters" }
     }
   };
 
