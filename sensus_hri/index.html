@@ -601,20 +601,41 @@
     return c;
   }
 
-  // ================= Text recognition (Tesseract.js, loaded on first use) =================
-  const TESS_URL = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+  // ================= Text recognition (Tesseract engine, loaded on first use) =================
+  // The engine and English language data are stored in this repo (vendor/tesseract), so the text
+  // reader only ever downloads from our own GitHub Pages site. Reading happens on the phone.
+  const OCR_WORKER_URL = "../vendor/tesseract/ocr-worker.js";
   let workerPromise = null;
-  function loadScript(src) {
-    return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.head.append(s); });
-  }
   function getWorker() {
     if (!workerPromise) {
-      workerPromise = (async () => {
-        if (!window.Tesseract) await loadScript(TESS_URL);
-        return await Tesseract.createWorker("eng", 1, {
-          logger: (m) => { if (m.status && m.progress != null) setStatus("warn", `Getting the text reader ready: ${m.status} ${Math.round(m.progress * 100)}%`); }
-        });
-      })();
+      workerPromise = new Promise((resolve, reject) => {
+        const w = new Worker(OCR_WORKER_URL);
+        const pending = new Map();
+        let nextId = 0, starting = true;
+        const call = (cmd, args) => new Promise((res, rej) => { const id = ++nextId; pending.set(id, { res, rej }); w.postMessage({ id, cmd, args }); });
+        w.onmessage = (e) => {
+          const m = e.data;
+          if (m.type === "progress") {
+            if (starting && m.status !== "recognizing text") setStatus("warn", `Getting the text reader ready: ${m.status} ${Math.round(m.progress * 100)}%`);
+            return;
+          }
+          const p = pending.get(m.id); if (!p) return;
+          pending.delete(m.id);
+          if (m.type === "error") p.rej(new Error(m.message)); else p.res(m.result);
+        };
+        w.onerror = (e) => { e.preventDefault(); for (const p of pending.values()) p.rej(new Error("Text reader stopped")); pending.clear(); };
+        const worker = {
+          setParameters: (params) => call("setParameters", params),
+          // Same as Tesseract.js: a canvas is turned into PNG bytes before reading.
+          recognize: async (canvas) => {
+            const blob = await new Promise((res) => canvas.toBlob(res, "image/png"));
+            const data = await call("recognize", new Uint8Array(await blob.arrayBuffer()));
+            return { data };
+          }
+        };
+        // Start it now (an empty settings call) so loading problems show up here.
+        call("setParameters", {}).then(() => { starting = false; resolve(worker); }, (err) => { w.terminate(); reject(err); });
+      });
       workerPromise.catch(() => { workerPromise = null; });
     }
     return workerPromise;
