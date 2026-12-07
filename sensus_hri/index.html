@@ -85,7 +85,6 @@
   .tips li + li { margin-top: 4px; }
 
   /* Reading */
-  #cropImg { display: block; max-width: 100%; max-height: 120px; margin: 0 auto 10px; border-radius: 6px; border: 1px solid var(--line); background: #fff; }
   #ocrPreview {
     font-family: ui-monospace, "Roboto Mono", Consolas, monospace;
     font-size: clamp(1.4rem, 7vw, 2.2rem); font-weight: 700; text-align: center;
@@ -129,11 +128,13 @@
   /* Readings */
   .sub { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
   h3 { font-size: 0.95rem; margin: 0 0 6px; }
-  .slot { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
+  .slot { padding: 10px 0; border-top: 1px solid var(--line); }
+  .slot-head { display: flex; align-items: center; gap: 8px; }
   .slot:first-child { border-top: 0; }
   .slot.active { background: var(--ok-bg); border-radius: 8px; padding-left: 6px; padding-right: 6px; }
-  .slot-label { flex: 0 0 66px; font-size: 0.85rem; color: var(--muted); font-weight: 600; }
-  .slot-val { flex: 1; min-width: 0; font: 700 clamp(1rem, 5vw, 1.35rem) ui-monospace, "Roboto Mono", Consolas, monospace; letter-spacing: 0.03em; word-break: break-all; }
+  .slot-label { flex: 1; font-size: 0.9rem; color: var(--muted); font-weight: 700; }
+  .slot-pic { display: block; width: 100%; max-height: 110px; object-fit: contain; margin-top: 8px; border-radius: 6px; border: 1px solid var(--line); background: #fff; }
+  .slot-val { display: block; width: 100%; margin-top: 6px; font: 700 clamp(1.2rem, 6.5vw, 1.7rem) ui-monospace, "Roboto Mono", Consolas, monospace; letter-spacing: 0.03em; word-break: break-all; }
   .slot-val.empty { font: 400 0.9rem system-ui, sans-serif; color: var(--muted); letter-spacing: 0; }
   .slot-val .diff { background: var(--low); color: #fff; border-radius: 3px; padding: 0 1px; }
   .slot button { min-height: 40px; padding: 0 10px; font-size: 0.9rem; }
@@ -199,14 +200,13 @@
 <!-- 2. Readings -->
 <section class="card hidden" id="readCard">
   <h2>2. Readings</h2>
-  <p class="muted" style="margin:0 0 6px">The same serial number read up to four ways. Red shows where a reading differs from the others. Tap <b>Mark</b> to redo one.</p>
+  <p class="muted" style="margin:0 0 6px">The same serial number read up to four ways, each with the part of the photo it came from. Red shows where a reading differs from the others. Tap <b>Mark</b> to redo one.</p>
   <div id="slots"></div>
   <div id="agreeStatus" class="status hidden"></div>
 
   <div class="sub">
-    <h3>Printed text</h3>
-    <p class="muted" style="margin:0 0 8px">The last text area you marked, as the reader saw it. Changing the character options re-reads it.</p>
-    <img id="cropImg" alt="The marked area" class="hidden">
+    <h3>Last text read</h3>
+    <p class="muted" style="margin:0 0 8px">As the reader saw it. Characters it was unsure of are underlined in red. Changing the character options re-reads it.</p>
     <div id="ocrPreview"></div>
     <div id="ocrStatus" class="status warn hidden"></div>
     <div class="row" style="margin-top:8px"><button id="rereadBtn" disabled>Read again</button></div>
@@ -679,7 +679,7 @@
   }
   function showTextCrop(c, key) {
     lastCrop = c; lastKey = key;
-    $("cropImg").src = c.toDataURL("image/png"); $("cropImg").classList.remove("hidden");
+    slotPics[key] = picURL(c); renderSlots();
     $("ocrPreview").textContent = "";
     $("rereadBtn").disabled = false;
     runOcr(c, key);
@@ -808,11 +808,21 @@
   ];
   const NAMES = { t1: "Text 1", t2: "Text 2", bc: "Barcode", qr: "QR code" };
   let slots = { t1: "", t2: "", bc: "", qr: "" };
+  // The part of the photo each reading came from, shown in its strip (a small JPEG).
+  let slotPics = { t1: "", t2: "", bc: "", qr: "" };
+  function picURL(src) {
+    const w = src.naturalWidth || src.width, h = src.naturalHeight || src.height;
+    const k = Math.min(1, 800 / w), c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+    c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.85);
+  }
   const clean = (v) => applyCase(tidySpaces(v));
 
   function resetReadings() {
     slots = { t1: "", t2: "", bc: "", qr: "" }; lastCrop = null;
-    $("serialInput").value = ""; $("ocrPreview").textContent = ""; $("cropImg").classList.add("hidden");
+    slotPics = { t1: "", t2: "", bc: "", qr: "" };
+    $("serialInput").value = ""; $("ocrPreview").textContent = "";
     lastRaw = ""; showLive();
     $("rereadBtn").disabled = true;
     ["ocrStatus", "saveStatus"].forEach(id => $(id).classList.add("hidden"));
@@ -859,27 +869,35 @@
     for (const s of SLOTS) {
       const row = document.createElement("div");
       row.className = "slot" + ((s.key === target && mode !== "adjust") ? " active" : "");
+      // Full-width strip: name and buttons on top, then the photo crop, then the reading.
+      const head = document.createElement("div"); head.className = "slot-head";
       const lab = document.createElement("span"); lab.className = "slot-label"; lab.textContent = s.label;
-      const val = document.createElement("span"); val.className = "slot-val";
+      head.append(lab);
+      const val = document.createElement("div"); val.className = "slot-val";
       const v = slots[s.key];
       if (!v) { val.classList.add("empty"); val.textContent = s.key[0] === "t" ? "not read" : "not scanned"; }
       else {
         const mask = (ref && v !== ref) ? diffMask(v, ref).bad : [];
         [...v].forEach((ch, k) => { const sp = document.createElement("span"); sp.textContent = ch; if (mask[k]) sp.className = "diff"; val.append(sp); });
       }
-      row.append(lab, val);
       if (photos.length && (s.key[0] === "t" || detector)) {
         const mk = document.createElement("button"); mk.textContent = "Mark";
         mk.onclick = () => markOne(s.key);
-        row.append(mk);
+        head.append(mk);
       }
       if (v) {
         const use = document.createElement("button"); use.textContent = "Use";
         use.onclick = () => { $("serialInput").value = v; };
-        const del = document.createElement("button"); del.textContent = "✕"; del.setAttribute("aria-label", "Clear " + s.label);
-        del.onclick = () => { slots[s.key] = ""; $("serialInput").value = best(); renderSlots(); };
-        row.append(use, del);
+        head.append(use);
       }
+      if (v || slotPics[s.key]) {
+        const del = document.createElement("button"); del.textContent = "✕"; del.setAttribute("aria-label", "Clear " + s.label);
+        del.onclick = () => { slots[s.key] = ""; slotPics[s.key] = ""; $("serialInput").value = best(); renderSlots(); };
+        head.append(del);
+      }
+      row.append(head);
+      if (slotPics[s.key]) { const pic = document.createElement("img"); pic.className = "slot-pic"; pic.alt = s.label + " in the photo"; pic.src = slotPics[s.key]; row.append(pic); }
+      row.append(val);
       box.append(row);
     }
     // Agreement summary
@@ -922,7 +940,7 @@
     try {
       let v = closest(((await detector.detect(source)) || []).filter(want)), where = "";
       if (!v && isCrop && whole) { v = closest(((await detector.detect(whole)) || []).filter(want)); where = v ? " (found outside the box you marked)" : ""; }
-      if (v) { setSlot(key, v); setStatus("ok", `${name} read${where}.`); }
+      if (v) { try { slotPics[key] = picURL(where || !isCrop ? whole : source); } catch (e) {} setSlot(key, v); setStatus("ok", `${name} read${where}.`); }
       else setStatus("warn", `No ${name.toLowerCase()} found. Try a new photo: closer, flat and straight on, without glare.`);
     } catch (e) { setStatus("warn", `Couldn't read the ${name.toLowerCase()} from that photo.`); }
   }
