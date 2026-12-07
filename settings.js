@@ -17,6 +17,7 @@
       removeSpaces: { type: "boolean", def: true, label: "Sensus HRI: remove spaces inside the number" },
       letterCase: { type: "string", def: "upper", label: "Sensus HRI: letters (upper = force capitals, asRead = keep as read)" },
       dupWarning: { type: "boolean", def: true, label: "Sensus HRI: warn about duplicate serial numbers" },
+      removals: { type: "removals", def: [], label: "Sensus HRI: text to remove from readings (start, anywhere or end; capitals ignored)" },
       photoItems: { type: "string", def: "t1,t2,bc,qr", label: "Sensus HRI: readings ticked on a new photo (t1 = Text 1, t2 = Text 2, bc = Barcode, qr = QR code)" },
       // Drop-down lists on the file screen, and the value currently picked in each.
       contracts: { type: "list", def: [], label: "Sensus HRI: contract list" },
@@ -59,6 +60,17 @@
             if (typeof item !== "string") continue;
             const t = item.trim().slice(0, 100);
             if (t && !seen.has(t) && list.length < 200) { seen.add(t); list.push(t); }
+          }
+          v = list;
+        } else if (spec.type === "removals") {
+          // Up to 50 items of text to remove, each up to 50 characters, with where to remove it.
+          const seen = new Set(), list = [];
+          for (const item of Array.isArray(v) ? v : []) {
+            if (!item || typeof item.text !== "string") continue;
+            const text = item.text.trim().slice(0, 50);
+            const where = ["start", "anywhere", "end"].includes(item.where) ? item.where : "start";
+            const key = text.toLowerCase() + "|" + where;
+            if (text && !seen.has(key) && list.length < 50) { seen.add(key); list.push({ text, where }); }
           }
           v = list;
         }

@@ -119,6 +119,14 @@
   label.switch input:checked { background: var(--accent); }
   label.switch input:checked::after { transform: translateX(20px); }
   label.switch input:disabled { cursor: default; }
+  .rm-list { list-style: none; margin: 6px 0 0; padding: 0; }
+  .rm-list li { display: flex; align-items: center; gap: 6px; padding: 6px 0; border-top: 1px solid var(--line); }
+  .rm-list li code { flex: 1; min-width: 0; font: 600 1rem ui-monospace, monospace; word-break: break-all; }
+  .rm-list select, .rm-add select { min-height: 40px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; font-size: 0.9rem; }
+  .rm-list button { min-height: 40px; min-width: 40px; padding: 0 8px; }
+  .rm-add { display: flex; gap: 6px; margin-top: 6px; }
+  .rm-add input { flex: 1; min-width: 0; min-height: 40px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; }
+  .rm-add button { min-height: 40px; padding: 0 12px; }
   .live { margin-top: 10px; padding: 8px 10px; background: var(--bg); border-radius: 8px; font-size: 0.9rem; }
   .live div { display: flex; gap: 8px; align-items: baseline; }
   .live span:first-child { flex: 0 0 64px; color: var(--muted); font-size: 0.8rem; }
@@ -282,6 +290,18 @@
       <label class="switch"><span>Spaces inside the number<span class="hint">Spaces at the start and end are always removed</span></span><input type="checkbox" id="keepSpaces"></label>
       <div class="opt-group">Clean-up</div>
       <label class="switch" id="capsRow"><span>Force CAPITALS</span><input type="checkbox" id="forceCaps"></label>
+      <div class="opt-group">Remove text</div>
+      <p class="muted" style="margin:4px 0 0;font-size:0.85rem">Taken out of every reading (Text 1, Text 2, Barcode and QR code). Capitals are ignored, so SEN also removes sen.</p>
+      <ul class="rm-list" id="rmList"></ul>
+      <div class="rm-add">
+        <input id="rmText" type="text" placeholder="Text, e.g. SEN" maxlength="50" autocapitalize="characters" autocomplete="off" spellcheck="false">
+        <select id="rmWhere" aria-label="Where to remove it">
+          <option value="start">From start</option>
+          <option value="anywhere">Anywhere</option>
+          <option value="end">From end</option>
+        </select>
+        <button type="button" id="rmAdd">Add</button>
+      </div>
       <div class="live" id="livePreview">
         <div><span>As read</span><code id="liveRaw">–</code></div>
         <div><span>Result</span><code id="liveOut">–</code></div>
@@ -1148,6 +1168,18 @@
     v = String(v || "");
     return $("keepSpaces").checked ? v.trim().replace(/\s+/g, " ") : v.replace(/\s+/g, "");
   }
+  // Remove-text list: each item comes off the start, the end, or everywhere it appears, ignoring capitals.
+  let removals = window.PhoneSettings ? (PhoneSettings.get("sensusHri").removals || []) : [];
+  function applyRemovals(v) {
+    for (const r of removals) {
+      const t = tidySpaces(r.text); if (!t) continue;
+      const low = t.toLowerCase();
+      if (r.where === "start") { if (v.toLowerCase().startsWith(low)) v = v.slice(t.length); }
+      else if (r.where === "end") { if (v.toLowerCase().endsWith(low)) v = v.slice(0, v.length - t.length); }
+      else v = v.replace(new RegExp(low.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), "");
+    }
+    return $("keepSpaces").checked ? v.trim() : v;
+  }
   // Force CAPITALS on: change letters to upper case. Off: keep them as read.
   function applyCase(v) {
     return $("forceCaps").checked ? v.toUpperCase() : v;
@@ -1248,6 +1280,37 @@
   });
   refreshOptionsUi();
 
+  // ---- Remove-text list ----
+  const WHERE = { start: "From start", anywhere: "Anywhere", end: "From end" };
+  function saveRemovals() {
+    if (window.PhoneSettings) { PhoneSettings.set("sensusHri", { removals }); removals = PhoneSettings.get("sensusHri").removals; }
+    renderRemovals(); reapplyReadings();
+  }
+  function renderRemovals() {
+    const ul = $("rmList"); ul.innerHTML = "";
+    removals.forEach((r, i) => {
+      const li = document.createElement("li");
+      const c = document.createElement("code"); c.textContent = r.text;
+      const sel = document.createElement("select"); sel.setAttribute("aria-label", `Where to remove ${r.text}`);
+      for (const [v, label] of Object.entries(WHERE)) { const o = document.createElement("option"); o.value = v; o.textContent = label; o.selected = v === r.where; sel.append(o); }
+      sel.onchange = () => { removals[i] = { text: r.text, where: sel.value }; saveRemovals(); };
+      const x = document.createElement("button"); x.type = "button"; x.textContent = "✕"; x.setAttribute("aria-label", `Delete ${r.text}`);
+      x.onclick = () => { removals.splice(i, 1); saveRemovals(); };
+      li.append(c, sel, x); ul.append(li);
+    });
+  }
+  $("rmAdd").onclick = () => {
+    const text = $("rmText").value.trim(); if (!text) { $("rmText").focus(); return; }
+    removals.push({ text, where: $("rmWhere").value }); $("rmText").value = ""; saveRemovals();
+  };
+  $("rmText").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("rmAdd").click(); } });
+  // Re-apply the list to the barcode and QR code readings already taken (text readings are re-read by runOcr).
+  function reapplyReadings() {
+    for (const k of ["bc", "qr"]) if (rawCodes[k]) setSlot(k, rawCodes[k], true);
+    showLive(); runOcr();
+  }
+  renderRemovals();
+
   // ---- Add to file ----
   $("saveBtn").onclick = async () => {
     const v = clean($("serialInput").value);
@@ -1307,7 +1370,8 @@
     c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
     return c.toDataURL("image/jpeg", 0.85);
   }
-  const clean = (v) => applyCase(tidySpaces(v));
+  const clean = (v) => applyCase(applyRemovals(tidySpaces(v)));
+  let rawCodes = { bc: "", qr: "" };  // barcode / QR code exactly as scanned, so a changed remove-text list can be re-applied
   let slotConf = { t1: 0, t2: 0 };   // text-reading confidence, to pick the clearer one
   let userPicked = false, pickedKey = null;   // set when you tap a reading or edit the number yourself
   function useValue(v, how) {
@@ -1316,7 +1380,7 @@
   }
 
   function resetReadings() {
-    slots = { t1: "", t2: "", bc: "", qr: "" }; lastCrop = null;
+    slots = { t1: "", t2: "", bc: "", qr: "" }; lastCrop = null; rawCodes = { bc: "", qr: "" };
     slotPics = { t1: "", t2: "", bc: "", qr: "" }; slotConf = { t1: 0, t2: 0 };
     userPicked = false; pickedKey = null; lastWarned = "";
     $("serialInput").value = ""; $("ocrPreview").textContent = ""; $("dupNote").classList.add("hidden");
@@ -1325,11 +1389,11 @@
     ["ocrStatus", "saveStatus"].forEach(id => $(id).classList.add("hidden"));
     renderSlots();
   }
-  function setSlot(key, value) {
+  function setSlot(key, value, quiet) {
     slots[key] = clean(value);
     if (!userPicked) useValue(best(), "identified");
     renderSlots();
-    if (navigator.vibrate) { try { navigator.vibrate(50); } catch (e) {} }
+    if (!quiet && navigator.vibrate) { try { navigator.vibrate(50); } catch (e) {} }
   }
   // Best estimate: barcode first, then QR code, then whichever text reading the reader was surer of.
   function best() {
@@ -1400,7 +1464,7 @@
       if (v || slotPics[s.key]) {
         const del = document.createElement("button"); del.textContent = "✕"; del.setAttribute("aria-label", "Clear " + s.label);
         del.onclick = () => {
-          slots[s.key] = ""; slotPics[s.key] = "";
+          slots[s.key] = ""; slotPics[s.key] = ""; if (s.key in rawCodes) rawCodes[s.key] = "";
           if (!userPicked || pickedKey === s.key) { userPicked = false; pickedKey = null; useValue(best(), "typed"); }
           renderSlots();
         };
@@ -1443,7 +1507,7 @@
     // If there are several, keep the one closest to the other readings.
     const closest = (list) => {
       const ref = best(); let pick = null, bestD = Infinity;
-      for (const c of list) { const v = clean(c.rawValue); if (!v) continue; const dd = ref ? diffMask(v, ref).dist : 0; if (dd < bestD) { pick = v; bestD = dd; } }
+      for (const c of list) { const v = clean(c.rawValue); if (!v) continue; const dd = ref ? diffMask(v, ref).dist : 0; if (dd < bestD) { pick = c.rawValue; bestD = dd; } }
       return pick;
     };
     const whole = img;
@@ -1451,7 +1515,7 @@
     try {
       let v = closest(((await detector.detect(source)) || []).filter(want)), where = "";
       if (!v && isCrop && whole) { v = closest(((await detector.detect(whole)) || []).filter(want)); where = v ? " (found outside the box you marked)" : ""; }
-      if (v) { try { slotPics[key] = picURL(where || !isCrop ? whole : source); } catch (e) {} setSlot(key, v); setStatus("ok", `${name} read${where}.`); }
+      if (v) { try { slotPics[key] = picURL(where || !isCrop ? whole : source); } catch (e) {} rawCodes[key] = v; setSlot(key, v); setStatus("ok", `${name} read${where}.`); }
       else setStatus("warn", `No ${name.toLowerCase()} found. Try a new photo: closer, flat and straight on, without glare.`);
     } catch (e) { setStatus("warn", `Couldn't read the ${name.toLowerCase()} from that photo.`); }
   }
