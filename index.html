@@ -67,7 +67,7 @@
       for (const [app, keys] of Object.entries(S.schema)) for (const [k, spec] of Object.entries(keys)) {
         const dt = document.createElement("dt"); dt.textContent = spec.label;
         const dd = document.createElement("dd"); const v = all[app][k];
-        dd.textContent = typeof v === "boolean" ? (v ? "On" : "Off") : v;
+        dd.textContent = typeof v === "boolean" ? (v ? "On" : "Off") : Array.isArray(v) ? (v.join(", ") || "(empty)") : (v || "(none)");
         dl.append(dt, dd);
       }
     }

@@ -15,7 +15,19 @@
       numbersOnly: { type: "boolean", def: true, label: "Sensus HRI: digits only (letters switch off)" },
       specialChars: { type: "boolean", def: false, label: "Sensus HRI: include special characters" },
       removeSpaces: { type: "boolean", def: true, label: "Sensus HRI: remove spaces inside the number" },
-      letterCase: { type: "string", def: "upper", label: "Sensus HRI: letters (upper = force capitals, asRead = keep as read)" }
+      letterCase: { type: "string", def: "upper", label: "Sensus HRI: letters (upper = force capitals, asRead = keep as read)" },
+      dupWarning: { type: "boolean", def: true, label: "Sensus HRI: warn about duplicate serial numbers" },
+      // Drop-down lists on the file screen, and the value currently picked in each.
+      equipmentTypes: { type: "list", def: [], label: "Sensus HRI: equipment type list" },
+      equipmentType: { type: "string", def: "", label: "Sensus HRI: current equipment type" },
+      assessors: { type: "list", def: [], label: "Sensus HRI: assessed by list" },
+      assessedBy: { type: "string", def: "", label: "Sensus HRI: current assessed by" },
+      projects: { type: "list", def: [], label: "Sensus HRI: project list" },
+      project: { type: "string", def: "", label: "Sensus HRI: current project" },
+      locations: { type: "list", def: [], label: "Sensus HRI: current location list" },
+      location: { type: "string", def: "", label: "Sensus HRI: current location" },
+      comments: { type: "list", def: [], label: "Sensus HRI: comment list" },
+      comment: { type: "string", def: "", label: "Sensus HRI: current comment" }
     }
   };
 
@@ -37,6 +49,16 @@
         let v = src[k];
         if (spec.type === "string") v = typeof v === "string" ? v.slice(0, 100) : spec.def;
         else if (spec.type === "boolean") v = typeof v === "boolean" ? v : spec.def;
+        else if (spec.type === "list") {
+          // Up to 200 different text items, each up to 100 characters.
+          const seen = new Set(), list = [];
+          for (const item of Array.isArray(v) ? v : []) {
+            if (typeof item !== "string") continue;
+            const t = item.trim().slice(0, 100);
+            if (t && !seen.has(t) && list.length < 200) { seen.add(t); list.push(t); }
+          }
+          v = list;
+        }
         out[app][k] = v;
       }
     }
@@ -70,7 +92,7 @@
     },
     // Returns the cleaned settings, or throws with a plain-English message.
     async importFile(file) {
-      if (file.size > 50000) throw new Error("That file is too big to be a settings file.");
+      if (file.size > 300000) throw new Error("That file is too big to be a settings file.");
       let data;
       try { data = JSON.parse(await file.text()); } catch (e) { throw new Error("That file isn't a settings file."); }
       if (!data || data.app !== "phone_apps" || typeof data.settings !== "object") throw new Error("That file isn't a Phone Apps settings file.");

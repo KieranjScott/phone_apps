@@ -137,6 +137,50 @@
   .slot-val { display: block; width: 100%; margin-top: 6px; font: 700 clamp(1.2rem, 6.5vw, 1.7rem) ui-monospace, "Roboto Mono", Consolas, monospace; letter-spacing: 0.03em; word-break: break-all; }
   .slot-val.empty { font: 400 0.9rem system-ui, sans-serif; color: var(--muted); letter-spacing: 0; }
   .slot-val .diff { background: var(--low); color: #fff; border-radius: 3px; padding: 0 1px; }
+  .slot-val.pick { cursor: pointer; }
+  .slot.chosen { box-shadow: inset 4px 0 0 var(--accent); padding-left: 12px; }
+  .slot.chosen .slot-label::after { content: " · in use"; color: var(--accent); }
+
+  /* Top bar and screens */
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .topbar button { min-height: 40px; }
+  #rowLine { margin: 8px 0 0; cursor: pointer; }
+  #rowLine b { color: var(--text); font-weight: 600; }
+
+  /* File screen */
+  #rowVals { border: 0; padding: 0; }
+  #rowVals summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; list-style: none; font-weight: 700; font-size: 1rem; }
+  #rowVals summary::-webkit-details-marker { display: none; }
+  #rowVals summary .chev { margin-left: auto; font-size: 1.3rem; line-height: 1; color: var(--muted); transition: transform 0.15s; }
+  #rowVals[open] summary .chev { transform: rotate(90deg); }
+  .field { padding: 8px 0; border-top: 1px solid var(--line); }
+  .field > span { display: block; font-size: 0.85rem; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+  .field .pickrow { display: flex; gap: 8px; }
+  .field select { flex: 1; min-width: 0; min-height: 48px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; }
+  .field button { min-height: 48px; padding: 0 12px; }
+  .fixed { padding: 8px 0; border-top: 1px solid var(--line); font-size: 0.9rem; color: var(--muted); }
+  .tablewrap { max-height: 60vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; margin-top: 8px; }
+  #preview { border-collapse: separate; border-spacing: 0; font-size: 0.85rem; min-width: 100%; }
+  #preview th, #preview td { padding: 6px 8px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); white-space: nowrap; text-align: left; background: var(--card); }
+  #preview th { position: sticky; top: 0; z-index: 2; background: var(--bg); font-weight: 700; }
+  #preview .c0 { position: sticky; left: 0; z-index: 1; width: 4.2em; min-width: 4.2em; max-width: 4.2em; text-align: right; }
+  #preview .c1 { position: sticky; left: 4.2em; z-index: 1; box-shadow: 2px 0 0 var(--line); }
+  #preview td.c1 { font: 700 0.9rem ui-monospace, monospace; }
+  #preview th.c0 { white-space: normal; line-height: 1.15; }
+  #preview th.c0, #preview th.c1 { z-index: 3; }
+  #preview td.dup { color: var(--low); }
+  #preview td button { min-height: 32px; padding: 0 8px; font-size: 0.8rem; }
+
+  /* Pop-up */
+  dialog { border: 0; border-radius: 14px; padding: 16px; width: min(92vw, 420px); background: var(--card); color: var(--text); box-shadow: 0 10px 40px rgba(0,0,0,0.35); }
+  dialog::backdrop { background: rgba(0,0,0,0.5); }
+  dialog h3 { font-size: 1.05rem; margin: 0 0 8px; }
+  dialog p { margin: 0 0 12px; }
+  dialog input[type=text] { width: 100%; min-height: 48px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; margin-bottom: 8px; }
+  dialog .edit-item { display: flex; gap: 8px; align-items: center; }
+  dialog .edit-item input { margin: 0 0 8px; }
+  dialog .edit-item button { min-height: 48px; margin-bottom: 8px; }
+  dialog .list { max-height: 50vh; overflow: auto; }
   .slot button { min-height: 40px; padding: 0 10px; font-size: 0.9rem; }
 
   /* Saved list */
@@ -149,7 +193,11 @@
 </style>
 </head>
 <body>
-<a class="home" href="../">‹ Home</a>
+<div id="readScreen">
+<div class="topbar">
+  <a class="home" href="../">‹ Home</a>
+  <button id="toFileBtn">File ›</button>
+</div>
 <h1>Sensus HRI Serial Reader</h1>
 
 <!-- 1. Photos -->
@@ -199,10 +247,22 @@
 
 <!-- 2. Readings -->
 <section class="card hidden" id="readCard">
-  <h2>2. Readings</h2>
-  <p class="muted" style="margin:0 0 6px">The same serial number read up to four ways, each with the part of the photo it came from. Red shows where a reading differs from the others. Tap <b>Mark</b> to redo one.</p>
-  <div id="slots"></div>
-  <div id="agreeStatus" class="status hidden"></div>
+  <h2>2. Serial number</h2>
+  <input type="text" id="serialInput" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Best estimate of the serial number">
+  <p class="muted" style="margin:6px 0 0">Best estimate: the barcode first, then the QR code, then the clearest text reading. Tap a reading below to use it instead, or fix a character here.</p>
+  <div id="dupNote" class="status warn hidden"></div>
+  <div class="row" style="margin-top:10px">
+    <button class="primary" id="saveBtn">Add to file</button>
+  </div>
+  <p class="muted" id="rowLine"></p>
+  <div id="saveStatus" class="status hidden"></div>
+
+  <div class="sub">
+    <h3>Readings</h3>
+    <p class="muted" style="margin:0 0 6px">The same serial number read up to four ways, each with the part of the photo it came from. Red shows where a reading differs from the number in use. Tap a reading to use it, or <b>Mark</b> to redo one.</p>
+    <div id="slots"></div>
+    <div id="agreeStatus" class="status hidden"></div>
+  </div>
 
   <div class="sub">
     <h3>Last text read</h3>
@@ -230,32 +290,44 @@
     </details>
   </div>
 
-  <div class="sub">
-    <h3>Number to save</h3>
-    <input type="text" id="serialInput" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Serial number to save">
-    <p class="muted" style="margin:6px 0 0">Filled in with the number most readings agree on. Check it against the nameplate and fix it if needed.</p>
-    <div class="row" style="margin-top:10px">
-      <button class="primary" id="saveBtn">Save number</button>
-    </div>
-    <div id="saveStatus" class="status hidden"></div>
-  </div>
+</section>
+</div>
+
+<!-- File screen -->
+<div id="fileScreen" class="hidden">
+<div class="topbar">
+  <button id="backBtn">‹ Back to reading</button>
+</div>
+<h1>File</h1>
+
+<section class="card">
+  <details id="rowVals">
+    <summary>Values for new rows <span class="chev" aria-hidden="true">›</span></summary>
+    <p class="muted" style="margin:0 0 6px">Every serial number you add gets these values. Pick from a list, or choose <b>Add new…</b> at the bottom of it.</p>
+    <div class="fixed">Item Number counts up by itself. Assessed Date is the day you add it.</div>
+    <div id="fields"></div>
+    <label class="switch"><span>Warn about duplicate serial numbers<span class="hint">A repeated serial is always marked [duplicate] in its Comment, even with this off</span></span><input type="checkbox" id="dupWarning"></label>
+  </details>
 </section>
 
-<!-- 3. Saved -->
 <section class="card">
-  <h2>3. Saved numbers <span class="muted" id="count"></span></h2>
-  <p class="muted" id="emptyNote">Nothing saved yet. Numbers you save are kept on this phone until you clear them.</p>
-  <ul id="saved"></ul>
+  <h2>Saved rows <span class="muted" id="count"></span></h2>
+  <p class="muted" id="emptyNote">Nothing added yet. Rows you add are kept on this phone until you clear them.</p>
+  <div class="tablewrap hidden" id="tableWrap"><table id="preview"><thead></thead><tbody></tbody></table></div>
   <div class="row" style="margin-top:10px">
     <button class="primary" id="downloadBtn" disabled>Download CSV</button>
     <button id="shareBtn" class="hidden" disabled>Share</button>
   </div>
   <div class="row" style="margin-top:8px">
-    <label class="btn file-label">Continue a CSV<input type="file" id="openCsv" accept=".csv,text/csv,text/plain"></label>
+    <label class="btn file-label">Open a CSV<input type="file" id="openCsv" accept=".csv,text/csv,text/plain"></label>
     <button id="clearBtn" disabled>Clear list</button>
   </div>
-  <p class="muted" style="margin:8px 0 0">Saves as <b>hri_serial_numbers.csv</b> with the serial number, the date and time, which readings agreed with it, and each of the four readings.</p>
+  <div id="fileStatus" class="status hidden"></div>
+  <p class="muted" style="margin:8px 0 0">Saves as <b>hri_serial_numbers.csv</b> with the columns Item Number, Serial Number, Equipment Type, Assessed By, Assessed Date, Project, Current Location and Comment. <b>Open a CSV</b> loads an earlier file so you can keep adding to it.</p>
 </section>
+</div>
+
+<dialog id="modal"><form method="dialog"><h3 id="modalTitle"></h3><div id="modalBody"></div><div class="row" id="modalBtns"></div></form></dialog>
 
 <script src="../settings.js"></script>
 <script>
@@ -263,34 +335,172 @@
   "use strict";
   const $ = (id) => document.getElementById(id);
 
-  // ================= Saved readings =================
-  const STORE = "sensusHri.v1";
-  let saved = [];   // { serial, at }
-  try { saved = JSON.parse(localStorage.getItem(STORE) || "[]") || []; } catch (e) { saved = []; }
-  function persist() { try { localStorage.setItem(STORE, JSON.stringify(saved)); } catch (e) {} }
-  function stamp() {
-    const d = new Date(), p = (x) => String(x).padStart(2, "0");
-    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  // ================= The file: saved rows =================
+  // Fixed columns. "key" is the field name each saved row uses.
+  const COLS = [
+    { key: "item", head: "Item Number" }, { key: "serial", head: "Serial Number" },
+    { key: "type", head: "Equipment Type" }, { key: "by", head: "Assessed By" },
+    { key: "date", head: "Assessed Date" }, { key: "project", head: "Project" },
+    { key: "location", head: "Current Location" }, { key: "comment", head: "Comment" }
+  ];
+  const STORE = "sensusHri.rows.v2", OLD_STORE = "sensusHri.v1";
+  let saved = [];   // { item, serial, type, by, date, project, location, comment }
+  try { saved = JSON.parse(localStorage.getItem(STORE) || "null"); } catch (e) { saved = null; }
+  if (!Array.isArray(saved)) {
+    // First run after the column change: carry over numbers saved in the old layout (that copy is left as it was).
+    let old = [];
+    try { old = JSON.parse(localStorage.getItem(OLD_STORE) || "[]") || []; } catch (e) { old = []; }
+    saved = (Array.isArray(old) ? old : []).filter(r => r && r.serial).map((r, i) => ({
+      item: String(i + 1), serial: String(r.serial), type: "", by: "", date: String(r.at || "").slice(0, 10), project: "", location: "", comment: ""
+    }));
   }
-  function renderSaved() {
-    const ul = $("saved"); ul.innerHTML = "";
-    saved.forEach((r, i) => {
-      const li = document.createElement("li");
-      const s = document.createElement("span"); s.className = "s"; s.textContent = r.serial;
-      const t = document.createElement("span"); t.className = "t"; t.textContent = r.at;
-      const del = document.createElement("button"); del.textContent = "✕"; del.setAttribute("aria-label", "Delete " + r.serial);
-      del.onclick = () => { saved.splice(i, 1); persist(); renderSaved(); };
-      li.append(s, t, del); ul.prepend(li);
+  function persist() { try { localStorage.setItem(STORE, JSON.stringify(saved)); } catch (e) {} }
+  function today() {
+    const d = new Date(), p = (x) => String(x).padStart(2, "0");
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  }
+  function nextItem() {
+    let n = 0;
+    for (const r of saved) { const k = parseInt(r.item, 10); if (k > n) n = k; }
+    return String(Math.max(n, saved.length) + 1);
+  }
+  // Serial numbers are compared ignoring case and spaces.
+  const norm = (v) => String(v || "").replace(/\s+/g, "").toUpperCase();
+  const findDups = (v) => { const n = norm(v); return n ? saved.filter(r => norm(r.serial) === n) : []; };
+
+  // ---- Pop-up (one at a time). Resolves with the value of the button tapped, or "" if dismissed. ----
+  function popup(title, body, buttons) {
+    const dlg = $("modal");
+    $("modalTitle").textContent = title;
+    const b = $("modalBody"); b.innerHTML = "";
+    if (typeof body === "string") { const p = document.createElement("p"); p.textContent = body; b.append(p); } else if (body) b.append(body);
+    const row = $("modalBtns"); row.innerHTML = "";
+    for (const bt of buttons) {
+      const btn = document.createElement("button");
+      btn.value = bt.value; btn.textContent = bt.label; if (bt.primary) btn.className = "primary";
+      row.append(btn);
+    }
+    if (dlg.open) { dlg.onclose = null; dlg.close(); }
+    dlg.returnValue = "";
+    return new Promise((res) => {
+      dlg.onclose = () => { dlg.onclose = null; res(dlg.returnValue || ""); };
+      dlg.showModal();
+      const first = b.querySelector("input"); if (first) first.focus();
     });
+  }
+  function fileStatus(kind, text) { const s = $("fileStatus"); s.className = "status " + kind; s.textContent = text; }
+
+  // ---- Values for new rows: five drop-down lists ----
+  const FIELDS = [
+    { key: "type", label: "Equipment Type", list: "equipmentTypes", cur: "equipmentType" },
+    { key: "by", label: "Assessed By", list: "assessors", cur: "assessedBy" },
+    { key: "project", label: "Project", list: "projects", cur: "project" },
+    { key: "location", label: "Current Location", list: "locations", cur: "location" },
+    { key: "comment", label: "Comment", list: "comments", cur: "comment" }
+  ];
+  const ADD_NEW = "\u0000add";
+  const opts = () => (window.PhoneSettings ? PhoneSettings.get("sensusHri") : { dupWarning: true });
+  const setOpts = (v) => { if (window.PhoneSettings) PhoneSettings.set("sensusHri", v); };
+  function currentValues() {
+    const o = opts(), out = {};
+    for (const f of FIELDS) out[f.key] = o[f.cur] || "";
+    return out;
+  }
+  function renderFields() {
+    const o = opts(), box = $("fields"); box.innerHTML = "";
+    for (const f of FIELDS) {
+      const wrap = document.createElement("div"); wrap.className = "field";
+      const lab = document.createElement("span"); lab.textContent = f.label;
+      const pr = document.createElement("div"); pr.className = "pickrow";
+      const sel = document.createElement("select"); sel.setAttribute("aria-label", f.label);
+      const list = o[f.list] || [];
+      sel.add(new Option("(blank)", ""));
+      for (const item of list) sel.add(new Option(item, item));
+      sel.add(new Option("Add new…", ADD_NEW));
+      sel.value = list.includes(o[f.cur]) ? o[f.cur] : "";
+      sel.onchange = async () => {
+        if (sel.value !== ADD_NEW) { setOpts({ [f.cur]: sel.value }); renderRowLine(); return; }
+        const inp = document.createElement("input"); inp.type = "text"; inp.maxLength = 100; inp.placeholder = "New " + f.label.toLowerCase();
+        inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("modal").close("ok"); } });
+        const r = await popup("Add to " + f.label, inp, [{ label: "Cancel", value: "cancel" }, { label: "Add", value: "ok", primary: true }]);
+        const v = inp.value.trim().slice(0, 100);
+        if (r === "ok" && v) {
+          const cur = opts()[f.list] || [];
+          setOpts({ [f.list]: cur.includes(v) ? cur : cur.concat(v), [f.cur]: v });
+        }
+        renderFields(); renderRowLine();
+      };
+      const edit = document.createElement("button"); edit.textContent = "Edit list";
+      edit.onclick = () => editList(f);
+      pr.append(sel, edit); wrap.append(lab, pr); box.append(wrap);
+    }
+    $("dupWarning").checked = o.dupWarning !== false;
+  }
+  // Rename or delete items. Rows already saved are not changed.
+  async function editList(f) {
+    const o = opts(), list = (o[f.list] || []).slice();
+    const box = document.createElement("div");
+    const note = document.createElement("p"); note.className = "muted";
+    note.textContent = list.length ? "Change a name, or tap ✕ to take it off the list. Rows already saved keep their values." : "This list is empty. Use Add new… in the drop-down to add to it.";
+    const listDiv = document.createElement("div"); listDiv.className = "list";
+    const rows = list.map((item) => {
+      const r = document.createElement("div"); r.className = "edit-item";
+      const inp = document.createElement("input"); inp.type = "text"; inp.maxLength = 100; inp.value = item;
+      const del = document.createElement("button"); del.type = "button"; del.textContent = "✕"; del.setAttribute("aria-label", "Delete " + item);
+      del.onclick = () => { r.dataset.deleted = "1"; r.style.display = "none"; };
+      r.append(inp, del); listDiv.append(r);
+      return { item, r, inp };
+    });
+    box.append(note, listDiv);
+    const res = await popup(f.label + " list", box, list.length ? [{ label: "Cancel", value: "cancel" }, { label: "Save", value: "ok", primary: true }] : [{ label: "OK", value: "cancel", primary: true }]);
+    if (res !== "ok") return;
+    const out = [], seen = new Set(); let cur = o[f.cur] || "", curGone = false;
+    for (const x of rows) {
+      const v = x.inp.value.trim().slice(0, 100);
+      if (x.r.dataset.deleted || !v) { if (x.item === cur) curGone = true; continue; }
+      if (x.item === cur) cur = v;
+      if (!seen.has(v)) { seen.add(v); out.push(v); }
+    }
+    setOpts({ [f.list]: out, [f.cur]: curGone ? "" : cur });
+    renderFields(); renderRowLine();
+  }
+  $("dupWarning").onchange = () => { setOpts({ dupWarning: $("dupWarning").checked }); lastWarned = ""; checkDuplicate("typed"); };
+
+  // ---- Preview table ----
+  let delArmed = -1;
+  function renderSaved() {
     const has = saved.length > 0;
     $("emptyNote").classList.toggle("hidden", has);
+    $("tableWrap").classList.toggle("hidden", !has);
     $("count").textContent = has ? `(${saved.length})` : "";
+    $("toFileBtn").textContent = has ? `File (${saved.length}) ›` : "File ›";
     $("downloadBtn").disabled = !has; $("shareBtn").disabled = !has; $("clearBtn").disabled = !has;
     clearArmed = false; $("clearBtn").textContent = "Clear list";
+    const thead = $("preview").tHead, tbody = $("preview").tBodies[0];
+    thead.innerHTML = ""; tbody.innerHTML = "";
+    const hr = thead.insertRow();
+    COLS.forEach((c, i) => { const th = document.createElement("th"); th.textContent = c.head; if (i < 2) th.className = "c" + i; hr.append(th); });
+    hr.append(document.createElement("th"));
+    saved.forEach((r, idx) => {
+      const tr = tbody.insertRow();
+      COLS.forEach((c, i) => {
+        const td = tr.insertCell(); td.textContent = r[c.key] || "";
+        if (i < 2) td.className = "c" + i;
+        if (c.key === "comment" && /\[duplicate\]/.test(r.comment || "")) td.classList.add("dup");
+      });
+      const td = tr.insertCell(), del = document.createElement("button");
+      del.textContent = delArmed === idx ? "Delete?" : "✕"; del.setAttribute("aria-label", "Delete row " + (r.item || idx + 1));
+      del.onclick = () => {
+        if (delArmed !== idx) { delArmed = idx; renderSaved(); setTimeout(() => { if (delArmed === idx) { delArmed = -1; renderSaved(); } }, 3000); return; }
+        delArmed = -1; saved.splice(idx, 1); persist(); renderSaved(); checkDuplicate("typed");
+      };
+      td.append(del);
+    });
+    renderRowLine();
   }
   function csvField(v) { v = String(v ?? ""); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
   function toCSV() {
-    return ["Serial Number,Date Time,Source,Text 1,Text 2,Barcode,QR Code"].concat(saved.map(r => [r.serial, r.at, r.source || "", r.t1 || "", r.t2 || "", r.bc || "", r.qr || ""].map(csvField).join(","))).join("\r\n") + "\r\n";
+    return [COLS.map(c => c.head).join(",")].concat(saved.map(r => COLS.map(c => csvField(r[c.key])).join(","))).join("\r\n") + "\r\n";
   }
   const FILE = "hri_serial_numbers.csv";
   $("downloadBtn").onclick = () => {
@@ -303,15 +513,56 @@
   let clearArmed = false;
   $("clearBtn").onclick = () => {
     if (!clearArmed) { clearArmed = true; $("clearBtn").textContent = "Tap again to clear"; setTimeout(() => { clearArmed = false; $("clearBtn").textContent = "Clear list"; }, 3000); return; }
-    saved = []; persist(); renderSaved();
+    saved = []; persist(); renderSaved(); checkDuplicate("typed");
+  };
+
+  // ---- Open an earlier CSV: columns are matched by their headings ----
+  const HEAD_MAP = {
+    itemnumber: "item", item: "item", itemno: "item",
+    serialnumber: "serial", serial: "serial", serialno: "serial",
+    equipmenttype: "type", type: "type",
+    assessedby: "by",
+    assesseddate: "date", datetime: "date", date: "date",
+    project: "project",
+    currentlocation: "location", location: "location",
+    comment: "comment", comments: "comment"
   };
   $("openCsv").addEventListener("change", async (ev) => {
     const f = ev.target.files[0]; ev.target.value = ""; if (!f) return;
     const text = (await f.text()).replace(/^﻿/, "");
-    const rows = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(parseLine);
-    if (rows.length && /serial/i.test(rows[0][0])) rows.shift();
-    saved = rows.filter(r => r[0]).map(r => ({ serial: r[0], at: r[1] || "", source: r[2] || "", t1: r[3] || "", t2: r[4] || "", bc: r[5] || "", qr: r[6] || "" }));
-    persist(); renderSaved();
+    const rows = text.split(/\r?\n/).filter(l => l.trim()).map(parseLine);
+    if (!rows.length) { fileStatus("warn", "That file is empty."); return; }
+    let map = rows[0].map(h => HEAD_MAP[String(h).toLowerCase().replace(/[^a-z]/g, "")] || null);
+    if (map.includes("serial")) rows.shift();
+    else map = COLS.map(c => c.key);   // no headings: assume this app's column order
+    const unstrip = (v) => /^'[=+\-@]/.test(v) ? v.slice(1) : v;
+    const loaded = [];
+    for (const r of rows) {
+      const o = { item: "", serial: "", type: "", by: "", date: "", project: "", location: "", comment: "" };
+      map.forEach((k, i) => { if (k && r[i] != null && !o[k]) o[k] = unstrip(String(r[i]).trim()); });
+      if (!o.serial) continue;
+      if (/\d{4}-\d\d-\d\d[ T]/.test(o.date)) o.date = o.date.slice(0, 10);
+      loaded.push(o);
+    }
+    if (!loaded.length) { fileStatus("warn", "No serial numbers found in that file. It needs a Serial Number column."); return; }
+    if (saved.length) {
+      const r = await popup("Replace the list?", `This phone has ${saved.length} row${saved.length === 1 ? "" : "s"} that ${saved.length === 1 ? "isn't" : "aren't"} in that file. Opening it replaces them. Download them first if you need them.`,
+        [{ label: "Cancel", value: "cancel" }, { label: "Replace", value: "ok", primary: true }]);
+      if (r !== "ok") return;
+    }
+    let n = 0;
+    for (const o of loaded) { const k = parseInt(o.item, 10); if (k > n) n = k; }
+    for (const o of loaded) if (!o.item) o.item = String(++n);
+    // Add any new names in the file to the drop-down lists.
+    const o = opts(), upd = {};
+    for (const fd of FIELDS) {
+      const list = (o[fd.list] || []).slice();
+      for (const r of loaded) { const v = String(r[fd.key] || "").replace(/\s*\[duplicate\]\s*$/, "").trim().slice(0, 100); if (v && !list.includes(v) && list.length < 200) list.push(v); }
+      upd[fd.list] = list;
+    }
+    setOpts(upd);
+    saved = loaded; persist(); renderFields(); renderSaved(); checkDuplicate("typed");
+    fileStatus("ok", `Opened ${f.name}: ${loaded.length} row${loaded.length === 1 ? "" : "s"}. New rows will be added after them.`);
   });
   function parseLine(line) {
     const out = []; let f = "", q = false;
@@ -322,7 +573,28 @@
     }
     out.push(f); return out;
   }
-  renderSaved();
+
+  // ---- Reading screen / file screen ----
+  let cameFromRead = false;
+  function showScreen() {
+    const file = location.hash === "#file";
+    $("readScreen").classList.toggle("hidden", file);
+    $("fileScreen").classList.toggle("hidden", !file);
+    if (file) { renderSaved(); const w = $("tableWrap"); w.scrollTop = w.scrollHeight; }
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener("hashchange", showScreen);
+  $("toFileBtn").onclick = () => { cameFromRead = true; location.hash = "#file"; };
+  $("backBtn").onclick = () => { if (cameFromRead) { cameFromRead = false; history.back(); } else location.hash = ""; };
+
+  // One line under "Add to file" showing what the new row will hold. Tap it to change the values.
+  function renderRowLine() {
+    const v = currentValues(), parts = [`item <b>${nextItem()}</b>`];
+    for (const f of FIELDS) if (v[f.key]) parts.push(esc(v[f.key]));
+    $("rowLine").innerHTML = "Adds " + parts.join(" · ") + " · today's date. <b>Change ›</b>";
+  }
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  $("rowLine").onclick = () => { cameFromRead = true; $("rowVals").open = true; location.hash = "#file"; };
 
   // ================= Photos (up to 4) and the viewer =================
   let detector = null;           // BarcodeDetector, if this browser has one
@@ -718,6 +990,7 @@
       lastRaw = String(data.text || "").trim(); showLive();
       const text = tidySpaces(data.text);
       showPreview(symbols, text);
+      slotConf[key] = data.confidence || 0;
       if (text) setSlot(key, text);
       if (!text) setStatus("warn", "No text found. Try zooming in so the number fills the box, or mark it again.");
       else {
@@ -790,16 +1063,46 @@
   });
   refreshOptionsUi();
 
-  $("saveBtn").onclick = () => {
-    const v = applyCase(tidySpaces($("serialInput").value));
+  // ---- Add to file ----
+  $("saveBtn").onclick = async () => {
+    const v = clean($("serialInput").value);
     const ss = $("saveStatus");
-    if (!v) { ss.className = "status warn"; ss.textContent = "There's no number to save. Read it, or type it in."; return; }
-    saved.push({ serial: v, at: stamp(), source: sourceOf(v), t1: slots.t1, t2: slots.t2, bc: slots.bc, qr: slots.qr }); persist(); renderSaved();
-    ss.className = "status ok"; ss.textContent = `Saved ${v}. Take the next device's first photo when you're ready: these photos and readings clear automatically.`;
+    if (!v) { ss.className = "status warn"; ss.textContent = "There's no serial number to add. Read it, or type it in."; return; }
+    const dups = findDups(v);
+    if (dups.length && opts().dupWarning !== false && norm(lastWarned) !== norm(v)) {
+      const r = await popup("Duplicate serial number", `${v} is already in the file (${dupWhere(dups)}). Add it again? It will be marked [duplicate] in the Comment column.`,
+        [{ label: "Cancel", value: "cancel" }, { label: "Add anyway", value: "ok", primary: true }]);
+      if (r !== "ok") return;
+    }
+    const cv = currentValues();
+    const row = { item: nextItem(), serial: v, type: cv.type, by: cv.by, date: today(), project: cv.project, location: cv.location,
+      comment: dups.length ? (cv.comment + " [duplicate]").trim() : cv.comment };
+    saved.push(row); persist(); renderSaved();
+    ss.className = "status ok";
+    ss.textContent = `Added ${v} as item ${row.item}${dups.length ? ", marked [duplicate]" : ""}. Take the next device's first photo when you're ready: these photos and readings clear automatically.`;
+    $("dupNote").classList.add("hidden");
     freshStart = true; renderPhotos();
     if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) {} }
   };
   $("serialInput").addEventListener("keydown", (e) => { if (e.key === "Enter") $("saveBtn").click(); });
+  // Typing or fixing a character makes this the number in use.
+  $("serialInput").addEventListener("input", () => { userPicked = true; pickedKey = null; renderSlots(); checkDuplicate("typed"); });
+
+  // ---- Duplicate check: runs as soon as a serial number is identified ----
+  let lastWarned = "";
+  const dupWhere = (d) => d.length === 1 ? `item ${d[0].item}${d[0].date ? ", " + d[0].date : ""}` : `${d.length} times, items ${d.map(r => r.item).join(", ")}`;
+  async function checkDuplicate(how) {
+    const note = $("dupNote"), v = clean($("serialInput").value);
+    const dups = v ? findDups(v) : [];
+    if (!dups.length || opts().dupWarning === false) { note.classList.add("hidden"); return; }
+    note.textContent = `Already in the file (${dupWhere(dups)}). If you add it, it's marked [duplicate].`;
+    note.classList.remove("hidden");
+    if (how === "identified" && norm(lastWarned) !== norm(v)) {
+      lastWarned = v;
+      if (navigator.vibrate) { try { navigator.vibrate([80, 60, 80]); } catch (e) {} }
+      await popup("Duplicate serial number", `${v} is already in the file (${dupWhere(dups)}).`, [{ label: "OK", value: "ok", primary: true }]);
+    }
+  }
 
   // ================= Readings: Text 1, Text 2, Barcode, QR code =================
   const SLOTS = [
@@ -818,11 +1121,18 @@
     return c.toDataURL("image/jpeg", 0.85);
   }
   const clean = (v) => applyCase(tidySpaces(v));
+  let slotConf = { t1: 0, t2: 0 };   // text-reading confidence, to pick the clearer one
+  let userPicked = false, pickedKey = null;   // set when you tap a reading or edit the number yourself
+  function useValue(v, how) {
+    $("serialInput").value = v;
+    checkDuplicate(how);
+  }
 
   function resetReadings() {
     slots = { t1: "", t2: "", bc: "", qr: "" }; lastCrop = null;
-    slotPics = { t1: "", t2: "", bc: "", qr: "" };
-    $("serialInput").value = ""; $("ocrPreview").textContent = "";
+    slotPics = { t1: "", t2: "", bc: "", qr: "" }; slotConf = { t1: 0, t2: 0 };
+    userPicked = false; pickedKey = null; lastWarned = "";
+    $("serialInput").value = ""; $("ocrPreview").textContent = ""; $("dupNote").classList.add("hidden");
     lastRaw = ""; showLive();
     $("rereadBtn").disabled = true;
     ["ocrStatus", "saveStatus"].forEach(id => $(id).classList.add("hidden"));
@@ -830,22 +1140,16 @@
   }
   function setSlot(key, value) {
     slots[key] = clean(value);
-    $("serialInput").value = best();
+    if (!userPicked) useValue(best(), "identified");
     renderSlots();
     if (navigator.vibrate) { try { navigator.vibrate(50); } catch (e) {} }
   }
-  // The value most readings agree on; ties go to QR code, then barcode, then text.
+  // Best estimate: barcode first, then QR code, then whichever text reading the reader was surer of.
   function best() {
-    const order = ["qr", "bc", "t1", "t2"], counts = {};
-    for (const k of order) if (slots[k]) counts[slots[k]] = (counts[slots[k]] || 0) + 1;
-    let pick = "", n = 0;
-    for (const k of order) { const v = slots[k]; if (v && counts[v] > n) { pick = v; n = counts[v]; } }
-    return pick;
-  }
-  function sourceOf(v) {
-    v = clean(v);
-    const agree = SLOTS.filter(s => slots[s.key] && slots[s.key] === v).map(s => s.label);
-    return agree.length ? agree.join(" + ") : "Typed or corrected";
+    if (slots.bc) return slots.bc;
+    if (slots.qr) return slots.qr;
+    const t = ["t1", "t2"].filter(k => slots[k]).sort((a, b) => (slotConf[b] || 0) - (slotConf[a] || 0));
+    return t.length ? slots[t[0]] : "";
   }
 
   // Edit-distance alignment, so a missing or extra character doesn't make everything after it look wrong.
@@ -863,12 +1167,25 @@
     }
     return { bad, dist: d[n][m] };
   }
+  function bestKey() {
+    if (slots.bc) return "bc";
+    if (slots.qr) return "qr";
+    const t = ["t1", "t2"].filter(k => slots[k]).sort((a, b) => (slotConf[b] || 0) - (slotConf[a] || 0));
+    return t[0] || null;
+  }
+  function pick(key) {
+    userPicked = true; pickedKey = key;
+    useValue(slots[key], "identified");
+    renderSlots();
+    if (navigator.vibrate) { try { navigator.vibrate(30); } catch (e) {} }
+  }
   function renderSlots() {
     const box = $("slots"); box.innerHTML = "";
-    const ref = best();
+    const ref = clean($("serialInput").value) || best();
     for (const s of SLOTS) {
       const row = document.createElement("div");
-      row.className = "slot" + ((s.key === target && mode !== "adjust") ? " active" : "");
+      const inUse = !!slots[s.key] && (userPicked ? pickedKey === s.key : s.key === bestKey());
+      row.className = "slot" + ((s.key === target && mode !== "adjust") ? " active" : "") + (inUse ? " chosen" : "");
       // Full-width strip: name and buttons on top, then the photo crop, then the reading.
       const head = document.createElement("div"); head.className = "slot-head";
       const lab = document.createElement("span"); lab.className = "slot-label"; lab.textContent = s.label;
@@ -879,6 +1196,9 @@
       else {
         const mask = (ref && v !== ref) ? diffMask(v, ref).bad : [];
         [...v].forEach((ch, k) => { const sp = document.createElement("span"); sp.textContent = ch; if (mask[k]) sp.className = "diff"; val.append(sp); });
+        // Tap the reading to make it the number in use.
+        val.classList.add("pick"); val.setAttribute("role", "button"); val.setAttribute("aria-label", "Use " + s.label + ": " + v);
+        val.onclick = () => pick(s.key);
       }
       if (photos.length && (s.key[0] === "t" || detector)) {
         const mk = document.createElement("button"); mk.textContent = "Mark";
@@ -887,12 +1207,16 @@
       }
       if (v) {
         const use = document.createElement("button"); use.textContent = "Use";
-        use.onclick = () => { $("serialInput").value = v; };
+        use.onclick = () => pick(s.key);
         head.append(use);
       }
       if (v || slotPics[s.key]) {
         const del = document.createElement("button"); del.textContent = "✕"; del.setAttribute("aria-label", "Clear " + s.label);
-        del.onclick = () => { slots[s.key] = ""; slotPics[s.key] = ""; $("serialInput").value = best(); renderSlots(); };
+        del.onclick = () => {
+          slots[s.key] = ""; slotPics[s.key] = "";
+          if (!userPicked || pickedKey === s.key) { userPicked = false; pickedKey = null; useValue(best(), "typed"); }
+          renderSlots();
+        };
         head.append(del);
       }
       row.append(head);
@@ -910,9 +1234,9 @@
     else {
       const agreeing = vals.filter(v => v === ref).length;
       st.className = "status warn";
-      st.textContent = agreeing > 1
-        ? `${agreeing} of ${vals.length} readings agree. Red shows where the others differ.`
-        : `The readings don't agree. Red shows the differences. Check the nameplate.`;
+      st.textContent = agreeing
+        ? `${agreeing} of ${vals.length} readings match the number in use. Red shows where the others differ.`
+        : `None of the readings match the number in use. Red shows the differences. Check the nameplate.`;
     }
   }
 
@@ -945,6 +1269,7 @@
     } catch (e) { setStatus("warn", `Couldn't read the ${name.toLowerCase()} from that photo.`); }
   }
   renderSlots();
+  renderFields(); renderSaved(); showScreen();
 
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("../sw.js", { scope: "../" }).catch(() => {});
 })();
