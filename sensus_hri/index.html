@@ -844,9 +844,10 @@
       const small = await createImageBitmap(bmp, { resizeWidth: Math.round(bmp.width * k), resizeHeight: Math.round(bmp.height * k), resizeQuality: "high" });
       bmp.close(); bmp = small;
     }
-    // Start with the readings no earlier photo covers yet ticked.
+    // Start with the readings you last chose (saved in the settings) that no earlier photo covers yet.
     const covered = new Set(photos.flatMap(p => [...p.items]));
-    const items = new Set(ORDER.filter(k => !covered.has(k) && (k[0] === "t" || detector)));
+    const wanted = savedItems();
+    const items = new Set(ORDER.filter(k => wanted.has(k) && !covered.has(k) && (k[0] === "t" || detector)));
     photos.push({ bmp, M: null, items, thumb: makeThumb(bmp) });
     $("viewerWrap").classList.remove("hidden");
     $("readCard").classList.remove("hidden");
@@ -917,8 +918,15 @@
     if (cur < 0) return;
     const it = photos[cur].items;
     if (e.target.checked) it.add(e.target.value); else it.delete(e.target.value);
+    // Remember the latest choice (everything ticked across this device's photos) for the next new photo.
+    const all = new Set(photos.flatMap(p => [...p.items]));
+    setOpts({ photoItems: ORDER.filter(k => all.has(k)).join(",") });
     renderPhotos();
   });
+  function savedItems() {
+    const v = opts().photoItems;
+    return new Set(typeof v === "string" ? v.split(",") : ORDER);
+  }
 
   // ---- gestures: one finger pans, two fingers pinch-zoom and twist-rotate ----
   const pointers = new Map();   // id -> {x, y}

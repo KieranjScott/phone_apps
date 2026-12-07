@@ -17,6 +17,7 @@
       removeSpaces: { type: "boolean", def: true, label: "Sensus HRI: remove spaces inside the number" },
       letterCase: { type: "string", def: "upper", label: "Sensus HRI: letters (upper = force capitals, asRead = keep as read)" },
       dupWarning: { type: "boolean", def: true, label: "Sensus HRI: warn about duplicate serial numbers" },
+      photoItems: { type: "string", def: "t1,t2,bc,qr", label: "Sensus HRI: readings ticked on a new photo (t1 = Text 1, t2 = Text 2, bc = Barcode, qr = QR code)" },
       // Drop-down lists on the file screen, and the value currently picked in each.
       contracts: { type: "list", def: [], label: "Sensus HRI: contract list" },
       contract: { type: "string", def: "", label: "Sensus HRI: current contract" },
