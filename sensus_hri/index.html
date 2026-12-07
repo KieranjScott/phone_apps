@@ -682,7 +682,9 @@
     catch (e) { setStatus("warn", "Couldn't load the text reader. Check you're online, then tap Read again. You can also type the number."); return; }
     const digits = $("digitsOnly").checked;
     const specials = $("specialChars").checked;
-    const allowed = "0123456789" + (digits ? "" : "ABCDEFGHIJKLMNOPQRSTUVWXYZ" + ($("letterCase").value === "upper" ? "" : "abcdefghijklmnopqrstuvwxyz")) + (specials ? SPECIAL_CHARS : "");
+    // The space must be allowed too: without it Tesseract reports 0% confidence for any serial that has a gap in it.
+    // Spaces are still removed afterwards when "Remove spaces" is ticked.
+    const allowed = " 0123456789" + (digits ? "" : "ABCDEFGHIJKLMNOPQRSTUVWXYZ" + ($("letterCase").value === "upper" ? "" : "abcdefghijklmnopqrstuvwxyz")) + (specials ? SPECIAL_CHARS : "");
     try {
       await worker.setParameters({
         tessedit_char_whitelist: allowed,
