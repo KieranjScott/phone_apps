@@ -405,6 +405,17 @@
     { key: "comment", label: "Notes", list: "comments", cur: "comment" }
   ];
   const ADD_NEW = "\u0000add";
+  // Current Location list matching the fleet tracker's drop-down. Applied once on each phone (replacing the
+  // old list); after that you can add, rename or delete items as usual.
+  const LOCATIONS = ["CCW Warehouse - Christchurch", "CCW Warehouse - Auckland", "QLDC Office / Warehouse", "Veolia Office", "Foleys Office", "Disposed", "Other"];
+  const LOC_FLAG = "sensusHri.locations.tracker1";
+  try {
+    if (window.PhoneSettings && !localStorage.getItem(LOC_FLAG)) {
+      const cur = PhoneSettings.get("sensusHri").location;
+      PhoneSettings.set("sensusHri", { locations: LOCATIONS, location: LOCATIONS.includes(cur) ? cur : "" });
+      localStorage.setItem(LOC_FLAG, "1");
+    }
+  } catch (e) {}
   const opts = () => (window.PhoneSettings ? PhoneSettings.get("sensusHri") : { dupWarning: true });
   const setOpts = (v) => { if (window.PhoneSettings) PhoneSettings.set("sensusHri", v); };
   function currentValues() {

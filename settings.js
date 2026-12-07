@@ -22,7 +22,7 @@
       contract: { type: "string", def: "", label: "Sensus HRI: current contract" },
       equipmentTypes: { type: "list", def: [], label: "Sensus HRI: device type list" },
       equipmentType: { type: "string", def: "", label: "Sensus HRI: current device type" },
-      locations: { type: "list", def: [], label: "Sensus HRI: current location list" },
+      locations: { type: "list", def: ["CCW Warehouse - Christchurch", "CCW Warehouse - Auckland", "QLDC Office / Warehouse", "Veolia Office", "Foleys Office", "Disposed", "Other"], label: "Sensus HRI: current location list" },
       location: { type: "string", def: "", label: "Sensus HRI: current location" },
       statuses: { type: "list", def: [], label: "Sensus HRI: current status list" },
       status: { type: "string", def: "", label: "Sensus HRI: current status" },
