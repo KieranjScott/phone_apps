@@ -1,5 +1,5 @@
 {
-  "version": "1.4.2",
-  "built": "2026-12-08 21:03",
-  "summary": "Flash button shows a message on the picture saying what happened"
+  "version": "1.4.3",
+  "built": "2026-12-08 21:17",
+  "summary": "Retake button moved onto the picture, bottom middle, after capturing"
 }

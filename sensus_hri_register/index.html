@@ -45,6 +45,7 @@
   .shutter::after { content:""; position:absolute; inset:5px; border-radius:50%; background:#fff; }
   .shutter:active::after { inset:9px; }
   .readbtn { position:absolute; left:10px; top:50%; transform:translateY(-50%); z-index:2; min-width:84px; box-shadow:0 2px 10px rgba(0,0,0,0.45); }
+  .retake { position:absolute; left:50%; bottom:22px; transform:translateX(-50%); z-index:2; min-width:110px; min-height:48px; padding:0 18px; border-radius:24px; border:2px solid #fff; background:rgba(0,0,0,0.55); color:#fff; font-weight:700; font-size:1rem; box-shadow:0 2px 10px rgba(0,0,0,0.45); }
   .tplbtn { position:absolute; left:10px; top:10px; z-index:2; width:48px; height:48px; min-height:0; padding:0; border-radius:12px; border:1px solid rgba(255,255,255,0.6); background:rgba(0,0,0,0.35); color:#fff; }
   .tplbtn svg { position:static; width:30px; height:30px; }
   .tplbtn.on { background:#00b830; border-color:#fff; }
@@ -113,6 +114,7 @@
   <div class="zoom hidden" id="zoomTag"></div>
   <button class="shutter hidden" id="shutter" aria-label="Take photo"></button>
   <button class="primary readbtn hidden" id="camBtn">Read</button>
+  <button class="retake hidden" id="retakeBtn">Retake</button>
   <button class="tplbtn torchbtn hidden" id="torchBtn" aria-pressed="false" aria-label="Flash light on or off">
     <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round">
       <path class="bolt" d="M18 3 L7 18 H15 L13 29 L25 13 H17 Z"/>
@@ -129,9 +131,6 @@
   </button>
 </div>
 <input type="file" id="photoInput" accept="image/*" hidden>
-<div class="row hidden" id="readRow">
-  <button id="retakeBtn">Retake</button>
-</div>
 <div id="status" class="status hidden"></div>
 <section class="card hidden" id="results">
   <div id="resList"></div>
@@ -406,7 +405,7 @@
   function stopCamera() { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } video.style.transform = ""; $("zoomTag").classList.add("hidden"); zoom = 1; rot = 0; torchOn = false; buttons(); }
   // Live camera: round shutter button on the picture. Captured: Read and Retake. Otherwise: Start camera.
   // Idle: Start camera and Use a photo sit over the preview. Live: shutter, plus a see-through Photo button.
-  // Captured: Retake and Read under the picture (the see-through Photo button stays so you can swap in a photo).
+  // Captured: Retake (bottom middle, where the shutter was) and Read on the picture (the see-through Photo button stays so you can swap in a photo).
   function buttons() {
     const live = !!stream && !frozen;
     $("shutter").classList.toggle("hidden", !live);
@@ -414,7 +413,7 @@
     $("photoMini").classList.toggle("hidden", !(live || frozen));
     $("tplBtn").classList.toggle("hidden", !(live || frozen));
     if (!(live || frozen) && tplMode) setTplMode(false);
-    $("readRow").classList.toggle("hidden", !frozen);
+    $("retakeBtn").classList.toggle("hidden", !frozen);
     $("camBtn").classList.toggle("hidden", !frozen);
     torchUi();
   }
@@ -468,7 +467,7 @@
       torchSay("Flash error: " + (e && e.message || e), 12000);
     } finally { torchBusy = false; $("torchBtn").classList.remove("busy"); torchUi(); }
   };
-  for (const id of ["shutter", "photoMini", "msg", "tplBtn", "camBtn", "torchBtn"]) {
+  for (const id of ["shutter", "photoMini", "msg", "tplBtn", "camBtn", "torchBtn", "retakeBtn"]) {
     $(id).addEventListener("pointerdown", (e) => e.stopPropagation());
     $(id).addEventListener("pointerup", (e) => e.stopPropagation());
   }
