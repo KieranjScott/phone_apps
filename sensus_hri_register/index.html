@@ -83,6 +83,8 @@
   .res span { font-size:0.82rem; font-weight:700; color:var(--muted); }
   .res code { font:600 1.15rem ui-monospace, monospace; word-break:break-all; }
   .res img { max-width:100%; max-height:70px; align-self:flex-start; border:1px solid var(--line); border-radius:6px; background:#fff; }
+  @keyframes okflash { 0% { background:#22c55e; border-color:#16a34a; color:#fff; } 100% { } }
+  .okflash { animation: okflash 0.7s ease-out; }
   #serial { width:100%; min-height:52px; font:700 1.4rem ui-monospace, monospace; padding:0 10px; border-radius:10px; border:2px solid var(--accent); background:var(--bg); color:var(--text); }
   .hidden { display:none !important; }
 </style>
@@ -739,6 +741,16 @@
     $("results").classList.remove("hidden");
     $("results").scrollIntoView({ behavior: "smooth", block: "start" });
   }
+
+  // Go / Enter on the keyboard: accept the number, close the keyboard and flash the box green.
+  function acceptBox(el) {
+    el.blur();
+    el.classList.remove("okflash"); void el.offsetWidth; el.classList.add("okflash");
+    setTimeout(() => el.classList.remove("okflash"), 800);
+    if (navigator.vibrate) { try { navigator.vibrate(30); } catch (e) {} }
+  }
+  $("serial").setAttribute("enterkeyhint", "done");
+  $("serial").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); acceptBox(e.target); } });
 
   // Hand the number to the reader page, which does the saving (same file, lists and duplicate check).
   $("sendBtn").onclick = () => {

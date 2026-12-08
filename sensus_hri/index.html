@@ -93,6 +93,8 @@
     word-break: break-all; min-height: 1.4em; letter-spacing: 0.03em;
   }
   #ocrPreview .low { color: var(--low); text-decoration: underline wavy; }
+  @keyframes okflash { 0% { background:#22c55e; border-color:#16a34a; color:#fff; } 100% { } }
+  .okflash { animation: okflash 0.7s ease-out; }
   #serialInput {
     width: 100%; min-height: 56px; padding: 0 12px; margin-top: 10px;
     border-radius: 10px; border: 2px solid var(--accent); background: var(--bg); color: var(--text);
@@ -1387,7 +1389,14 @@
     freshStart = true; renderPhotos();
     if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) {} }
   };
-  $("serialInput").addEventListener("keydown", (e) => { if (e.key === "Enter") $("saveBtn").click(); });
+  // Go / Enter on the keyboard: accept the number, close the keyboard and flash the box green.
+  function acceptBox(el) {
+    el.blur();
+    el.classList.remove("okflash"); void el.offsetWidth; el.classList.add("okflash");
+    setTimeout(() => el.classList.remove("okflash"), 800);
+    if (navigator.vibrate) { try { navigator.vibrate(30); } catch (e) {} }
+  }
+  $("serialInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); acceptBox(e.target); } });
   // Typing or fixing a character makes this the number in use.
   $("serialInput").addEventListener("input", () => { userPicked = true; pickedKey = null; renderSlots(); checkDuplicate("typed"); });
 
