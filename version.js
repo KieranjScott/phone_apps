@@ -4,7 +4,7 @@
 // tools/bump_version.py updates the number below and version.json before each commit.
 (function () {
   "use strict";
-  const LOADED = {"version": "1.4.5", "built": "2026-12-08 21:56", "summary": "Open CSV no longer greys out files; any file can be picked"};
+  const LOADED = {"version": "1.4.6", "built": "2026-12-08 21:59", "summary": "File page instructions moved into a blue Help link, top right"};
   const base = new URL(".", document.currentScript.src).href;
   function when(b) {
     const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)$/.exec(b || ""); if (!m) return b || "";
