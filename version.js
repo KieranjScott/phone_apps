@@ -4,7 +4,7 @@
 // tools/bump_version.py updates the number below and version.json before each commit.
 (function () {
   "use strict";
-  const LOADED = {"version": "1.7.1", "built": "2026-12-09 12:19", "summary": "Go on the keyboard accepts the number and flashes green"};
+  const LOADED = {"version": "1.8.0", "built": "2026-12-09 12:33", "summary": "Retake goes back to camera or photo, whichever you last used"};
   const base = new URL(".", document.currentScript.src).href;
   function when(b) {
     const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)$/.exec(b || ""); if (!m) return b || "";

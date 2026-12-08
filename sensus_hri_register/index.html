@@ -506,6 +506,10 @@
     setStatus("ok", "Drag, pinch and twist the picture to line it up with the green guides, then tap Read.");
     renderStill();
   }
+  // Where the last picture came from ("camera" or "photo"), so Retake and coming back from the reader go back there.
+  const SRC_KEY = "sensusHri.register.source";
+  let lastSource = "camera"; try { if (localStorage.getItem(SRC_KEY) === "photo") lastSource = "photo"; } catch (e) {}
+  function setLastSource(v) { lastSource = v; try { localStorage.setItem(SRC_KEY, v); } catch (e) {} }
   function unfreeze() {
     frozen = false; still.classList.add("hidden"); video.classList.remove("hidden"); $("results").classList.add("hidden"); $("status").classList.add("hidden");
     $("zoomTag").classList.add("hidden");
@@ -529,7 +533,7 @@
     const c = document.createElement("canvas"); c.width = video.videoWidth; c.height = video.videoHeight;
     c.getContext("2d").drawImage(video, 0, 0);
     setSource(c, { z: digitalZoom(), r: shownRot(), px: 0, py: 0 });
-    stopCamera(); freeze();
+    stopCamera(); freeze(); setLastSource("camera");
   }
   // Tap the live picture to focus there. The picture may be zoomed and turned on screen, so undo that first.
   PhoneCamera.tapToFocus(stage, () => (stream && !frozen && !tplMode) ? stream.getVideoTracks()[0] : null, (cx, cy) => {
@@ -547,10 +551,18 @@
       stopCamera(); draw();
       // Start lined up as if the photo was framed like the ones the guides were traced from.
       setSource(bmp, { z: fit.k, r: 0, px: (0.5 - fit.cx) * fit.k, py: (0.5 - fit.cy) * fit.k });
-      freeze();
+      freeze(); setLastSource("photo");
     } catch (err) { setStatus("bad", "Couldn't open that photo."); }
   };
-  const retake = async () => { unfreeze(); await startCamera(); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  const retake = async () => {
+    unfreeze(); window.scrollTo({ top: 0, behavior: "smooth" });
+    if (lastSource === "photo") {
+      // Last picture was from the gallery: open the photo picker again (your tap still counts, so Chrome allows it).
+      bypassWarn = true; $("photoInput").click(); setTimeout(() => { bypassWarn = false; }, 1000);
+      return;
+    }
+    await startCamera();
+  };
 
   // ---- Warn before retaking / another photo if the number read hasn't been added to the file ----
   const wOpts = () => (window.PhoneSettings ? PhoneSettings.get("sensusHri") : { unsavedWarning: true });
@@ -765,8 +777,13 @@
   try {
     const a = JSON.parse(localStorage.getItem("sensusHri.added") || "null");
     localStorage.removeItem("sensusHri.added");
-    if (a && typeof a.serial === "string" && Date.now() - (a.at || 0) < 2 * 60 * 1000)
-      setStatus("ok", `Added ${a.serial.slice(0, 100)} to the file${a.item ? " as TrackingId " + a.item : ""}${a.dup ? ", marked [duplicate]" : ""}. Ready for the next unit.`);
+    if (a && typeof a.serial === "string" && Date.now() - (a.at || 0) < 2 * 60 * 1000) {
+      const msg = `Added ${a.serial.slice(0, 100)} to the file${a.item ? " as TrackingId " + a.item : ""}${a.dup ? ", marked [duplicate]" : ""}. `;
+      if (lastSource === "camera") {
+        // You were using the camera: open it again, ready for the next unit.
+        (async () => { try { await startCamera(); } catch (e) {} if (stream) setStatus("ok", msg + "Ready for the next unit."); })();
+      } else setStatus("ok", msg + "Tap Use a photo for the next unit.");   // Chrome only opens the photo picker after a tap
+    }
   } catch (e) {}
 
   $("helpBtn").onclick = () => $("help").showModal();
