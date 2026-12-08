@@ -28,6 +28,9 @@
   .stage video, .stage canvas { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
   .stage { touch-action:none; }
   .stage .zoom { position:absolute; right:8px; top:8px; padding:2px 8px; border-radius:8px; background:rgba(0,0,0,0.55); color:#fff; font-size:0.85rem; font-weight:700; }
+  .shutter { position:absolute; left:50%; bottom:16px; width:72px; height:72px; margin-left:-36px; padding:0; border-radius:50%; border:4px solid #fff; background:rgba(255,255,255,0.35); box-shadow:0 0 0 2px rgba(0,0,0,0.35); z-index:2; min-height:0; }
+  .shutter::after { content:""; position:absolute; inset:5px; border-radius:50%; background:#fff; }
+  .shutter:active::after { inset:9px; }
   .stage svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
   .stage .msg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; padding:20px; color:#ddd; }
   .status { margin:8px 0; padding:8px 10px; border-radius:8px; font-size:0.92rem; }
@@ -47,7 +50,7 @@
 <body>
 <a class="back" href="../">‹ Home</a>
 <h1>Register Sensus HRI</h1>
-<p class="muted">Pick a template, line the unit up with the green guides so the serial number sits level, then tap Capture. Pinch to zoom and twist with two fingers to turn the picture; the guides stay put. Slow twists turn finely, fast ones turn fully, and it settles on level when close. After capturing (or picking a photo) you can also drag to move it; tap Read when it lines up. Double-tap to reset.</p>
+<p class="muted">Pick a template, line the unit up with the green guides so the serial number sits level, then tap the round shutter button. Tap the picture to focus there (if your phone allows it). Pinch to zoom and twist with two fingers to turn the picture; the guides stay put. Slow twists turn finely, fast ones turn fully, and it settles on level when close. After capturing (or picking a photo) you can also drag to move it; tap Read when it lines up. Double-tap to reset.</p>
 <div class="tpls" role="group" aria-label="Template">
   <button data-t="back">Back</button>
   <button data-t="backclose">Back close-up (sideways)</button>
@@ -60,6 +63,7 @@
   <div class="msg" id="msg">Tap Start camera</div>
   <svg id="overlay" aria-hidden="true"></svg>
   <div class="zoom hidden" id="zoomTag"></div>
+  <button class="shutter hidden" id="shutter" aria-label="Take photo"></button>
 </div>
 <div class="row">
   <button class="primary" id="camBtn">Start camera</button>
@@ -75,6 +79,7 @@
 </section>
 
 <script src="../settings.js"></script>
+<script src="../camera.js"></script>
 <script>
 (function () {
   "use strict";
@@ -150,7 +155,7 @@
     video.srcObject = stream; await video.play().catch(() => {});
     zoom = 1; zoomCaps(); applyZoom();
     $("msg").classList.add("hidden");
-    $("camBtn").textContent = "Capture";
+    buttons();
   }
   // ---- Pinch to zoom and twist to turn the camera picture only (the guides don't move) ----
   // Zoom uses the camera's own zoom where Chrome offers it; otherwise the picture is enlarged and cropped to match.
@@ -280,20 +285,28 @@
   };
   stage.addEventListener("pointerup", up); stage.addEventListener("pointercancel", up);
 
-  function stopCamera() { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } video.style.transform = ""; $("zoomTag").classList.add("hidden"); zoom = 1; rot = 0; $("camBtn").textContent = "Start camera"; }
+  function stopCamera() { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } video.style.transform = ""; $("zoomTag").classList.add("hidden"); zoom = 1; rot = 0; buttons(); }
+  // Live camera: round shutter button on the picture. Captured: Read and Retake. Otherwise: Start camera.
+  function buttons() {
+    const live = !!stream && !frozen;
+    $("shutter").classList.toggle("hidden", !live);
+    $("camBtn").classList.toggle("hidden", live);
+    $("camBtn").textContent = frozen ? "Read" : "Start camera";
+    $("retakeBtn").classList.toggle("hidden", !frozen);
+  }
   document.addEventListener("visibilitychange", () => { if (document.hidden && !frozen) { stopCamera(); $("msg").classList.remove("hidden"); } });
 
   function freeze() {
     frozen = true; still.classList.remove("hidden"); video.classList.add("hidden"); $("msg").classList.add("hidden");
-    $("camBtn").textContent = "Read"; $("retakeBtn").classList.remove("hidden");
+    buttons();
     $("results").classList.add("hidden");
     setStatus("ok", "Drag, pinch and twist the picture to line it up with the green guides, then tap Read.");
     renderStill();
   }
   function unfreeze() {
     frozen = false; still.classList.add("hidden"); video.classList.remove("hidden"); $("results").classList.add("hidden"); $("status").classList.add("hidden");
-    $("retakeBtn").classList.add("hidden"); $("zoomTag").classList.add("hidden");
-    $("camBtn").textContent = stream ? "Capture" : "Start camera";
+    $("zoomTag").classList.add("hidden");
+    buttons();
     if (!stream) $("msg").classList.remove("hidden");
   }
   function setSource(img, a) {
@@ -304,13 +317,28 @@
   $("camBtn").onclick = async () => {
     if (frozen) { read(); return; }
     if (!stream) { await startCamera(); return; }
-    if (!video.videoWidth) return;
+    capture();
+  };
+  $("shutter").addEventListener("pointerdown", (e) => e.stopPropagation());
+  $("shutter").addEventListener("pointerup", (e) => e.stopPropagation());
+  $("shutter").onclick = capture;
+  function capture() {
+    if (!stream || !video.videoWidth) return;
     // Keep the whole camera frame, starting from exactly what was on screen.
     const c = document.createElement("canvas"); c.width = video.videoWidth; c.height = video.videoHeight;
     c.getContext("2d").drawImage(video, 0, 0);
     setSource(c, { z: digitalZoom(), r: shownRot(), px: 0, py: 0 });
     stopCamera(); freeze();
-  };
+  }
+  // Tap the live picture to focus there. The picture may be zoomed and turned on screen, so undo that first.
+  PhoneCamera.tapToFocus(stage, () => (stream && !frozen) ? stream.getVideoTracks()[0] : null, (cx, cy) => {
+    const r = stage.getBoundingClientRect(), vw = video.videoWidth, vh = video.videoHeight; if (!vw) return null;
+    let x = cx - r.left - r.width / 2, y = cy - r.top - r.height / 2;
+    const z = digitalZoom(), a = -shownRot() * Math.PI / 180;
+    [x, y] = [(x * Math.cos(a) - y * Math.sin(a)) / z, (x * Math.sin(a) + y * Math.cos(a)) / z];
+    const k = Math.max(r.width / vw, r.height / vh);
+    return { x: (x / k + vw / 2) / vw, y: (y / k + vh / 2) / vh };
+  });
   $("photoInput").onchange = async (e) => {
     const file = e.target.files[0]; e.target.value = ""; if (!file) return;
     try {

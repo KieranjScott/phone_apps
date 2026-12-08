@@ -188,7 +188,7 @@
   <div id="videoWrap" class="hidden">
     <video id="video" playsinline muted></video>
     <div class="frame"></div>
-    <div class="tip">Point at the QR code or barcode</div>
+    <div class="tip">Point at the QR code or barcode. Tap to focus.</div>
   </div>
   <div class="row hidden" id="camControls" style="margin-top:8px">
     <button id="torchBtn" class="hidden">Light on</button>
@@ -235,6 +235,7 @@
 </div>
 
 <script src="../settings.js"></script>
+<script src="../camera.js"></script>
 <script>
 (function () {
   "use strict";
@@ -592,6 +593,8 @@
     }
     setTimeout(loop, 180);
   }
+  // Tap the picture to focus there (if the phone allows it).
+  PhoneCamera.tapToFocus($("videoWrap"), () => stream ? stream.getVideoTracks()[0] : null, (x, y) => PhoneCamera.coverPoint($("video"), x, y));
   $("scanBtn").addEventListener("click", () => { $("result").innerHTML = ""; startCamera(); });
   $("stopBtn").addEventListener("click", stopCamera);
   $("torchBtn").addEventListener("click", async () => {
