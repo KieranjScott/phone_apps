@@ -265,6 +265,7 @@
   <div class="row" style="margin-top:10px">
     <button class="primary" id="saveBtn">Add to file</button>
   </div>
+  <label class="switch" style="margin-top:8px"><span>Warn if not added<span class="hint">Before a new photo, if this serial number hasn't been added to the file. Turn off while testing.</span></span><input type="checkbox" id="unsavedWarning"></label>
   <p class="muted" id="rowLine"></p>
   <div id="saveStatus" class="status hidden"></div>
 
@@ -887,6 +888,34 @@
     showPhoto(photos.length - 1);
     viewer.scrollIntoView({ behavior: "smooth", block: "start" });
   }
+  // ---- Warn before a new photo if a serial number was read but not added to the file ----
+  var okUnsaved = "";      // serial number you chose to carry on with (same device), so it doesn't ask again
+  var bypassWarn = false;  // set while re-opening the camera / gallery after the warning
+  function unsavedSerial() {
+    if (freshStart || opts().unsavedWarning === false) return "";
+    const v = clean($("serialInput").value);
+    return v && norm(v) !== norm(okUnsaved) ? v : "";
+  }
+  async function warnUnsaved(e) {
+    if (bypassWarn) { bypassWarn = false; return; }
+    const v = unsavedSerial(); if (!v) return;
+    e.preventDefault();   // hold the camera / gallery until you choose
+    const input = e.currentTarget;
+    if (navigator.vibrate) { try { navigator.vibrate([80, 60, 80]); } catch (er) {} }
+    const r = await popup("Serial number not added",
+      `${v} hasn't been added to the file yet. Is the new photo of the same device, or a new one? (To stop this warning while testing, turn off "Warn if not added" under the serial number.)`,
+      [{ label: "Cancel", value: "cancel" }, { label: "Same device", value: "same" }, { label: "New device, don't add", value: "new", primary: true }]);
+    if (r === "cancel" || !r) { $("readCard").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+    if (r === "same") okUnsaved = v;
+    else clearAll();
+    bypassWarn = true; input.click();   // your tap on the pop-up button still counts, so Chrome lets this open
+    setTimeout(() => { bypassWarn = false; }, 1000);
+  }
+  $("photoInput").addEventListener("click", warnUnsaved);
+  $("galleryInput").addEventListener("click", warnUnsaved);
+  $("unsavedWarning").checked = opts().unsavedWarning !== false;
+  $("unsavedWarning").onchange = () => setOpts({ unsavedWarning: $("unsavedWarning").checked });
+
   $("photoInput").addEventListener("change", (e) => { addPhoto(e.target.files[0]); e.target.value = ""; });
   $("galleryInput").addEventListener("change", (e) => { addPhoto(e.target.files[0]); e.target.value = ""; });
 
@@ -1395,7 +1424,7 @@
   function resetReadings() {
     slots = { t1: "", t2: "", bc: "", qr: "" }; lastCrop = null; rawCodes = { bc: "", qr: "" };
     slotPics = { t1: "", t2: "", bc: "", qr: "" }; slotConf = { t1: 0, t2: 0 };
-    userPicked = false; pickedKey = null; lastWarned = "";
+    userPicked = false; pickedKey = null; lastWarned = ""; okUnsaved = "";
     $("serialInput").value = ""; $("ocrPreview").textContent = ""; $("dupNote").classList.add("hidden");
     lastRaw = ""; showLive();
     $("rereadBtn").disabled = true;

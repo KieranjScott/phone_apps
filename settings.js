@@ -17,6 +17,7 @@
       removeSpaces: { type: "boolean", def: true, label: "Sensus HRI: remove spaces inside the number" },
       letterCase: { type: "string", def: "upper", label: "Sensus HRI: letters (upper = force capitals, asRead = keep as read)" },
       dupWarning: { type: "boolean", def: true, label: "Sensus HRI: warn about duplicate serial numbers" },
+      unsavedWarning: { type: "boolean", def: true, label: "Sensus HRI: warn when taking a new photo before the read serial number is added to the file" },
       removals: { type: "removals", def: [], label: "Sensus HRI: text to remove from readings (start, anywhere or end; capitals ignored)" },
       photoItems: { type: "string", def: "t1,t2,bc,qr", label: "Sensus HRI: readings ticked on a new photo (t1 = Text 1, t2 = Text 2, bc = Barcode, qr = QR code)" },
       // Drop-down lists on the file screen, and the value currently picked in each.

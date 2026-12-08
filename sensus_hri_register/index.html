@@ -26,6 +26,16 @@
   dialog#help ul { margin:0 0 12px; padding-left:20px; }
   dialog#help li { margin:6px 0; }
   dialog#help form { display:flex; justify-content:flex-end; }
+  dialog#warn { max-width:520px; width:calc(100% - 32px); border:1px solid var(--line); border-radius:16px; padding:16px 18px; background:var(--card); color:var(--text); }
+  dialog#warn::backdrop { background:rgba(0,0,0,0.5); }
+  dialog#warn h2 { margin:0 0 8px; font-size:1.15rem; }
+  dialog#warn .row { flex-wrap:wrap; }
+  label.switch { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; font-size:0.95rem; }
+  label.switch .hint { display:block; font-size:0.8rem; color:var(--muted); }
+  label.switch input { appearance:none; -webkit-appearance:none; flex:0 0 auto; width:46px; height:26px; margin:0; border-radius:13px; background:var(--line); position:relative; cursor:pointer; transition:background 0.15s; }
+  label.switch input::after { content:""; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,0.3); transition:transform 0.15s; }
+  label.switch input:checked { background:var(--accent); }
+  label.switch input:checked::after { transform:translateX(20px); }
   a.back { display:inline-flex; align-items:center; min-height:44px; color:var(--accent); text-decoration:none; font-weight:600; }
   h1 { font-size:1.3rem; margin:4px 0 8px; }
   .muted { color:var(--muted); font-size:0.9rem; margin:0 0 8px; }
@@ -133,11 +143,21 @@
   </button>
 </div>
 <input type="file" id="photoInput" accept="image/*" hidden>
+<dialog id="warn" aria-labelledby="warnTitle">
+  <h2 id="warnTitle">Serial number not added</h2>
+  <p id="warnText"></p>
+  <form method="dialog" class="row">
+    <button value="cancel">Cancel</button>
+    <button value="go">Carry on, don't add</button>
+    <button value="add" class="primary">Add to file</button>
+  </form>
+</dialog>
 <div id="status" class="status hidden"></div>
 <section class="card hidden" id="results">
   <div id="resList"></div>
   <div class="res"><span>Serial number to save (you can fix it)</span><input id="serial" inputmode="numeric" autocomplete="off" spellcheck="false"></div>
   <div class="row"><button id="againBtn">Try again</button><button class="primary" id="sendBtn">Add to file</button></div>
+  <label class="switch"><span>Warn if not added<span class="hint">Before retaking or using another photo, if this number hasn't been added to the file. Turn off while testing.</span></span><input type="checkbox" id="unsavedWarning"></label>
   <p class="muted" style="margin:0">Add to file opens the Serial No./Barcode/QR Code Reader with this number filled in, ready to add to your HRI CSV file.</p>
 </section>
 
@@ -529,7 +549,39 @@
     } catch (err) { setStatus("bad", "Couldn't open that photo."); }
   };
   const retake = async () => { unfreeze(); await startCamera(); window.scrollTo({ top: 0, behavior: "smooth" }); };
-  $("againBtn").onclick = retake; $("retakeBtn").onclick = retake;
+
+  // ---- Warn before retaking / another photo if the number read hasn't been added to the file ----
+  const wOpts = () => (window.PhoneSettings ? PhoneSettings.get("sensusHri") : { unsavedWarning: true });
+  let readSerial = "", okUnsaved = "", bypassWarn = false;   // number from the last read; one you chose to carry on without adding
+  function unsavedSerial() {
+    if (wOpts().unsavedWarning === false || !readSerial) return "";
+    const v = $("serial").value.trim();
+    return v && v !== okUnsaved ? v : "";
+  }
+  function askUnsaved(v) {
+    if (navigator.vibrate) { try { navigator.vibrate([80, 60, 80]); } catch (e) {} }
+    $("warnText").textContent = `${v} hasn't been added to the file yet. (To stop this warning while testing, turn off "Warn if not added" under the results.)`;
+    const dlg = $("warn"); dlg.returnValue = "";
+    return new Promise((res) => { dlg.onclose = () => { dlg.onclose = null; res(dlg.returnValue || "cancel"); }; dlg.showModal(); });
+  }
+  // Returns true if it's fine to move on now.
+  async function okToMoveOn() {
+    const v = unsavedSerial(); if (!v) return true;
+    const r = await askUnsaved(v);
+    if (r === "add") { $("sendBtn").click(); return false; }
+    if (r === "go") { okUnsaved = v; return true; }
+    $("results").scrollIntoView({ behavior: "smooth", block: "start" }); return false;
+  }
+  const guardedRetake = async () => { if (await okToMoveOn()) retake(); };
+  $("againBtn").onclick = guardedRetake; $("retakeBtn").onclick = guardedRetake;
+  $("photoInput").addEventListener("click", async (e) => {
+    if (bypassWarn) { bypassWarn = false; return; }
+    if (!unsavedSerial()) return;
+    e.preventDefault();   // hold the photo picker until you choose
+    if (await okToMoveOn()) { bypassWarn = true; $("photoInput").click(); setTimeout(() => { bypassWarn = false; }, 1000); }
+  });
+  $("unsavedWarning").checked = wOpts().unsavedWarning !== false;
+  $("unsavedWarning").onchange = () => { if (window.PhoneSettings) PhoneSettings.set("sensusHri", { unsavedWarning: $("unsavedWarning").checked }); };
 
   // Cut a box out of the still (with a margin), turned upright if the guides were turned.
   // angle: extra turn in degrees (clockwise) about the box's centre, used for automatic retries.
@@ -678,7 +730,7 @@
     add("Serial number text", tx.value, tx.pic, tx.note || ((tx.raw && tx.raw !== tx.value ? `As read: ${tx.raw}${tx.conf ? ` (${tx.conf}% sure)` : ""}` : (tx.conf ? `${tx.conf}% sure` : "")) + turnNote));
 
     const best = bcVal || tx.value;
-    $("serial").value = best;
+    $("serial").value = best; readSerial = best; okUnsaved = "";
     if (bc && bcVal && tx.value) {
       if (bcVal === tx.value) setStatus("ok", `Barcode and text agree: ${bcVal}`);
       else setStatus("warn", `Barcode (${bcVal}) and text (${tx.value}) differ. The barcode is usually right; check before adding.`);
@@ -692,6 +744,7 @@
   $("sendBtn").onclick = () => {
     const v = $("serial").value.trim();
     if (!v) { setStatus("bad", "There's no serial number to add."); return; }
+    readSerial = "";
     try { localStorage.setItem("sensusHri.handoff", JSON.stringify({ serial: v, at: Date.now(), from: NAMES[tKey] })); } catch (e) {}
     location.href = "../sensus_hri/";
   };
