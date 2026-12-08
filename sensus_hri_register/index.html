@@ -14,6 +14,14 @@
     --ok-bg:#11331d; --ok-text:#8ee4a8; --warn-bg:#3a2e0c; --warn-text:#ffd98a; --bad-bg:#3a1616; --bad-text:#ffaaaa; } }
   * { box-sizing: border-box; }
   body { margin:0 auto; max-width:900px; padding:12px 16px 32px; background:var(--bg); color:var(--text); font:16px/1.45 system-ui, sans-serif; }
+  .topbar { display:flex; justify-content:space-between; align-items:center; }
+  .topbar .help { min-height:44px; padding:0 4px 0 12px; border:0; background:none; color:var(--accent); font:inherit; font-weight:600; }
+  dialog#help { max-width:520px; width:calc(100% - 32px); border:1px solid var(--line); border-radius:16px; padding:16px 18px; background:var(--card); color:var(--text); }
+  dialog#help::backdrop { background:rgba(0,0,0,0.5); }
+  dialog#help h2 { margin:0 0 8px; font-size:1.15rem; }
+  dialog#help ul { margin:0 0 12px; padding-left:20px; }
+  dialog#help li { margin:6px 0; }
+  dialog#help form { display:flex; justify-content:flex-end; }
   a.back { display:inline-flex; align-items:center; min-height:44px; color:var(--accent); text-decoration:none; font-weight:600; }
   h1 { font-size:1.3rem; margin:4px 0 8px; }
   .muted { color:var(--muted); font-size:0.9rem; margin:0 0 8px; }
@@ -48,9 +56,23 @@
 </style>
 </head>
 <body>
-<a class="back" href="../">‹ Home</a>
+<div class="topbar">
+  <a class="back" href="../">‹ Home</a>
+  <button type="button" class="help" id="helpBtn" aria-haspopup="dialog">? Help</button>
+</div>
 <h1>Register Sensus HRI</h1>
-<p class="muted">Pick a template, line the unit up with the green guides so the serial number sits level, then tap the round shutter button. Tap the picture to focus there (if your phone allows it). Pinch to zoom and twist with two fingers to turn the picture; the guides stay put. Slow twists turn finely, fast ones turn fully, and it settles on level when close. After capturing (or picking a photo) you can also drag to move it; tap Read when it lines up. Double-tap to reset.</p>
+<dialog id="help" aria-labelledby="helpTitle">
+  <h2 id="helpTitle">How to use</h2>
+  <ul>
+    <li>Pick a template, line the unit up with the green guides so the serial number sits level, then tap the round shutter button.</li>
+    <li>Tap the picture to focus there (if your phone allows it).</li>
+    <li>Pinch to zoom and twist with two fingers to turn the picture; the guides stay put.</li>
+    <li>Slow twists turn finely, fast ones turn fully, and it settles on level when close.</li>
+    <li>After capturing (or picking a photo) you can also drag to move it; tap Read when it lines up.</li>
+    <li>Double-tap to reset.</li>
+  </ul>
+  <form method="dialog"><button class="primary">Close</button></form>
+</dialog>
 <div class="tpls" role="group" aria-label="Template">
   <button data-t="back">Back</button>
   <button data-t="backclose">Back close-up (sideways)</button>
@@ -516,6 +538,8 @@
     location.href = "../sensus_hri/";
   };
 
+  $("helpBtn").onclick = () => $("help").showModal();
+  $("help").addEventListener("click", (e) => { if (e.target === $("help")) $("help").close(); });   // tap outside to close
   draw();
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("../sw.js", { scope: "../" }).catch(() => {});
 })();
