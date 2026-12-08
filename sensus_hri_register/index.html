@@ -353,18 +353,21 @@
   $("againBtn").onclick = retake; $("retakeBtn").onclick = retake;
 
   // Cut a box out of the still (with a margin), turned upright if the guides were turned.
-  function crop(poly, margin, minH) {
+  // angle: extra turn in degrees (clockwise) about the box's centre, used for automatic retries.
+  function crop(poly, margin, minH, angle = 0) {
     const r = boxRect(poly), W = readCanvas.width, H = readCanvas.height;
-    const mx = r.w * margin, my = r.h * margin;
-    const x = Math.max(0, (r.x - mx) * W), y = Math.max(0, (r.y - my) * H);
-    const w = Math.min(W - x, (r.w + 2 * mx) * W), h = Math.min(H - y, (r.h + 2 * my) * H);
+    const w = (r.w * (1 + 2 * margin)) * W, h = (r.h * (1 + 2 * margin)) * H;
+    const cx = (r.x + r.w / 2) * W, cy = (r.y + r.h / 2) * H;
     const rot = turned();
     const k = Math.max(1, minH / (rot ? w : h));
     const c = document.createElement("canvas");
     c.width = Math.round((rot ? h : w) * k); c.height = Math.round((rot ? w : h) * k);
     const g = c.getContext("2d");
-    if (rot) { g.translate(0, c.height); g.rotate(-Math.PI / 2); }
-    g.drawImage(readCanvas, x, y, w, h, 0, 0, rot ? c.height : c.width, rot ? c.width : c.height);
+    g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+    g.translate(c.width / 2, c.height / 2);
+    if (rot) g.rotate(-Math.PI / 2);
+    g.rotate(angle * Math.PI / 180); g.scale(k, k);
+    g.drawImage(readCanvas, -cx, -cy);
     return c;
   }
 
@@ -432,8 +435,23 @@
     found.sort((a, b) => d(a) - d(b));
     return { value: found[0].rawValue, pic: c, note: "Found just outside the barcode box." };
   }
+  // Read the serial text. If the first try doesn't give a clear 8-digit number, quietly try small turns
+  // (2°, 4°, 6° each way) and keep the clearest result.
+  const RETRY_ANGLES = [0, -2, 2, -4, 4, -6, 6];
+  const good = (x) => x.value.length === 8 && x.conf >= 75;
+  const score = (x) => (x.value.length === 8 ? 100 : x.value.length >= 6 ? 40 : 0) + x.conf;
   async function readText(poly) {
-    const c = crop(poly, 0.18, 90);
+    let best = null;
+    for (const a of RETRY_ANGLES) {
+      if (a) setStatus("warn", `Reading… trying a slight turn (${Math.abs(a)}° ${a > 0 ? "clockwise" : "anticlockwise"})`);
+      const x = await readTextAt(poly, a);
+      if (!best || score(x) > score(best)) best = x;
+      if (good(x)) break;
+    }
+    return best;
+  }
+  async function readTextAt(poly, angle) {
+    const c = crop(poly, 0.18, 90, angle);
     // Grey and stretch the contrast; helps with dirty labels.
     const g = c.getContext("2d"), im = g.getImageData(0, 0, c.width, c.height), d = im.data;
     let lo = 255, hi = 0;
@@ -444,7 +462,7 @@
     const worker = await getWorker();
     await worker.setParameters({ tessedit_char_whitelist: " 0123456789SEN", tessedit_pageseg_mode: "7" });
     const r = await worker.recognize(c);
-    return { raw: String(r.text || "").trim(), value: digits(tidy(r.text)), conf: Math.round(r.confidence || 0), pic: c };
+    return { raw: String(r.text || "").trim(), value: digits(tidy(r.text)), conf: Math.round(r.confidence || 0), pic: c, angle };
   }
 
   async function read() {
@@ -474,7 +492,8 @@
     };
     const bcVal = bc ? digits(tidy(bc.value)) || tidy(bc.value) : "";
     if (bc) add("Barcode", bcVal, bc.pic, bc.note);
-    add("Serial number text", tx.value, tx.pic, tx.note || (tx.raw && tx.raw !== tx.value ? `As read: ${tx.raw}${tx.conf ? ` (${tx.conf}% sure)` : ""}` : (tx.conf ? `${tx.conf}% sure` : "")));
+    const turnNote = tx.angle ? ` Read after turning ${Math.abs(tx.angle)}° ${tx.angle > 0 ? "clockwise" : "anticlockwise"}.` : "";
+    add("Serial number text", tx.value, tx.pic, tx.note || ((tx.raw && tx.raw !== tx.value ? `As read: ${tx.raw}${tx.conf ? ` (${tx.conf}% sure)` : ""}` : (tx.conf ? `${tx.conf}% sure` : "")) + turnNote));
 
     const best = bcVal || tx.value;
     $("serial").value = best;
