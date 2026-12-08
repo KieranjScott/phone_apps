@@ -52,6 +52,8 @@
   .torchbtn.on { background:#ffd400; color:#222; }
   .torchbtn.on .bolt { fill:#222; }
   .torchbtn.on .slash { display:none; }
+  .torchbtn.busy { opacity:0.5; }
+  .torchmsg { pointer-events:none; position:absolute; left:66px; right:8px; top:66px; z-index:3; padding:6px 10px; border-radius:8px; background:rgba(0,0,0,0.75); color:#fff; font-size:0.85rem; line-height:1.3; }
   @keyframes tplflash { 0%, 100% { opacity:1; } 50% { opacity:0.2; } }
   #overlay.flash { animation:tplflash 0.9s ease-in-out infinite; }
   .stage svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
@@ -117,6 +119,7 @@
       <path class="slash" d="M5 5 L27 27" stroke-linecap="round" stroke-width="2.6"/>
     </svg>
   </button>
+  <div class="torchmsg hidden" id="torchMsg" role="status"></div>
   <button class="tplbtn hidden" id="tplBtn" aria-pressed="false" aria-label="Adjust template: move, zoom and turn the green guides">
     <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round">
       <circle cx="13" cy="13" r="10" stroke-width="2.5"/>
@@ -426,24 +429,44 @@
     $("torchBtn").classList.toggle("on", torchOn); $("torchBtn").setAttribute("aria-pressed", String(torchOn));
     $("torchBtn").setAttribute("aria-label", torchOn ? "Flash on – tap to turn off" : "Flash off – tap to turn on");
   }
+  // Short message on the picture itself, so the result of tapping the flash button can't be missed.
+  let torchMsgTimer = 0;
+  function torchSay(text, ms = 6000) {
+    const m = $("torchMsg"); m.textContent = text; m.classList.remove("hidden");
+    clearTimeout(torchMsgTimer); torchMsgTimer = setTimeout(() => m.classList.add("hidden"), ms);
+  }
+  // What Chrome says about the open camera's flash, shown after a tap that didn't work (helps track down phone quirks).
+  function torchInfo(track) {
+    let caps = "?", set = "?";
+    try { caps = String(!!(track.getCapabilities && track.getCapabilities().torch)); } catch (e) {}
+    try { const s = track.getSettings(); set = "torch" in s ? String(s.torch) : "none"; } catch (e) {}
+    return `Camera: ${track.label || "unnamed"} · flash offered: ${caps} · flash setting: ${set}`;
+  }
   $("torchBtn").onclick = async () => {
     if (!stream || torchBusy) return;
-    torchBusy = true;
+    torchBusy = true; $("torchBtn").classList.add("busy");
+    torchSay(torchOn ? "Turning the flash off…" : "Turning the flash on…", 20000);
     try {
       const want = !torchOn;
       let track = stream.getVideoTracks()[0];
       if (want && !(await PhoneCamera.waitForTorch(track, 3, 150))) {
         // This camera has no flash: try the phone's other back cameras.
-        setStatus("ok", "Looking for a back camera with a flash…");
+        torchSay("This camera has no flash. Looking for a back camera that has one…", 20000);
         const curId = track.getSettings().deviceId || "";
         stopCamera();
         const s = await PhoneCamera.findTorchStream(curId, { width: { ideal: 1920 }, height: { ideal: 1920 } });
-        if (s) { await useStream(s); track = stream.getVideoTracks()[0]; $("status").classList.add("hidden"); }
-        else { await startCamera(); setStatus("warn", "Chrome doesn't offer the flash on this phone's cameras, so it can't be turned on here."); return; }
+        if (s) { await useStream(s); track = stream.getVideoTracks()[0]; }
+        else {
+          await startCamera();
+          torchSay("Chrome doesn't offer the flash on any of this phone's back cameras. " + (stream ? torchInfo(stream.getVideoTracks()[0]) : ""), 12000);
+          return;
+        }
       }
-      if (await PhoneCamera.setTorch(track, want)) torchOn = want;
-      else if (want) setStatus("warn", "The flash didn't turn on. Chrome may not allow it on this phone.");
-    } finally { torchBusy = false; torchUi(); }
+      if (await PhoneCamera.setTorch(track, want)) { torchOn = want; torchSay(want ? "Flash on" : "Flash off", 1500); }
+      else torchSay("The flash didn't change. " + torchInfo(track), 12000);
+    } catch (e) {
+      torchSay("Flash error: " + (e && e.message || e), 12000);
+    } finally { torchBusy = false; $("torchBtn").classList.remove("busy"); torchUi(); }
   };
   for (const id of ["shutter", "photoMini", "msg", "tplBtn", "camBtn", "torchBtn"]) {
     $(id).addEventListener("pointerdown", (e) => e.stopPropagation());
