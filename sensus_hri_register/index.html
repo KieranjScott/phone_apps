@@ -14,7 +14,9 @@
     --ok-bg:#11331d; --ok-text:#8ee4a8; --warn-bg:#3a2e0c; --warn-text:#ffd98a; --bad-bg:#3a1616; --bad-text:#ffaaaa; } }
   * { box-sizing: border-box; }
   body { margin:0 auto; max-width:900px; padding:12px 16px 32px; background:var(--bg); color:var(--text); font:16px/1.45 system-ui, sans-serif; }
-  .topbar { display:flex; justify-content:space-between; align-items:center; }
+  .topbar { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; }
+  .topbar h1 { flex:1; min-width:0; margin:0; text-align:center; font-size:1.1rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .topbar a.back, .topbar .help { flex:none; white-space:nowrap; }
   .topbar .help { min-height:44px; padding:0 4px 0 12px; border:0; background:none; color:var(--accent); font:inherit; font-weight:600; }
   dialog#help { max-width:520px; width:calc(100% - 32px); border:1px solid var(--line); border-radius:16px; padding:16px 18px; background:var(--card); color:var(--text); }
   dialog#help::backdrop { background:rgba(0,0,0,0.5); }
@@ -58,9 +60,9 @@
 <body>
 <div class="topbar">
   <a class="back" href="../">‹ Home</a>
+  <h1>Register Sensus HRI</h1>
   <button type="button" class="help" id="helpBtn" aria-haspopup="dialog">? Help</button>
 </div>
-<h1>Register Sensus HRI</h1>
 <dialog id="help" aria-labelledby="helpTitle">
   <h2 id="helpTitle">How to use</h2>
   <ul>
