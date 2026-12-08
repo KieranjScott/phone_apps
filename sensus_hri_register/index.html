@@ -48,6 +48,10 @@
   .tplbtn { position:absolute; left:10px; top:10px; z-index:2; width:48px; height:48px; min-height:0; padding:0; border-radius:12px; border:1px solid rgba(255,255,255,0.6); background:rgba(0,0,0,0.35); color:#fff; }
   .tplbtn svg { position:static; width:30px; height:30px; }
   .tplbtn.on { background:#00b830; border-color:#fff; }
+  .torchbtn { top:66px; }
+  .torchbtn.on { background:#ffd400; color:#222; }
+  .torchbtn.on .bolt { fill:#222; }
+  .torchbtn.on .slash { display:none; }
   @keyframes tplflash { 0%, 100% { opacity:1; } 50% { opacity:0.2; } }
   #overlay.flash { animation:tplflash 0.9s ease-in-out infinite; }
   .stage svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
@@ -107,6 +111,12 @@
   <div class="zoom hidden" id="zoomTag"></div>
   <button class="shutter hidden" id="shutter" aria-label="Take photo"></button>
   <button class="primary readbtn hidden" id="camBtn">Read</button>
+  <button class="tplbtn torchbtn hidden" id="torchBtn" aria-pressed="false" aria-label="Flash light on or off">
+    <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round">
+      <path class="bolt" d="M18 3 L7 18 H15 L13 29 L25 13 H17 Z"/>
+      <path class="slash" d="M5 5 L27 27" stroke-linecap="round" stroke-width="2.6"/>
+    </svg>
+  </button>
   <button class="tplbtn hidden" id="tplBtn" aria-pressed="false" aria-label="Adjust template: move, zoom and turn the green guides">
     <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round">
       <circle cx="13" cy="13" r="10" stroke-width="2.5"/>
@@ -386,7 +396,7 @@
   };
   stage.addEventListener("pointerup", up); stage.addEventListener("pointercancel", up);
 
-  function stopCamera() { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } video.style.transform = ""; $("zoomTag").classList.add("hidden"); zoom = 1; rot = 0; buttons(); }
+  function stopCamera() { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } video.style.transform = ""; $("zoomTag").classList.add("hidden"); zoom = 1; rot = 0; torchOn = false; buttons(); }
   // Live camera: round shutter button on the picture. Captured: Read and Retake. Otherwise: Start camera.
   // Idle: Start camera and Use a photo sit over the preview. Live: shutter, plus a see-through Photo button.
   // Captured: Retake and Read under the picture (the see-through Photo button stays so you can swap in a photo).
@@ -399,9 +409,23 @@
     if (!(live || frozen) && tplMode) setTplMode(false);
     $("readRow").classList.toggle("hidden", !frozen);
     $("camBtn").classList.toggle("hidden", !frozen);
+    torchUi();
   }
   $("startBtn").onclick = () => startCamera();
-  for (const id of ["shutter", "photoMini", "msg", "tplBtn", "camBtn"]) {
+  // Flash light (torch) for the Chrome camera; the button only shows on phones that allow it.
+  let torchOn = false;
+  function torchUi() {
+    const live = !!stream && !frozen, can = live && PhoneCamera.hasTorch(stream.getVideoTracks()[0]);
+    $("torchBtn").classList.toggle("hidden", !can);
+    $("torchBtn").classList.toggle("on", torchOn); $("torchBtn").setAttribute("aria-pressed", String(torchOn));
+  }
+  $("torchBtn").onclick = async () => {
+    if (!stream) return;
+    const want = !torchOn;
+    if (await PhoneCamera.setTorch(stream.getVideoTracks()[0], want)) torchOn = want;
+    torchUi();
+  };
+  for (const id of ["shutter", "photoMini", "msg", "tplBtn", "camBtn", "torchBtn"]) {
     $(id).addEventListener("pointerdown", (e) => e.stopPropagation());
     $(id).addEventListener("pointerup", (e) => e.stopPropagation());
   }

@@ -61,5 +61,12 @@
     };
     el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
   }
-  window.PhoneCamera = { canFocus, focusAt, ring, coverPoint, tapToFocus };
+  // Torch (the phone's flash used as a steady light): available on many Android phones' back camera.
+  function hasTorch(track) {
+    try { const c = track.getCapabilities ? track.getCapabilities() : {}; return !!c.torch; } catch (e) { return false; }
+  }
+  async function setTorch(track, on) {
+    try { await track.applyConstraints({ advanced: [{ torch: !!on }] }); return true; } catch (e) { return false; }
+  }
+  window.PhoneCamera = { canFocus, focusAt, ring, coverPoint, tapToFocus, hasTorch, setTorch };
 })();
