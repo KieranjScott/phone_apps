@@ -889,6 +889,7 @@
     viewer.scrollIntoView({ behavior: "smooth", block: "start" });
   }
   // ---- Warn before a new photo if a serial number was read but not added to the file ----
+  var fromRegister = false;  // the number came from Register Sensus HRI: after adding it, go back there
   var okUnsaved = "";      // serial number you chose to carry on with (same device), so it doesn't ask again
   var bypassWarn = false;  // set while re-opening the camera / gallery after the warning
   function unsavedSerial() {
@@ -933,7 +934,7 @@
     cur = -1; showPhoto(Math.min(i, photos.length - 1));
   }
   function clearAll() {
-    photos.forEach(p => p.bmp.close()); photos = []; cur = -1; img = null; freshStart = false;
+    photos.forEach(p => p.bmp.close()); photos = []; cur = -1; img = null; freshStart = false; fromRegister = false;
     target = null; queue = []; mark1 = mark2 = null; mode = "adjust";
     $("viewerWrap").classList.add("hidden");
     resetReadings(); renderPhotos();
@@ -1368,6 +1369,17 @@
     const row = { ...emptyRow(), ...cv, item: nextItem(), serial: v, date: today(),
       comment: dups.length ? (cv.comment + " [duplicate]").trim() : cv.comment };
     saved.push(row); persist(); setUnsaved(true); renderSaved();
+    if (fromRegister) {
+      // Came from Register Sensus HRI: save, then go straight back there for the next unit.
+      fromRegister = false;
+      ss.className = "status ok"; ss.textContent = `Added ${v} as TrackingId ${row.item}. Going back to Register Sensus HRI…`;
+      $("dupNote").classList.add("hidden"); freshStart = true;
+      if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) {} }
+      if (fileHandle) await saveFile(true);
+      try { localStorage.setItem("sensusHri.added", JSON.stringify({ serial: v, item: row.item, dup: dups.length > 0, at: Date.now() })); } catch (e) {}
+      setTimeout(() => { location.href = "../sensus_hri_register/"; }, 900);
+      return;
+    }
     if (fileHandle) saveFile(true);
     ss.className = "status ok";
     ss.textContent = `Added ${v} as TrackingId ${row.item}${dups.length ? ", marked [duplicate]" : ""}. Take the next device's first photo when you're ready: these photos and readings clear automatically.`;
@@ -1571,7 +1583,8 @@
       clearAll();
       $("readCard").classList.remove("hidden");
       userPicked = true; useValue(clean(h.serial.slice(0, 100)), "identified");
-      setStatus("ok", `Serial number from Register Sensus HRI${h.from ? " (" + h.from + ")" : ""}. Check it, then add it to the file.`);
+      fromRegister = true;
+      setStatus("ok", `Serial number from Register Sensus HRI${h.from ? " (" + h.from + ")" : ""}. Check it, then tap Add to file: you'll go straight back to Register for the next unit.`);
       setTimeout(() => $("readCard").scrollIntoView({ behavior: "smooth", block: "start" }), 300);
     }
   } catch (e) {}

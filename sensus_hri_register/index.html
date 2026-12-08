@@ -749,6 +749,14 @@
     location.href = "../sensus_hri/";
   };
 
+  // Back from the reader page after adding a number: say so, ready for the next unit.
+  try {
+    const a = JSON.parse(localStorage.getItem("sensusHri.added") || "null");
+    localStorage.removeItem("sensusHri.added");
+    if (a && typeof a.serial === "string" && Date.now() - (a.at || 0) < 2 * 60 * 1000)
+      setStatus("ok", `Added ${a.serial.slice(0, 100)} to the file${a.item ? " as TrackingId " + a.item : ""}${a.dup ? ", marked [duplicate]" : ""}. Ready for the next unit.`);
+  } catch (e) {}
+
   $("helpBtn").onclick = () => $("help").showModal();
   $("help").addEventListener("click", (e) => { if (e.target === $("help")) $("help").close(); });   // tap outside to close
   draw();
