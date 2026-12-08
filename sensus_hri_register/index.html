@@ -8,6 +8,8 @@
 <link rel="manifest" href="../manifest.json">
 <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
 <style>
+  :root { --vh: 0.9vh; }  /* Plan for only 90% of the screen height: Chrome's address bar and the phone's bars take the rest. */
+  @supports (height: 1svh) { :root { --vh: 0.9svh; } }  /* svh = height with Chrome's address bar showing */
   :root { --bg:#f4f5f7; --card:#fff; --text:#15181d; --muted:#5d6470; --line:#d9dce1; --accent:#1d4ed8; --accent-text:#fff;
     --ok-bg:#e3f6e8; --ok-text:#0f5d2a; --warn-bg:#fff4d6; --warn-text:#6b4a00; --bad-bg:#fde7e7; --bad-text:#8f1d1d; }
   @media (prefers-color-scheme: dark) { :root { --bg:#111317; --card:#1b1e24; --text:#eceef2; --muted:#9aa1ad; --line:#2e333b; --accent:#5b8cff; --accent-text:#0b1020;
@@ -37,7 +39,7 @@
   .btn input { display:none; }
   .row { display:flex; gap:8px; margin:10px 0; }
   .row > * { flex:1 1 0; }
-  .stage { position:relative; margin:0 auto; background:#000; border-radius:12px; overflow:hidden; width:100%; max-width:calc(78vh * var(--ar)); aspect-ratio:var(--ar); }
+  .stage { position:relative; margin:0 auto; background:#000; border-radius:12px; overflow:hidden; width:100%; max-width:calc((100 * var(--vh) - var(--above, 130px)) * var(--ar)); aspect-ratio:var(--ar); }
   .stage video, .stage canvas { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
   .stage { touch-action:none; }
   .stage .zoom { position:absolute; right:8px; top:8px; padding:2px 8px; border-radius:8px; background:rgba(0,0,0,0.55); color:#fff; font-size:0.85rem; font-weight:700; }
@@ -45,7 +47,7 @@
   .shutter::after { content:""; position:absolute; inset:5px; border-radius:50%; background:#fff; }
   .shutter:active::after { inset:9px; }
   .readbtn { position:absolute; left:10px; top:50%; transform:translateY(-50%); z-index:2; min-width:84px; box-shadow:0 2px 10px rgba(0,0,0,0.45); }
-  .retake { position:absolute; left:50%; bottom:22px; transform:translateX(-50%); z-index:2; min-width:110px; min-height:48px; padding:0 18px; border-radius:24px; border:2px solid #fff; background:rgba(0,0,0,0.55); color:#fff; font-weight:700; font-size:1rem; box-shadow:0 2px 10px rgba(0,0,0,0.45); }
+  .retake { position:absolute; right:14px; bottom:24px; z-index:2; min-width:110px; min-height:48px; padding:0 18px; border-radius:24px; border:2px solid #fff; background:rgba(0,0,0,0.55); color:#fff; font-weight:700; font-size:1rem; box-shadow:0 2px 10px rgba(0,0,0,0.45); }
   .tplbtn { position:absolute; left:10px; top:10px; z-index:2; width:48px; height:48px; min-height:0; padding:0; border-radius:12px; border:1px solid rgba(255,255,255,0.6); background:rgba(0,0,0,0.35); color:#fff; }
   .tplbtn svg { position:static; width:30px; height:30px; }
   .tplbtn.on { background:#00b830; border-color:#fff; }
@@ -224,7 +226,9 @@
     tplAdj = { ...tplNone(), ...(tplSaved[tKey] || {}) };
     draw(); if (frozen) renderStill();   // a captured picture stays, so you can try it against another template
   });
-  addEventListener("resize", () => { draw(); if (frozen) renderStill(); });
+  // The picture is sized so the top bar, View and the whole picture fit in 90% of the screen height.
+  function fitStage() { document.documentElement.style.setProperty("--above", Math.ceil($("stage").getBoundingClientRect().top + scrollY + 8) + "px"); }
+  addEventListener("resize", () => { fitStage(); draw(); if (frozen) renderStill(); });
 
   function setStatus(kind, text) { const s = $("status"); s.className = "status " + kind; s.textContent = text; }
 
@@ -319,7 +323,7 @@
     const step = (t) => { if (g0) return; const k = Math.min(1, (t - t0) / 180); set(from * (1 - k * (2 - k))); redraw(); if (k < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step);
   }
-  const stage = $("stage");
+  const stage = $("stage"); fitStage();
   const pair = () => { const [a, b] = [...pointers.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]), a: Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI, mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2 }; };
   let lastTap = 0, g1 = null;
   const oneFinger = () => { const [a] = [...pointers.values()]; g1 = { x: a[0], y: a[1] }; };
@@ -405,7 +409,7 @@
   function stopCamera() { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } video.style.transform = ""; $("zoomTag").classList.add("hidden"); zoom = 1; rot = 0; torchOn = false; buttons(); }
   // Live camera: round shutter button on the picture. Captured: Read and Retake. Otherwise: Start camera.
   // Idle: Start camera and Use a photo sit over the preview. Live: shutter, plus a see-through Photo button.
-  // Captured: Retake (bottom middle, where the shutter was) and Read on the picture (the see-through Photo button stays so you can swap in a photo).
+  // Captured: Retake (bottom right) and Read on the picture (the see-through Photo button stays so you can swap in a photo).
   function buttons() {
     const live = !!stream && !frozen;
     $("shutter").classList.toggle("hidden", !live);

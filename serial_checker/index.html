@@ -9,6 +9,8 @@
 <link rel="manifest" href="../manifest.json">
 <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
 <style>
+  :root { --vh: 0.9vh; }  /* Plan for only 90% of the screen height: Chrome's address bar and the phone's bars take the rest. */
+  @supports (height: 1svh) { :root { --vh: 0.9svh; } }  /* svh = height with Chrome's address bar showing */
   :root {
     --bg: #f4f5f7;
     --card: #ffffff;
@@ -93,7 +95,7 @@
   .file-label input { display: none; }
 
   #videoWrap { position: relative; margin-top: 12px; border-radius: 12px; overflow: hidden; background: #000; }
-  #video { width: 100%; display: block; max-height: 60vh; object-fit: cover; }
+  #video { width: 100%; display: block; max-height: calc(60 * var(--vh)); object-fit: cover; }
   #videoWrap .frame {
     position: absolute; left: 10%; right: 10%; top: 30%; bottom: 30%;
     border: 3px solid rgba(255,255,255,0.85); border-radius: 10px;

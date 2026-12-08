@@ -9,6 +9,8 @@
 <link rel="manifest" href="../manifest.json">
 <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
 <style>
+  :root { --vh: 0.9vh; }  /* Plan for only 90% of the screen height: Chrome's address bar and the phone's bars take the rest. */
+  @supports (height: 1svh) { :root { --vh: 0.9svh; } }  /* svh = height with Chrome's address bar showing */
   :root {
     --bg: #f4f5f7; --card: #ffffff; --text: #15181d; --muted: #5d6470; --line: #d9dce1;
     --accent: #0f766e; --accent-text: #ffffff;
@@ -52,7 +54,7 @@
 
   /* Photo viewer */
   #viewer {
-    position: relative; margin-top: 12px; height: 62vh; min-height: 300px;
+    position: relative; margin-top: 12px; height: calc(62 * var(--vh)); min-height: 300px;
     background: #000; border-radius: 12px; overflow: hidden;
     touch-action: none; user-select: none; -webkit-user-select: none;
   }
@@ -167,7 +169,7 @@
   .field select { flex: 1; min-width: 0; min-height: 48px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; }
   .field button { min-height: 48px; padding: 0 12px; }
   .fixed { padding: 8px 0; border-top: 1px solid var(--line); font-size: 0.9rem; color: var(--muted); }
-  .tablewrap { max-height: 60vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; margin-top: 8px; }
+  .tablewrap { max-height: calc(60 * var(--vh)); overflow: auto; border: 1px solid var(--line); border-radius: 8px; margin-top: 8px; }
   #preview { border-collapse: separate; border-spacing: 0; font-size: 0.85rem; min-width: 100%; }
   #preview th, #preview td { padding: 6px 8px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); white-space: nowrap; text-align: left; background: var(--card); }
   #preview th { position: sticky; top: 0; z-index: 2; background: var(--bg); font-weight: 700; }
@@ -187,7 +189,7 @@
   dialog .edit-item { display: flex; gap: 8px; align-items: center; }
   dialog .edit-item input { margin: 0 0 8px; }
   dialog .edit-item button { min-height: 48px; margin-bottom: 8px; }
-  dialog .list { max-height: 50vh; overflow: auto; }
+  dialog .list { max-height: calc(50 * var(--vh)); overflow: auto; }
   .slot button { min-height: 40px; padding: 0 10px; font-size: 0.9rem; }
 
   /* Saved list */

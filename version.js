@@ -4,7 +4,7 @@
 // tools/bump_version.py updates the number below and version.json before each commit.
 (function () {
   "use strict";
-  const LOADED = {"version": "1.4.3", "built": "2026-12-08 21:17", "summary": "Retake button moved onto the picture, bottom middle, after capturing"};
+  const LOADED = {"version": "1.4.4", "built": "2026-12-08 21:19", "summary": "Pages fit in 90% of screen height; Retake moved bottom right"};
   const base = new URL(".", document.currentScript.src).href;
   function when(b) {
     const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)$/.exec(b || ""); if (!m) return b || "";
