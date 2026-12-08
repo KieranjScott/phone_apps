@@ -65,8 +65,38 @@
   function hasTorch(track) {
     try { const c = track.getCapabilities ? track.getCapabilities() : {}; return !!c.torch; } catch (e) { return false; }
   }
+  // Chrome quietly skips a torch request it can't do, so check the camera's settings afterwards to know it really changed.
   async function setTorch(track, on) {
-    try { await track.applyConstraints({ advanced: [{ torch: !!on }] }); return true; } catch (e) { return false; }
+    try { await track.applyConstraints({ advanced: [{ torch: !!on }] }); } catch (e) { return false; }
+    try { const s = track.getSettings ? track.getSettings() : {}; if ("torch" in s) return !!s.torch === !!on; } catch (e) {}
+    return hasTorch(track);
   }
-  window.PhoneCamera = { canFocus, focusAt, ring, coverPoint, tapToFocus, hasTorch, setTorch };
+  // Chrome often reports the torch only a moment after the picture starts, so check a few times.
+  async function waitForTorch(track, tries = 6, gap = 250) {
+    for (let i = 0; i < tries; i++) {
+      if (track.readyState !== "live") return false;
+      if (hasTorch(track)) return true;
+      await new Promise(r => setTimeout(r, gap));
+    }
+    return hasTorch(track);
+  }
+  // Phones with several back cameras: Chrome may open one that has no flash beside it.
+  // Try each back camera in turn and return a stream from the first one that offers the torch (or null).
+  // Stop the current camera before calling this: many phones can't open two cameras at once.
+  async function findTorchStream(curId, videoExtra) {
+    let cams = [];
+    try { cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput"); } catch (e) { return null; }
+    const front = /front|user|selfie|facing front/i;
+    cams = cams.filter(d => d.deviceId && d.deviceId !== curId && !front.test(d.label || ""));
+    for (const d of cams) {
+      let s = null;
+      try { s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { ...videoExtra, deviceId: { exact: d.deviceId } } }); } catch (e) { continue; }
+      const t = s.getVideoTracks()[0];
+      const fm = (t.getSettings().facingMode || "");
+      if (fm !== "user" && await waitForTorch(t, 4, 200)) return s;
+      s.getTracks().forEach(x => x.stop());
+    }
+    return null;
+  }
+  window.PhoneCamera = { canFocus, focusAt, ring, coverPoint, tapToFocus, hasTorch, setTorch, waitForTorch, findTorchStream };
 })();

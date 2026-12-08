@@ -232,6 +232,10 @@
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1920 } } });
     } catch (e) { setStatus("bad", "Couldn't open the camera. Allow camera access for this site in Chrome, or use a photo instead."); return; }
+    await useStream(stream);
+  }
+  async function useStream(s) {
+    stream = s; torchOn = false;
     video.srcObject = stream; await video.play().catch(() => {});
     zoom = 1; zoomCaps(); applyZoom();
     $("msg").classList.add("hidden");
@@ -412,18 +416,34 @@
     torchUi();
   }
   $("startBtn").onclick = () => startCamera();
-  // Flash light (torch) for the Chrome camera; the button only shows on phones that allow it.
-  let torchOn = false;
+  // Flash light (torch) for the Chrome camera. The button always shows while the camera is live (off = bolt with a slash,
+  // on = yellow). Chrome often reports the flash only a moment after the picture starts, and on phones with several back
+  // cameras it may open one without a flash, so tapping the button looks for a back camera that has one.
+  let torchOn = false, torchBusy = false;
   function torchUi() {
-    const live = !!stream && !frozen, can = live && PhoneCamera.hasTorch(stream.getVideoTracks()[0]);
-    $("torchBtn").classList.toggle("hidden", !can);
+    const live = !!stream && !frozen;
+    $("torchBtn").classList.toggle("hidden", !live);
     $("torchBtn").classList.toggle("on", torchOn); $("torchBtn").setAttribute("aria-pressed", String(torchOn));
+    $("torchBtn").setAttribute("aria-label", torchOn ? "Flash on – tap to turn off" : "Flash off – tap to turn on");
   }
   $("torchBtn").onclick = async () => {
-    if (!stream) return;
-    const want = !torchOn;
-    if (await PhoneCamera.setTorch(stream.getVideoTracks()[0], want)) torchOn = want;
-    torchUi();
+    if (!stream || torchBusy) return;
+    torchBusy = true;
+    try {
+      const want = !torchOn;
+      let track = stream.getVideoTracks()[0];
+      if (want && !(await PhoneCamera.waitForTorch(track, 3, 150))) {
+        // This camera has no flash: try the phone's other back cameras.
+        setStatus("ok", "Looking for a back camera with a flash…");
+        const curId = track.getSettings().deviceId || "";
+        stopCamera();
+        const s = await PhoneCamera.findTorchStream(curId, { width: { ideal: 1920 }, height: { ideal: 1920 } });
+        if (s) { await useStream(s); track = stream.getVideoTracks()[0]; $("status").classList.add("hidden"); }
+        else { await startCamera(); setStatus("warn", "Chrome doesn't offer the flash on this phone's cameras, so it can't be turned on here."); return; }
+      }
+      if (await PhoneCamera.setTorch(track, want)) torchOn = want;
+      else if (want) setStatus("warn", "The flash didn't turn on. Chrome may not allow it on this phone.");
+    } finally { torchBusy = false; torchUi(); }
   };
   for (const id of ["shutter", "photoMini", "msg", "tplBtn", "camBtn", "torchBtn"]) {
     $(id).addEventListener("pointerdown", (e) => e.stopPropagation());

@@ -4,7 +4,7 @@
 // tools/bump_version.py updates the number below and version.json before each commit.
 (function () {
   "use strict";
-  const LOADED = {"version": "1.4.0", "built": "2026-12-08 20:50", "summary": "Tap the version line to see a short note of the latest change"};
+  const LOADED = {"version": "1.4.1", "built": "2026-12-08 20:59", "summary": "Flash button now always shows on Register camera and finds flash camera"};
   const base = new URL(".", document.currentScript.src).href;
   function when(b) {
     const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)$/.exec(b || ""); if (!m) return b || "";
