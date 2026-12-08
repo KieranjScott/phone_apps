@@ -4,7 +4,7 @@
 // tools/bump_version.py updates the number below and version.json before each commit.
 (function () {
   "use strict";
-  const LOADED = {"version": 1, "built": "2026-12-08 17:02"};
+  const LOADED = {"version": "1.0.0", "built": "2026-12-08 17:03"};
   const base = new URL(".", document.currentScript.src).href;
   function when(b) {
     const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)$/.exec(b || ""); if (!m) return b || "";
@@ -18,6 +18,12 @@
     f.style.cssText = "margin:24px 0 8px;text-align:center;font-size:0.8rem;color:var(--muted,#6b7280);";
     f.textContent = `Version ${LOADED.version} · ${when(LOADED.built)}`;
     document.body.append(f);
+  }
+  // Versions look like 1.4.2 (big change . new feature . small fix); compare number by number.
+  function newer(a, b) {
+    const x = String(a).split(".").map(Number), y = String(b).split(".").map(Number);
+    for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; }
+    return false;
   }
   let shown = false;
   function offer(v) {
@@ -35,7 +41,7 @@
       const r = await fetch(base + "version.json", { cache: "no-store" });
       if (!r.ok) return;
       const v = await r.json();
-      if (+v.version > +LOADED.version) offer(v);
+      if (newer(v.version, LOADED.version)) offer(v);
     } catch (e) {}
   }
   if (document.body) footer(); else addEventListener("DOMContentLoaded", footer);
