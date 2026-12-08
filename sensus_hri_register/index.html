@@ -469,8 +469,10 @@
     const t = TPL[tKey];
     // Full-detail copy of the picture as lined up on screen.
     readCanvas = document.createElement("canvas"); render(readCanvas, 2400);
-    $("camBtn").disabled = true;
-    try { await readNow(t); } finally { $("camBtn").disabled = false; }
+    // While reading (including the automatic retries) the results and Add to file are hidden and locked,
+    // and the number box is filled once, at the end. Nothing changes the number after that unless you tap Read again.
+    $("camBtn").disabled = true; $("sendBtn").disabled = true;
+    try { await readNow(t); } finally { $("camBtn").disabled = false; $("sendBtn").disabled = false; }
   }
   async function readNow(t) {
     $("results").classList.add("hidden");
