@@ -347,7 +347,7 @@
   <div class="row" style="margin-top:8px">
     <button id="newBtn">New CSV</button>
     <button id="openBtn">Open a CSV</button>
-    <input type="file" id="openCsv" accept=".csv,text/csv,text/plain" class="hidden">
+    <input type="file" id="openCsv" class="hidden"><!-- no file-type filter: Android greys out CSVs saved by other apps -->
   </div>
   <div id="fileStatus" class="status hidden"></div>
   <p class="muted" style="margin:8px 0 0">Saves as <b>hri_serial_numbers.csv</b> laid out like the fleet tracker: the guidelines note in row 3, the headings in row 5 starting at column B (TrackingId, Contract, Device SN or ICCID, Device Type, Current Location, Current Status, Current Status Date, Updated By, Notes), then one row per device. <b>New CSV</b> starts an empty file: you name it and choose where it goes. <b>Open a CSV</b> loads an earlier file so you can keep adding to it.</p>
@@ -722,13 +722,14 @@
   $("openBtn").onclick = async () => {
     if (typeof window.showOpenFilePicker !== "function") { $("openCsv").click(); return; }
     let h;
-    try { [h] = await window.showOpenFilePicker({ types: CSV_TYPES, multiple: false }); }
+    try { [h] = await window.showOpenFilePicker({ multiple: false }); }   // no type filter: Android greys out many CSVs
     catch (e) { if (e && e.name !== "AbortError") $("openCsv").click(); return; }
     loadCsv(await h.getFile(), h);
   };
   $("openCsv").addEventListener("change", (ev) => { const f = ev.target.files[0]; ev.target.value = ""; if (f) loadCsv(f, null); });
   // Load a CSV. With a handle (from Chrome's open picker) rows you add are saved back into that same file.
   async function loadCsv(f, handle) {
+    if (/\.(xlsx|xlsm|xls|ods)$/i.test(f.name)) { fileStatus("warn", `${f.name} is a spreadsheet, not a CSV. Save it as CSV first, then open that.`); return; }
     const text = (await f.text()).replace(/^﻿/, "");
     const rows = text.split(/\r?\n/).filter(l => l.trim()).map(parseLine);
     if (!rows.length) { fileStatus("warn", "That file is empty."); return; }

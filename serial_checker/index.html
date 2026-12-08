@@ -175,7 +175,7 @@
     <label class="field"><span>Write results to column</span><select id="statusCol"></select></label>
   </div>
   <div class="row" style="margin-top:12px">
-    <label class="btn file-label" id="openBtn">Open CSV<input type="file" id="fileInput" accept=".csv,text/csv,text/plain"></label>
+    <label class="btn file-label" id="openBtn">Open CSV<input type="file" id="fileInput"><!-- no file-type filter: Android greys out CSVs saved by other apps --></label>
   </div>
 </section>
 
@@ -479,6 +479,7 @@
   $("fileInput").addEventListener("change", async (ev) => {
     const f = ev.target.files[0]; ev.target.value = "";
     if (!f) return;
+    if (/\.(xlsx|xlsm|xls|ods)$/i.test(f.name)) { showResult("warn", "That's a spreadsheet, not a CSV", f.name, "Save it as CSV first, then open that."); return; }
     if (state.dirty && !confirmReplace()) return;
     let text = await f.text();
     state.bom = text.charCodeAt(0) === 0xFEFF;
