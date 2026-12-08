@@ -4,7 +4,7 @@
 // tools/bump_version.py updates the number below and version.json before each commit.
 (function () {
   "use strict";
-  const LOADED = {"version": "1.1.5", "built": "2026-12-08 19:40"};
+  const LOADED = {"version": "1.1.6", "built": "2026-12-08 19:47"};
   const base = new URL(".", document.currentScript.src).href;
   function when(b) {
     const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)$/.exec(b || ""); if (!m) return b || "";
@@ -25,10 +25,28 @@
     for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; }
     return false;
   }
-  let shown = false;
+  // The blue bar shows when a newer version is found. Any touch or key press elsewhere on the page hides it
+  // (it comes back next time you return to the page). The version line at the bottom stays tappable to update.
+  let bar = null;
+  function hideBar(e) {
+    if (!bar || (e && bar.contains(e.target))) return;
+    bar.remove(); bar = null;
+  }
+  document.addEventListener("pointerdown", hideBar, true);
+  document.addEventListener("keydown", hideBar, true);
   function offer(v) {
-    if (shown) return; shown = true;
-    const bar = document.createElement("button");
+    const f = document.getElementById("appVersion");
+    if (f && !f.dataset.update) {
+      f.dataset.update = "1";
+      f.innerHTML = "";
+      f.append(`Version ${LOADED.version} · ${when(LOADED.built)} · `);
+      const a = document.createElement("a"); a.href = "#"; a.textContent = `Update to ${v.version}`;
+      a.style.cssText = "color:#1d4ed8;font-weight:600;";
+      a.onclick = (e) => { e.preventDefault(); location.reload(); };
+      f.append(a);
+    }
+    if (bar) return;
+    bar = document.createElement("button");
     bar.type = "button";
     bar.style.cssText = "position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;min-height:52px;border:0;border-radius:12px;" +
       "background:#1d4ed8;color:#fff;font:600 1rem system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.3);padding:8px 14px;";
