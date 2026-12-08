@@ -4,7 +4,7 @@
 // tools/bump_version.py updates the number below and version.json before each commit.
 (function () {
   "use strict";
-  const LOADED = {"version": "1.3.0", "built": "2026-12-08 20:26"};
+  const LOADED = {"version": "1.4.0", "built": "2026-12-08 20:50", "summary": "Tap the version line to see a short note of the latest change"};
   const base = new URL(".", document.currentScript.src).href;
   function when(b) {
     const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)$/.exec(b || ""); if (!m) return b || "";
@@ -15,9 +15,27 @@
   function footer() {
     const f = document.createElement("p");
     f.id = "appVersion";
-    f.style.cssText = "margin:24px 0 8px;text-align:center;font-size:0.8rem;color:var(--muted,#6b7280);";
+    f.style.cssText = "margin:24px 0 8px;text-align:center;font-size:0.8rem;color:var(--muted,#6b7280);cursor:pointer;";
     f.textContent = `Version ${LOADED.version} · ${when(LOADED.built)}`;
+    f.title = "Tap to see what changed";
+    // Tap the version line to see a short note of what the latest change was, for about 3 seconds.
+    f.addEventListener("click", (e) => { if (e.target.tagName !== "A") showSummary(); });
     document.body.append(f);
+  }
+  let toast = null, toastTimer = 0;
+  function showSummary() {
+    if (!toast) {
+      toast = document.createElement("div");
+      toast.setAttribute("role", "status");
+      toast.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:10000;max-width:calc(100% - 32px);" +
+        "padding:10px 14px;border-radius:12px;background:rgba(20,22,26,0.92);color:#fff;font:500 0.95rem/1.35 system-ui,sans-serif;" +
+        "box-shadow:0 4px 16px rgba(0,0,0,.35);text-align:center;transition:opacity .3s;";
+      document.body.append(toast);
+    }
+    toast.textContent = `${LOADED.version}: ${LOADED.summary || "No summary for this version."}`;
+    toast.style.opacity = "1";
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toast.style.opacity = "0"; }, 3000);
   }
   // Versions look like 1.4.2 (big change . new feature . small fix); compare number by number.
   function newer(a, b) {
