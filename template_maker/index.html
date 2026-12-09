@@ -30,6 +30,12 @@
   dialog#pick::backdrop { background:rgba(0,0,0,0.5); }
   dialog#pick h2 { margin:0 0 12px; font-size:1.1rem; }
   dialog#pick .pick { display:flex; flex-direction:column; gap:8px; }
+  dialog#saveDlg { max-width:400px; width:calc(100% - 40px); border:1px solid var(--line); border-radius:16px; padding:16px 18px; background:var(--card); color:var(--text); }
+  dialog#saveDlg::backdrop { background:rgba(0,0,0,0.5); }
+  dialog#saveDlg h2 { margin:0 0 10px; font-size:1.1rem; }
+  dialog#saveDlg .lab { display:block; font-weight:600; font-size:0.9rem; margin-bottom:4px; }
+  dialog#saveDlg input { width:100%; min-height:48px; padding:0 10px; border-radius:10px; border:2px solid var(--accent); background:var(--bg); color:var(--text); font:inherit; font-size:1.05rem; }
+  dialog#saveDlg .muted { color:var(--muted); font-size:0.88rem; margin:8px 0 0; }
   button, .btn { display:inline-flex; align-items:center; justify-content:center; min-height:48px; padding:0 14px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--text); font:inherit; font-weight:600; cursor:pointer; }
   button.primary { background:var(--accent); color:var(--accent-text); border-color:var(--accent); }
   .stage { position:relative; margin:0 auto; background:#000; border-radius:12px; overflow:hidden; width:100%; max-width:calc((100 * var(--vh) - var(--above, 70px)) * (3 / 4)); aspect-ratio:var(--ar); touch-action:none; }
@@ -79,6 +85,15 @@
     <button value="">Cancel</button>
   </form>
 </dialog>
+<dialog id="saveDlg" aria-labelledby="saveTitle">
+  <h2 id="saveTitle">Save template</h2>
+  <form method="dialog" id="saveForm">
+    <label for="tplName" class="lab">Template name</label>
+    <input id="tplName" maxlength="40" autocomplete="off" placeholder="e.g. Captis back" enterkeyhint="done">
+    <p class="muted" id="saveNote"></p>
+    <div class="row"><button value="">Cancel</button><button value="save" class="primary" id="saveOk">Save</button></div>
+  </form>
+</dialog>
 <dialog id="help" aria-labelledby="helpTitle">
   <h2 id="helpTitle">How to use</h2>
   <ul>
@@ -93,6 +108,7 @@
     <li><b>Straight</b>: tap 2 points; the shorter stretch between them becomes a straight line. Tap the button again to cancel.</li>
     <li><b>Done</b> accepts the outline; <b>Edit outline</b> lets you change it again.</li>
     <li><b>Add feature</b>: choose Serial number, Barcode or QR code, then tap two opposite corners of its box. Add as many as you need (they're numbered).</li>
+    <li><b>Save</b>: give the template a name. It's kept on this phone and shows up in Register Sensus HRI's View list. Saving with a name that already exists replaces that template.</li>
     <li>Tap a box to select it: drag its corner circles to adjust it, or tap <b>Delete feature</b>. <b>Undo</b> takes back the last feature change.</li>
     <li><b>Pinch</b> to zoom in and <b>drag the photo</b> to move around; <b>Reset view</b> shows the whole photo again.</li>
     <li><b>Undo</b> takes back the last change (then the snap, then your rough points); <b>Clear</b> starts again.</li>
@@ -127,7 +143,8 @@
     <button class="primary" id="snapBtn">Snap to edges</button>
     <button class="primary hidden" id="doneBtn">Done</button>
     <button class="hidden" id="delFeatBtn">Delete feature</button>
-    <button class="primary hidden" id="featBtn">Add feature</button>
+    <button class="hidden" id="featBtn">Add feature</button>
+    <button class="primary hidden" id="saveBtn">Save</button>
   </div>
   </div>
   <button class="torchbtn hidden" id="torchBtn" aria-pressed="false" aria-label="Flash light on or off">
@@ -622,6 +639,39 @@
     for (let i = features.length - 1; i >= 0; i--) { const b = features[i].box; if (u >= b[0] && u <= b[2] && v >= b[1] && v <= b[3]) { fsel = i; break; } }
     draw(); markUi();
   }
+  // ---- Save: name it and keep it on this phone; Register lists it with its own templates ----
+  // Same layout as Register's built-in templates: points are fractions of a w x h frame (the photo's shape).
+  const TPL_STORE = "phoneApps.templates";
+  function loadTemplates() { try { return JSON.parse(localStorage.getItem(TPL_STORE) || "{}") || {}; } catch (e) { return {}; } }
+  function buildTemplate(name) {
+    const k = 1288 / Math.max(still.width, still.height), poly = (b) => [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]];
+    const boxes = {}, first = (t) => features.find(f => f.type === t);
+    if (first("serial")) boxes.Serial = poly(first("serial").box);
+    if (first("barcode")) boxes.Barcode = poly(first("barcode").box);
+    if (first("qr")) boxes["QR code"] = poly(first("qr").box);
+    return { name, w: Math.round(still.width * k), h: Math.round(still.height * k), outline: outline.map(q => q.slice()), lines: [], shapes: [], boxes, fills: {},
+      features: features.map((f, i) => ({ type: f.type, label: featLabel(i), box: f.box.slice() })), created: new Date().toISOString() };
+  }
+  $("saveBtn").onclick = () => {
+    const dlg = $("saveDlg"), n = $("tplName");
+    $("saveNote").textContent = features.some(f => f.type === "serial") ? "It's saved on this phone and appears in Register's View list." :
+      "There's no Serial number box yet, so Register won't read text with this template. It's saved on this phone and appears in Register's View list.";
+    dlg.returnValue = "";
+    dlg.onclose = () => {
+      dlg.onclose = null; if (dlg.returnValue !== "save") return;
+      const name = n.value.trim().replace(/\s+/g, " ").slice(0, 40);
+      if (!name) { setStatus("bad", "Not saved: give the template a name."); return; }
+      const all = loadTemplates(), id = Object.keys(all).find(key => all[key].name.toLowerCase() === name.toLowerCase()) || ("t" + Date.now().toString(36));
+      if (all[id] && !confirm(`Replace the template "${all[id].name}"?`)) return;
+      all[id] = buildTemplate(name);
+      try { localStorage.setItem(TPL_STORE, JSON.stringify(all)); }
+      catch (e) { setStatus("bad", "Couldn't save: this phone's storage for the site is full."); return; }
+      setStatus("ok", `Saved "${name}". Open Register Sensus HRI and pick it from the View list.`);
+      if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) {} }
+    };
+    dlg.showModal(); n.focus(); n.select();
+  };
+  $("tplName").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("saveDlg").close("save"); } });
   $("delFeatBtn").onclick = () => { if (fsel < 0) return; saveFeat(); features.splice(fsel, 1); fsel = -1; draw(); markUi(); clearStatus(); };
   $("curveBtn").onclick = () => startTool("curve");
   $("straightBtn").onclick = () => startTool("straight");
@@ -645,9 +695,11 @@
     $("doneBtn").classList.toggle("primary", !locked);
     $("featBtn").classList.toggle("hidden", !locked);
     $("featBtn").textContent = placing ? "Cancel" : "Add feature";
+    $("featBtn").classList.toggle("primary", !!placing);
+    $("saveBtn").classList.toggle("hidden", !locked || !!placing);
     $("delFeatBtn").classList.toggle("hidden", !locked || fsel < 0 || !!placing);
     $("viewBtn").classList.toggle("hidden", !editing || (locked && fsel >= 0));   // make room for Delete feature
-    $("doneBtn").classList.toggle("hidden", !editing || !!placing);
+    $("doneBtn").classList.toggle("hidden", !editing || !!placing || (locked && fsel >= 0));
     $("clearBtn").classList.toggle("hidden", locked);
     if (locked) $("undoBtn").disabled = !fhist.length;
     $("curveBtn").classList.toggle("on", tool === "curve"); $("straightBtn").classList.toggle("on", tool === "straight");
