@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Create Template from Photo</title>
+<title>Create or Edit Template</title>
 <meta name="theme-color" content="#1d4ed8">
 <link rel="manifest" href="../manifest.json">
 <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
@@ -79,7 +79,7 @@
 <body>
 <div class="topbar">
   <a class="back" href="../">‹ Home</a>
-  <h1>Create Template from Photo</h1>
+  <h1>Create or Edit Template</h1>
   <button type="button" class="help" id="helpBtn" aria-haspopup="dialog">? Help</button>
 </div>
 <dialog id="pick" aria-labelledby="pickTitle">
@@ -110,7 +110,7 @@
 <dialog id="help" aria-labelledby="helpTitle">
   <h2 id="helpTitle">How to use</h2>
   <ul>
-    <li>Tap <b>Start camera</b> to take a photo of the device, or <b>Use a photo</b> to pick one from your gallery.</li>
+    <li>Tap <b>Start camera</b> to take a photo of the device, <b>Use a photo</b> to pick one from your gallery, or <b>Open saved template</b> to improve one you've made (it opens on the photo it was made on).</li>
     <li>With the camera on: tap the picture to focus, use the flash button top left if it's dark, and tap the round button to take the photo.</li>
     <li><b>Retake</b> goes back to the camera, or to your gallery if the photo came from there.</li>
     <li>On the photo, tap points roughly around the edge of the device, in order (yellow dots). Put extra points on curves, corners and notches.</li>
@@ -141,6 +141,7 @@
   <div class="msg" id="msg">
     <button class="primary" id="startBtn">Start camera</button>
     <label class="btn" for="photoInput">Use a photo</label>
+    <button class="hidden" id="openSavedBtn">Open saved template</button>
   </div>
   <label class="mini hidden" id="photoMini" for="photoInput" aria-label="Use a photo instead">Photo</label>
   <button class="shutter hidden" id="shutter" aria-label="Take photo"></button>
@@ -200,6 +201,8 @@
     $("shutter").classList.toggle("hidden", !live);
     $("photoMini").classList.toggle("hidden", !live);
     $("retakeBtn").classList.toggle("hidden", !frozen);
+    let haveTpl = false; try { haveTpl = !!window.PhoneTemplates && Object.keys(PhoneTemplates.all()).length > 0; } catch (e) {}
+    $("openSavedBtn").classList.toggle("hidden", !haveTpl);
     const track = stream && stream.getVideoTracks()[0];
     let hasTorch = false; try { hasTorch = !!(track && track.getCapabilities && track.getCapabilities().torch); } catch (e) {}
     $("torchBtn").classList.toggle("hidden", !live || !hasTorch);
@@ -218,7 +221,9 @@
   function stopCamera() { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } torchOn = false; }
 
   // Show a picture (camera frame or photo) frozen in the viewer.
-  function showStill(img, w, h) {
+  let blankPhoto = false;   // true when a saved template without a photo is shown on a plain background
+  function showStill(img, w, h, blank) {
+    blankPhoto = !!blank;
     still.width = w; still.height = h;
     still.getContext("2d").drawImage(img, 0, 0, w, h);
     still.classList.remove("hidden"); video.classList.add("hidden");
@@ -683,6 +688,13 @@
   // ---- Save: name it and keep it on this phone; Register lists it with its own templates ----
   // Same layout as Register's built-in templates: points are fractions of a w x h frame (the photo's shape).
   const loadTemplates = () => window.PhoneTemplates ? PhoneTemplates.all() : {};
+  // A small JPEG of the photo (longest side 1024 pixels) saved with the template, so it can be opened again later.
+  function smallPhoto() {
+    const k = Math.min(1, 1024 / Math.max(still.width, still.height)), c = document.createElement("canvas");
+    c.width = Math.round(still.width * k); c.height = Math.round(still.height * k);
+    c.getContext("2d").drawImage(still, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.72);
+  }
   function buildTemplate(name) {
     const k = 1288 / Math.max(still.width, still.height);
     const boxes = {}, first = (t) => features.find(f => f.type === t), copy = (f) => f.poly.map(q => q.slice());
@@ -690,7 +702,8 @@
     if (first("barcode")) boxes.Barcode = copy(first("barcode"));
     if (first("qr")) boxes["QR code"] = copy(first("qr"));
     return { name, w: Math.round(still.width * k), h: Math.round(still.height * k), outline: outline.map(q => q.slice()), lines: [], shapes: [], boxes, fills: {},
-      features: features.map((f, i) => ({ type: f.type, label: featLabel(i), poly: f.poly.map(q => q.slice()), angle: f.angle })), created: new Date().toISOString() };
+      features: features.map((f, i) => ({ type: f.type, label: featLabel(i), poly: f.poly.map(q => q.slice()), angle: f.angle })),
+      photo: blankPhoto ? "" : smallPhoto(), created: new Date().toISOString() };
   }
   let editingId = null;   // the saved template you opened or last saved, offered first when you save again
   $("saveBtn").onclick = () => {
@@ -700,10 +713,18 @@
     add("", "New template");
     Object.entries(all).sort((x, y) => x[1].name.localeCompare(y[1].name)).forEach(([id, t]) => add(id, "Replace: " + t.name));
     to.value = editingId && all[editingId] ? editingId : "";
-    n.value = to.value ? all[to.value].name : "";
-    to.onchange = () => { n.value = to.value ? all[to.value].name : ""; };
+    // New template from an opened one: suggest "<name> 2" (or the next free number), for a version of the same template.
+    const nextName = () => {
+      const src = editingId && all[editingId] ? all[editingId].name.replace(/ \d+$/, "") : "";
+      if (!src) return "";
+      const taken = new Set(Object.values(all).map(t => t.name.toLowerCase()));
+      let i = 2; while (taken.has((src + " " + i).toLowerCase())) i++;
+      return (src + " " + i).slice(0, 40);
+    };
+    n.value = to.value ? all[to.value].name : nextName();
+    to.onchange = () => { n.value = to.value ? all[to.value].name : nextName(); };
     $("saveNote").textContent = (features.some(f => f.type === "serial") ? "" : "There's no Serial number box yet, so Register won't read text with this template. ") +
-      "Saved on this phone; it appears in Register's View list. Replacing keeps the same place in that list (you can change the name too).";
+      "Saved on this phone; it appears in Register's View list. Replace updates that template; New template keeps it and saves a separate version (e.g. a base outline plus versions with different boxes).";
     dlg.returnValue = "";
     dlg.onclose = () => {
       dlg.onclose = null; if (dlg.returnValue !== "save") return;
@@ -721,16 +742,35 @@
     dlg.showModal();
   };
   // ---- Open template: lay a saved template over this photo to improve it ----
-  $("openBtn").onclick = () => {
+  $("openBtn").onclick = () => chooseTemplate((id, t) => openTemplate(id, t));
+  // Open saved template from the start screen: shows it on the photo it was made on (or a plain background if it has none).
+  $("openSavedBtn").onclick = () => chooseTemplate(async (id, t) => {
+    stopCamera(); clearStatus();
+    if (t.photo) {
+      try {
+        const img = new Image(); img.src = t.photo; await img.decode();
+        setLastSource("photo"); showStill(img, img.naturalWidth, img.naturalHeight);
+      } catch (e) { setStatus("bad", "Couldn't open that template's photo."); return; }
+    } else {
+      const k = 1024 / Math.max(t.w, t.h), c = document.createElement("canvas");
+      c.width = Math.round(t.w * k); c.height = Math.round(t.h * k);
+      const g = c.getContext("2d"); g.fillStyle = "#2b2f36"; g.fillRect(0, 0, c.width, c.height);
+      showStill(c, c.width, c.height, true);
+    }
+    openTemplate(id, t);
+    if (t.photo) setStatus("ok", `Opened "${t.name}" on its photo. Edit the outline, or Done then Add feature. Save can replace it or keep this as a new version.`);
+    else setStatus("ok", `Opened "${t.name}". It was saved without a photo, so it's shown on a plain background. Edit it here, or Retake to put it on a new photo (then Open template).`);
+  });
+  function chooseTemplate(then) {
     const all = loadTemplates(), list = $("openList"); list.innerHTML = "";
     Object.entries(all).sort((x, y) => x[1].name.localeCompare(y[1].name)).forEach(([id, t]) => {
       const bt = document.createElement("button"); bt.value = id; bt.className = "primary"; bt.textContent = t.name; list.append(bt);
     });
     const c = document.createElement("button"); c.value = ""; c.textContent = "Cancel"; list.append(c);
     const dlg = $("openDlg"); dlg.returnValue = "";
-    dlg.onclose = () => { dlg.onclose = null; if (all[dlg.returnValue]) openTemplate(dlg.returnValue, all[dlg.returnValue]); };
+    dlg.onclose = () => { dlg.onclose = null; if (all[dlg.returnValue]) then(dlg.returnValue, all[dlg.returnValue]); };
     dlg.showModal();
-  };
+  }
   $("openDlg").addEventListener("click", (e) => { if (e.target === $("openDlg")) $("openDlg").close(); });
   function openTemplate(id, t) {
     // The template was drawn on a w x h frame; fit that frame into this photo, centred, keeping its shape.

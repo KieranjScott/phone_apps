@@ -25,8 +25,10 @@
         else o.box = f.box.map(v => Math.min(1, Math.max(0, +v || 0)));
         return o;
       });
+    // A small copy of the photo the template was made on (a JPEG), so it can be opened and improved later.
+    const photo = typeof t.photo === "string" && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(t.photo) && t.photo.length < 1500000 ? t.photo : "";
     return { name: t.name.trim().replace(/\s+/g, " ").slice(0, 40), w: Math.round(+t.w), h: Math.round(+t.h), outline: poly(t.outline),
-      lines: polys(t.lines), shapes: polys(t.shapes), boxes, fills: {}, features, created: String(t.created || "").slice(0, 40) };
+      lines: polys(t.lines), shapes: polys(t.shapes), boxes, fills: {}, features, photo, created: String(t.created || "").slice(0, 40) };
   }
   function all() {
     let raw = {};
