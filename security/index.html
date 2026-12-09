@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- Security: Chrome blocks this page from loading or connecting to anything outside this site. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self'; worker-src 'self'; font-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Security information for IT</title>
+<title>Security self-assessment by Claude.ai</title>
 <meta name="theme-color" content="#1d4ed8">
 <link rel="manifest" href="../manifest.json">
 <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
@@ -40,10 +40,15 @@
 <body>
 <div class="topbar">
   <a href="../">‹ Home</a>
-  <h1>Security information for IT</h1>
+  <h1>Security self-assessment</h1>
 </div>
 
-<p class="muted">A plain-language summary of how these phone apps work, where their code comes from, what they can and can't do on the phone, and how an IT reviewer can check this for themselves. Written for version shown at the bottom of the page; details may change with later versions.</p>
+<section class="key" style="border-left-color:#b45309">
+  <h2>Please read first: this is a self-assessment</h2>
+  <p><b>This security assessment was written by Claude (Anthropic's AI, used through Claude.ai), the same AI that wrote these apps' code.</b> It is the author describing its own work, not an independent review, and it has not been checked by a security professional.</p>
+  <p>Treat it as a starting point and a map of where to look. Section 11 explains how an IT person can check each claim independently.</p>
+</section>
+<p class="muted">A plain-language summary of how these phone apps work, where their code comes from, what they can and can't do on the phone, and how an IT reviewer can check this for themselves. Written for the version shown at the bottom of the page; details may change with later versions.</p>
 
 <nav aria-label="Contents">
   <h2>Contents</h2>
@@ -82,7 +87,7 @@
     <li><b>Serial No./Barcode/QR Code Reader</b>: reads serial numbers from photos (text, barcode, QR code) and adds rows to a CSV file laid out like the fleet tracker spreadsheet.</li>
     <li><b>Register Sensus HRI</b>: lines a photo of a Sensus HRI unit up with a template so the serial number and barcode can be read from known positions.</li>
     <li><b>Create or Edit Template</b>: makes those templates from a photo of a device.</li>
-    <li>This <b>Security information</b> page.</li>
+    <li>This <b>Security self-assessment</b> page.</li>
   </ul>
   <a class="top" href="#">Back to top</a>
 </section>

@@ -33,6 +33,16 @@
   summary { cursor:pointer; color:var(--muted); font-size:0.9rem; }
   button, .btn { display:inline-flex; align-items:center; justify-content:center; min-height:48px; padding:0 14px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--text); font:inherit; font-weight:600; cursor:pointer; }
   .btn input { display:none; }
+  .hometop { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .helpbtn { flex:none; min-height:44px; padding:0 4px 0 12px; border:0; background:none; color:var(--accent); font:inherit; font-weight:600; }
+  dialog#help { max-width:520px; width:calc(100% - 32px); border:1px solid var(--line); border-radius:16px; padding:16px 18px; background:var(--card); color:var(--text); }
+  dialog#help::backdrop { background:rgba(0,0,0,0.5); }
+  dialog#help h2 { margin:0 0 8px; font-size:1.15rem; }
+  dialog#help ul { margin:0 0 12px; padding-left:20px; }
+  dialog#help li { margin:8px 0; }
+  dialog#help a { color:var(--accent); font-weight:600; }
+  dialog#help form { display:flex; justify-content:flex-end; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
   .hidden { display:none !important; }
   dl { margin:10px 0 0; font-size:0.9rem; }
   dt { color:var(--muted); margin-top:6px; }
@@ -44,8 +54,18 @@
 </style>
 </head>
 <body>
-<h1>Phone Apps</h1>
+<div class="hometop"><h1>Phone Apps</h1><button type="button" class="helpbtn" id="helpBtn" aria-haspopup="dialog">? Help</button></div>
 <p>Pick a tool.</p>
+<dialog id="help" aria-labelledby="helpTitle">
+  <h2 id="helpTitle">Help</h2>
+  <ul>
+    <li><a href="security/">Security self-assessment by Claude.ai</a>: how these apps work, where the code comes from and what they can and can't do, written for an IT person to read.</li>
+    <li>Tap a tool to open it. Each tool has its own <b>? Help</b> at the top right.</li>
+    <li><b>Files</b> (below the tools): export settings and templates as a backup or to copy them to another phone, and import them back.</li>
+    <li>The version number at the bottom of each page shows which version you have; tap it to see what changed last.</li>
+  </ul>
+  <form method="dialog"><button class="primary">Close</button></form>
+</dialog>
 <a class="app" href="serial_checker/">
   <div class="ico" style="background:#1d4ed8">▥</div>
   <div><b>Serial Checker</b><span class="d">Scan a QR code or barcode and check it against your CSV list.</span></div>
@@ -84,7 +104,7 @@
 
 <a class="app" href="security/">
   <div class="ico" style="background:#475569">⛨</div>
-  <div><b>Security information (for IT)</b><span class="d">How these apps work, where the code comes from, what they can and can't do.</span></div>
+  <div><b>Security self-assessment by Claude.ai</b><span class="d">How these apps work, where the code comes from, what they can and can't do.</span></div>
 </a>
 
 <script src="settings.js"></script>
@@ -130,6 +150,8 @@
     $("shareSetBtn").onclick = () => run(() => F.share(S.FILE, S.toFileText()));
     $("tplShareBtn").onclick = () => run(() => F.share(T.FILE, T.toFileText()));
     show(); showFolder();
+    $("helpBtn").onclick = () => $("help").showModal();
+    $("help").addEventListener("click", (e) => { if (e.target === $("help")) $("help").close(); });
   })();
 </script>
 <script>
