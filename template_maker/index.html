@@ -66,7 +66,10 @@
     <li><b>Retake</b> goes back to the camera, or to your gallery if the photo came from there.</li>
     <li>On the photo, tap points roughly around the edge of the device, in order (yellow dots). Put extra points on curves, corners and notches.</li>
     <li>Tap <b>Snap to edges</b>: the app moves your points onto the device's real edge and draws the outline as a green dashed line.</li>
-    <li>Not right? <b>Undo point</b> takes back the snap or your last point; <b>Clear</b> starts the points again.</li>
+    <li>Then fix the outline: <b>drag a point</b> to move it, <b>tap the line</b> to add a point, <b>tap a point</b> (it turns yellow) then <b>Delete point</b> to remove it.</li>
+    <li><b>Tidy wiggles</b> straightens the outline and drops points that aren't needed; sharp corners are kept.</li>
+    <li><b>Pinch</b> to zoom in and <b>drag the photo</b> to move around; <b>Reset view</b> shows the whole photo again.</li>
+    <li><b>Undo</b> takes back the last change (then the snap, then your rough points); <b>Clear</b> starts again.</li>
     <li>With no points, <b>Find outline for me</b> lets the app try on its own (best on a plain background; it can't follow notches).</li>
     <li>Adjusting the outline by hand, and marking the serial number and barcode boxes, come later (not built yet).</li>
   </ul>
@@ -94,9 +97,14 @@
 <input type="file" id="photoInput" accept="image/*" hidden>
 <div id="status" class="status hidden"></div>
 <div class="row hidden" id="markRow">
-  <button id="undoBtn">Undo point</button>
+  <button id="undoBtn">Undo</button>
   <button id="clearBtn">Clear</button>
   <button class="primary" id="snapBtn">Snap to edges</button>
+</div>
+<div class="row hidden" id="editRow">
+  <button id="delBtn" disabled>Delete point</button>
+  <button id="smoothBtn">Tidy wiggles</button>
+  <button id="viewBtn">Reset view</button>
 </div>
 
 <script src="../camera.js"></script>
@@ -147,7 +155,7 @@
     still.getContext("2d").drawImage(img, 0, 0, w, h);
     still.classList.remove("hidden"); video.classList.add("hidden");
     frozen = true; buttons();
-    rough = []; outline = []; draw(); markUi();
+    rough = []; outline = []; history = []; sel = -1; view = { z: 1, tx: 0, ty: 0 }; applyView(); markUi();
     setStatus("ok", "Tap points roughly around the edge of the device, going round it in order, then tap Snap to edges.");
   }
 
@@ -234,7 +242,7 @@
       hull.splice(iMin, 1);
     }
     outline = hull.map(([x, y]) => [+(x / w).toFixed(4), +(y / h).toFixed(4)]);
-    draw();
+    history = []; sel = -1; draw();
     setStatus("ok", `Outline found (${outline.length} points). If it's wrong, retake with a plainer background behind the device.`);
   }
   // ---- Snap your rough points to the device's real edge ----
@@ -313,53 +321,202 @@
       loop.splice(iMin, 1);
     }
     outline = loop.map(([x, y]) => [+Math.min(1, Math.max(0, x / w)).toFixed(4), +Math.min(1, Math.max(0, y / h)).toFixed(4)]);
-    draw(); markUi();
-    setStatus("ok", `Outline snapped to the edges (${outline.length} points). Not right? Tap Undo point or Clear, move your points closer to the edge, and snap again.`);
+    history = []; sel = -1; draw(); markUi();
+    setStatus("ok", `Outline snapped (${outline.length} points). Now fix it: drag a point to move it, tap the line to add one, tap a point then Delete point to remove it, and Tidy wiggles to straighten it. Pinch to zoom, drag the photo to pan.`);
   }
 
-  // Tapping the photo adds a rough point (a quick tap with one finger; not on the buttons).
-  function photoPoint(clientX, clientY) {
+  // ---- View: pinch to zoom, drag to pan (the photo and the lines move together) ----
+  let view = { z: 1, tx: 0, ty: 0 };
+  function base() {   // the photo shown whole (letterboxed) at zoom 1
     const r = stage.getBoundingClientRect(), k = Math.min(r.width / still.width, r.height / still.height);
-    const ox = (r.width - still.width * k) / 2, oy = (r.height - still.height * k) / 2;
-    const u = (clientX - r.left - ox) / (still.width * k), v = (clientY - r.top - oy) / (still.height * k);
-    return (u < 0 || v < 0 || u > 1 || v > 1) ? null : [+u.toFixed(4), +v.toFixed(4)];
+    return { r, k, ox: (r.width - still.width * k) / 2, oy: (r.height - still.height * k) / 2 };
   }
-  let down = null;
-  stage.addEventListener("pointerdown", (e) => { down = (frozen && e.target === still && e.isPrimary) ? { x: e.clientX, y: e.clientY, t: performance.now() } : null; });
-  stage.addEventListener("pointerup", (e) => {
-    const d = down; down = null;
-    if (!d || performance.now() - d.t > 500 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12) return;
-    const q = photoPoint(e.clientX, e.clientY); if (!q) return;
-    outline = []; rough.push(q); draw(); markUi();
-    if (rough.length === 1) setStatus("ok", "Keep tapping round the edge in order. Add more points on curves and at corners.");
+  // Photo fraction → point in the viewer, and back.
+  function toScreen([u, v]) { const b = base(); return [(b.ox + u * still.width * b.k) * view.z + view.tx, (b.oy + v * still.height * b.k) * view.z + view.ty]; }
+  function toPhoto(sx, sy) { const b = base(); return [((sx - view.tx) / view.z - b.ox) / (still.width * b.k), ((sy - view.ty) / view.z - b.oy) / (still.height * b.k)]; }
+  function applyView() {
+    const r = stage.getBoundingClientRect();
+    view.z = Math.min(10, Math.max(1, view.z));
+    // Keep the photo from sliding right out of the viewer.
+    view.tx = Math.min(r.width * 0.5, Math.max(r.width * (0.5 - view.z), view.tx));
+    view.ty = Math.min(r.height * 0.5, Math.max(r.height * (0.5 - view.z), view.ty));
+    if (view.z === 1) { view.tx = 0; view.ty = 0; }
+    still.style.transformOrigin = "0 0";
+    still.style.transform = `translate(${view.tx}px, ${view.ty}px) scale(${view.z})`;
+    draw();
+  }
+  function resetView() { view = { z: 1, tx: 0, ty: 0 }; applyView(); }
+
+  // ---- Editing the snapped outline ----
+  let history = [], sel = -1;   // earlier versions of the outline (for Undo); the selected point
+  const saveStep = () => { history.push(outline.map(q => q.slice())); if (history.length > 50) history.shift(); };
+  const HIT = 24;   // how close (screen pixels) a finger must be to grab a point
+  function nearestPoint(sx, sy) {
+    let best = -1, bd = HIT;
+    outline.forEach((q, i) => { const [x, y] = toScreen(q), d = Math.hypot(x - sx, y - sy); if (d < bd) { bd = d; best = i; } });
+    return best;
+  }
+  function nearestSegment(sx, sy) {   // index of the segment's first point, or -1
+    let best = -1, bd = 18;
+    for (let i = 0; i < outline.length; i++) {
+      const [ax, ay] = toScreen(outline[i]), [bx, by] = toScreen(outline[(i + 1) % outline.length]);
+      const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((sx - ax) * dx + (sy - ay) * dy) / L));
+      const d = Math.hypot(ax + dx * t - sx, ay + dy * t - sy);
+      if (d < bd) { bd = d; best = i; }
+    }
+    return best;
+  }
+  // Straighten the wiggles: gently pull each gentle bend towards its neighbours (sharp corners stay put),
+  // then drop points that hardly bend the line.
+  function tidy() {
+    if (outline.length < 5) return;
+    saveStep();
+    const W = still.width, H = still.height;
+    let P = outline.map(([u, v]) => [u * W, v * H]);
+    const turn = (a, b, c) => { const a1 = Math.atan2(b[1] - a[1], b[0] - a[0]), a2 = Math.atan2(c[1] - b[1], c[0] - b[0]);
+      let d = Math.abs(a2 - a1); if (d > Math.PI) d = 2 * Math.PI - d; return d * 180 / Math.PI; };
+    for (let it = 0; it < 3; it++) {
+      const N = P.length;
+      P = P.map((b, i) => {
+        const a = P[(i - 1 + N) % N], c = P[(i + 1) % N];
+        if (turn(a, b, c) > 40) return b;   // a real corner: keep it
+        return [b[0] * 0.5 + (a[0] + c[0]) * 0.25, b[1] * 0.5 + (a[1] + c[1]) * 0.25];
+      });
+    }
+    const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const tol = Math.max(W, H) * 0.004;
+    while (P.length > 4) {
+      let iMin = 0, aMin = Infinity;
+      for (let i = 0; i < P.length; i++) { const a = P[(i - 1 + P.length) % P.length], c = P[(i + 1) % P.length];
+        const v = Math.abs(cross(a, P[i], c)) / Math.max(1, Math.hypot(c[0] - a[0], c[1] - a[1])); if (v < aMin) { aMin = v; iMin = i; } }
+      if (aMin >= tol) break;
+      P.splice(iMin, 1);
+    }
+    const before = outline.length;
+    outline = P.map(([x, y]) => [+(x / W).toFixed(4), +(y / H).toFixed(4)]);
+    sel = -1; draw(); markUi();
+    setStatus("ok", `Tidied: ${before} points down to ${outline.length}. Tap Undo if you liked it better before.`);
+  }
+
+  // ---- Touch: one finger taps, drags a point or pans; two fingers pinch and pan ----
+  const fingers = new Map();
+  let gesture = null;   // { kind: "tap" | "pan" | "point" | "pinch", ... }
+  stage.addEventListener("pointerdown", (e) => {
+    if (!frozen || !(e.target === still || e.target === stage || e.target === $("overlay"))) return;
+    try { stage.setPointerCapture(e.pointerId); } catch (er) {}
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const r = stage.getBoundingClientRect();
+    if (fingers.size === 2) {
+      const [a, b] = [...fingers.values()];
+      if (gesture && gesture.kind === "point" && gesture.moved) { /* finish the drag first */ }
+      gesture = { kind: "pinch", d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2 - r.left, my: (a.y + b.y) / 2 - r.top, v: { ...view } };
+      return;
+    }
+    if (fingers.size > 2) return;
+    const sx = e.clientX - r.left, sy = e.clientY - r.top;
+    const i = outline.length ? nearestPoint(sx, sy) : -1;
+    gesture = i >= 0 ? { kind: "point", i, x0: e.clientX, y0: e.clientY, t: performance.now(), moved: false }
+                     : { kind: "tap", x0: e.clientX, y0: e.clientY, t: performance.now(), v: { ...view } };
   });
+  stage.addEventListener("pointermove", (e) => {
+    if (!fingers.has(e.pointerId) || !gesture) return;
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const r = stage.getBoundingClientRect();
+    if (gesture.kind === "pinch" && fingers.size >= 2) {
+      const [a, b] = [...fingers.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+      const mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top, g = gesture;
+      const z = Math.min(10, Math.max(1, g.v.z * d / (g.d || 1)));
+      // Keep the spot between your fingers under your fingers.
+      view = { z, tx: mx - (g.mx - g.v.tx) * z / g.v.z, ty: my - (g.my - g.v.ty) * z / g.v.z };
+      applyView(); return;
+    }
+    if (gesture.kind === "point") {
+      if (!gesture.moved && Math.hypot(e.clientX - gesture.x0, e.clientY - gesture.y0) < 6) return;
+      if (!gesture.moved) { saveStep(); gesture.moved = true; }
+      const [u, v] = toPhoto(e.clientX - r.left, e.clientY - r.top);
+      outline[gesture.i] = [+Math.min(1, Math.max(0, u)).toFixed(4), +Math.min(1, Math.max(0, v)).toFixed(4)];
+      sel = gesture.i; draw(); return;
+    }
+    if (gesture.kind === "tap" && Math.hypot(e.clientX - gesture.x0, e.clientY - gesture.y0) > 10) gesture.kind = "pan";
+    if (gesture.kind === "pan") {
+      view = { z: gesture.v.z, tx: gesture.v.tx + e.clientX - gesture.x0, ty: gesture.v.ty + e.clientY - gesture.y0 };
+      applyView();
+    }
+  });
+  const endFinger = (e) => {
+    if (!fingers.has(e.pointerId)) return;
+    fingers.delete(e.pointerId);
+    const g = gesture;
+    if (g && g.kind === "pinch") { if (!fingers.size) gesture = null; return; }   // lifting one finger of a pinch does nothing
+    gesture = null;
+    if (!g || e.type !== "pointerup") return;
+    const r = stage.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top;
+    if (g.kind === "point") {
+      sel = g.moved ? -1 : (sel === g.i ? -1 : g.i);   // a tap on a point selects it (tap again to unselect); a drag doesn't
+      draw(); markUi(); return;
+    }
+    if (g.kind !== "tap" || performance.now() - g.t > 500) return;
+    if (outline.length) {
+      // Tap on the line: add a point there.
+      const i = nearestSegment(sx, sy);
+      if (i >= 0) {
+        saveStep();
+        const [u, v] = toPhoto(sx, sy);
+        outline.splice(i + 1, 0, [+u.toFixed(4), +v.toFixed(4)]); sel = i + 1;
+      } else sel = -1;
+      draw(); markUi(); return;
+    }
+    const [u, v] = toPhoto(sx, sy);
+    if (u < 0 || v < 0 || u > 1 || v > 1) return;
+    rough.push([+u.toFixed(4), +v.toFixed(4)]); draw(); markUi();
+    if (rough.length === 1) setStatus("ok", "Keep tapping round the edge in order. Add more points on curves and at corners. Pinch to zoom in for a closer look.");
+  };
+  stage.addEventListener("pointerup", endFinger);
+  stage.addEventListener("pointercancel", endFinger);
+
   function markUi() {
+    const editing = frozen && outline.length > 0;
     $("markRow").classList.toggle("hidden", !frozen);
+    $("editRow").classList.toggle("hidden", !editing);
     $("undoBtn").disabled = !rough.length && !outline.length;
     $("clearBtn").disabled = !rough.length && !outline.length;
-    $("snapBtn").textContent = rough.length >= 3 ? "Snap to edges" : "Find outline for me";
+    $("snapBtn").textContent = outline.length ? "Snap again" : rough.length >= 3 ? "Snap to edges" : "Find outline for me";
+    $("snapBtn").disabled = !!outline.length && rough.length < 3;
+    $("delBtn").disabled = sel < 0 || outline.length <= 3;
   }
-  $("undoBtn").onclick = () => { if (outline.length) outline = []; else rough.pop(); draw(); markUi(); clearStatus(); };
-  $("clearBtn").onclick = () => { rough = []; outline = []; draw(); markUi(); clearStatus(); };
+  // Undo: the last edit to the outline; then the snap itself; then your rough points one at a time.
+  $("undoBtn").onclick = () => {
+    if (outline.length && history.length) outline = history.pop();
+    else if (outline.length) outline = [];
+    else rough.pop();
+    sel = -1; draw(); markUi(); clearStatus();
+  };
+  $("clearBtn").onclick = () => { rough = []; outline = []; history = []; sel = -1; draw(); markUi(); clearStatus(); };
   // With 3 or more points, snap them; with fewer, let the app try the whole outline by itself.
   $("snapBtn").onclick = () => { if (rough.length >= 3) snapOutline(); else { findOutline(); markUi(); } };
+  $("delBtn").onclick = () => { if (sel < 0 || outline.length <= 3) return; saveStep(); outline.splice(sel, 1); sel = -1; draw(); markUi(); };
+  $("smoothBtn").onclick = tidy;
+  $("viewBtn").onclick = resetView;
 
-  // Draw over the photo (shown whole, letterboxed): your rough points in yellow, the snapped outline in green.
+  // Draw over the photo: your rough points in yellow; the snapped outline in green with a handle on each point.
   function draw() {
     const svg = $("overlay"), r = stage.getBoundingClientRect();
     svg.setAttribute("viewBox", `0 0 ${r.width} ${r.height}`); svg.innerHTML = "";
     if (!frozen || !still.width) return;
-    const k = Math.min(r.width / still.width, r.height / still.height), ox = (r.width - still.width * k) / 2, oy = (r.height - still.height * k) / 2;
-    const P = ([u, v]) => [(ox + u * still.width * k).toFixed(1), (oy + v * still.height * k).toFixed(1)];
+    const P = (q) => toScreen(q).map(n => n.toFixed(1));
     let html = "";
     if (outline.length) {
       const pts = outline.map(q => P(q).join(",")).join(" ");
       html += `<polygon points="${pts}" fill="rgba(0,184,48,0.12)" stroke="#000" stroke-opacity="0.5" stroke-width="5" stroke-linejoin="round"/>` +
         `<polygon points="${pts}" fill="none" stroke="#00e040" stroke-width="3" stroke-dasharray="10 6" stroke-linejoin="round"/>`;
+      outline.forEach((q, i) => { const [x, y] = P(q);
+        html += i === sel ? `<circle cx="${x}" cy="${y}" r="10" fill="#ffd400" stroke="#000" stroke-width="2"/>`
+                          : `<circle cx="${x}" cy="${y}" r="6" fill="#fff" stroke="#00a030" stroke-width="2.5"/>`; });
     } else if (rough.length) {
       const pts = rough.map(q => P(q).join(",")).join(" ");
-      if (rough.length > 1) html += `<polyline points="${pts}${rough.length > 2 ? " " + P(rough[0]).join(",") : ""}" fill="none" stroke="#000" stroke-opacity="0.5" stroke-width="4"/>` +
-        `<polyline points="${pts}${rough.length > 2 ? " " + P(rough[0]).join(",") : ""}" fill="none" stroke="#ffd400" stroke-width="2" stroke-dasharray="6 5"/>`;
+      const loop = pts + (rough.length > 2 ? " " + P(rough[0]).join(",") : "");
+      if (rough.length > 1) html += `<polyline points="${loop}" fill="none" stroke="#000" stroke-opacity="0.5" stroke-width="4"/>` +
+        `<polyline points="${loop}" fill="none" stroke="#ffd400" stroke-width="2" stroke-dasharray="6 5"/>`;
       rough.forEach((q, i) => { const [x, y] = P(q); html += `<circle cx="${x}" cy="${y}" r="${i === rough.length - 1 ? 8 : 6}" fill="#ffd400" stroke="#000" stroke-width="2"/>`; });
     }
     svg.innerHTML = html;
@@ -383,7 +540,7 @@
     } catch (err) { setStatus("bad", "Couldn't open that photo."); }
   };
   $("retakeBtn").onclick = async () => {
-    outline = []; rough = []; draw(); clearStatus();
+    outline = []; rough = []; history = []; sel = -1; resetView(); clearStatus();
     frozen = false; markUi(); still.classList.add("hidden"); video.classList.remove("hidden"); buttons();
     if (lastSource === "photo") { $("photoInput").click(); return; }   // your tap still counts, so Chrome opens the picker
     await startCamera();

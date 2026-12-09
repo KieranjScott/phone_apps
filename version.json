@@ -1,5 +1,5 @@
 {
-  "version": "1.10.0",
-  "built": "2026-12-09 13:03",
-  "summary": "Template page: tap rough points round device, app snaps them to edges"
+  "version": "1.11.0",
+  "built": "2026-12-09 13:11",
+  "summary": "Template outline editing: zoom, pan, drag, add, delete points, tidy wiggles"
 }
