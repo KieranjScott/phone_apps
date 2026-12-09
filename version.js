@@ -4,7 +4,7 @@
 // tools/bump_version.py updates the number below and version.json before each commit.
 (function () {
   "use strict";
-  const LOADED = {"version": "1.19.0", "built": "2026-12-09 20:05", "summary": "Curve box: bend a serial box to follow arched text; Register straightens it"};
+  const LOADED = {"version": "1.19.1", "built": "2026-12-09 20:10", "summary": "Boxes show a bold bottom edge marking which way up text reads"};
   const base = new URL(".", document.currentScript.src).href;
   function when(b) {
     const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)$/.exec(b || ""); if (!m) return b || "";
