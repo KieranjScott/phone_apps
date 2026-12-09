@@ -1,5 +1,5 @@
 {
-  "version": "1.16.1",
-  "built": "2026-12-09 14:37",
-  "summary": "HRI CSV saving now uses the shared file helper; works the same"
+  "version": "1.16.2",
+  "built": "2026-12-09 14:39",
+  "summary": "Serial Checker now uses the shared file helper; saves list checked.csv copy"
 }

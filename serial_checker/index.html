@@ -175,7 +175,7 @@
     <label class="field"><span>Write results to column</span><select id="statusCol"></select></label>
   </div>
   <div class="row" style="margin-top:12px">
-    <label class="btn file-label" id="openBtn">Open CSV<input type="file" id="fileInput"><!-- no file-type filter: Android greys out CSVs saved by other apps --></label>
+    <button id="openBtn">Open CSV</button>
   </div>
 </section>
 
@@ -208,11 +208,12 @@
 <!-- 3. Save -->
 <section class="card" id="saveCard">
   <h2>3. Save</h2>
-  <p class="muted">Saves an updated copy of the CSV to your Downloads, or sends it with the share menu. The original file isn't changed.</p>
+  <p class="muted">Saves an updated copy, named "… checked.csv", into your save folder (the one chosen on the Home page), or sends it with the share menu. The original file isn't changed.</p>
   <div class="row">
-    <button class="primary" id="saveBtn" disabled>Download CSV</button>
+    <button class="primary" id="saveBtn" disabled>Save CSV</button>
     <button id="shareBtn" class="hidden" disabled>Share</button>
   </div>
+  <p class="muted hidden" id="saveMsg" style="margin:8px 0 0"></p>
   <div class="dirty hidden" id="dirtyNote">You have changes that haven't been saved to a file yet.</div>
 </section>
 
@@ -237,6 +238,7 @@
 </div>
 
 <script src="../settings.js"></script>
+<script src="../files.js"></script>
 <script src="../camera.js"></script>
 <script>
 (function () {
@@ -476,8 +478,14 @@
   }
   function markDirty() { state.dirty = true; persist(); refreshListInfo(); }
 
-  $("fileInput").addEventListener("change", async (ev) => {
-    const f = ev.target.files[0]; ev.target.value = "";
+  // Files go through the shared file helper (files.js), like every other page.
+  const F = window.PhoneFiles;
+  $("openBtn").addEventListener("click", async () => {
+    let r = null;
+    try { r = await F.pickOpen(".csv"); } catch (e) {}
+    if (r) openList(r.file);
+  });
+  async function openList(f) {
     if (!f) return;
     if (/\.(xlsx|xlsm|xls|ods)$/i.test(f.name)) { showResult("warn", "That's a spreadsheet, not a CSV", f.name, "Save it as CSV first, then open that."); return; }
     if (state.dirty && !confirmReplace()) return;
@@ -499,13 +507,13 @@
     if (state.statusCol < 0) state.statusCol = state.header.findIndex(h => /status|checked|result/i.test(h));
     state.dirty = false; state.history = [];
     rebuildIndex(); fillColumnSelects(); refreshListInfo(); renderHistory(); persist();
-    $("result").innerHTML = "";
-  });
+    $("result").innerHTML = ""; $("saveMsg").classList.add("hidden");
+  }
   function confirmReplace() {
     // Inline confirmation instead of a browser dialog.
     const ok = $("result").dataset.replaceOk === "1";
     if (ok) { delete $("result").dataset.replaceOk; return true; }
-    showResult("warn", "Unsaved changes", "", "Download the current list first, or open the new file again to replace it anyway.");
+    showResult("warn", "Unsaved changes", "", "Save the current list first, or open the new file again to replace it anyway.");
     $("result").dataset.replaceOk = "1";
     return false;
   }
@@ -519,24 +527,23 @@
   $("statusCol").addEventListener("change", (e) => { state.statusCol = +e.target.value; persist(); refreshListInfo(); rememberColumns(); });
 
   // ---------- save / share ----------
-  function outName() { return state.fileName || "serials.csv"; }
-  $("saveBtn").addEventListener("click", () => {
-    const blob = new Blob([toCSV()], { type: "text/csv" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob); a.download = outName();
-    document.body.append(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    state.dirty = false; persist(); refreshListInfo();
-  });
-  if (navigator.canShare) {
-    try {
-      if (navigator.canShare({ files: [new File(["x"], "t.csv", { type: "text/csv" })] })) $("shareBtn").classList.remove("hidden");
-    } catch (e) {}
+  // The updated copy gets " checked" added to the name, so the original list is never overwritten.
+  function outName() {
+    const base = String(state.fileName || "serials.csv").replace(/\.csv$/i, "").replace(/ checked$/i, "");
+    return F.cleanName(base + " checked", ".csv");
   }
+  function saveMsg(t) { const m = $("saveMsg"); m.textContent = t; m.classList.toggle("hidden", !t); }
+  $("saveBtn").addEventListener("click", async () => {
+    try {
+      const msg = await F.save(outName(), toCSV(), "text/csv");
+      if (!msg) return;   // cancelled
+      state.dirty = false; persist(); refreshListInfo(); saveMsg(msg);
+    } catch (e) { saveMsg("Couldn't save the file. Try again, or use Share."); }
+  });
+  if (F.canShare("t.csv")) $("shareBtn").classList.remove("hidden");
   $("shareBtn").addEventListener("click", async () => {
-    const file = new File([toCSV()], outName(), { type: "text/csv" });
-    try { await navigator.share({ files: [file], title: outName() }); state.dirty = false; persist(); refreshListInfo(); }
-    catch (e) { /* user cancelled */ }
+    try { await F.share(outName(), toCSV(), "text/csv"); state.dirty = false; persist(); refreshListInfo(); }
+    catch (e) { /* cancelled */ }
   });
 
   // ---------- manual entry ----------
