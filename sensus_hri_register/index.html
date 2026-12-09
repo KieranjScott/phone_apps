@@ -287,7 +287,7 @@
         const bottom = bendOf(name) != null ? bandShape(poly, bendOf(name)).slice(25) : [poly[3], poly[2]];
         s += `<polyline points="${P(bottom)}" fill="none" stroke="#00e63c" stroke-width="${sw * 2.6}" stroke-linecap="round" stroke-linejoin="round"/>`;
       }
-      const r = boxRect(poly), fs = sw * 5.5;
+      const r = boxRect(poly), fs = sw * 11;   // box name size (doubled from 5.5, same as the template page)
       const x = r.x * f.w, y = (r.y + r.h) * f.h + fs * 1.1;
       s += `<text x="${x}" y="${y}" fill="#00e63c" font-size="${fs}" font-weight="700" font-family="system-ui,sans-serif" stroke="#000" stroke-width="${fs / 12}" paint-order="stroke">${name}</text>`;
     }
