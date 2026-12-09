@@ -17,8 +17,14 @@
     if (!t || typeof t !== "object" || typeof t.name !== "string" || !t.name.trim() || !Array.isArray(t.outline) || !(+t.w > 0) || !(+t.h > 0)) return null;
     const boxes = {};
     for (const b of ["Serial", "Barcode", "QR code"]) if (t.boxes && Array.isArray(t.boxes[b])) boxes[b] = poly(t.boxes[b]);
-    const features = (Array.isArray(t.features) ? t.features : []).filter(f => f && TYPES.includes(f.type) && Array.isArray(f.box) && f.box.length === 4)
-      .slice(0, 50).map(f => ({ type: f.type, label: String(f.label || "").slice(0, 40), box: f.box.map(v => Math.min(1, Math.max(0, +v || 0))) }));
+    // Each feature: type and label, with its box as 4 corners (poly) and turn (angle); older saves have box = [left, top, right, bottom].
+    const features = (Array.isArray(t.features) ? t.features : []).filter(f => f && TYPES.includes(f.type) && ((Array.isArray(f.poly) && f.poly.length === 4) || (Array.isArray(f.box) && f.box.length === 4)))
+      .slice(0, 50).map(f => {
+        const o = { type: f.type, label: String(f.label || "").slice(0, 40) };
+        if (Array.isArray(f.poly) && f.poly.length === 4) { o.poly = poly(f.poly); o.angle = Math.max(-360, Math.min(360, +f.angle || 0)); }
+        else o.box = f.box.map(v => Math.min(1, Math.max(0, +v || 0)));
+        return o;
+      });
     return { name: t.name.trim().replace(/\s+/g, " ").slice(0, 40), w: Math.round(+t.w), h: Math.round(+t.h), outline: poly(t.outline),
       lines: polys(t.lines), shapes: polys(t.shapes), boxes, fills: {}, features, created: String(t.created || "").slice(0, 40) };
   }

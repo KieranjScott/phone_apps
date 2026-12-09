@@ -125,7 +125,8 @@
     <li>To back templates up or copy them to another phone, use <b>Export templates</b> and <b>Import templates</b> on the Home page.</li>
     <li><b>Open template</b> (before you place any points): lays a saved template over the photo so you can adjust it, then Save to replace it or keep it as a new one.</li>
     <li>Tap a box to select it: drag its corner circles to adjust it, or tap <b>Delete feature</b>. <b>Undo</b> takes back the last feature change.</li>
-    <li><b>Pinch</b> to zoom in and <b>drag the photo</b> to move around; <b>Reset view</b> shows the whole photo again.</li>
+    <li><b>Pinch</b> to zoom in, <b>twist two fingers</b> to turn the photo, and <b>drag the photo</b> to move around; the outline and boxes move with it. It clicks to level near 0° and 90°. <b>Reset view</b> shows the whole photo again, straight.</li>
+    <li>A box you add while the photo is turned lines up with the screen, so you can turn a tilted serial number level and draw a snug box round it.</li>
     <li><b>Undo</b> takes back the last change (then the snap, then your rough points); <b>Clear</b> starts again.</li>
     <li>With no points, <b>Find outline for me</b> lets the app try on its own (best on a plain background; it can't follow notches).</li>
     <li>Adjusting the outline by hand, and marking the serial number and barcode boxes, come later (not built yet).</li>
@@ -223,7 +224,7 @@
     still.classList.remove("hidden"); video.classList.add("hidden");
     frozen = true; buttons();
     features = []; fhist = []; fsel = -1; placing = null;
-    rough = []; outline = []; history = []; sel = -1; tool = null; picks = []; locked = false; view = { z: 1, tx: 0, ty: 0 }; applyView(); markUi();
+    rough = []; outline = []; history = []; sel = -1; tool = null; picks = []; locked = false; view = { z: 1, tx: 0, ty: 0, r: 0 }; applyView(); markUi();
     setStatus("ok", "Tap points roughly around the edge of the device, going round it in order, then tap Snap to edges.");
   }
 
@@ -394,43 +395,63 @@
   }
 
   // ---- View: pinch to zoom, drag to pan (the photo and the lines move together) ----
-  let view = { z: 1, tx: 0, ty: 0 };
+  let view = { z: 1, tx: 0, ty: 0, r: 0 };   // zoom, move, and turn (degrees, clockwise)
   function base() {   // the photo shown whole (letterboxed) at zoom 1
     const r = stage.getBoundingClientRect(), k = Math.min(r.width / still.width, r.height / still.height);
     return { r, k, ox: (r.width - still.width * k) / 2, oy: (r.height - still.height * k) / 2 };
   }
   // Photo fraction → point in the viewer, and back.
-  function toScreen([u, v]) { const b = base(); return [(b.ox + u * still.width * b.k) * view.z + view.tx, (b.oy + v * still.height * b.k) * view.z + view.ty]; }
-  function toPhoto(sx, sy) { const b = base(); return [((sx - view.tx) / view.z - b.ox) / (still.width * b.k), ((sy - view.ty) / view.z - b.oy) / (still.height * b.k)]; }
+  // On screen = turn(zoom × point on the unzoomed photo) + move.
+  const rot = (x, y, deg) => { const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c]; };
+  function toScreen([u, v]) { const b = base(), [x, y] = rot((b.ox + u * still.width * b.k) * view.z, (b.oy + v * still.height * b.k) * view.z, view.r); return [x + view.tx, y + view.ty]; }
+  function toPhoto(sx, sy) { const b = base(), [x, y] = rot((sx - view.tx) / view.z, (sy - view.ty) / view.z, -view.r); return [(x - b.ox) / (still.width * b.k), (y - b.oy) / (still.height * b.k)]; }
   function applyView() {
     const r = stage.getBoundingClientRect();
     view.z = Math.min(10, Math.max(1, view.z));
-    // Keep the photo from sliding right out of the viewer.
-    view.tx = Math.min(r.width * 0.5, Math.max(r.width * (0.5 - view.z), view.tx));
-    view.ty = Math.min(r.height * 0.5, Math.max(r.height * (0.5 - view.z), view.ty));
-    if (view.z === 1) { view.tx = 0; view.ty = 0; }
+    view.r = ((view.r % 360) + 540) % 360 - 180;   // keep between -180 and 180
+    // Keep the middle of the photo from sliding right out of the viewer.
+    const b = base(), [mx, my] = toScreen([0.5, 0.5]);
+    const cx = Math.min(r.width * 1.2, Math.max(-r.width * 0.2, mx)), cy = Math.min(r.height * 1.2, Math.max(-r.height * 0.2, my));
+    view.tx += cx - mx; view.ty += cy - my;
+    if (view.z === 1 && view.r === 0) { view.tx = 0; view.ty = 0; }
     still.style.transformOrigin = "0 0";
-    still.style.transform = `translate(${view.tx}px, ${view.ty}px) scale(${view.z})`;
+    still.style.transform = `translate(${view.tx}px, ${view.ty}px) rotate(${view.r}deg) scale(${view.z})`;
     draw();
   }
-  function resetView() { view = { z: 1, tx: 0, ty: 0 }; applyView(); }
+  function resetView() { view = { z: 1, tx: 0, ty: 0, r: 0 }; applyView(); }
 
   // ---- Editing the snapped outline ----
   let history = [], sel = -1;
   let tool = null, picks = [], locked = false;
-  // Target features (boxes to read): { type: "serial" | "barcode" | "qr", box: [x0, y0, x1, y1] } as fractions of the photo.
+  // Target features (boxes to read): { type: "serial" | "barcode" | "qr", poly: 4 corners as fractions of the photo,
+  // angle: how far the box is turned on the photo (degrees) }. A box drawn while the photo is turned lines up with the screen.
   let features = [], fhist = [], fsel = -1, placing = null;   // placing: { type, a: first corner or null }
   const FEAT = { serial: { name: "Serial number", col: "#3b82f6" }, barcode: { name: "Barcode", col: "#ff8a00" }, qr: { name: "QR code", col: "#e040fb" } };
-  const saveFeat = () => { fhist.push(features.map(f => ({ type: f.type, box: f.box.slice() }))); if (fhist.length > 50) fhist.shift(); };
+  const saveFeat = () => { fhist.push(features.map(f => ({ type: f.type, poly: f.poly.map(q => q.slice()), angle: f.angle }))); if (fhist.length > 50) fhist.shift(); };
+  // Photo fractions ↔ pixels, and a box (turned by angle) through two opposite corners.
+  const px = ([u, v]) => [u * still.width, v * still.height], fr = ([x, y]) => [+(x / still.width).toFixed(4), +(y / still.height).toFixed(4)];
+  function boxThrough(a, b, angle) {   // a, b: opposite corners (fractions)
+    const [ax, ay] = rot(...px(a), -angle), [bx, by] = rot(...px(b), -angle);
+    const x0 = Math.min(ax, bx), x1 = Math.max(ax, bx), y0 = Math.min(ay, by), y1 = Math.max(ay, by);
+    return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => fr(rot(x, y, angle)));
+  }
+  const boxSize = (poly) => { const [a, b, , d] = poly.map(px); return [Math.hypot(b[0] - a[0], b[1] - a[1]), Math.hypot(d[0] - a[0], d[1] - a[1])]; };
+  function inPoly([u, v], poly) {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, yi] = poly[i], [xj, yj] = poly[j];
+      if ((yi > v) !== (yj > v) && u < (xj - xi) * (v - yi) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+  }
   function featLabel(i) {
     const f = features[i], same = features.filter(g => g.type === f.type);
     return FEAT[f.type].name + (same.length > 1 ? " " + (same.indexOf(f) + 1) : "");
   }
-  const corners = (b) => [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]];
   function nearestCorner(sx, sy) {
     if (fsel < 0) return -1;
     let best = -1, bd = 26;
-    corners(features[fsel].box).forEach((q, c) => { const [x, y] = toScreen(q), d = Math.hypot(x - sx, y - sy); if (d < bd) { bd = d; best = c; } });
+    features[fsel].poly.forEach((q, c) => { const [x, y] = toScreen(q), d = Math.hypot(x - sx, y - sy); if (d < bd) { bd = d; best = c; } });
     return best;
   }   // "curve" / "straight" while picking points; picked point indexes; outline accepted with Done   // earlier versions of the outline (for Undo); the selected point
   const saveStep = () => { history.push(outline.map(q => q.slice())); if (history.length > 50) history.shift(); };
@@ -493,14 +514,16 @@
     if (fingers.size === 2) {
       const [a, b] = [...fingers.values()];
       if (gesture && gesture.kind === "point" && gesture.moved) { /* finish the drag first */ }
-      gesture = { kind: "pinch", d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2 - r.left, my: (a.y + b.y) / 2 - r.top, v: { ...view } };
+      // Remember which spot of the photo is between your fingers, so it stays there while you zoom and turn.
+      const mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top;
+      gesture = { kind: "pinch", d: Math.hypot(a.x - b.x, a.y - b.y), ang: Math.atan2(b.y - a.y, b.x - a.x), anchor: toPhoto(mx, my), v: { ...view } };
       return;
     }
     if (fingers.size > 2) return;
     const sx = e.clientX - r.left, sy = e.clientY - r.top;
     if (locked && !placing) {
       const c = nearestCorner(sx, sy);
-      if (c >= 0) { gesture = { kind: "corner", c, x0: e.clientX, y0: e.clientY, moved: false }; return; }
+      if (c >= 0) { gesture = { kind: "corner", c, opp: features[fsel].poly[(c + 2) % 4].slice(), x0: e.clientX, y0: e.clientY, moved: false }; return; }
     }
     const i = outline.length && !locked ? nearestPoint(sx, sy) : -1;
     gesture = i >= 0 ? { kind: "point", i, x0: e.clientX, y0: e.clientY, t: performance.now(), moved: false }
@@ -514,17 +537,19 @@
       const [a, b] = [...fingers.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
       const mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top, g = gesture;
       const z = Math.min(10, Math.max(1, g.v.z * d / (g.d || 1)));
-      // Keep the spot between your fingers under your fingers.
-      view = { z, tx: mx - (g.mx - g.v.tx) * z / g.v.z, ty: my - (g.my - g.v.ty) * z / g.v.z };
+      let turn = g.v.r + (Math.atan2(b.y - a.y, b.x - a.x) - g.ang) * 180 / Math.PI;
+      const near = Math.round(turn / 90) * 90; if (Math.abs(turn - near) < 2) turn = near;   // gentle snap to level
+      view = { z, tx: 0, ty: 0, r: turn };
+      const [sx0, sy0] = toScreen(g.anchor);   // keep the spot between your fingers under your fingers
+      view.tx = mx - sx0; view.ty = my - sy0;
       applyView(); return;
     }
     if (gesture.kind === "corner") {
       if (!gesture.moved && Math.hypot(e.clientX - gesture.x0, e.clientY - gesture.y0) < 6) return;
       if (!gesture.moved) { saveFeat(); gesture.moved = true; }
-      const [u, v] = toPhoto(e.clientX - r.left, e.clientY - r.top), b = features[fsel].box, c = gesture.c;
-      const U = +Math.min(1, Math.max(0, u)).toFixed(4), V = +Math.min(1, Math.max(0, v)).toFixed(4);
-      if (c === 0 || c === 3) b[0] = U; else b[2] = U;
-      if (c === 0 || c === 1) b[1] = V; else b[3] = V;
+      const [u, v] = toPhoto(e.clientX - r.left, e.clientY - r.top), f = features[fsel];
+      // The opposite corner stays put; the box keeps its turn.
+      f.poly = boxThrough(gesture.opp, [Math.min(1, Math.max(0, u)), Math.min(1, Math.max(0, v))], f.angle);
       draw(); return;
     }
     if (gesture.kind === "point") {
@@ -553,10 +578,7 @@
       sel = g.moved ? -1 : (sel === g.i ? -1 : g.i);   // a tap on a point selects it (tap again to unselect); a drag doesn't
       draw(); markUi(); return;
     }
-    if (g.kind === "corner") {   // tidy the box so its first corner is top-left
-      const b = features[fsel].box; features[fsel].box = [Math.min(b[0], b[2]), Math.min(b[1], b[3]), Math.max(b[0], b[2]), Math.max(b[1], b[3])];
-      draw(); markUi(); return;
-    }
+    if (g.kind === "corner") { draw(); markUi(); return; }
     if (locked && g.kind === "tap" && performance.now() - g.t <= 500) { featureTap(sx, sy); return; }
     if (locked || tool) return;   // accepted outline: no outline edits; while picking, only points count
     if (g.kind !== "tap" || performance.now() - g.t > 500) return;
@@ -644,29 +666,31 @@
       if (u < 0 || v < 0 || u > 1 || v > 1) return;
       const q = [+u.toFixed(4), +v.toFixed(4)];
       if (!placing.a) { placing.a = q; draw(); setStatus("ok", "Now tap the opposite corner."); return; }
-      const a = placing.a, box = [Math.min(a[0], q[0]), Math.min(a[1], q[1]), Math.max(a[0], q[0]), Math.max(a[1], q[1])];
-      if ((box[2] - box[0]) * still.width < 4 || (box[3] - box[1]) * still.height < 4) { setStatus("bad", "That box is too small. Tap the opposite corner further away."); return; }
-      saveFeat(); features.push({ type: placing.type, box }); fsel = features.length - 1; placing = null;
+      // The box lines up with the screen: if you've turned the photo, it's turned the same amount on the photo.
+      const angle = +(-view.r).toFixed(2), poly = boxThrough(placing.a, q, angle), [bw, bh] = boxSize(poly);
+      if (bw < 4 || bh < 4) { setStatus("bad", "That box is too small. Tap the opposite corner further away."); return; }
+      saveFeat(); features.push({ type: placing.type, poly, angle }); fsel = features.length - 1; placing = null;
       draw(); markUi();
       setStatus("ok", `${featLabel(fsel)} added. Drag its corners to adjust it, or Add feature for another.`);
       return;
     }
     // Tap inside a box selects it (the last one drawn wins); tap elsewhere unselects.
     fsel = -1;
-    for (let i = features.length - 1; i >= 0; i--) { const b = features[i].box; if (u >= b[0] && u <= b[2] && v >= b[1] && v <= b[3]) { fsel = i; break; } }
+    const P = px([u, v]);
+    for (let i = features.length - 1; i >= 0; i--) if (inPoly(P, features[i].poly.map(px))) { fsel = i; break; }
     draw(); markUi();
   }
   // ---- Save: name it and keep it on this phone; Register lists it with its own templates ----
   // Same layout as Register's built-in templates: points are fractions of a w x h frame (the photo's shape).
   const loadTemplates = () => window.PhoneTemplates ? PhoneTemplates.all() : {};
   function buildTemplate(name) {
-    const k = 1288 / Math.max(still.width, still.height), poly = (b) => [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]];
-    const boxes = {}, first = (t) => features.find(f => f.type === t);
-    if (first("serial")) boxes.Serial = poly(first("serial").box);
-    if (first("barcode")) boxes.Barcode = poly(first("barcode").box);
-    if (first("qr")) boxes["QR code"] = poly(first("qr").box);
+    const k = 1288 / Math.max(still.width, still.height);
+    const boxes = {}, first = (t) => features.find(f => f.type === t), copy = (f) => f.poly.map(q => q.slice());
+    if (first("serial")) boxes.Serial = copy(first("serial"));
+    if (first("barcode")) boxes.Barcode = copy(first("barcode"));
+    if (first("qr")) boxes["QR code"] = copy(first("qr"));
     return { name, w: Math.round(still.width * k), h: Math.round(still.height * k), outline: outline.map(q => q.slice()), lines: [], shapes: [], boxes, fills: {},
-      features: features.map((f, i) => ({ type: f.type, label: featLabel(i), box: f.box.slice() })), created: new Date().toISOString() };
+      features: features.map((f, i) => ({ type: f.type, label: featLabel(i), poly: f.poly.map(q => q.slice()), angle: f.angle })), created: new Date().toISOString() };
   }
   let editingId = null;   // the saved template you opened or last saved, offered first when you save again
   $("saveBtn").onclick = () => {
@@ -714,10 +738,13 @@
     const ox = (pw - tw * k) / 2, oy = (ph - th * k) / 2;
     const map = ([u, v]) => [+((u * tw * k + ox) / pw).toFixed(4), +((v * th * k + oy) / ph).toFixed(4)];
     outline = (t.outline || []).map(map);
-    const fs = Array.isArray(t.features) ? t.features : Object.entries(t.boxes || {}).map(([nm, pl]) => ({
-      type: nm === "Serial" ? "serial" : nm === "Barcode" ? "barcode" : "qr",
-      box: [Math.min(...pl.map(q => q[0])), Math.min(...pl.map(q => q[1])), Math.max(...pl.map(q => q[0])), Math.max(...pl.map(q => q[1]))] }));
-    features = fs.filter(f => FEAT[f.type] && Array.isArray(f.box)).map(f => { const a = map([f.box[0], f.box[1]]), b = map([f.box[2], f.box[3]]); return { type: f.type, box: [a[0], a[1], b[0], b[1]] }; });
+    // Each box as 4 corners: from the saved features, older saves (box = left, top, right, bottom), or Register's boxes.
+    const toPoly = (f) => Array.isArray(f.poly) && f.poly.length === 4 ? f.poly : Array.isArray(f.box) && f.box.length === 4 ? [[f.box[0], f.box[1]], [f.box[2], f.box[1]], [f.box[2], f.box[3]], [f.box[0], f.box[3]]] : null;
+    const fs = Array.isArray(t.features) && t.features.length ? t.features : Object.entries(t.boxes || {}).map(([nm, pl]) => ({ type: nm === "Serial" ? "serial" : nm === "Barcode" ? "barcode" : "qr", poly: pl }));
+    features = fs.filter(f => FEAT[f.type] && toPoly(f)).map(f => {
+      const poly = toPoly(f).map(map), [a, b] = poly.map(px);
+      return { type: f.type, poly, angle: +(Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI).toFixed(2) };
+    });
     rough = []; history = []; fhist = []; sel = -1; fsel = -1; tool = null; picks = []; placing = null; locked = false; editingId = id;
     draw(); markUi();
     setStatus("ok", `Opened "${t.name}". Drag points to fit this photo, then Done. Save offers to replace "${t.name}" or save as new.`);
@@ -802,11 +829,12 @@
     }
     if (outline.length) {
       features.forEach((f, i) => {
-        const b = f.box, [x0, y0] = toScreen([b[0], b[1]]), [x1, y1] = toScreen([b[2], b[3]]), col = FEAT[f.type].col, on = i === fsel;
-        html += `<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${(x1 - x0).toFixed(1)}" height="${(y1 - y0).toFixed(1)}" fill="${col}" fill-opacity="${on ? 0.28 : 0.15}" stroke="#000" stroke-opacity="0.5" stroke-width="${on ? 6 : 5}"/>` +
-          `<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${(x1 - x0).toFixed(1)}" height="${(y1 - y0).toFixed(1)}" fill="none" stroke="${col}" stroke-width="${on ? 4 : 3}"/>` +
-          `<text x="${x0.toFixed(1)}" y="${(y0 - 6).toFixed(1)}" font-size="13" font-weight="700" fill="${col}" stroke="#000" stroke-width="3" paint-order="stroke">${featLabel(i)}</text>`;
-        if (on) corners(b).forEach(q => { const [x, y] = toScreen(q); html += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9" fill="#fff" stroke="${col}" stroke-width="3"/>`; });
+        const sp = f.poly.map(toScreen), pts = sp.map(q => q.map(n => n.toFixed(1)).join(",")).join(" "), col = FEAT[f.type].col, on = i === fsel;
+        const top = sp.reduce((m, q) => q[1] < m[1] ? q : m, sp[0]);   // label above the box's highest corner
+        html += `<polygon points="${pts}" fill="${col}" fill-opacity="${on ? 0.28 : 0.15}" stroke="#000" stroke-opacity="0.5" stroke-width="${on ? 6 : 5}" stroke-linejoin="round"/>` +
+          `<polygon points="${pts}" fill="none" stroke="${col}" stroke-width="${on ? 4 : 3}" stroke-linejoin="round"/>` +
+          `<text x="${top[0].toFixed(1)}" y="${(top[1] - 6).toFixed(1)}" font-size="13" font-weight="700" fill="${col}" stroke="#000" stroke-width="3" paint-order="stroke">${featLabel(i)}</text>`;
+        if (on) f.poly.forEach(q => { const [x, y] = toScreen(q); html += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9" fill="#fff" stroke="${col}" stroke-width="3"/>`; });
       });
       if (placing && placing.a) { const [x, y] = toScreen(placing.a); html += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9" fill="${FEAT[placing.type].col}" stroke="#000" stroke-width="2"/>`; }
     }

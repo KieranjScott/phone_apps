@@ -228,6 +228,19 @@
   const pt = (q) => T(pt0(q));
   // A box as the template shows it: centre, size (fractions of the frame) and turn.
   function boxGeom(poly) {
+    // A box that's turned in the template (made with Create Template from Photo) is measured along its own sides,
+    // so it's cut out level at its own angle. Level boxes (all the built-in ones) are measured as before.
+    const t = TPL[tKey];
+    if (poly.length === 4) {
+      const edge = Math.atan2((poly[1][1] - poly[0][1]) * t.h, (poly[1][0] - poly[0][0]) * t.w) * 180 / Math.PI;
+      if (Math.abs(edge) > 0.5) {
+        const f = frameSize(), q = poly.map(pt0);
+        const [cx, cy] = T([(q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2]);
+        const w = Math.hypot((q[1][0] - q[0][0]) * f.w, (q[1][1] - q[0][1]) * f.h) / f.w, h = Math.hypot((q[3][0] - q[0][0]) * f.w, (q[3][1] - q[0][1]) * f.h) / f.h;
+        const a = Math.atan2((q[1][1] - q[0][1]) * f.h, (q[1][0] - q[0][0]) * f.w) * 180 / Math.PI;
+        return { cx, cy, w: w * tplAdj.z, h: h * tplAdj.z, r: tplAdj.r + a };
+      }
+    }
     const p = poly.map(pt0), xs = p.map(q => q[0]), ys = p.map(q => q[1]);
     const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
     const [cx, cy] = T([(x0 + x1) / 2, (y0 + y1) / 2]);

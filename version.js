@@ -4,7 +4,7 @@
 // tools/bump_version.py updates the number below and version.json before each commit.
 (function () {
   "use strict";
-  const LOADED = {"version": "1.16.3", "built": "2026-12-09 14:40", "summary": "Serial Checker: switch to turn the checked file-name suffix on or off"};
+  const LOADED = {"version": "1.17.0", "built": "2026-12-09 14:49", "summary": "Template page: twist to rotate photo; boxes drawn level with screen"};
   const base = new URL(".", document.currentScript.src).href;
   function when(b) {
     const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)$/.exec(b || ""); if (!m) return b || "";
