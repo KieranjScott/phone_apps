@@ -748,22 +748,37 @@
   // ---- Save: name it and keep it on this phone; Register lists it with its own templates ----
   // Same layout as Register's built-in templates: points are fractions of a w x h frame (the photo's shape).
   const loadTemplates = () => window.PhoneTemplates ? PhoneTemplates.all() : {};
-  // A small JPEG of the photo (longest side 1024 pixels) saved with the template, so it can be opened again later.
-  function smallPhoto() {
-    const k = Math.min(1, 1024 / Math.max(still.width, still.height)), c = document.createElement("canvas");
-    c.width = Math.round(still.width * k); c.height = Math.round(still.height * k);
-    c.getContext("2d").drawImage(still, 0, 0, c.width, c.height);
+  // Save keeps the template the way it looks on screen: the photo's current turn (view.r) is baked into the saved
+  // frame, photo, outline and boxes, so the template opens again (and shows in Register) exactly as it was saved.
+  // A turn of a quarter or half keeps the frame the photo's size; any other turn saves the turned photo's bounding box.
+  function savedFrame() {
+    const R = Math.abs(view.r) < 0.5 ? 0 : view.r, W = still.width, H = still.height;
+    const a = R * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+    const tidy = (v) => Math.abs(v - Math.round(v)) < 1e-6 ? Math.round(v) : v;
+    const fw = tidy(W * c + H * s), fh = tidy(W * s + H * c);
+    // Photo fraction → fraction of the saved (turned) frame.
+    const map = ([u, v]) => { const [x, y] = rot(u * W - W / 2, v * H - H / 2, R); return [+((x + fw / 2) / fw).toFixed(4), +((y + fh / 2) / fh).toFixed(4)]; };
+    return { R, W, H, fw, fh, map };
+  }
+  // A small JPEG of the photo, turned as on screen (longest side 1024 pixels), saved with the template so it can be opened again later.
+  function smallPhoto(fr) {
+    const k = Math.min(1, 1024 / Math.max(fr.fw, fr.fh)), c = document.createElement("canvas");
+    c.width = Math.round(fr.fw * k); c.height = Math.round(fr.fh * k);
+    const g = c.getContext("2d"); g.fillStyle = "#2b2f36"; g.fillRect(0, 0, c.width, c.height);
+    g.translate(c.width / 2, c.height / 2); g.rotate(fr.R * Math.PI / 180); g.scale(k, k);
+    g.drawImage(still, -fr.W / 2, -fr.H / 2, fr.W, fr.H);
     return c.toDataURL("image/jpeg", 0.72);
   }
   function buildTemplate(name) {
-    const k = 1288 / Math.max(still.width, still.height);
-    const boxes = {}, first = (t) => features.find(f => f.type === t), copy = (f) => f.poly.map(q => q.slice());
+    const fr = savedFrame(), k = 1288 / Math.max(fr.fw, fr.fh);
+    const turnA = (x) => +((((x + fr.R) % 360) + 540) % 360 - 180).toFixed(2);
+    const feats = features.map((f, i) => ({ ...copyFeat(f), poly: f.poly.map(fr.map), angle: turnA(f.angle || 0), label: featLabel(i) }));
+    const boxes = {}, first = (t) => feats.find(f => f.type === t), copy = (f) => f.poly.map(q => q.slice());
     if (first("serial")) boxes.Serial = copy(first("serial"));
     if (first("barcode")) boxes.Barcode = copy(first("barcode"));
     if (first("qr")) boxes["QR code"] = copy(first("qr"));
-    return { name, w: Math.round(still.width * k), h: Math.round(still.height * k), outline: outline.map(q => q.slice()), lines: [], shapes: [], boxes, fills: {},
-      features: features.map((f, i) => ({ ...copyFeat(f), label: featLabel(i) })),
-      photo: blankPhoto ? "" : smallPhoto(), created: new Date().toISOString() };
+    return { name, w: Math.round(fr.fw * k), h: Math.round(fr.fh * k), outline: outline.map(fr.map), lines: [], shapes: [], boxes, fills: {},
+      features: feats, photo: blankPhoto ? "" : smallPhoto(fr), created: new Date().toISOString() };
   }
   let editingId = null;   // the saved template you opened or last saved, offered first when you save again
   $("saveBtn").onclick = () => {

@@ -4,7 +4,7 @@
 // tools/bump_version.py updates the number below and version.json before each commit.
 (function () {
   "use strict";
-  const LOADED = {"version": "1.23.0", "built": "2026-12-09 21:52", "summary": "Manage files: open, duplicate, rename, share or delete CSV files"};
+  const LOADED = {"version": "1.23.1", "built": "2026-12-09 22:47", "summary": "Templates now save in the orientation shown on screen when you tap Save"};
   const base = new URL(".", document.currentScript.src).href;
   function when(b) {
     const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)$/.exec(b || ""); if (!m) return b || "";
