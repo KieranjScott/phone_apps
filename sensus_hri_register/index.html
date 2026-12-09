@@ -663,8 +663,9 @@
     return c;
   }
 
-  // Straighten a curved box into a flat strip: walk along the band's centre line and, at each step, copy the line of
-  // pixels square to it into one column of the strip (with a margin all round). Then turn it by angle for the retries.
+  // Straighten a box (curved, or with freely placed corners) into a flat strip: walk along it and, at each step, copy the
+  // line of pixels from its top edge to its bottom edge into one column of the strip (with a margin all round).
+  // Then turn it by angle for the retries.
   let readPx = null;   // the picture's pixels, read once per Read
   function unbend(poly, bend, margin, minH, angle = 0) {
     const t = TPL[tKey], W = readCanvas.width, H = readCanvas.height, b = bandOf(poly, bend);
@@ -678,10 +679,9 @@
     const src = readPx.d, c = document.createElement("canvas"); c.width = ow; c.height = oh;
     const g = c.getContext("2d"), im = g.createImageData(ow, oh), d = im.data;
     for (let i = 0; i < ow; i++) {
-      const u = -margin + (i + 0.5) / ow * span, { P, T } = b.frame(u);
+      const u = -margin + (i + 0.5) / ow * span;
       for (let j = 0; j < oh; j++) {
-        const v = (-0.5 - margin + (j + 0.5) / oh * span) * b.h;
-        const [x, y] = toC([P[0] - T[1] * v, P[1] + T[0] * v]), o4 = (j * ow + i) * 4;
+        const [x, y] = toC(b.at(u, -0.5 - margin + (j + 0.5) / oh * span)), o4 = (j * ow + i) * 4;
         const x0 = Math.floor(x - 0.5), y0 = Math.floor(y - 0.5), fx = x - 0.5 - x0, fy = y - 0.5 - y0;
         if (x0 < 0 || y0 < 0 || x0 + 1 >= W || y0 + 1 >= H) { d[o4] = d[o4 + 1] = d[o4 + 2] = 255; d[o4 + 3] = 255; continue; }
         const a = (y0 * W + x0) * 4, bq = a + 4, cq = a + W * 4, dq = cq + 4;   // blend the 4 nearest pixels
@@ -777,8 +777,10 @@
     return best;
   }
   async function readTextAt(poly, angle) {
-    const bend = bendOf("Serial");
-    const c = bend != null && window.PhoneTemplates ? unbend(poly, bend, 0.18, 90, angle) : crop(poly, 0.18, 90, angle);
+    // Boxes on your own templates can be curved, or have corners placed freely, so they're straightened along their own
+    // shape. The built-in templates' boxes are plain rectangles and are cut out as before.
+    const mine = !(tKey in NAMES_BUILTIN) && window.PhoneTemplates;
+    const c = mine ? unbend(poly, bendOf("Serial") || 0, 0.18, 90, angle) : crop(poly, 0.18, 90, angle);
     // Grey and stretch the contrast; helps with dirty labels.
     const g = c.getContext("2d"), im = g.getImageData(0, 0, c.width, c.height), d = im.data;
     let lo = 255, hi = 0;

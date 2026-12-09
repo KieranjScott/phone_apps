@@ -39,35 +39,36 @@
     return out;
   }
   function saveAll(a) { try { localStorage.setItem(KEY, JSON.stringify(a)); return true; } catch (e) { return false; } }
-  // A curved box ("band"): the box's 4 corners [top-left, top-right, bottom-right, bottom-left] in pixels, plus bend =
-  // how far the middle of the band is pushed sideways, as a fraction of the box's length (+ = towards the bottom edge).
-  // The band's centre line is a smooth arc (quadratic curve) from the middle of the left edge to the middle of the right
-  // edge; the band keeps the box's height all along it. Used to draw curved boxes and to straighten them before reading.
-  //   b.frame(u)      { P, T }: point on the centre line and its direction, u = 0..1 by distance (beyond carries on straight)
-  //   b.at(u, v)      point at u along and v across (-0.5 = top edge, 0.5 = bottom edge)
+  // A target box ("band"): its 4 corners [top-left, top-right, bottom-right, bottom-left] in pixels, each placed freely,
+  // plus bend = how far the middle is pushed sideways, as a fraction of the box's length (+ = towards the bottom edge).
+  // The top edge runs from the top-left to the top-right corner and the bottom edge from bottom-left to bottom-right,
+  // each as a smooth arc bent the same amount (straight lines when bend is 0). A point part-way along is matched
+  // between the two edges by distance along the middle line, so the text is evenly spaced when it's straightened.
+  //   b.at(u, v)      point at u along (0 = left end, 1 = right end) and v across (-0.5 = top edge, 0.5 = bottom edge);
+  //                   u and v a little outside those ranges give a margin round the box
   //   b.outline(k)    the band's edge as one closed list of points
-  //   b.arc, b.h      length of the centre line, band height; b.mid, b.M, b.n0, b.len for the bend handle
+  //   b.arc, b.h      length of the middle line, average height; b.mid, b.M, b.n0, b.len for the bend handle
   function band(poly, bend) {
     const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     const L = mid(poly[0], poly[3]), R = mid(poly[1], poly[2]);
     const dx = R[0] - L[0], dy = R[1] - L[1], len = Math.hypot(dx, dy) || 1, n0 = [-dy / len, dx / len];
-    const h = Math.hypot(poly[3][0] - poly[0][0], poly[3][1] - poly[0][1]);
-    const s = (+bend || 0) * len, M = mid(L, R), C = [M[0] + 2 * s * n0[0], M[1] + 2 * s * n0[1]];
-    const B = (t) => { const a = (1 - t) * (1 - t), b = 2 * (1 - t) * t, c = t * t; return [a * L[0] + b * C[0] + c * R[0], a * L[1] + b * C[1] + c * R[1]]; };
-    const D = (t) => { const x = 2 * (1 - t) * (C[0] - L[0]) + 2 * t * (R[0] - C[0]), y = 2 * (1 - t) * (C[1] - L[1]) + 2 * t * (R[1] - C[1]), l = Math.hypot(x, y) || 1; return [x / l, y / l]; };
-    const N = 200, cum = [0]; let p = B(0);
-    for (let i = 1; i <= N; i++) { const q = B(i / N); cum.push(cum[i - 1] + Math.hypot(q[0] - p[0], q[1] - p[1])); p = q; }
+    const h = (Math.hypot(poly[3][0] - poly[0][0], poly[3][1] - poly[0][1]) + Math.hypot(poly[2][0] - poly[1][0], poly[2][1] - poly[1][1])) / 2;
+    const s = (+bend || 0) * len;
+    // Quadratic arc from a to b, its middle pushed s along n0.
+    const arcFn = (a, b) => { const m = mid(a, b), c = [m[0] + 2 * s * n0[0], m[1] + 2 * s * n0[1]];
+      return (t) => { const p = (1 - t) * (1 - t), q = 2 * (1 - t) * t, r = t * t; return [p * a[0] + q * c[0] + r * b[0], p * a[1] + q * c[1] + r * b[1]]; }; };
+    const top = arcFn(poly[0], poly[1]), bot = arcFn(poly[3], poly[2]), mline = arcFn(L, R);
+    const N = 200, cum = [0]; let pp = mline(0);
+    for (let i = 1; i <= N; i++) { const q = mline(i / N); cum.push(cum[i - 1] + Math.hypot(q[0] - pp[0], q[1] - pp[1])); pp = q; }
     const arc = cum[N] || 1;
-    const tAt = (u) => { const want = u * arc; let lo = 0, hi = N; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cum[m] < want) lo = m; else hi = m; }
-      return (lo + (want - cum[lo]) / ((cum[hi] - cum[lo]) || 1)) / N; };
-    function frame(u) {
-      if (u < 0) { const P = B(0), T = D(0); return { P: [P[0] + T[0] * u * arc, P[1] + T[1] * u * arc], T }; }
-      if (u > 1) { const P = B(1), T = D(1); return { P: [P[0] + T[0] * (u - 1) * arc, P[1] + T[1] * (u - 1) * arc], T }; }
-      const t = tAt(u); return { P: B(t), T: D(t) };
-    }
-    const at = (u, v) => { const { P, T } = frame(u); return [P[0] - T[1] * v * h, P[1] + T[0] * v * h]; };
+    const tAt = (u) => {   // distance along the middle line → curve parameter (straight on past the ends)
+      if (u <= 0 || u >= 1) return u;
+      const want = u * arc; let lo = 0, hi = N; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cum[m] < want) lo = m; else hi = m; }
+      return (lo + (want - cum[lo]) / ((cum[hi] - cum[lo]) || 1)) / N;
+    };
+    const at = (u, v) => { const t = tAt(u), a = top(t), b = bot(t), k = v + 0.5; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; };
     const edge = (v, k) => Array.from({ length: k + 1 }, (_, i) => at(i / k, v));
-    return { arc, h, len, M, n0, mid: B(0.5), frame, at, outline: (k = 24) => edge(-0.5, k).concat(edge(0.5, k).reverse()) };
+    return { arc, h, len, M: mid(L, R), n0, mid: mline(0.5), at, outline: (k = 24) => edge(-0.5, k).concat(edge(0.5, k).reverse()) };
   }
   const PhoneTemplates = {
     all, saveAll, clean, FILE, band,

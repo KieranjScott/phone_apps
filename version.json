@@ -1,5 +1,5 @@
 {
-  "version": "1.19.3",
-  "built": "2026-12-09 20:30",
-  "summary": "Template page: Retake top left, Save top right, tighter buttons"
+  "version": "1.20.0",
+  "built": "2026-12-09 20:32",
+  "summary": "Box corners now move one at a time; odd shapes still read straight"
 }
