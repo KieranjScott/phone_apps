@@ -26,6 +26,10 @@
   dialog#help ul { margin:0 0 12px; padding-left:20px; }
   dialog#help li { margin:6px 0; }
   dialog#help form { display:flex; justify-content:flex-end; }
+  dialog#pick { max-width:360px; width:calc(100% - 48px); border:1px solid var(--line); border-radius:16px; padding:16px 18px; background:var(--card); color:var(--text); }
+  dialog#pick::backdrop { background:rgba(0,0,0,0.5); }
+  dialog#pick h2 { margin:0 0 12px; font-size:1.1rem; }
+  dialog#pick .pick { display:flex; flex-direction:column; gap:8px; }
   button, .btn { display:inline-flex; align-items:center; justify-content:center; min-height:48px; padding:0 14px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--text); font:inherit; font-weight:600; cursor:pointer; }
   button.primary { background:var(--accent); color:var(--accent-text); border-color:var(--accent); }
   .stage { position:relative; margin:0 auto; background:#000; border-radius:12px; overflow:hidden; width:100%; max-width:calc((100 * var(--vh) - var(--above, 70px)) * (3 / 4)); aspect-ratio:var(--ar); touch-action:none; }
@@ -66,6 +70,15 @@
   <h1>Create Template from Photo</h1>
   <button type="button" class="help" id="helpBtn" aria-haspopup="dialog">? Help</button>
 </div>
+<dialog id="pick" aria-labelledby="pickTitle">
+  <h2 id="pickTitle">Add which feature?</h2>
+  <form method="dialog" class="pick">
+    <button value="serial" class="primary">Serial number</button>
+    <button value="barcode" class="primary">Barcode</button>
+    <button value="qr" class="primary">QR code</button>
+    <button value="">Cancel</button>
+  </form>
+</dialog>
 <dialog id="help" aria-labelledby="helpTitle">
   <h2 id="helpTitle">How to use</h2>
   <ul>
@@ -79,6 +92,8 @@
     <li><b>Curve</b> (turns orange): tap 3 points on the outline, start, middle and end; the stretch between becomes a smooth curve through all three, with its ends lined up with the outline either side so there's no kink.</li>
     <li><b>Straight</b>: tap 2 points; the shorter stretch between them becomes a straight line. Tap the button again to cancel.</li>
     <li><b>Done</b> accepts the outline; <b>Edit outline</b> lets you change it again.</li>
+    <li><b>Add feature</b>: choose Serial number, Barcode or QR code, then tap two opposite corners of its box. Add as many as you need (they're numbered).</li>
+    <li>Tap a box to select it: drag its corner circles to adjust it, or tap <b>Delete feature</b>. <b>Undo</b> takes back the last feature change.</li>
     <li><b>Pinch</b> to zoom in and <b>drag the photo</b> to move around; <b>Reset view</b> shows the whole photo again.</li>
     <li><b>Undo</b> takes back the last change (then the snap, then your rough points); <b>Clear</b> starts again.</li>
     <li>With no points, <b>Find outline for me</b> lets the app try on its own (best on a plain background; it can't follow notches).</li>
@@ -111,7 +126,8 @@
     <button id="viewBtn" class="hidden">Reset view</button>
     <button class="primary" id="snapBtn">Snap to edges</button>
     <button class="primary hidden" id="doneBtn">Done</button>
-    <button class="primary hidden" id="featBtn">Add target features</button>
+    <button class="hidden" id="delFeatBtn">Delete feature</button>
+    <button class="primary hidden" id="featBtn">Add feature</button>
   </div>
   </div>
   <button class="torchbtn hidden" id="torchBtn" aria-pressed="false" aria-label="Flash light on or off">
@@ -172,6 +188,7 @@
     still.getContext("2d").drawImage(img, 0, 0, w, h);
     still.classList.remove("hidden"); video.classList.add("hidden");
     frozen = true; buttons();
+    features = []; fhist = []; fsel = -1; placing = null;
     rough = []; outline = []; history = []; sel = -1; tool = null; picks = []; locked = false; view = { z: 1, tx: 0, ty: 0 }; applyView(); markUi();
     setStatus("ok", "Tap points roughly around the edge of the device, going round it in order, then tap Snap to edges.");
   }
@@ -366,7 +383,22 @@
 
   // ---- Editing the snapped outline ----
   let history = [], sel = -1;
-  let tool = null, picks = [], locked = false;   // "curve" / "straight" while picking points; picked point indexes; outline accepted with Done   // earlier versions of the outline (for Undo); the selected point
+  let tool = null, picks = [], locked = false;
+  // Target features (boxes to read): { type: "serial" | "barcode" | "qr", box: [x0, y0, x1, y1] } as fractions of the photo.
+  let features = [], fhist = [], fsel = -1, placing = null;   // placing: { type, a: first corner or null }
+  const FEAT = { serial: { name: "Serial number", col: "#3b82f6" }, barcode: { name: "Barcode", col: "#ff8a00" }, qr: { name: "QR code", col: "#e040fb" } };
+  const saveFeat = () => { fhist.push(features.map(f => ({ type: f.type, box: f.box.slice() }))); if (fhist.length > 50) fhist.shift(); };
+  function featLabel(i) {
+    const f = features[i], same = features.filter(g => g.type === f.type);
+    return FEAT[f.type].name + (same.length > 1 ? " " + (same.indexOf(f) + 1) : "");
+  }
+  const corners = (b) => [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]];
+  function nearestCorner(sx, sy) {
+    if (fsel < 0) return -1;
+    let best = -1, bd = 26;
+    corners(features[fsel].box).forEach((q, c) => { const [x, y] = toScreen(q), d = Math.hypot(x - sx, y - sy); if (d < bd) { bd = d; best = c; } });
+    return best;
+  }   // "curve" / "straight" while picking points; picked point indexes; outline accepted with Done   // earlier versions of the outline (for Undo); the selected point
   const saveStep = () => { history.push(outline.map(q => q.slice())); if (history.length > 50) history.shift(); };
   const HIT = 24;   // how close (screen pixels) a finger must be to grab a point
   function nearestPoint(sx, sy) {
@@ -432,6 +464,10 @@
     }
     if (fingers.size > 2) return;
     const sx = e.clientX - r.left, sy = e.clientY - r.top;
+    if (locked && !placing) {
+      const c = nearestCorner(sx, sy);
+      if (c >= 0) { gesture = { kind: "corner", c, x0: e.clientX, y0: e.clientY, moved: false }; return; }
+    }
     const i = outline.length && !locked ? nearestPoint(sx, sy) : -1;
     gesture = i >= 0 ? { kind: "point", i, x0: e.clientX, y0: e.clientY, t: performance.now(), moved: false }
                      : { kind: "tap", x0: e.clientX, y0: e.clientY, t: performance.now(), v: { ...view } };
@@ -447,6 +483,15 @@
       // Keep the spot between your fingers under your fingers.
       view = { z, tx: mx - (g.mx - g.v.tx) * z / g.v.z, ty: my - (g.my - g.v.ty) * z / g.v.z };
       applyView(); return;
+    }
+    if (gesture.kind === "corner") {
+      if (!gesture.moved && Math.hypot(e.clientX - gesture.x0, e.clientY - gesture.y0) < 6) return;
+      if (!gesture.moved) { saveFeat(); gesture.moved = true; }
+      const [u, v] = toPhoto(e.clientX - r.left, e.clientY - r.top), b = features[fsel].box, c = gesture.c;
+      const U = +Math.min(1, Math.max(0, u)).toFixed(4), V = +Math.min(1, Math.max(0, v)).toFixed(4);
+      if (c === 0 || c === 3) b[0] = U; else b[2] = U;
+      if (c === 0 || c === 1) b[1] = V; else b[3] = V;
+      draw(); return;
     }
     if (gesture.kind === "point") {
       if (!gesture.moved && Math.hypot(e.clientX - gesture.x0, e.clientY - gesture.y0) < 6) return;
@@ -474,7 +519,12 @@
       sel = g.moved ? -1 : (sel === g.i ? -1 : g.i);   // a tap on a point selects it (tap again to unselect); a drag doesn't
       draw(); markUi(); return;
     }
-    if (locked || tool) return;   // accepted outline: no edits; while picking, only points count
+    if (g.kind === "corner") {   // tidy the box so its first corner is top-left
+      const b = features[fsel].box; features[fsel].box = [Math.min(b[0], b[2]), Math.min(b[1], b[3]), Math.max(b[0], b[2]), Math.max(b[1], b[3])];
+      draw(); markUi(); return;
+    }
+    if (locked && g.kind === "tap" && performance.now() - g.t <= 500) { featureTap(sx, sy); return; }
+    if (locked || tool) return;   // accepted outline: no outline edits; while picking, only points count
     if (g.kind !== "tap" || performance.now() - g.t > 500) return;
     if (outline.length) {
       // Tap on the line: add a point there.
@@ -542,14 +592,44 @@
     }
     tool = null; picks = []; sel = -1; draw(); markUi();
   }
-  $("featBtn").onclick = () => setStatus("ok", "Adding target features isn't built yet.");
+  // ---- Add feature: choose the kind, then tap two opposite corners of its box ----
+  $("featBtn").onclick = () => {
+    if (placing) { placing = null; clearStatus(); draw(); markUi(); return; }   // tap again to cancel
+    const dlg = $("pick"); dlg.returnValue = "";
+    dlg.onclose = () => {
+      dlg.onclose = null; const t = dlg.returnValue; if (!FEAT[t]) return;
+      placing = { type: t, a: null }; fsel = -1; draw(); markUi();
+      setStatus("ok", `${FEAT[t].name}: tap one corner of its box, then the opposite corner. Pinch to zoom in first for accuracy.`);
+    };
+    dlg.showModal();
+  };
+  $("pick").addEventListener("click", (e) => { if (e.target === $("pick")) $("pick").close(); });
+  function featureTap(sx, sy) {
+    const [u, v] = toPhoto(sx, sy);
+    if (placing) {
+      if (u < 0 || v < 0 || u > 1 || v > 1) return;
+      const q = [+u.toFixed(4), +v.toFixed(4)];
+      if (!placing.a) { placing.a = q; draw(); setStatus("ok", "Now tap the opposite corner."); return; }
+      const a = placing.a, box = [Math.min(a[0], q[0]), Math.min(a[1], q[1]), Math.max(a[0], q[0]), Math.max(a[1], q[1])];
+      if ((box[2] - box[0]) * still.width < 4 || (box[3] - box[1]) * still.height < 4) { setStatus("bad", "That box is too small. Tap the opposite corner further away."); return; }
+      saveFeat(); features.push({ type: placing.type, box }); fsel = features.length - 1; placing = null;
+      draw(); markUi();
+      setStatus("ok", `${featLabel(fsel)} added. Drag its corners to adjust it, or Add feature for another.`);
+      return;
+    }
+    // Tap inside a box selects it (the last one drawn wins); tap elsewhere unselects.
+    fsel = -1;
+    for (let i = features.length - 1; i >= 0; i--) { const b = features[i].box; if (u >= b[0] && u <= b[2] && v >= b[1] && v <= b[3]) { fsel = i; break; } }
+    draw(); markUi();
+  }
+  $("delFeatBtn").onclick = () => { if (fsel < 0) return; saveFeat(); features.splice(fsel, 1); fsel = -1; draw(); markUi(); clearStatus(); };
   $("curveBtn").onclick = () => startTool("curve");
   $("straightBtn").onclick = () => startTool("straight");
   // Done: accept the outline (no more point editing). Tap Edit outline to change it again.
   $("doneBtn").onclick = () => {
     if (!outline.length) return;
-    locked = !locked; tool = null; picks = []; sel = -1; draw(); markUi();
-    if (locked) setStatus("ok", `Outline accepted (${outline.length} points). Next: Add target features.`);
+    locked = !locked; tool = null; picks = []; sel = -1; placing = null; fsel = -1; draw(); markUi();
+    if (locked) setStatus("ok", `Outline accepted (${outline.length} points). Next: tap Add feature to mark the serial number, barcode or QR code.`);
     else clearStatus();
   };
 
@@ -564,7 +644,12 @@
     $("doneBtn").textContent = locked ? "Edit outline" : "Done";
     $("doneBtn").classList.toggle("primary", !locked);
     $("featBtn").classList.toggle("hidden", !locked);
-    $("undoBtn").classList.toggle("hidden", locked); $("clearBtn").classList.toggle("hidden", locked);
+    $("featBtn").textContent = placing ? "Cancel" : "Add feature";
+    $("delFeatBtn").classList.toggle("hidden", !locked || fsel < 0 || !!placing);
+    $("viewBtn").classList.toggle("hidden", !editing || (locked && fsel >= 0));   // make room for Delete feature
+    $("doneBtn").classList.toggle("hidden", !editing || !!placing);
+    $("clearBtn").classList.toggle("hidden", locked);
+    if (locked) $("undoBtn").disabled = !fhist.length;
     $("curveBtn").classList.toggle("on", tool === "curve"); $("straightBtn").classList.toggle("on", tool === "straight");
     $("undoBtn").disabled = !rough.length && !outline.length;
     $("clearBtn").disabled = !rough.length && !outline.length;
@@ -574,13 +659,14 @@
   }
   // Undo: the last edit to the outline; then the snap itself; then your rough points one at a time.
   $("undoBtn").onclick = () => {
+    if (locked) { if (fhist.length) { features = fhist.pop(); fsel = -1; placing = null; draw(); markUi(); clearStatus(); } return; }
     tool = null; picks = [];
     if (outline.length && history.length) outline = history.pop();
     else if (outline.length) outline = [];
     else rough.pop();
     sel = -1; draw(); markUi(); clearStatus();
   };
-  $("clearBtn").onclick = () => { rough = []; outline = []; history = []; sel = -1; tool = null; picks = []; locked = false; draw(); markUi(); clearStatus(); };
+  $("clearBtn").onclick = () => { features = []; fhist = []; fsel = -1; placing = null; rough = []; outline = []; history = []; sel = -1; tool = null; picks = []; locked = false; draw(); markUi(); clearStatus(); };
   // With 3 or more points, snap them; with fewer, let the app try the whole outline by itself.
   $("snapBtn").onclick = () => { if (rough.length >= 3) snapOutline(); else { findOutline(); markUi(); } };
   $("delBtn").onclick = () => { if (sel < 0 || outline.length <= 3) return; saveStep(); outline.splice(sel, 1); sel = -1; draw(); markUi(); };
@@ -609,6 +695,16 @@
         `<polyline points="${loop}" fill="none" stroke="#ffd400" stroke-width="2" stroke-dasharray="6 5"/>`;
       rough.forEach((q, i) => { const [x, y] = P(q); html += `<circle cx="${x}" cy="${y}" r="${i === rough.length - 1 ? 8 : 6}" fill="#ffd400" stroke="#000" stroke-width="2"/>`; });
     }
+    if (outline.length) {
+      features.forEach((f, i) => {
+        const b = f.box, [x0, y0] = toScreen([b[0], b[1]]), [x1, y1] = toScreen([b[2], b[3]]), col = FEAT[f.type].col, on = i === fsel;
+        html += `<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${(x1 - x0).toFixed(1)}" height="${(y1 - y0).toFixed(1)}" fill="${col}" fill-opacity="${on ? 0.28 : 0.15}" stroke="#000" stroke-opacity="0.5" stroke-width="${on ? 6 : 5}"/>` +
+          `<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${(x1 - x0).toFixed(1)}" height="${(y1 - y0).toFixed(1)}" fill="none" stroke="${col}" stroke-width="${on ? 4 : 3}"/>` +
+          `<text x="${x0.toFixed(1)}" y="${(y0 - 6).toFixed(1)}" font-size="13" font-weight="700" fill="${col}" stroke="#000" stroke-width="3" paint-order="stroke">${featLabel(i)}</text>`;
+        if (on) corners(b).forEach(q => { const [x, y] = toScreen(q); html += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9" fill="#fff" stroke="${col}" stroke-width="3"/>`; });
+      });
+      if (placing && placing.a) { const [x, y] = toScreen(placing.a); html += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9" fill="${FEAT[placing.type].col}" stroke="#000" stroke-width="2"/>`; }
+    }
     svg.innerHTML = html;
   }
   addEventListener("resize", draw);
@@ -630,6 +726,7 @@
     } catch (err) { setStatus("bad", "Couldn't open that photo."); }
   };
   $("retakeBtn").onclick = async () => {
+    features = []; fhist = []; fsel = -1; placing = null;
     outline = []; rough = []; history = []; sel = -1; tool = null; picks = []; locked = false; resetView(); clearStatus();
     frozen = false; markUi(); still.classList.add("hidden"); video.classList.remove("hidden"); buttons();
     if (lastSource === "photo") { $("photoInput").click(); return; }   // your tap still counts, so Chrome opens the picker
