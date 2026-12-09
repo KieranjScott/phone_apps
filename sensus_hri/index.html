@@ -968,7 +968,10 @@
   // ---- gestures: one finger pans, two fingers pinch-zoom and twist-rotate ----
   const pointers = new Map();   // id -> {x, y}
   let tapStart = null, moved = 0;
-  function local(e) { const r = viewer.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+  function local(e) { const r = viewer.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, t: performance.now() }; }
+  // Speed-based gain, the same on every photo page: 0.3 when a movement is at or below lo speed (fine control),
+  // rising smoothly to 1 (follows the fingers fully) at hi and above.
+  const gain = (speed, lo, hi) => 0.3 + 0.7 * Math.min(1, Math.max(0, (speed - lo) / (hi - lo)));
   viewer.addEventListener("pointerdown", (e) => {
     viewer.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, local(e));
@@ -976,18 +979,26 @@
   });
   viewer.addEventListener("pointermove", (e) => {
     if (!pointers.has(e.pointerId) || !img) return;
-    const prev = pointers.get(e.pointerId), cur_p = local(e);
+    const prev = pointers.get(e.pointerId), cur_p = local(e), dt = Math.max(8, cur_p.t - (prev.t || cur_p.t));
     if (pointers.size === 1) {
-      M = new DOMMatrix().translate(cur_p.x - prev.x, cur_p.y - prev.y).multiply(M);
+      // Slow drags (under ~60 px/s) move the photo 0.3×, fast ones (over ~600 px/s) 1:1.
+      const dx = cur_p.x - prev.x, dy = cur_p.y - prev.y, k = gain(Math.hypot(dx, dy) / dt * 1000, 60, 600);
+      M = new DOMMatrix().translate(dx * k, dy * k).multiply(M);
       moved += Math.hypot(cur_p.x - prev.x, cur_p.y - prev.y);
     } else if (pointers.size === 2) {
       const otherId = [...pointers.keys()].find(k => k !== e.pointerId);
       const o = pointers.get(otherId);
       const d0 = Math.hypot(prev.x - o.x, prev.y - o.y), d1 = Math.hypot(cur_p.x - o.x, cur_p.y - o.y);
       if (d0 > 4 && d1 > 4) {
-        const s = d1 / d0;
-        const a = Math.atan2(cur_p.y - o.y, cur_p.x - o.x) - Math.atan2(prev.y - o.y, prev.x - o.x);
-        const m0 = { x: (prev.x + o.x) / 2, y: (prev.y + o.y) / 2 }, m1 = { x: (cur_p.x + o.x) / 2, y: (cur_p.y + o.y) / 2 };
+        // Each step slowed by its speed: zoom (under ~0.15 size-steps a second 0.3×, over ~1.5 1:1), twist (under ~15°/s
+        // 0.3×, over ~120°/s 1:1) and move (under ~60 px/s 0.3×, over ~600 1:1). This finger moved; the other stayed put.
+        const lns = Math.log(d1 / d0), s = Math.exp(lns * gain(Math.abs(lns) / dt * 1000, 0.15, 1.5));
+        let a = Math.atan2(cur_p.y - o.y, cur_p.x - o.x) - Math.atan2(prev.y - o.y, prev.x - o.x);
+        if (a > Math.PI) a -= 2 * Math.PI; if (a < -Math.PI) a += 2 * Math.PI;
+        a *= gain(Math.abs(a) * 180 / Math.PI / dt * 1000, 15, 120);
+        const m0 = { x: (prev.x + o.x) / 2, y: (prev.y + o.y) / 2 }, mr = { x: (cur_p.x + o.x) / 2, y: (cur_p.y + o.y) / 2 };
+        const kp = gain(Math.hypot(mr.x - m0.x, mr.y - m0.y) / dt * 1000, 60, 600);
+        const m1 = { x: m0.x + (mr.x - m0.x) * kp, y: m0.y + (mr.y - m0.y) * kp };
         const cur_s = Math.sqrt(Math.abs(M.a * M.d - M.b * M.c));
         const sClamped = Math.max(0.02 / cur_s, Math.min(s, 40 / cur_s));
         M = new DOMMatrix().translate(m1.x, m1.y).rotate(a * 180 / Math.PI).scale(sClamped).translate(-m0.x, -m0.y).multiply(M);
