@@ -1,5 +1,5 @@
 {
-  "version": "1.16.2",
-  "built": "2026-12-09 14:39",
-  "summary": "Serial Checker now uses the shared file helper; saves list checked.csv copy"
+  "version": "1.16.3",
+  "built": "2026-12-09 14:40",
+  "summary": "Serial Checker: switch to turn the checked file-name suffix on or off"
 }

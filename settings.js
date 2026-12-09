@@ -9,7 +9,8 @@
   const SCHEMA = {
     serialChecker: {
       serialColumn: { type: "string", def: "Serial Number", label: "Serial Checker: serial number column" },
-      statusColumn: { type: "string", def: "Status", label: "Serial Checker: results column" }
+      statusColumn: { type: "string", def: "Status", label: "Serial Checker: results column" },
+      addSuffix: { type: "boolean", def: true, label: "Serial Checker: add \" checked\" to the saved file's name" }
     },
     sensusHri: {
       numbersOnly: { type: "boolean", def: true, label: "Sensus HRI: digits only (letters switch off)" },

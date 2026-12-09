@@ -93,6 +93,12 @@
   label.field span { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; }
   .hidden { display: none !important; }
   .file-label input { display: none; }
+  label.switch { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; margin-top:8px; font-size:0.95rem; }
+  label.switch .hint { display:block; font-size:0.8rem; color:var(--muted); }
+  label.switch input { appearance:none; -webkit-appearance:none; flex:0 0 auto; width:46px; height:26px; margin:0; border-radius:13px; background:var(--line); position:relative; cursor:pointer; transition:background 0.15s; }
+  label.switch input::after { content:""; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,0.3); transition:transform 0.15s; }
+  label.switch input:checked { background:var(--accent); }
+  label.switch input:checked::after { transform:translateX(20px); }
 
   #videoWrap { position: relative; margin-top: 12px; border-radius: 12px; overflow: hidden; background: #000; }
   #video { width: 100%; display: block; max-height: calc(60 * var(--vh)); object-fit: cover; }
@@ -208,7 +214,8 @@
 <!-- 3. Save -->
 <section class="card" id="saveCard">
   <h2>3. Save</h2>
-  <p class="muted">Saves an updated copy, named "… checked.csv", into your save folder (the one chosen on the Home page), or sends it with the share menu. The original file isn't changed.</p>
+  <p class="muted">Saves an updated copy into your save folder (the one chosen on the Home page), or sends it with the share menu.</p>
+  <label class="switch"><span>Add "checked" to the file name<span class="hint" id="suffixHint"></span></span><input type="checkbox" id="suffixSw"></label>
   <div class="row">
     <button class="primary" id="saveBtn" disabled>Save CSV</button>
     <button id="shareBtn" class="hidden" disabled>Share</button>
@@ -507,7 +514,7 @@
     if (state.statusCol < 0) state.statusCol = state.header.findIndex(h => /status|checked|result/i.test(h));
     state.dirty = false; state.history = [];
     rebuildIndex(); fillColumnSelects(); refreshListInfo(); renderHistory(); persist();
-    $("result").innerHTML = ""; $("saveMsg").classList.add("hidden");
+    $("result").innerHTML = ""; $("saveMsg").classList.add("hidden"); renderSuffix();
   }
   function confirmReplace() {
     // Inline confirmation instead of a browser dialog.
@@ -527,11 +534,20 @@
   $("statusCol").addEventListener("change", (e) => { state.statusCol = +e.target.value; persist(); refreshListInfo(); rememberColumns(); });
 
   // ---------- save / share ----------
-  // The updated copy gets " checked" added to the name, so the original list is never overwritten.
+  // With the switch on, the updated copy gets " checked" added to its name, so the original list is never overwritten.
+  // With it off, it keeps the original name (and replaces a file of that name in the save folder).
+  const suffixOn = () => !window.PhoneSettings || PhoneSettings.get("serialChecker").addSuffix !== false;
   function outName() {
     const base = String(state.fileName || "serials.csv").replace(/\.csv$/i, "").replace(/ checked$/i, "");
-    return F.cleanName(base + " checked", ".csv");
+    return F.cleanName(base + (suffixOn() ? " checked" : ""), ".csv");
   }
+  function renderSuffix() {
+    $("suffixSw").checked = suffixOn();
+    $("suffixHint").textContent = suffixOn() ? `Saves as ${outName()}; your original file isn't changed.`
+      : `Saves as ${outName()}, replacing a file of that name in your save folder (it could be your original list).`;
+  }
+  $("suffixSw").addEventListener("change", () => { if (window.PhoneSettings) PhoneSettings.set("serialChecker", { addSuffix: $("suffixSw").checked }); renderSuffix(); });
+  renderSuffix();
   function saveMsg(t) { const m = $("saveMsg"); m.textContent = t; m.classList.toggle("hidden", !t); }
   $("saveBtn").addEventListener("click", async () => {
     try {
