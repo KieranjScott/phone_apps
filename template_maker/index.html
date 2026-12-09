@@ -130,7 +130,7 @@
     <li><b>Open template</b> (before you place any points): lays a saved template over the photo so you can adjust it, then Save to replace it or keep it as a new one.</li>
     <li>Tap a box to select it: drag any corner circle to move just that corner (the others stay put), or tap <b>Delete feature</b>. <b>Undo</b> takes back the last feature change.</li>
     <li><b>Curve box</b> (with a box selected): for text printed in an arc. A diamond handle appears in the middle of the box; drag it up or down to bend the box to follow the text. Register straightens the curved strip before reading it. <b>Straighten box</b> makes it a plain rectangle again.</li>
-    <li><b>Pinch</b> to zoom in, <b>twist two fingers</b> to turn the photo, and <b>drag the photo</b> to move around; the outline and boxes move with it. It clicks to level near 0° and 90°. <b>Reset view</b> shows the whole photo again, straight.</li>
+    <li><b>Pinch</b> to zoom in, <b>twist two fingers</b> to turn the photo (slow twists turn finely, fast ones turn fully), and <b>drag the photo</b> to move around; the outline and boxes move with it. It clicks to level near 0° and 90°. <b>Reset view</b> shows the whole photo again, straight.</li>
     <li>A box you add while the photo is turned lines up with the screen, so you can turn a tilted serial number level and draw a snug box round it.</li>
     <li>Each box has a <b>bold bottom edge</b>: the text is read with that edge at the bottom. So if a label is sideways or upside down, first turn the photo until the text reads upright on screen, then add the box. Register then reads it the right way up, as long as new photos are lined up with the template's outline.</li>
     <li><b>Undo</b> takes back the last change (then the snap, then your rough points); <b>Clear</b> starts again.</li>
@@ -537,7 +537,8 @@
       if (gesture && gesture.kind === "point" && gesture.moved) { /* finish the drag first */ }
       // Remember which spot of the photo is between your fingers, so it stays there while you zoom and turn.
       const mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top;
-      gesture = { kind: "pinch", d: Math.hypot(a.x - b.x, a.y - b.y), ang: Math.atan2(b.y - a.y, b.x - a.x), anchor: toPhoto(mx, my), v: { ...view } };
+      gesture = { kind: "pinch", d: Math.hypot(a.x - b.x, a.y - b.y), lastA: Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI, t: performance.now(),
+                  r: view.r, dead: 0, twisting: false, anchor: toPhoto(mx, my), v: { ...view } };
       return;
     }
     if (fingers.size > 2) return;
@@ -565,7 +566,14 @@
       const [a, b] = [...fingers.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
       const mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top, g = gesture;
       const z = Math.min(10, Math.max(1, g.v.z * d / (g.d || 1)));
-      let turn = g.v.r + (Math.atan2(b.y - a.y, b.x - a.x) - g.ang) * 180 / Math.PI;
+      // Twist, same feel as Register: a small dead zone so a pinch doesn't turn the photo by accident, then speed-based
+      // gain: slow twists (under ~15°/s) turn at 0.3× for fine control, fast ones (over ~120°/s) turn 1:1.
+      const ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI, now = performance.now();
+      let da = ang - g.lastA; if (da > 180) da -= 360; if (da < -180) da += 360;
+      const dt = Math.max(8, now - g.t); g.lastA = ang; g.t = now;
+      if (!g.twisting) { g.dead += da; if (Math.abs(g.dead) > 2) { g.twisting = true; da = g.dead - Math.sign(g.dead) * 2; } else da = 0; }
+      if (g.twisting && da) { const speed = Math.abs(da) / dt * 1000; g.r += da * (0.3 + 0.7 * Math.min(1, Math.max(0, (speed - 15) / 105))); }
+      let turn = g.r;
       const near = Math.round(turn / 90) * 90; if (Math.abs(turn - near) < 2) turn = near;   // gentle snap to level
       view = { z, tx: 0, ty: 0, r: turn };
       const [sx0, sy0] = toScreen(g.anchor);   // keep the spot between your fingers under your fingers

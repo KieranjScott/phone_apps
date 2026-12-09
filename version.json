@@ -1,5 +1,5 @@
 {
-  "version": "1.22.1",
-  "built": "2026-12-09 20:44",
-  "summary": "Security page now says up front it's Claude's self-assessment; Home Help added"
+  "version": "1.22.2",
+  "built": "2026-12-09 20:45",
+  "summary": "Template page: speed-based twist like Register (slow = fine, fast = full)"
 }
