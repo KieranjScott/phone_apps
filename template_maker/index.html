@@ -111,6 +111,7 @@
     <button id="viewBtn" class="hidden">Reset view</button>
     <button class="primary" id="snapBtn">Snap to edges</button>
     <button class="primary hidden" id="doneBtn">Done</button>
+    <button class="primary hidden" id="featBtn">Add target features</button>
   </div>
   </div>
   <button class="torchbtn hidden" id="torchBtn" aria-pressed="false" aria-label="Flash light on or off">
@@ -541,13 +542,14 @@
     }
     tool = null; picks = []; sel = -1; draw(); markUi();
   }
+  $("featBtn").onclick = () => setStatus("ok", "Adding target features isn't built yet.");
   $("curveBtn").onclick = () => startTool("curve");
   $("straightBtn").onclick = () => startTool("straight");
   // Done: accept the outline (no more point editing). Tap Edit outline to change it again.
   $("doneBtn").onclick = () => {
     if (!outline.length) return;
     locked = !locked; tool = null; picks = []; sel = -1; draw(); markUi();
-    if (locked) setStatus("ok", `Outline accepted (${outline.length} points). Marking the serial number and barcode boxes comes next; that step isn't built yet.`);
+    if (locked) setStatus("ok", `Outline accepted (${outline.length} points). Next: Add target features.`);
     else clearStatus();
   };
 
@@ -560,6 +562,8 @@
     $("doneBtn").classList.toggle("hidden", !editing);
     $("viewBtn").classList.toggle("hidden", !editing);
     $("doneBtn").textContent = locked ? "Edit outline" : "Done";
+    $("doneBtn").classList.toggle("primary", !locked);
+    $("featBtn").classList.toggle("hidden", !locked);
     $("undoBtn").classList.toggle("hidden", locked); $("clearBtn").classList.toggle("hidden", locked);
     $("curveBtn").classList.toggle("on", tool === "curve"); $("straightBtn").classList.toggle("on", tool === "straight");
     $("undoBtn").disabled = !rough.length && !outline.length;
