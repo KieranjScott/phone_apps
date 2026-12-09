@@ -5,21 +5,278 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Create Template from Photo</title>
 <meta name="theme-color" content="#1d4ed8">
+<link rel="manifest" href="../manifest.json">
 <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
 <style>
-  :root { --bg:#f4f5f7; --card:#fff; --text:#15181d; --muted:#5d6470; --line:#d9dce1; --accent:#1d4ed8; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#111317; --card:#1b1e24; --text:#eceef2; --muted:#9aa1ad; --line:#2e333b; --accent:#5b8cff; } }
+  :root { --vh: 0.9vh; }  /* Plan for only 90% of the screen height: Chrome's address bar and the phone's bars take the rest. */
+  @supports (height: 1svh) { :root { --vh: 0.9svh; } }
+  :root { --bg:#f4f5f7; --card:#fff; --text:#15181d; --muted:#5d6470; --line:#d9dce1; --accent:#1d4ed8; --accent-text:#fff;
+    --ok-bg:#e3f6e8; --ok-text:#0f5d2a; --bad-bg:#fde7e7; --bad-text:#8f1d1d; --ar: 3 / 4; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111317; --card:#1b1e24; --text:#eceef2; --muted:#9aa1ad; --line:#2e333b; --accent:#5b8cff; --accent-text:#0b1020;
+    --ok-bg:#11331d; --ok-text:#8ee4a8; --bad-bg:#3a1616; --bad-text:#ffaaaa; } }
   * { box-sizing: border-box; }
-  body { margin:0 auto; max-width:560px; padding:16px; background:var(--bg); color:var(--text); font:16px/1.45 system-ui, sans-serif; }
-  a.home { color:var(--accent); text-decoration:none; font-weight:600; }
-  h1 { font-size:1.3rem; margin:12px 0 8px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; color:var(--muted); }
+  body { margin:0 auto; max-width:900px; padding:12px 16px 32px; background:var(--bg); color:var(--text); font:16px/1.45 system-ui, sans-serif; }
+  .topbar { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; }
+  .topbar h1 { flex:1; min-width:0; margin:0; text-align:center; font-size:clamp(0.9rem, 4.2vw, 1.1rem); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  a.back { display:inline-flex; align-items:center; min-height:44px; color:var(--accent); text-decoration:none; font-weight:600; flex:none; white-space:nowrap; }
+  .topbar .help { flex:none; white-space:nowrap; min-height:44px; padding:0 4px 0 12px; border:0; background:none; color:var(--accent); font:inherit; font-weight:600; cursor:pointer; }
+  dialog#help { max-width:520px; width:calc(100% - 32px); border:1px solid var(--line); border-radius:16px; padding:16px 18px; background:var(--card); color:var(--text); }
+  dialog#help::backdrop { background:rgba(0,0,0,0.5); }
+  dialog#help h2 { margin:0 0 8px; font-size:1.15rem; }
+  dialog#help ul { margin:0 0 12px; padding-left:20px; }
+  dialog#help li { margin:6px 0; }
+  dialog#help form { display:flex; justify-content:flex-end; }
+  button, .btn { display:inline-flex; align-items:center; justify-content:center; min-height:48px; padding:0 14px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--text); font:inherit; font-weight:600; cursor:pointer; }
+  button.primary { background:var(--accent); color:var(--accent-text); border-color:var(--accent); }
+  .stage { position:relative; margin:0 auto; background:#000; border-radius:12px; overflow:hidden; width:100%; max-width:calc((100 * var(--vh) - var(--above, 70px)) * (3 / 4)); aspect-ratio:var(--ar); touch-action:none; }
+  .stage video, .stage canvas { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .stage canvas { object-fit:contain; }
+  .stage .msg { position:absolute; inset:0; z-index:2; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:20px; background:rgba(0,0,0,0.35); }
+  .stage .msg > * { width:min(240px, 80%); box-shadow:0 2px 10px rgba(0,0,0,0.4); }
+  .shutter { position:absolute; left:50%; bottom:16px; width:72px; height:72px; margin-left:-36px; padding:0; border-radius:50%; border:4px solid #fff; background:rgba(255,255,255,0.35); box-shadow:0 0 0 2px rgba(0,0,0,0.35); z-index:2; min-height:0; }
+  .shutter::after { content:""; position:absolute; inset:5px; border-radius:50%; background:#fff; }
+  .shutter:active::after { inset:9px; }
+  .retake { position:absolute; right:14px; bottom:24px; z-index:2; min-width:110px; min-height:48px; padding:0 18px; border-radius:24px; border:2px solid #fff; background:rgba(0,0,0,0.55); color:#fff; font-weight:700; font-size:1rem; box-shadow:0 2px 10px rgba(0,0,0,0.45); }
+  .mini { position:absolute; left:14px; bottom:26px; z-index:2; display:inline-flex; align-items:center; min-height:44px; padding:0 14px; border-radius:22px; border:1px solid rgba(255,255,255,0.6); background:rgba(0,0,0,0.3); color:#fff; font-weight:600; font-size:0.9rem; cursor:pointer; }
+  .torchbtn { position:absolute; left:10px; top:10px; z-index:2; width:48px; height:48px; min-height:0; padding:0; border-radius:12px; border:1px solid rgba(255,255,255,0.6); background:rgba(0,0,0,0.35); color:#fff; }
+  .torchbtn svg { width:30px; height:30px; }
+  .torchbtn.on { background:#ffd400; color:#222; }
+  .torchbtn.on .bolt { fill:#222; }
+  .torchbtn.on .slash { display:none; }
+  .status { margin:8px 0; padding:8px 10px; border-radius:8px; font-size:0.92rem; }
+  .status.ok { background:var(--ok-bg); color:var(--ok-text); }
+  .status.bad { background:var(--bad-bg); color:var(--bad-text); }
+  .stage svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  .row { display:flex; gap:8px; margin:10px 0; }
+  .row > * { flex:1 1 0; }
+  .hidden { display:none !important; }
 </style>
 </head>
 <body>
-<a class="home" href="../">‹ Home</a>
-<h1>Create Template from Photo</h1>
-<div class="card">This tool hasn't been built yet. It will let you make a new template from a photo of a device.</div>
+<div class="topbar">
+  <a class="back" href="../">‹ Home</a>
+  <h1>Create Template from Photo</h1>
+  <button type="button" class="help" id="helpBtn" aria-haspopup="dialog">? Help</button>
+</div>
+<dialog id="help" aria-labelledby="helpTitle">
+  <h2 id="helpTitle">How to use</h2>
+  <ul>
+    <li>Tap <b>Start camera</b> to take a photo of the device, or <b>Use a photo</b> to pick one from your gallery.</li>
+    <li>With the camera on: tap the picture to focus, use the flash button top left if it's dark, and tap the round button to take the photo.</li>
+    <li><b>Retake</b> goes back to the camera, or to your gallery if the photo came from there.</li>
+    <li>Once you have a photo, the app has a go at finding the device's outline and draws it as a green dashed line. It works best with the device on a plain background that contrasts with it.</li>
+    <li>Adjusting the outline by hand, and marking the serial number and barcode boxes, come later (not built yet).</li>
+  </ul>
+  <form method="dialog"><button class="primary">Close</button></form>
+</dialog>
+
+<div class="stage" id="stage">
+  <video id="video" playsinline muted></video>
+  <canvas id="still" class="hidden"></canvas>
+  <svg id="overlay" aria-hidden="true"></svg>
+  <div class="msg" id="msg">
+    <button class="primary" id="startBtn">Start camera</button>
+    <label class="btn" for="photoInput">Use a photo</label>
+  </div>
+  <label class="mini hidden" id="photoMini" for="photoInput" aria-label="Use a photo instead">Photo</label>
+  <button class="shutter hidden" id="shutter" aria-label="Take photo"></button>
+  <button class="retake hidden" id="retakeBtn">Retake</button>
+  <button class="torchbtn hidden" id="torchBtn" aria-pressed="false" aria-label="Flash light on or off">
+    <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round">
+      <path class="bolt" d="M18 3 L7 18 H15 L13 29 L25 13 H17 Z"/>
+      <path class="slash" d="M5 5 L27 27" stroke-linecap="round" stroke-width="2.6"/>
+    </svg>
+  </button>
+</div>
+<input type="file" id="photoInput" accept="image/*" hidden>
+<div id="status" class="status hidden"></div>
+
+<script src="../camera.js"></script>
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const video = $("video"), still = $("still"), stage = $("stage");
+  let stream = null, frozen = false, torchOn = false;
+
+  // Where the last photo came from ("camera" or "photo"), so Retake goes back there.
+  const SRC_KEY = "templateMaker.source";
+  let lastSource = "camera"; try { if (localStorage.getItem(SRC_KEY) === "photo") lastSource = "photo"; } catch (e) {}
+  function setLastSource(v) { lastSource = v; try { localStorage.setItem(SRC_KEY, v); } catch (e) {} }
+
+  function setStatus(kind, text) { const s = $("status"); s.className = "status " + kind; s.textContent = text; }
+  function clearStatus() { $("status").classList.add("hidden"); }
+  function fitStage() { document.documentElement.style.setProperty("--above", Math.ceil(stage.getBoundingClientRect().top + scrollY + 8) + "px"); }
+  addEventListener("resize", fitStage); fitStage();
+
+  // Which buttons show: idle = Start camera / Use a photo; live = shutter, flash, Photo; captured = Retake.
+  function buttons() {
+    const live = !!stream && !frozen;
+    $("msg").classList.toggle("hidden", live || frozen);
+    $("shutter").classList.toggle("hidden", !live);
+    $("photoMini").classList.toggle("hidden", !live);
+    $("retakeBtn").classList.toggle("hidden", !frozen);
+    const track = stream && stream.getVideoTracks()[0];
+    let hasTorch = false; try { hasTorch = !!(track && track.getCapabilities && track.getCapabilities().torch); } catch (e) {}
+    $("torchBtn").classList.toggle("hidden", !live || !hasTorch);
+    $("torchBtn").classList.toggle("on", torchOn); $("torchBtn").setAttribute("aria-pressed", torchOn ? "true" : "false");
+  }
+
+  async function startCamera() {
+    clearStatus();
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
+    } catch (e) { stream = null; buttons(); setStatus("bad", "Couldn't open the camera. Allow camera access for this site in Chrome, or use a photo instead."); return; }
+    video.srcObject = stream; await video.play().catch(() => {});
+    frozen = false; still.classList.add("hidden"); video.classList.remove("hidden");
+    buttons();
+  }
+  function stopCamera() { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } torchOn = false; }
+
+  // Show a picture (camera frame or photo) frozen in the viewer.
+  function showStill(img, w, h) {
+    still.width = w; still.height = h;
+    still.getContext("2d").drawImage(img, 0, 0, w, h);
+    still.classList.remove("hidden"); video.classList.add("hidden");
+    frozen = true; buttons();
+    findOutline();
+  }
+
+  // ---- Have a go at the device's outline ----
+  // Shrink the photo, measure how different each pixel is from the background (the colour round the edges),
+  // split "device" from "background" with Otsu's threshold, close small gaps, keep the biggest blob near the middle,
+  // then wrap it in a convex hull thinned to at most 24 points. Points are fractions of the photo (0..1).
+  let outline = [];
+  function findOutline() {
+    const W0 = still.width, H0 = still.height; if (!W0 || !H0) return;
+    const k = 240 / Math.max(W0, H0), w = Math.max(8, Math.round(W0 * k)), h = Math.max(8, Math.round(H0 * k));
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(still, 0, 0, w, h);
+    const px = g.getImageData(0, 0, w, h).data, n = w * h;
+    const br = [], bgc = [], bb = [];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (x > 2 && y > 2 && x < w - 3 && y < h - 3) continue;
+      const i = (y * w + x) * 4; br.push(px[i]); bgc.push(px[i + 1]); bb.push(px[i + 2]);
+    }
+    const med = (a) => { a.sort((p, q) => p - q); return a[a.length >> 1]; };
+    const R = med(br), G = med(bgc), B = med(bb);
+    const d = new Float32Array(n); let max = 1;
+    for (let i = 0; i < n; i++) {
+      const dr = px[i * 4] - R, dg = px[i * 4 + 1] - G, db = px[i * 4 + 2] - B;
+      d[i] = Math.sqrt(dr * dr + dg * dg + db * db); if (d[i] > max) max = d[i];
+    }
+    const hist = new Array(256).fill(0);
+    for (let i = 0; i < n; i++) hist[Math.min(255, Math.round(d[i] / max * 255))]++;
+    let sum = 0; for (let t = 0; t < 256; t++) sum += t * hist[t];
+    let sB = 0, wB = 0, best = 0, thr = 40;
+    for (let t = 0; t < 256; t++) {
+      wB += hist[t]; if (!wB) continue; const wF = n - wB; if (!wF) break;
+      sB += t * hist[t]; const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) * (mB - mF);
+      if (v > best) { best = v; thr = t; }
+    }
+    let m = new Uint8Array(n);
+    for (let i = 0; i < n; i++) m[i] = (d[i] / max * 255) > thr ? 1 : 0;
+    const morph = (src, grow) => {
+      const out = new Uint8Array(n);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        let v = grow ? 0 : 1;
+        outer: for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+          const X = x + dx, Y = y + dy, sv = (X < 0 || Y < 0 || X >= w || Y >= h) ? (grow ? 0 : 1) : src[Y * w + X];
+          if (grow && sv) { v = 1; break outer; } if (!grow && !sv) { v = 0; break outer; }
+        }
+        out[y * w + x] = v;
+      }
+      return out;
+    };
+    m = morph(morph(m, true), false);
+    const lab = new Uint8Array(n); let bestBlob = null, bestScore = 0;
+    for (let s0 = 0; s0 < n; s0++) {
+      if (!m[s0] || lab[s0]) continue;
+      const stack = [s0], pts = []; lab[s0] = 1; let cx = 0, cy = 0;
+      while (stack.length) {
+        const i = stack.pop(), x = i % w, y = (i / w) | 0; pts.push(i); cx += x; cy += y;
+        if (x > 0 && m[i - 1] && !lab[i - 1]) { lab[i - 1] = 1; stack.push(i - 1); }
+        if (x < w - 1 && m[i + 1] && !lab[i + 1]) { lab[i + 1] = 1; stack.push(i + 1); }
+        if (y > 0 && m[i - w] && !lab[i - w]) { lab[i - w] = 1; stack.push(i - w); }
+        if (y < h - 1 && m[i + w] && !lab[i + w]) { lab[i + w] = 1; stack.push(i + w); }
+      }
+      cx /= pts.length; cy /= pts.length;
+      const off = Math.hypot(cx / w - 0.5, cy / h - 0.5), score = pts.length * (1 - Math.min(0.9, off));
+      if (score > bestScore) { bestScore = score; bestBlob = pts; }
+    }
+    if (!bestBlob || bestBlob.length < n * 0.02) { outline = []; draw(); setStatus("bad", "Couldn't find the device's outline. Try a photo with the device on a plain background that contrasts with it."); return; }
+    const edge = [];
+    for (const i of bestBlob) { const x = i % w, y = (i / w) | 0;
+      if (x === 0 || y === 0 || x === w - 1 || y === h - 1 || !m[i - 1] || !m[i + 1] || !m[i - w] || !m[i + w]) edge.push([x + 0.5, y + 0.5]); }
+    edge.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const lo = [], hi = [];
+    for (const p of edge) { while (lo.length > 1 && cross(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+    for (let i = edge.length - 1; i >= 0; i--) { const p = edge[i]; while (hi.length > 1 && cross(hi[hi.length - 2], hi[hi.length - 1], p) <= 0) hi.pop(); hi.push(p); }
+    let hull = lo.slice(0, -1).concat(hi.slice(0, -1));
+    // Drop the point that bends the line least until 24 are left and every corner bends by at least a little.
+    const bend = (i) => { const a = hull[(i + hull.length - 1) % hull.length], b = hull[(i + 1) % hull.length];
+      return Math.abs(cross(a, hull[i], b)) / Math.max(1, Math.hypot(b[0] - a[0], b[1] - a[1])); };
+    const tol = Math.max(w, h) * 0.006;
+    while (hull.length > 4) {
+      let iMin = 0, aMin = Infinity;
+      for (let i = 0; i < hull.length; i++) { const v = bend(i); if (v < aMin) { aMin = v; iMin = i; } }
+      if (hull.length <= 24 && aMin >= tol) break;
+      hull.splice(iMin, 1);
+    }
+    outline = hull.map(([x, y]) => [+(x / w).toFixed(4), +(y / h).toFixed(4)]);
+    draw();
+    setStatus("ok", `Outline found (${outline.length} points). If it's wrong, retake with a plainer background behind the device.`);
+  }
+  // Draw the outline over the photo. The whole photo is shown (letterboxed) in the viewer.
+  function draw() {
+    const svg = $("overlay"), r = stage.getBoundingClientRect();
+    svg.setAttribute("viewBox", `0 0 ${r.width} ${r.height}`); svg.innerHTML = "";
+    if (!frozen || !outline.length || !still.width) return;
+    const k = Math.min(r.width / still.width, r.height / still.height), ox = (r.width - still.width * k) / 2, oy = (r.height - still.height * k) / 2;
+    const pts = outline.map(([u, v]) => `${(ox + u * still.width * k).toFixed(1)},${(oy + v * still.height * k).toFixed(1)}`).join(" ");
+    svg.innerHTML = `<polygon points="${pts}" fill="rgba(0,184,48,0.12)" stroke="#000" stroke-opacity="0.5" stroke-width="5" stroke-linejoin="round"/>` +
+      `<polygon points="${pts}" fill="none" stroke="#00e040" stroke-width="3" stroke-dasharray="10 6" stroke-linejoin="round"/>`;
+  }
+  addEventListener("resize", draw);
+
+  $("startBtn").onclick = () => startCamera();
+  // Grab the frame before stopping the camera, so the picture isn't blank.
+  $("shutter").onclick = () => {
+    if (!stream || !video.videoWidth) return;
+    const w = video.videoWidth, h = video.videoHeight;
+    showStill(video, w, h); stopCamera(); buttons();
+    setLastSource("camera");
+  };
+  $("photoInput").onchange = async (e) => {
+    const file = e.target.files[0]; e.target.value = ""; if (!file) return;
+    try {
+      const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+      clearStatus(); stopCamera(); setLastSource("photo");
+      showStill(bmp, bmp.width, bmp.height); bmp.close();
+    } catch (err) { setStatus("bad", "Couldn't open that photo."); }
+  };
+  $("retakeBtn").onclick = async () => {
+    outline = []; draw(); clearStatus();
+    frozen = false; still.classList.add("hidden"); video.classList.remove("hidden"); buttons();
+    if (lastSource === "photo") { $("photoInput").click(); return; }   // your tap still counts, so Chrome opens the picker
+    await startCamera();
+  };
+  $("torchBtn").onclick = async () => {
+    const track = stream && stream.getVideoTracks()[0]; if (!track) return;
+    try { await track.applyConstraints({ advanced: [{ torch: !torchOn }] }); torchOn = !torchOn; } catch (e) {}
+    buttons();
+  };
+  // Tap the live picture to focus there.
+  if (window.PhoneCamera) PhoneCamera.tapToFocus(stage, () => (stream && !frozen) ? stream.getVideoTracks()[0] : null,
+    (x, y) => PhoneCamera.coverPoint ? PhoneCamera.coverPoint(video, x, y) : null);
+
+  $("helpBtn").onclick = () => $("help").showModal();
+  $("help").addEventListener("click", (e) => { if (e.target === $("help")) $("help").close(); });
+  buttons();
+  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("../sw.js", { scope: "../" }).catch(() => {});
+})();
+</script>
 <script src="../version.js"></script>
 </body>
 </html>
