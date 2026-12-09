@@ -58,6 +58,7 @@
   .shutter { position:absolute; left:50%; bottom:16px; width:72px; height:72px; margin-left:-36px; padding:0; border-radius:50%; border:4px solid #fff; background:rgba(255,255,255,0.35); box-shadow:0 0 0 2px rgba(0,0,0,0.35); z-index:2; min-height:0; }
   .shutter::after { content:""; position:absolute; inset:5px; border-radius:50%; background:#fff; }
   .shutter:active::after { inset:9px; }
+  .alignbtn { position:absolute; left:10px; top:calc(50% + 32px); z-index:2; min-width:84px; border:2px solid #fff; background:rgba(0,0,0,0.55); color:#fff; box-shadow:0 2px 10px rgba(0,0,0,0.45); }
   .readbtn { position:absolute; left:10px; top:50%; transform:translateY(-50%); z-index:2; min-width:84px; box-shadow:0 2px 10px rgba(0,0,0,0.45); }
   .retake { position:absolute; right:14px; bottom:24px; z-index:2; min-width:110px; min-height:48px; padding:0 18px; border-radius:24px; border:2px solid #fff; background:rgba(0,0,0,0.55); color:#fff; font-weight:700; font-size:1rem; box-shadow:0 2px 10px rgba(0,0,0,0.45); }
   .tplbtn { position:absolute; left:10px; top:10px; z-index:2; width:48px; height:48px; min-height:0; padding:0; border-radius:12px; border:1px solid rgba(255,255,255,0.6); background:rgba(0,0,0,0.35); color:#fff; }
@@ -107,6 +108,7 @@
     <li>After capturing (or picking a photo) you can also drag to move it; tap Read when it lines up.</li>
     <li>Tap the magnifier-and-template button (top left of the picture) to adjust the green guides instead: drag, pinch and twist move, zoom and turn the template while it flashes. Tap the button again to finish. Each view remembers its template position.</li>
     <li>Double-tap to reset (the picture, or the template while it's flashing).</li>
+    <li><b>Align</b> (your own templates only): line the picture up roughly (within about a quarter turn of 25° and a quarter bigger or smaller), then tap Align. The app compares the picture with the photo the template was made on and lines it up exactly. If it isn't sure, it leaves the picture alone. Turn on <b>Align as soon as a photo loads</b> to have it happen straight after you take or pick a photo. Double-tap undoes it.</li>
   </ul>
   <form method="dialog"><button class="primary">Close</button></form>
 </dialog>
@@ -130,6 +132,7 @@
   <div class="zoom hidden" id="zoomTag"></div>
   <button class="shutter hidden" id="shutter" aria-label="Take photo"></button>
   <button class="primary readbtn hidden" id="camBtn">Read</button>
+  <button class="alignbtn hidden" id="alignBtn">Align</button>
   <button class="retake hidden" id="retakeBtn">Retake</button>
   <button class="tplbtn torchbtn hidden" id="torchBtn" aria-pressed="false" aria-label="Flash light on or off">
     <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round">
@@ -156,6 +159,7 @@
     <button value="add" class="primary">Add to file</button>
   </form>
 </dialog>
+<label class="switch hidden" id="autoAlignRow"><span>Align as soon as a photo loads<span class="hint">Off: line it up roughly yourself, then tap Align. Only for your own templates (they hold a photo to match against).</span></span><input type="checkbox" id="autoAlign"></label>
 <div id="status" class="status hidden"></div>
 <section class="card hidden" id="results">
   <div id="resList"></div>
@@ -191,7 +195,8 @@
       // Curved boxes: each box's bend comes from the first feature of its kind (the one its box was copied from).
       const bends = {}, KIND = { Serial: "serial", Barcode: "barcode", "QR code": "qr" };
       for (const b of Object.keys(boxes)) { const f = (t.features || []).find(x => x.type === KIND[b]); if (f && f.bend != null && Number.isFinite(+f.bend)) bends[b] = +f.bend; }
-      TPL[key] = { w: +t.w, h: +t.h, outline: t.outline.filter(Array.isArray).map(num), lines: polys(t.lines), shapes: polys(t.shapes), boxes, bends, fills: {} };
+      TPL[key] = { w: +t.w, h: +t.h, outline: t.outline.filter(Array.isArray).map(num), lines: polys(t.lines), shapes: polys(t.shapes), boxes, bends, fills: {},
+        photo: typeof t.photo === "string" ? t.photo : "" };   // the photo it was made on, used by Align
       NAMES[key] = String(t.name || "My template").slice(0, 40);
       HAS_BARCODE[key] = !!boxes.Barcode;
       const o = document.createElement("option"); o.value = key; o.textContent = NAMES[key]; grp.append(o);
@@ -293,6 +298,7 @@
     tKey = $("viewSel").value; try { localStorage.setItem(KEY, tKey); } catch (e) {}
     tplAdj = { ...tplNone(), ...(tplSaved[tKey] || {}) };
     draw(); if (frozen) renderStill();   // a captured picture stays, so you can try it against another template
+    buttons();
   });
   // The picture is sized so the top bar, View and the whole picture fit in 90% of the screen height.
   function fitStage() { document.documentElement.style.setProperty("--above", Math.ceil($("stage").getBoundingClientRect().top + scrollY + 8) + "px"); }
@@ -362,7 +368,7 @@
     const f = frameSize(), ar = f.w / f.h;
     const W = Math.round(ar >= 1 ? maxDim : maxDim * ar), H = Math.round(ar >= 1 ? maxDim / ar : maxDim);
     c.width = W; c.height = H;
-    const sw = src.width, sh = src.height, base = Math.max(W / sw, H / sh), r = Math.abs(adj.r) < 0.5 ? 0 : adj.r;
+    const sw = src.width, sh = src.height, base = Math.max(W / sw, H / sh), r = adj.r;   // exact turn (Align can fine-tune below 0.5°)
     const g = c.getContext("2d");
     g.save(); g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
     g.translate(W * (0.5 + adj.px), H * (0.5 + adj.py)); g.rotate(r * Math.PI / 180); g.scale(base * adj.z, base * adj.z);
@@ -487,6 +493,9 @@
     if (!(live || frozen) && tplMode) setTplMode(false);
     $("retakeBtn").classList.toggle("hidden", !frozen);
     $("camBtn").classList.toggle("hidden", !frozen);
+    const canAlign = !!(TPL[tKey] && TPL[tKey].photo);
+    $("alignBtn").classList.toggle("hidden", !frozen || !canAlign);
+    $("autoAlignRow").classList.toggle("hidden", !canAlign);
     torchUi();
   }
   $("startBtn").onclick = () => startCamera();
@@ -539,7 +548,7 @@
       torchSay("Flash error: " + (e && e.message || e), 12000);
     } finally { torchBusy = false; $("torchBtn").classList.remove("busy"); torchUi(); }
   };
-  for (const id of ["shutter", "photoMini", "msg", "tplBtn", "camBtn", "torchBtn", "retakeBtn"]) {
+  for (const id of ["shutter", "photoMini", "msg", "tplBtn", "camBtn", "alignBtn", "torchBtn", "retakeBtn"]) {
     $(id).addEventListener("pointerdown", (e) => e.stopPropagation());
     $(id).addEventListener("pointerup", (e) => e.stopPropagation());
   }
@@ -551,6 +560,7 @@
     $("results").classList.add("hidden");
     setStatus("ok", "Drag, pinch and twist the picture to line it up with the green guides, then tap Read.");
     renderStill();
+    if (TPL[tKey] && TPL[tKey].photo && autoAlignOn()) setTimeout(() => align(true), 50);
   }
   // Where the last picture came from ("camera" or "photo"), so Retake and coming back from the reader go back there.
   const SRC_KEY = "sensusHri.register.source";
@@ -641,6 +651,10 @@
     if (await okToMoveOn()) { bypassWarn = true; $("photoInput").click(); setTimeout(() => { bypassWarn = false; }, 1000); }
   });
   $("unsavedWarning").checked = wOpts().unsavedWarning !== false;
+  const autoAlignOn = () => wOpts().autoAlign !== false;   // on unless turned off
+  $("autoAlign").checked = autoAlignOn();
+  $("autoAlign").onchange = () => { if (window.PhoneSettings) PhoneSettings.set("sensusHri", { autoAlign: $("autoAlign").checked }); };
+  $("alignBtn").onclick = () => align(false);
   $("unsavedWarning").onchange = () => { if (window.PhoneSettings) PhoneSettings.set("sensusHri", { unsavedWarning: $("unsavedWarning").checked }); };
 
   // Cut a box out of the still (with a margin), turned upright if the guides were turned.
@@ -661,6 +675,165 @@
     g.rotate(angle * Math.PI / 180); g.scale(k, k);
     g.drawImage(readCanvas, -cx, -cy);
     return c;
+  }
+
+
+  // ---- Align: line the picture up exactly with the template, starting from roughly lined up ----
+  // All the app's own code: no library, nothing downloaded. It compares the picture with the photo the template was made
+  // on (kept on this phone with the template), drawn where the guides are. Both are turned into "edge" pictures (outlines
+  // and printing stand out; lighting matters less), and only the part inside the template's outline counts, so the table
+  // or background behind the unit doesn't. A coarse search tries turns of ±25°, sizes ±25% and moves of ±20%; the best is
+  // then fine-tuned on bigger copies. The match is scored by correlation (1 = identical, 0 = unrelated).
+  // If the best match isn't convincing, the picture is left as it was.
+  let refPhoto = null;   // { key, img }
+  async function templatePhoto() {
+    const t = TPL[tKey]; if (!t || !t.photo) return null;
+    if (refPhoto && refPhoto.key === tKey) return refPhoto.img;
+    const img = new Image(); img.src = t.photo; await img.decode();
+    refPhoto = { key: tKey, img }; return img;
+  }
+  // Grey → blur → edge strength (Sobel), as a Float32Array; v = validity (1 = real picture there).
+  function edges(c) {
+    const W = c.width, H = c.height, d = c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, W, H).data, n = W * H;
+    let L = new Float32Array(n);
+    for (let i = 0; i < n; i++) L[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+    for (let pass = 0; pass < 2; pass++) {
+      const o = new Float32Array(n);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        let s = 0, m = 0;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < W && Y < H) { s += L[Y * W + X]; m++; } }
+        o[y * W + x] = s / m;
+      }
+      L = o;
+    }
+    const E = new Float32Array(n);
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+      const i = y * W + x;
+      const gx = L[i - W + 1] + 2 * L[i + 1] + L[i + W + 1] - L[i - W - 1] - 2 * L[i - 1] - L[i + W - 1];
+      const gy = L[i + W - 1] + 2 * L[i + W] + L[i + W + 1] - L[i - W - 1] - 2 * L[i - W] - L[i - W + 1];
+      E[i] = Math.sqrt(Math.hypot(gx, gy));   // square root: strong edges don't drown out the rest
+    }
+    return E;
+  }
+  // A white-on-black mask: where something was drawn (fully, after shrinking 2 pixels in from the edge).
+  function maskOf(c, shrink) {
+    const W = c.width, H = c.height, d = c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, W, H).data, m = new Uint8Array(W * H);
+    for (let i = 0; i < W * H; i++) m[i] = d[i * 4] > 250 ? 1 : 0;
+    if (!shrink) return m;
+    const o = new Uint8Array(W * H);
+    for (let y = shrink; y < H - shrink; y++) for (let x = shrink; x < W - shrink; x++) {
+      let ok = 1; for (let dy = -shrink; dy <= shrink && ok; dy++) for (let dx = -shrink; dx <= shrink; dx++) if (!m[(y + dy) * W + x + dx]) { ok = 0; break; }
+      o[y * W + x] = ok;
+    }
+    return o;
+  }
+  // Both pictures, W x H (the frame's shape, longest side S): the reference and the current picture with masks.
+  function level(S, img) {
+    const f = frameSize(), ar = f.w / f.h;
+    const W = Math.round(ar >= 1 ? S : S * ar), H = Math.round(ar >= 1 ? S / ar : S);
+    const mk = () => { const c = document.createElement("canvas"); c.width = W; c.height = H; return c; };
+    const t = TPL[tKey], pw = img.naturalWidth, ph = img.naturalHeight;
+    // The template photo fills the template's frame, so a photo pixel goes where the guides put that spot: pt().
+    const o = pt([0, 0]), ex = pt([1, 0]), ey = pt([0, 1]);
+    const tf = (g) => g.setTransform((ex[0] - o[0]) * W / pw, (ex[1] - o[1]) * H / pw, (ey[0] - o[0]) * W / ph, (ey[1] - o[1]) * H / ph, o[0] * W, o[1] * H);
+    const ref = mk(), rg = ref.getContext("2d", { willReadFrequently: true }); rg.fillStyle = "#000"; rg.fillRect(0, 0, W, H); tf(rg); rg.drawImage(img, 0, 0);
+    const rv = mk(), rvg = rv.getContext("2d", { willReadFrequently: true }); rvg.fillStyle = "#000"; rvg.fillRect(0, 0, W, H); tf(rvg); rvg.fillStyle = "#fff"; rvg.fillRect(0, 0, pw, ph);
+    // Inside the outline, plus a margin so the outline's own edge counts.
+    const om = mk(), og = om.getContext("2d", { willReadFrequently: true }); og.fillStyle = "#000"; og.fillRect(0, 0, W, H);
+    og.beginPath(); t.outline.map(pt).forEach(([u, v], i) => i ? og.lineTo(u * W, v * H) : og.moveTo(u * W, v * H)); og.closePath();
+    og.fillStyle = "#fff"; og.fill(); og.strokeStyle = "#fff"; og.lineWidth = Math.max(4, S * 0.06); og.lineJoin = "round"; og.stroke();
+    const cur = mk(); render(cur, S);
+    // Where the current picture really is (not the black around it): drawn the same way as render().
+    const cv = mk(), cg = cv.getContext("2d", { willReadFrequently: true }), sw = src.width, sh = src.height, base = Math.max(W / sw, H / sh);
+    cg.fillStyle = "#000"; cg.fillRect(0, 0, W, H); cg.translate(W * (0.5 + adj.px), H * (0.5 + adj.py)); cg.rotate(adj.r * Math.PI / 180); cg.scale(base * adj.z, base * adj.z);
+    cg.fillStyle = "#fff"; cg.fillRect(-sw / 2, -sh / 2, sw, sh);
+    const R = edges(ref), C = edges(cur), rvm = maskOf(rv, 2), omm = maskOf(om, 0), cvm = maskOf(cv, 2);
+    const pts = [];   // reference points that count: [x, y, edge value]
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (rvm[i] && omm[i]) pts.push(x, y, R[i]); }
+    return { W, H, C, cvm, pts };
+  }
+  // Score one guess. Guess: turn th (degrees), size sg, shift (dx, dy) in fractions of W. A reference spot x is matched
+  // with the current picture at  R(-th)(x - centre)/sg + centre + shift.
+  function matchScore(L, th, sg, dx, dy, smooth) {
+    const { W, H, C, cvm, pts } = L, a = -th * Math.PI / 180, c = Math.cos(a) / sg, s = Math.sin(a) / sg, cx = W / 2, cy = H / 2, ox = dx * W, oy = dy * W;
+    let n = 0, sr = 0, sc = 0, srr = 0, scc = 0, src2 = 0;
+    for (let k = 0; k < pts.length; k += 3) {
+      const X = pts[k] - cx, Y = pts[k + 1] - cy, x = X * c - Y * s + cx + ox, y = X * s + Y * c + cy + oy;
+      let v;
+      if (smooth) {
+        const x0 = Math.floor(x), y0 = Math.floor(y); if (x0 < 0 || y0 < 0 || x0 >= W - 1 || y0 >= H - 1) continue;
+        const i = y0 * W + x0; if (!cvm[i] || !cvm[i + W + 1]) continue;
+        const fx = x - x0, fy = y - y0; v = (C[i] * (1 - fx) + C[i + 1] * fx) * (1 - fy) + (C[i + W] * (1 - fx) + C[i + W + 1] * fx) * fy;
+      } else {
+        const xi = Math.round(x), yi = Math.round(y); if (xi < 0 || yi < 0 || xi >= W || yi >= H) continue;
+        const i = yi * W + xi; if (!cvm[i]) continue; v = C[i];
+      }
+      const r = pts[k + 2]; n++; sr += r; sc += v; srr += r * r; scc += v * v; src2 += r * v;
+    }
+    if (n < pts.length / 3 * 0.4) return -1;   // too little of the picture overlaps the template
+    const cov = src2 - sr * sc / n, vr = srr - sr * sr / n, vc = scc - sc * sc / n;
+    return vr > 0 && vc > 0 ? cov / Math.sqrt(vr * vc) : -1;
+  }
+  let aligning = false;
+  async function align(auto) {
+    if (aligning || !frozen || !src || !adj) return;
+    const img = await templatePhoto().catch(() => null);
+    if (!img) { if (!auto) setStatus("bad", "This template has no photo to match against. Align works with templates made with Create or Edit Template."); return; }
+    aligning = true; $("alignBtn").disabled = true; $("camBtn").disabled = true;
+    setStatus("warn", "Aligning…");
+    await new Promise(r => setTimeout(r, 30));   // let "Aligning…" show
+    try {
+      const t0 = performance.now();
+      // 1. Coarse: every combination on small copies.
+      let L = level(72, img);
+      let best = { s: -2, th: 0, sg: 1, dx: 0, dy: 0 };
+      const step = 1 / L.W;
+      for (let th = -25; th <= 25; th += 5) for (const sg of [0.78, 0.88, 1, 1.13, 1.28]) {
+        for (let dx = -0.2; dx <= 0.2001; dx += step) for (let dy = -0.2 * L.H / L.W; dy <= 0.2001 * L.H / L.W; dy += step) {
+          const v = matchScore(L, th, sg, dx, dy, false); if (v > best.s) best = { s: v, th, sg, dx, dy };
+        }
+        await new Promise(r => setTimeout(r, 0));   // keep the page responsive
+      }
+      // 2. Fine: nudge each setting up and down on bigger copies, halving the nudges until they're tiny.
+      let start = 0;
+      for (const S of [160, 320]) {
+        L = level(S, img);
+        if (S === 160) start = matchScore(L, 0, 1, 0, 0, true);   // how good the picture was as you left it
+        let st = { th: S === 160 ? 3 : 0.8, sg: S === 160 ? 0.05 : 0.012, d: (S === 160 ? 2 : 1) / L.W };
+        best.s = matchScore(L, best.th, best.sg, best.dx, best.dy, true);
+        for (let it = 0; it < 60 && st.th > 0.05; it++) {
+          let moved = false;
+          for (const [k, dv] of [["th", st.th], ["th", -st.th], ["sg", st.sg], ["sg", -st.sg], ["dx", st.d], ["dx", -st.d], ["dy", st.d], ["dy", -st.d]]) {
+            const g = { ...best }; g[k] += dv; if (k === "sg") g.sg = best.sg * (1 + dv);
+            const v = matchScore(L, g.th, g.sg, g.dx, g.dy, true); if (v > best.s) { best = { ...g, s: v }; moved = true; }
+          }
+          if (!moved) st = { th: st.th / 2, sg: st.sg / 2, d: st.d / 2 };
+        }
+        await new Promise(r => setTimeout(r, 0));
+      }
+      const ms = Math.round(performance.now() - t0);
+      // 3. Only move the picture if the match is convincing and clearly better than where it was.
+      const inRange = Math.abs(best.th) <= 30 && best.sg > 0.7 && best.sg < 1.4;
+      if (!(best.s >= 0.3 && inRange && best.s >= start + 0.02)) {
+        if (best.s >= 0.3 && best.s < start + 0.02 && Math.abs(best.th) < 0.3 && Math.abs(best.sg - 1) < 0.005) setStatus("ok", "Already lined up. Tap Read.");
+        else setStatus(auto ? "ok" : "bad", (auto ? "" : "Couldn't line it up confidently, so the picture was left as it was. ") +
+          "Line it up roughly by hand (within about 25° and a quarter of the size), then tap Align, or just tap Read.");
+        return;
+      }
+      // Apply: the picture moves by turn th, size sg about the frame's centre, after shifting it back by (dx, dy).
+      // render() places the picture at centre + Δ (Δ = adj.px·W, adj.py·H), turned adj.r and sized adj.z, so the new
+      // settings are: size z·sg, turn r + th, and Δ' = sg·R(th)·(Δ − shift).
+      const W = L.W, H = L.H, a = best.th * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+      const Dx = adj.px * W - best.dx * W, Dy = adj.py * H - best.dy * W;
+      adj = { z: adj.z * best.sg, r: adj.r + best.th, px: best.sg * (Dx * c - Dy * s) / W, py: best.sg * (Dx * s + Dy * c) / H };
+      renderStill();
+      const parts = [];
+      if (Math.abs(best.th) >= 0.1) parts.push(`turned ${Math.abs(best.th).toFixed(1)}° ${best.th > 0 ? "clockwise" : "anticlockwise"}`);
+      if (Math.abs(best.sg - 1) >= 0.005) parts.push(`${best.sg > 1 ? "enlarged" : "shrunk"} ${Math.abs((best.sg - 1) * 100).toFixed(0)}%`);
+      setStatus("ok", `Lined up${parts.length ? " (" + parts.join(", ") + ")" : ""}, match ${Math.round(best.s * 100)}%, ${(ms / 1000).toFixed(1)} s. Check the guides, then tap Read. Double-tap undoes it.`);
+    } catch (e) {
+      setStatus("bad", "Align didn't work on this picture. Line it up by hand, then tap Read.");
+    } finally { aligning = false; $("alignBtn").disabled = false; $("camBtn").disabled = false; }
   }
 
   // Straighten a box (curved, or with freely placed corners) into a flat strip: walk along it and, at each step, copy the
