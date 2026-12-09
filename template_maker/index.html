@@ -130,7 +130,7 @@
     <li><b>Open template</b> (before you place any points): lays a saved template over the photo so you can adjust it, then Save to replace it or keep it as a new one.</li>
     <li>Tap a box to select it: drag any corner circle to move just that corner (the others stay put), or tap <b>Delete feature</b>. <b>Undo</b> takes back the last feature change.</li>
     <li><b>Curve box</b> (with a box selected): for text printed in an arc. A diamond handle appears in the middle of the box; drag it up or down to bend the box to follow the text. Register straightens the curved strip before reading it. <b>Straighten box</b> makes it a plain rectangle again.</li>
-    <li><b>Pinch</b> to zoom in, <b>twist two fingers</b> to turn the photo (slow twists turn finely, fast ones turn fully), and <b>drag the photo</b> to move around; the outline and boxes move with it. It clicks to level near 0° and 90°. <b>Reset view</b> shows the whole photo again, straight.</li>
+    <li><b>Pinch</b> to zoom in, <b>twist two fingers</b> to turn the photo, and <b>drag the photo</b> to move around. Slow movements move the photo finely (about a third as much as your fingers); quick ones move it fully. The outline and boxes move with it; the outline and boxes move with it. It clicks to level near 0° and 90°. <b>Reset view</b> shows the whole photo again, straight.</li>
     <li>A box you add while the photo is turned lines up with the screen, so you can turn a tilted serial number level and draw a snug box round it.</li>
     <li>Each box has a <b>bold bottom edge</b>: the text is read with that edge at the bottom. So if a label is sideways or upside down, first turn the photo until the text reads upright on screen, then add the box. Register then reads it the right way up, as long as new photos are lined up with the template's outline.</li>
     <li><b>Undo</b> takes back the last change (then the snap, then your rough points); <b>Clear</b> starts again.</li>
@@ -525,6 +525,8 @@
   }
 
   // ---- Touch: one finger taps, drags a point or pans; two fingers pinch and pan ----
+  // Speed-based gain: 0.3 when the movement's speed is at or below lo, rising smoothly to 1 at hi and above.
+  const gain = (speed, lo, hi) => 0.3 + 0.7 * Math.min(1, Math.max(0, (speed - lo) / (hi - lo)));
   const fingers = new Map();
   let gesture = null;   // { kind: "tap" | "pan" | "point" | "pinch", ... }
   stage.addEventListener("pointerdown", (e) => {
@@ -537,8 +539,8 @@
       if (gesture && gesture.kind === "point" && gesture.moved) { /* finish the drag first */ }
       // Remember which spot of the photo is between your fingers, so it stays there while you zoom and turn.
       const mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top;
-      gesture = { kind: "pinch", d: Math.hypot(a.x - b.x, a.y - b.y), lastA: Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI, t: performance.now(),
-                  r: view.r, dead: 0, twisting: false, anchor: toPhoto(mx, my), v: { ...view } };
+      gesture = { kind: "pinch", lastD: Math.hypot(a.x - b.x, a.y - b.y), lastMx: mx, lastMy: my, lastA: Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI,
+                  t: performance.now(), r: view.r, dead: 0, twisting: false };
       return;
     }
     if (fingers.size > 2) return;
@@ -563,21 +565,29 @@
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const r = stage.getBoundingClientRect();
     if (gesture.kind === "pinch" && fingers.size >= 2) {
+      // Pinch, twist and two-finger drag all use speed-based gain: slow movements move the photo less (0.3×) for fine
+      // control, fast ones move it fully (1:1), with a smooth blend between. Each step is applied on top of the last.
       const [a, b] = [...fingers.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
-      const mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top, g = gesture;
-      const z = Math.min(10, Math.max(1, g.v.z * d / (g.d || 1)));
-      // Twist, same feel as Register: a small dead zone so a pinch doesn't turn the photo by accident, then speed-based
-      // gain: slow twists (under ~15°/s) turn at 0.3× for fine control, fast ones (over ~120°/s) turn 1:1.
-      const ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI, now = performance.now();
-      let da = ang - g.lastA; if (da > 180) da -= 360; if (da < -180) da += 360;
-      const dt = Math.max(8, now - g.t); g.lastA = ang; g.t = now;
+      const mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top, g = gesture, now = performance.now();
+      const dt = Math.max(8, now - g.t); g.t = now;
+      // Zoom: slow pinches (under ~0.15 size-steps a second) at 0.3×, fast ones (over ~1.5) 1:1.
+      const lnz = Math.log(d / (g.lastD || d || 1)); g.lastD = d;
+      const gz = gain(Math.abs(lnz) / dt * 1000, 0.15, 1.5);
+      // Move: the spot between your fingers follows them, slower when they move slowly (under ~60 px/s 0.3×, over ~600 1:1).
+      const pdx = mx - g.lastMx, pdy = my - g.lastMy; g.lastMx = mx; g.lastMy = my;
+      const gp = gain(Math.hypot(pdx, pdy) / dt * 1000, 60, 600);
+      // Twist: a small dead zone so a pinch doesn't turn the photo by accident; under ~15°/s 0.3×, over ~120°/s 1:1.
+      const ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+      let da = ang - g.lastA; if (da > 180) da -= 360; if (da < -180) da += 360; g.lastA = ang;
       if (!g.twisting) { g.dead += da; if (Math.abs(g.dead) > 2) { g.twisting = true; da = g.dead - Math.sign(g.dead) * 2; } else da = 0; }
-      if (g.twisting && da) { const speed = Math.abs(da) / dt * 1000; g.r += da * (0.3 + 0.7 * Math.min(1, Math.max(0, (speed - 15) / 105))); }
+      if (g.twisting && da) g.r += da * gain(Math.abs(da) / dt * 1000, 15, 120);
       let turn = g.r;
       const near = Math.round(turn / 90) * 90; if (Math.abs(turn - near) < 2) turn = near;   // gentle snap to level
-      view = { z, tx: 0, ty: 0, r: turn };
-      const [sx0, sy0] = toScreen(g.anchor);   // keep the spot between your fingers under your fingers
-      view.tx = mx - sx0; view.ty = my - sy0;
+      // Zoom and turn about the spot that was between your fingers, then move it by the (slowed) finger movement.
+      const anchor = toPhoto(mx - pdx, my - pdy);
+      view = { z: Math.min(10, Math.max(1, view.z * Math.exp(lnz * gz))), tx: 0, ty: 0, r: turn };
+      const [sx0, sy0] = toScreen(anchor);
+      view.tx = mx - pdx + pdx * gp - sx0; view.ty = my - pdy + pdy * gp - sy0;
       applyView(); return;
     }
     if (gesture.kind === "bend") {
@@ -604,10 +614,19 @@
       outline[gesture.i] = [+Math.min(1, Math.max(0, u)).toFixed(4), +Math.min(1, Math.max(0, v)).toFixed(4)];
       sel = gesture.i; draw(); return;
     }
-    if (gesture.kind === "tap" && Math.hypot(e.clientX - gesture.x0, e.clientY - gesture.y0) > 10) gesture.kind = "pan";
+    if (gesture.kind === "tap" && Math.hypot(e.clientX - gesture.x0, e.clientY - gesture.y0) > 10) {
+      // Becomes a drag: the photo first catches up with the finger, then follows it with speed-based gain.
+      gesture.kind = "pan"; gesture.lx = e.clientX; gesture.ly = e.clientY; gesture.lt = performance.now();
+      view = { z: gesture.v.z, tx: gesture.v.tx + e.clientX - gesture.x0, ty: gesture.v.ty + e.clientY - gesture.y0, r: gesture.v.r || 0 };
+      applyView(); return;
+    }
     if (gesture.kind === "pan") {
       // Keep the zoom and the turn; only the position changes. (Leaving out the turn made the outline vanish.)
-      view = { z: gesture.v.z, tx: gesture.v.tx + e.clientX - gesture.x0, ty: gesture.v.ty + e.clientY - gesture.y0, r: gesture.v.r || 0 };
+      // Slow drags (under ~60 px/s) move the photo 0.3× for fine positioning; fast ones (over ~600 px/s) 1:1.
+      const now = performance.now(), dt = Math.max(8, now - gesture.lt), dx = e.clientX - gesture.lx, dy = e.clientY - gesture.ly;
+      gesture.lx = e.clientX; gesture.ly = e.clientY; gesture.lt = now;
+      const k = gain(Math.hypot(dx, dy) / dt * 1000, 60, 600);
+      view = { z: view.z, tx: view.tx + dx * k, ty: view.ty + dy * k, r: view.r || 0 };
       applyView();
     }
   });
