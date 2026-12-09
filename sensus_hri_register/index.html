@@ -213,17 +213,21 @@
   // The back close-up is drawn landscape. If the screen stays upright while the phone is held sideways,
   // the guides are turned a quarter turn to match the camera picture.
   const turned = () => tKey === "backclose" && innerHeight > innerWidth;
-  function frameSize() { const t = TPL[tKey]; return turned() ? { w: t.h, h: t.w } : { w: t.w, h: t.h }; }
+  function tplFrame() { const t = TPL[tKey]; return turned() ? { w: t.h, h: t.w } : { w: t.w, h: t.h }; }
+  // The view (and the picture it reads) is the template's shape, except that a landscape template gets a square view
+  // the full width of the screen, so the picture isn't a thin strip; the guides sit in the middle of it.
+  function frameSize() { const g = tplFrame(); return g.w > g.h ? { w: g.w, h: g.w } : g; }
   const turn = ([u, v]) => turned() ? [1 - v, u] : [u, v];
   // The guides are scaled so the unit fills about 90% of the view: width or height, whichever runs out first.
   function fitOf() {
     const t = TPL[tKey], all = [...t.outline, ...t.lines.flat(), ...t.shapes.flat()].map(turn);
     const xs = all.map(q => q[0]), ys = all.map(q => q[1]);
     const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-    return { k: Math.min(0.9 / (x1 - x0), 0.9 / (y1 - y0)), cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+    const g = tplFrame(), f = frameSize(), k = Math.min(0.9 * f.w / ((x1 - x0) * g.w), 0.9 * f.h / ((y1 - y0) * g.h));   // template pixels → view pixels
+    return { k, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, sx: g.w * k / f.w, sy: g.h * k / f.h };
   }
   let fit = null;
-  const pt0 = (q) => { const [x, y] = turn(q); return [(x - fit.cx) * fit.k + 0.5, (y - fit.cy) * fit.k + 0.5]; };
+  const pt0 = (q) => { const [x, y] = turn(q); return [(x - fit.cx) * fit.sx + 0.5, (y - fit.cy) * fit.sy + 0.5]; };
   // Template adjustment (move, zoom, turn) set with the magnifier-and-template button; remembered for each view.
   const TKEY = "sensusHriRegister.templateAdjust";
   const tplNone = () => ({ z: 1, r: 0, px: 0, py: 0 });
@@ -621,7 +625,8 @@
       const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
       stopCamera(); draw();
       // Start lined up as if the photo was framed like the ones the guides were traced from.
-      setSource(bmp, { z: fit.k, r: 0, px: (0.5 - fit.cx) * fit.k, py: (0.5 - fit.cy) * fit.k });
+      const g = tplFrame(), f = frameSize(), z = g.w * fit.k / (bmp.width * Math.max(f.w / bmp.width, f.h / bmp.height));
+      setSource(bmp, { z, r: 0, px: (0.5 - fit.cx) * fit.sx, py: (0.5 - fit.cy) * fit.sy });
       freeze(); setLastSource("photo");
     } catch (err) { setStatus("bad", "Couldn't open that photo."); }
   };

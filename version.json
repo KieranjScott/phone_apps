@@ -1,5 +1,5 @@
 {
-  "version": "1.23.1",
-  "built": "2026-12-09 22:47",
-  "summary": "Templates now save in the orientation shown on screen when you tap Save"
+  "version": "1.23.2",
+  "built": "2026-12-09 22:52",
+  "summary": "Register: landscape templates now use a square, full-width preview"
 }
