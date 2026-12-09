@@ -53,6 +53,7 @@
     background:rgba(0,0,0,0.55); color:#fff; box-shadow:0 1px 6px rgba(0,0,0,0.35); }
   .tools button.primary { background:var(--accent); border-color:#fff; color:var(--accent-text); }
   .tools button:disabled { opacity:0.45; }
+  .tools button.on { background:#ff8a00; border-color:#fff; color:#111; }
   .stage svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
   .row { display:flex; gap:8px; margin:10px 0; }
   .row > * { flex:1 1 0; }
@@ -75,6 +76,9 @@
     <li>Tap <b>Snap to edges</b>: the app moves your points onto the device's real edge and draws the outline as a green dashed line.</li>
     <li>Then fix the outline: <b>drag a point</b> to move it, <b>tap the line</b> to add a point, <b>tap a point</b> (it turns yellow) then <b>Delete point</b> to remove it.</li>
     <li><b>Tidy wiggles</b> straightens the outline and drops points that aren't needed; sharp corners are kept.</li>
+    <li><b>Curve</b> (turns orange): tap 3 points on the outline, start, middle and end; the stretch between becomes a smooth curve through all three, with its ends lined up with the outline either side so there's no kink.</li>
+    <li><b>Straight</b>: tap 2 points; the shorter stretch between them becomes a straight line. Tap the button again to cancel.</li>
+    <li><b>Done</b> accepts the outline; <b>Edit outline</b> lets you change it again.</li>
     <li><b>Pinch</b> to zoom in and <b>drag the photo</b> to move around; <b>Reset view</b> shows the whole photo again.</li>
     <li><b>Undo</b> takes back the last change (then the snap, then your rough points); <b>Clear</b> starts again.</li>
     <li>With no points, <b>Find outline for me</b> lets the app try on its own (best on a plain background; it can't follow notches).</li>
@@ -95,15 +99,18 @@
   <button class="shutter hidden" id="shutter" aria-label="Take photo"></button>
   <button class="retake hidden" id="retakeBtn">Retake</button>
   <div class="tools" id="tools">
-  <div class="row hidden" id="markRow">
-    <button id="undoBtn">Undo</button>
-    <button id="clearBtn">Clear</button>
-    <button class="primary" id="snapBtn">Snap to edges</button>
-  </div>
   <div class="row hidden" id="editRow">
     <button id="delBtn" disabled>Delete point</button>
     <button id="smoothBtn">Tidy wiggles</button>
-    <button id="viewBtn">Reset view</button>
+    <button id="curveBtn">Curve</button>
+    <button id="straightBtn">Straight</button>
+  </div>
+  <div class="row hidden" id="markRow">
+    <button id="undoBtn">Undo</button>
+    <button id="clearBtn">Clear</button>
+    <button id="viewBtn" class="hidden">Reset view</button>
+    <button class="primary" id="snapBtn">Snap to edges</button>
+    <button class="primary hidden" id="doneBtn">Done</button>
   </div>
   </div>
   <button class="torchbtn hidden" id="torchBtn" aria-pressed="false" aria-label="Flash light on or off">
@@ -164,7 +171,7 @@
     still.getContext("2d").drawImage(img, 0, 0, w, h);
     still.classList.remove("hidden"); video.classList.add("hidden");
     frozen = true; buttons();
-    rough = []; outline = []; history = []; sel = -1; view = { z: 1, tx: 0, ty: 0 }; applyView(); markUi();
+    rough = []; outline = []; history = []; sel = -1; tool = null; picks = []; locked = false; view = { z: 1, tx: 0, ty: 0 }; applyView(); markUi();
     setStatus("ok", "Tap points roughly around the edge of the device, going round it in order, then tap Snap to edges.");
   }
 
@@ -251,7 +258,7 @@
       hull.splice(iMin, 1);
     }
     outline = hull.map(([x, y]) => [+(x / w).toFixed(4), +(y / h).toFixed(4)]);
-    history = []; sel = -1; draw();
+    history = []; sel = -1; tool = null; picks = []; locked = false; draw();
     setStatus("ok", `Outline found (${outline.length} points). If it's wrong, retake with a plainer background behind the device.`);
   }
   // ---- Snap your rough points to the device's real edge ----
@@ -330,7 +337,7 @@
       loop.splice(iMin, 1);
     }
     outline = loop.map(([x, y]) => [+Math.min(1, Math.max(0, x / w)).toFixed(4), +Math.min(1, Math.max(0, y / h)).toFixed(4)]);
-    history = []; sel = -1; draw(); markUi();
+    history = []; sel = -1; tool = null; picks = []; locked = false; draw(); markUi();
     setStatus("ok", `Outline snapped (${outline.length} points). Now fix it: drag a point to move it, tap the line to add one, tap a point then Delete point to remove it, and Tidy wiggles to straighten it. Pinch to zoom, drag the photo to pan.`);
   }
 
@@ -357,7 +364,8 @@
   function resetView() { view = { z: 1, tx: 0, ty: 0 }; applyView(); }
 
   // ---- Editing the snapped outline ----
-  let history = [], sel = -1;   // earlier versions of the outline (for Undo); the selected point
+  let history = [], sel = -1;
+  let tool = null, picks = [], locked = false;   // "curve" / "straight" while picking points; picked point indexes; outline accepted with Done   // earlier versions of the outline (for Undo); the selected point
   const saveStep = () => { history.push(outline.map(q => q.slice())); if (history.length > 50) history.shift(); };
   const HIT = 24;   // how close (screen pixels) a finger must be to grab a point
   function nearestPoint(sx, sy) {
@@ -423,7 +431,7 @@
     }
     if (fingers.size > 2) return;
     const sx = e.clientX - r.left, sy = e.clientY - r.top;
-    const i = outline.length ? nearestPoint(sx, sy) : -1;
+    const i = outline.length && !locked ? nearestPoint(sx, sy) : -1;
     gesture = i >= 0 ? { kind: "point", i, x0: e.clientX, y0: e.clientY, t: performance.now(), moved: false }
                      : { kind: "tap", x0: e.clientX, y0: e.clientY, t: performance.now(), v: { ...view } };
   });
@@ -461,9 +469,11 @@
     if (!g || e.type !== "pointerup") return;
     const r = stage.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top;
     if (g.kind === "point") {
+      if (tool && !g.moved) { pickPoint(g.i); return; }
       sel = g.moved ? -1 : (sel === g.i ? -1 : g.i);   // a tap on a point selects it (tap again to unselect); a drag doesn't
       draw(); markUi(); return;
     }
+    if (locked || tool) return;   // accepted outline: no edits; while picking, only points count
     if (g.kind !== "tap" || performance.now() - g.t > 500) return;
     if (outline.length) {
       // Tap on the line: add a point there.
@@ -483,10 +493,75 @@
   stage.addEventListener("pointerup", endFinger);
   stage.addEventListener("pointercancel", endFinger);
 
+  // ---- Curve and Straight: pick points on the outline, then the stretch between them is redrawn ----
+  // Put new points in place of the ones strictly between i and j, going forwards round the outline from i to j.
+  function replaceBetween(i, j, mid) {
+    const N = outline.length, arr = outline.slice(i).concat(outline.slice(0, i)), jj = (j - i + N) % N;
+    outline = [arr[0], ...mid, ...arr.slice(jj)];
+  }
+  const stepsFwd = (i, j) => (j - i + outline.length) % outline.length;
+  function startTool(t) {
+    if (tool === t) { tool = null; picks = []; clearStatus(); draw(); markUi(); return; }   // tap again to cancel
+    tool = t; picks = []; sel = -1; draw(); markUi();
+    setStatus("ok", t === "curve" ? "Curve: tap 3 points on the outline: where the curve starts, one along it, and where it ends." :
+      "Straight: tap 2 points on the outline. The shorter stretch between them becomes a straight line.");
+  }
+  function pickPoint(i) {
+    if (picks.includes(i)) return;
+    picks.push(i); draw();
+    const need = tool === "curve" ? 3 : 2;
+    if (picks.length < need) { markUi(); return; }
+    const W = still.width, H = still.height, px = (q) => [q[0] * W, q[1] * H], fr = ([x, y]) => [+(x / W).toFixed(4), +(y / H).toFixed(4)];
+    saveStep();
+    if (tool === "straight") {
+      let [a, b] = picks;
+      if (stepsFwd(a, b) > stepsFwd(b, a)) [a, b] = [b, a];   // straighten the shorter side
+      replaceBetween(a, b, []);
+      setStatus("ok", "Straightened. Tap Undo if it took the wrong side.");
+    } else {
+      let [a, m, c] = picks;
+      if (stepsFwd(a, m) > stepsFwd(a, c)) [a, c] = [c, a];   // go round the way that passes the middle point
+      const N = outline.length, A = px(outline[a]), B = px(outline[m]), C = px(outline[c]);
+      // Smooth curve through the 3 points whose ends run on in line with the outline either side,
+      // so there's no kink where it joins (two cubic Hermite pieces, A→B and B→C).
+      const unit = (v) => { const l = Math.hypot(v[0], v[1]) || 1; return [v[0] / l, v[1] / l]; };
+      const prev = px(outline[(a - 1 + N) % N]), next = px(outline[(c + 1) % N]);
+      const tA = unit([A[0] - prev[0], A[1] - prev[1]]), tC = unit([next[0] - C[0], next[1] - C[1]]), tB = unit([C[0] - A[0], C[1] - A[1]]);
+      const herm = (P0, P1, m0, m1, t) => { const t2 = t * t, t3 = t2 * t;
+        const h00 = 2 * t3 - 3 * t2 + 1, h10 = t3 - 2 * t2 + t, h01 = -2 * t3 + 3 * t2, h11 = t3 - t2;
+        return [h00 * P0[0] + h10 * m0[0] + h01 * P1[0] + h11 * m1[0], h00 * P0[1] + h10 * m0[1] + h01 * P1[1] + h11 * m1[1]]; };
+      const L1 = Math.hypot(B[0] - A[0], B[1] - A[1]), L2 = Math.hypot(C[0] - B[0], C[1] - B[1]), step = Math.max(W, H) * 0.025;
+      const mid = [];
+      const n1 = Math.max(3, Math.min(14, Math.round(L1 / step))), n2 = Math.max(3, Math.min(14, Math.round(L2 / step)));
+      for (let k = 1; k < n1; k++) mid.push(fr(herm(A, B, [tA[0] * L1, tA[1] * L1], [tB[0] * L1, tB[1] * L1], k / n1)));
+      mid.push(outline[m].slice());   // the middle point you tapped stays exactly where it is
+      for (let k = 1; k < n2; k++) mid.push(fr(herm(B, C, [tB[0] * L2, tB[1] * L2], [tC[0] * L2, tC[1] * L2], k / n2)));
+      replaceBetween(a, c, mid);
+      setStatus("ok", "Curve fitted through your 3 points, its ends lined up with the outline either side. Tap Undo if it's not right.");
+    }
+    tool = null; picks = []; sel = -1; draw(); markUi();
+  }
+  $("curveBtn").onclick = () => startTool("curve");
+  $("straightBtn").onclick = () => startTool("straight");
+  // Done: accept the outline (no more point editing). Tap Edit outline to change it again.
+  $("doneBtn").onclick = () => {
+    if (!outline.length) return;
+    locked = !locked; tool = null; picks = []; sel = -1; draw(); markUi();
+    if (locked) setStatus("ok", `Outline accepted (${outline.length} points). Marking the serial number and barcode boxes comes next; that step isn't built yet.`);
+    else clearStatus();
+  };
+
   function markUi() {
     const editing = frozen && outline.length > 0;
+    if (!outline.length) locked = false;
     $("markRow").classList.toggle("hidden", !frozen);
-    $("editRow").classList.toggle("hidden", !editing);
+    $("editRow").classList.toggle("hidden", !editing || locked);
+    $("snapBtn").classList.toggle("hidden", editing);
+    $("doneBtn").classList.toggle("hidden", !editing);
+    $("viewBtn").classList.toggle("hidden", !editing);
+    $("doneBtn").textContent = locked ? "Edit outline" : "Done";
+    $("undoBtn").classList.toggle("hidden", locked); $("clearBtn").classList.toggle("hidden", locked);
+    $("curveBtn").classList.toggle("on", tool === "curve"); $("straightBtn").classList.toggle("on", tool === "straight");
     $("undoBtn").disabled = !rough.length && !outline.length;
     $("clearBtn").disabled = !rough.length && !outline.length;
     $("snapBtn").textContent = outline.length ? "Snap again" : rough.length >= 3 ? "Snap to edges" : "Find outline for me";
@@ -495,12 +570,13 @@
   }
   // Undo: the last edit to the outline; then the snap itself; then your rough points one at a time.
   $("undoBtn").onclick = () => {
+    tool = null; picks = [];
     if (outline.length && history.length) outline = history.pop();
     else if (outline.length) outline = [];
     else rough.pop();
     sel = -1; draw(); markUi(); clearStatus();
   };
-  $("clearBtn").onclick = () => { rough = []; outline = []; history = []; sel = -1; draw(); markUi(); clearStatus(); };
+  $("clearBtn").onclick = () => { rough = []; outline = []; history = []; sel = -1; tool = null; picks = []; locked = false; draw(); markUi(); clearStatus(); };
   // With 3 or more points, snap them; with fewer, let the app try the whole outline by itself.
   $("snapBtn").onclick = () => { if (rough.length >= 3) snapOutline(); else { findOutline(); markUi(); } };
   $("delBtn").onclick = () => { if (sel < 0 || outline.length <= 3) return; saveStep(); outline.splice(sel, 1); sel = -1; draw(); markUi(); };
@@ -518,8 +594,9 @@
       const pts = outline.map(q => P(q).join(",")).join(" ");
       html += `<polygon points="${pts}" fill="rgba(0,184,48,0.12)" stroke="#000" stroke-opacity="0.5" stroke-width="5" stroke-linejoin="round"/>` +
         `<polygon points="${pts}" fill="none" stroke="#00e040" stroke-width="3" stroke-dasharray="10 6" stroke-linejoin="round"/>`;
-      outline.forEach((q, i) => { const [x, y] = P(q);
-        html += i === sel ? `<circle cx="${x}" cy="${y}" r="10" fill="#ffd400" stroke="#000" stroke-width="2"/>`
+      if (!locked) outline.forEach((q, i) => { const [x, y] = P(q), pk = picks.indexOf(i);
+        html += pk >= 0 ? `<circle cx="${x}" cy="${y}" r="12" fill="#ff8a00" stroke="#000" stroke-width="2"/><text x="${x}" y="${(+y + 5).toFixed(1)}" text-anchor="middle" font-size="14" font-weight="700" fill="#000">${pk + 1}</text>`
+              : i === sel ? `<circle cx="${x}" cy="${y}" r="10" fill="#ffd400" stroke="#000" stroke-width="2"/>`
                           : `<circle cx="${x}" cy="${y}" r="6" fill="#fff" stroke="#00a030" stroke-width="2.5"/>`; });
     } else if (rough.length) {
       const pts = rough.map(q => P(q).join(",")).join(" ");
@@ -549,7 +626,7 @@
     } catch (err) { setStatus("bad", "Couldn't open that photo."); }
   };
   $("retakeBtn").onclick = async () => {
-    outline = []; rough = []; history = []; sel = -1; resetView(); clearStatus();
+    outline = []; rough = []; history = []; sel = -1; tool = null; picks = []; locked = false; resetView(); clearStatus();
     frozen = false; markUi(); still.classList.add("hidden"); video.classList.remove("hidden"); buttons();
     if (lastSource === "photo") { $("photoInput").click(); return; }   // your tap still counts, so Chrome opens the picker
     await startCamera();
