@@ -4,7 +4,7 @@
 // tools/bump_version.py updates the number below and version.json before each commit.
 (function () {
   "use strict";
-  const LOADED = {"version": "1.11.0", "built": "2026-12-09 13:11", "summary": "Template outline editing: zoom, pan, drag, add, delete points, tidy wiggles"};
+  const LOADED = {"version": "1.11.1", "built": "2026-12-09 13:20", "summary": "Template page buttons now overlay the photo; Retake moved top right"};
   const base = new URL(".", document.currentScript.src).href;
   function when(b) {
     const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)$/.exec(b || ""); if (!m) return b || "";
