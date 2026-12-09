@@ -4,7 +4,7 @@
 // tools/bump_version.py updates the number below and version.json before each commit.
 (function () {
   "use strict";
-  const LOADED = {"version": "1.16.0", "built": "2026-12-09 14:34", "summary": "Shared file handling; export and import templates from the Home page"};
+  const LOADED = {"version": "1.16.1", "built": "2026-12-09 14:37", "summary": "HRI CSV saving now uses the shared file helper; works the same"};
   const base = new URL(".", document.currentScript.src).href;
   function when(b) {
     const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)$/.exec(b || ""); if (!m) return b || "";

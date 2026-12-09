@@ -9,6 +9,13 @@
 //   PhoneFiles.open(accept)                   pick a file to read → { name, text }, or null if cancelled
 //   PhoneFiles.cleanName(name, ext)           a safe file name: letters, digits, spaces and . _ - only
 //
+// Lower-level pieces, for pages that keep working on one file (like the HRI CSV):
+//   PhoneFiles.remember(key, handle) / recall(key)   keep a file or folder handle on this phone between visits
+//   PhoneFiles.ensurePerm(handle)                     ask Chrome (once per visit) for permission to write
+//   PhoneFiles.write(handle, text, type)              write a whole file
+//   PhoneFiles.pickSave(name, type)                   Chrome's "save as" picker → handle (throws AbortError if cancelled)
+//   PhoneFiles.pickOpen(accept)                       pick a file → { file, handle } (handle null on older Chrome), or null
+//
 // The save folder is the same one the Serial No./Barcode/QR Code Reader uses for its CSV file.
 (function () {
   "use strict";
@@ -50,13 +57,37 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
 
+  const recall = (k) => idb("readonly", (st) => st.get(k)).then(v => v || null).catch(() => null);
+  const remember = (k, v) => idb("readwrite", (st) => v ? st.put(v, k) : st.delete(k)).catch(() => {});
+  async function write(h, text, type) {
+    const w = await h.createWritable();
+    await w.write(new Blob([text], { type: typeFor(h.name || "", type) })); await w.close();
+  }
+  function pickSave(name, type) {
+    const ext = name.slice(name.lastIndexOf(".")), t = typeFor(name, type);
+    return window.showSaveFilePicker({ suggestedName: name, types: [{ description: ext.slice(1).toUpperCase() + " file", accept: { [t]: [ext] } }] });
+  }
+  async function pickOpen(accept) {
+    if (canOpenPick) {
+      try { const dir = await recall(KEY); const [h] = await window.showOpenFilePicker({ multiple: false, ...(dir ? { startIn: dir } : {}) }); return { file: await h.getFile(), handle: h }; }
+      catch (e) { if (e && e.name === "AbortError") return null; }   // other errors: fall back to the plain file chooser
+    }
+    const file = await new Promise((res) => {
+      const inp = document.createElement("input"); inp.type = "file"; if (accept) inp.accept = accept;
+      inp.onchange = () => res(inp.files[0] || null);
+      inp.addEventListener("cancel", () => res(null));
+      inp.click();
+    });
+    return file ? { file, handle: null } : null;
+  }
+
   const PhoneFiles = {
-    canFolder,
-    async folder() { try { return (await idb("readonly", (st) => st.get(KEY))) || null; } catch (e) { return null; } },
+    canFolder, canSavePick, canOpenPick, recall, remember, ensurePerm, write, pickSave, pickOpen,
+    async folder() { return recall(KEY); },
     async chooseFolder() {
       if (!canFolder) throw new Error("This browser can't choose a folder. Files will go to your Downloads.");
       const h = await window.showDirectoryPicker({ id: "hriCsv", mode: "readwrite" });   // same id as the reader page
-      await idb("readwrite", (st) => st.put(h, KEY)).catch(() => {});
+      await remember(KEY, h);
       return h;
     },
     // Returns a plain-English line saying where it went, or "" if you cancelled.
@@ -64,17 +95,12 @@
       name = cleanName(name);
       const dir = await PhoneFiles.folder();
       if (dir && await ensurePerm(dir)) {
-        const fh = await dir.getFileHandle(name, { create: true }), w = await fh.createWritable();
-        await w.write(text); await w.close();
+        await write(await dir.getFileHandle(name, { create: true }), text, type);
         return `Saved ${name} in ${dir.name}.`;
       }
       if (canSavePick) {
-        try {
-          const ext = name.slice(name.lastIndexOf("."));
-          const fh = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: ext.slice(1).toUpperCase() + " file", accept: { [typeFor(name, type)]: [ext] } }] });
-          const w = await fh.createWritable(); await w.write(text); await w.close();
-          return `Saved ${fh.name}.`;
-        } catch (e) { if (e && e.name === "AbortError") return ""; }
+        try { const fh = await pickSave(name, type); await write(fh, text, type); return `Saved ${fh.name}.`; }
+        catch (e) { if (e && e.name === "AbortError") return ""; }
       }
       download(name, text, type);
       return `Saved ${name} to your Downloads.`;
@@ -88,22 +114,9 @@
     },
     // accept: e.g. ".json" or ".csv" (only a hint: Android greys out files with odd types, so nothing is filtered out).
     async open(accept) {
-      let file = null;
-      if (canOpenPick) {
-        try { const dir = await PhoneFiles.folder(); const [h] = await window.showOpenFilePicker({ multiple: false, ...(dir ? { startIn: dir } : {}) }); file = await h.getFile(); }
-        catch (e) { if (e && e.name === "AbortError") return null; file = null; }
-      }
-      if (!file) {
-        file = await new Promise((res) => {
-          const inp = document.createElement("input"); inp.type = "file"; if (accept) inp.accept = accept;
-          inp.onchange = () => res(inp.files[0] || null);
-          inp.addEventListener("cancel", () => res(null));
-          inp.click();
-        });
-      }
-      if (!file) return null;
-      if (file.size > 5 * 1024 * 1024) throw new Error("That file is too big.");
-      return { name: file.name, text: await file.text() };
+      const r = await pickOpen(accept); if (!r) return null;
+      if (r.file.size > 5 * 1024 * 1024) throw new Error("That file is too big.");
+      return { name: r.file.name, text: await r.file.text() };
     },
     cleanName, download
   };

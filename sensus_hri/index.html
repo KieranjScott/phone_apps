@@ -369,6 +369,7 @@
 <dialog id="modal"><form method="dialog"><h3 id="modalTitle"></h3><div id="modalBody"></div><div class="row" id="modalBtns"></div></form></dialog>
 
 <script src="../settings.js"></script>
+<script src="../files.js"></script>
 <script>
 (function () {
   "use strict";
@@ -577,34 +578,14 @@
   let folderHandle = null;   // the save folder you chose; new CSVs go here
   // Both are remembered in Chrome's storage on this phone (IndexedDB), so they survive closing the app.
   // Chrome may ask once per visit to allow saving there again.
-  const canFolder = typeof window.showDirectoryPicker === "function";
-  function idb(mode, fn) {
-    return new Promise((res, rej) => {
-      const open = indexedDB.open("sensusHri", 1);
-      open.onupgradeneeded = () => open.result.createObjectStore("handles");
-      open.onerror = () => rej(open.error);
-      open.onsuccess = () => {
-        const tx = open.result.transaction("handles", mode), req = fn(tx.objectStore("handles"));
-        tx.oncomplete = () => { open.result.close(); res(req && req.result); };
-        tx.onerror = () => { open.result.close(); rej(tx.error); };
-      };
-    });
-  }
-  const idbGet = (k) => idb("readonly", (st) => st.get(k)).catch(() => null);
-  const idbSet = (k, v) => idb("readwrite", (st) => v ? st.put(v, k) : st.delete(k)).catch(() => {});
+  // File handling is shared by all the pages (files.js), so improvements there apply here too.
+  const F = window.PhoneFiles;
+  const canFolder = F.canFolder;
+  const idbGet = F.recall, idbSet = F.remember, ensurePerm = F.ensurePerm;
   function setFileHandle(h) { fileHandle = h; idbSet("file", h); }
-  // Ask Chrome for permission to write, if it hasn't already been given this visit.
-  async function ensurePerm(h) {
-    if (!h || typeof h.queryPermission !== "function") return true;
-    try {
-      if (await h.queryPermission({ mode: "readwrite" }) === "granted") return true;
-      return await h.requestPermission({ mode: "readwrite" }) === "granted";
-    } catch (e) { return false; }
-  }
   let unsaved = false;
   try { unsaved = localStorage.getItem(DIRTY_KEY) === "1"; } catch (e) {}
-  const canPick = typeof window.showSaveFilePicker === "function";
-  const CSV_TYPES = [{ description: "CSV file", accept: { "text/csv": [".csv"] } }];
+  const canPick = F.canSavePick;
   function setFileName(n) { fileName = n; try { localStorage.setItem(NAME_KEY, n); } catch (e) {} }
   function setUnsaved(v) { unsaved = v; try { localStorage.setItem(DIRTY_KEY, v ? "1" : "0"); } catch (e) {} renderFileLine(); }
   // Letters, digits, spaces and . _ - only, ending in .csv
@@ -619,21 +600,14 @@
     $("folderBtn").textContent = folderHandle ? "Change" : "Choose folder";
     $("fileLine").innerHTML = `File: <b>${esc(fileName)}</b> · ${where}${unsaved && saved.length ? " · <b>not saved yet</b>" : ""}`;
   }
-  async function writeToHandle() {
-    const w = await fileHandle.createWritable();
-    await w.write(new Blob([toCSV()], { type: "text/csv" })); await w.close();
-  }
-  function downloadCopy() {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([toCSV()], { type: "text/csv" })); a.download = fileName;
-    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  }
+  const writeToHandle = () => F.write(fileHandle, toCSV(), "text/csv");
+  const downloadCopy = () => F.download(fileName, toCSV(), "text/csv");
   // Save CSV: write to the chosen file, or ask where to save it, or (older Chrome) download it.
   async function saveFile(quiet) {
     try {
       if (!fileHandle && folderHandle && await ensurePerm(folderHandle)) setFileHandle(await folderHandle.getFileHandle(fileName, { create: true }));
       if (!fileHandle && canPick && !quiet) {
-        setFileHandle(await window.showSaveFilePicker({ suggestedName: fileName, types: CSV_TYPES }));
+        setFileHandle(await F.pickSave(fileName, "text/csv"));
         setFileName(fileHandle.name);
       }
       if (fileHandle) {
@@ -656,8 +630,8 @@
     }
   }
   $("downloadBtn").onclick = () => saveFile(false);
-  try { if (navigator.canShare && navigator.canShare({ files: [new File(["x"], "t.csv", { type: "text/csv" })] })) $("shareBtn").classList.remove("hidden"); } catch (e) {}
-  $("shareBtn").onclick = async () => { try { await navigator.share({ files: [new File([toCSV()], fileName, { type: "text/csv" })], title: fileName }); setUnsaved(false); } catch (e) {} };
+  if (F.canShare("t.csv")) $("shareBtn").classList.remove("hidden");
+  $("shareBtn").onclick = async () => { try { await F.share(fileName, toCSV(), "text/csv"); setUnsaved(false); } catch (e) {} };
   // Before replacing the list, warn if rows haven't been saved anywhere.
   async function okToReplace(what) {
     if (!saved.length || !unsaved) return true;
@@ -670,8 +644,7 @@
   // ---- Save folder: chosen once, remembered on this phone ----
   $("folderBtn").onclick = async () => {
     try {
-      folderHandle = await window.showDirectoryPicker({ id: "hriCsv", mode: "readwrite" });
-      idbSet("folder", folderHandle);
+      folderHandle = await F.chooseFolder();
       fileStatus("ok", `New CSVs will be saved in ${folderHandle.name}. The app remembers this folder.`);
     } catch (e) { if (!e || e.name !== "AbortError") fileStatus("warn", "Couldn't open the folder picker."); }
     renderFileLine();
@@ -707,7 +680,7 @@
       try { handle = await folderHandle.getFileHandle(name, { create: true }); }
       catch (e) { fileStatus("warn", `Couldn't create ${name} in ${folderHandle.name}.`); return; }
     } else if (canPick) {
-      try { handle = await window.showSaveFilePicker({ suggestedName: name, types: CSV_TYPES }); }
+      try { handle = await F.pickSave(name, "text/csv"); }
       catch (e) { if (e && e.name === "AbortError") return; fileStatus("warn", "Couldn't open the folder picker."); return; }
     }
     saved = []; persist();
@@ -732,11 +705,8 @@
     notes: "comment", comment: "comment", comments: "comment"
   };
   $("openBtn").onclick = async () => {
-    if (typeof window.showOpenFilePicker !== "function") { $("openCsv").click(); return; }
-    let h;
-    try { [h] = await window.showOpenFilePicker({ multiple: false }); }   // no type filter: Android greys out many CSVs
-    catch (e) { if (e && e.name !== "AbortError") $("openCsv").click(); return; }
-    loadCsv(await h.getFile(), h);
+    const r = await F.pickOpen(".csv");   // no type filter on the main picker: Android greys out many CSVs
+    if (r) loadCsv(r.file, r.handle);
   };
   $("fileHelpBtn").onclick = () => $("fileHelp").showModal();
   $("openCsv").addEventListener("change", (ev) => { const f = ev.target.files[0]; ev.target.value = ""; if (f) loadCsv(f, null); });
