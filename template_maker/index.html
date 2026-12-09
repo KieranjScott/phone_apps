@@ -35,6 +35,12 @@
   dialog#saveDlg h2 { margin:0 0 10px; font-size:1.1rem; }
   dialog#saveDlg .lab { display:block; font-weight:600; font-size:0.9rem; margin-bottom:4px; }
   dialog#saveDlg input { width:100%; min-height:48px; padding:0 10px; border-radius:10px; border:2px solid var(--accent); background:var(--bg); color:var(--text); font:inherit; font-size:1.05rem; }
+  dialog#saveDlg select { width:100%; min-height:48px; padding:0 10px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--text); font:inherit; font-size:1rem; }
+  dialog#openDlg { max-width:380px; width:calc(100% - 40px); border:1px solid var(--line); border-radius:16px; padding:16px 18px; background:var(--card); color:var(--text); }
+  dialog#openDlg::backdrop { background:rgba(0,0,0,0.5); }
+  dialog#openDlg h2 { margin:0 0 6px; font-size:1.1rem; }
+  dialog#openDlg .muted { color:var(--muted); font-size:0.88rem; margin:0 0 12px; }
+  dialog#openDlg .pick { display:flex; flex-direction:column; gap:8px; max-height:60vh; overflow:auto; }
   dialog#saveDlg .muted { color:var(--muted); font-size:0.88rem; margin:8px 0 0; }
   button, .btn { display:inline-flex; align-items:center; justify-content:center; min-height:48px; padding:0 14px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--text); font:inherit; font-weight:600; cursor:pointer; }
   button.primary { background:var(--accent); color:var(--accent-text); border-color:var(--accent); }
@@ -88,11 +94,18 @@
 <dialog id="saveDlg" aria-labelledby="saveTitle">
   <h2 id="saveTitle">Save template</h2>
   <form method="dialog" id="saveForm">
-    <label for="tplName" class="lab">Template name</label>
+    <label for="saveTo" class="lab">Save to</label>
+    <select id="saveTo"></select>
+    <label for="tplName" class="lab" style="margin-top:10px">Template name</label>
     <input id="tplName" maxlength="40" autocomplete="off" placeholder="e.g. Captis back" enterkeyhint="done">
     <p class="muted" id="saveNote"></p>
     <div class="row"><button value="">Cancel</button><button value="save" class="primary" id="saveOk">Save</button></div>
   </form>
+</dialog>
+<dialog id="openDlg" aria-labelledby="openTitle">
+  <h2 id="openTitle">Open a saved template</h2>
+  <p class="muted">Its outline and boxes are laid over this photo, ready to adjust.</p>
+  <form method="dialog" class="pick" id="openList"></form>
 </dialog>
 <dialog id="help" aria-labelledby="helpTitle">
   <h2 id="helpTitle">How to use</h2>
@@ -108,7 +121,8 @@
     <li><b>Straight</b>: tap 2 points; the shorter stretch between them becomes a straight line. Tap the button again to cancel.</li>
     <li><b>Done</b> accepts the outline; <b>Edit outline</b> lets you change it again.</li>
     <li><b>Add feature</b>: choose Serial number, Barcode or QR code, then tap two opposite corners of its box. Add as many as you need (they're numbered).</li>
-    <li><b>Save</b>: give the template a name. It's kept on this phone and shows up in Register Sensus HRI's View list. Saving with a name that already exists replaces that template.</li>
+    <li><b>Save</b>: choose <b>New template</b> and give it a name, or <b>Replace</b> one you saved before to improve it. Templates are kept on this phone and show up in Register Sensus HRI's View list.</li>
+    <li><b>Open template</b> (before you place any points): lays a saved template over the photo so you can adjust it, then Save to replace it or keep it as a new one.</li>
     <li>Tap a box to select it: drag its corner circles to adjust it, or tap <b>Delete feature</b>. <b>Undo</b> takes back the last feature change.</li>
     <li><b>Pinch</b> to zoom in and <b>drag the photo</b> to move around; <b>Reset view</b> shows the whole photo again.</li>
     <li><b>Undo</b> takes back the last change (then the snap, then your rough points); <b>Clear</b> starts again.</li>
@@ -139,6 +153,7 @@
   <div class="row hidden" id="markRow">
     <button id="undoBtn">Undo</button>
     <button id="clearBtn">Clear</button>
+    <button class="hidden" id="openBtn">Open template</button>
     <button id="viewBtn" class="hidden">Reset view</button>
     <button class="primary" id="snapBtn">Snap to edges</button>
     <button class="primary hidden" id="doneBtn">Done</button>
@@ -652,25 +667,61 @@
     return { name, w: Math.round(still.width * k), h: Math.round(still.height * k), outline: outline.map(q => q.slice()), lines: [], shapes: [], boxes, fills: {},
       features: features.map((f, i) => ({ type: f.type, label: featLabel(i), box: f.box.slice() })), created: new Date().toISOString() };
   }
+  let editingId = null;   // the saved template you opened or last saved, offered first when you save again
   $("saveBtn").onclick = () => {
-    const dlg = $("saveDlg"), n = $("tplName");
-    $("saveNote").textContent = features.some(f => f.type === "serial") ? "It's saved on this phone and appears in Register's View list." :
-      "There's no Serial number box yet, so Register won't read text with this template. It's saved on this phone and appears in Register's View list.";
+    const dlg = $("saveDlg"), n = $("tplName"), to = $("saveTo"), all = loadTemplates();
+    to.innerHTML = "";
+    const add = (v, t) => { const o = document.createElement("option"); o.value = v; o.textContent = t; to.append(o); };
+    add("", "New template");
+    Object.entries(all).sort((x, y) => x[1].name.localeCompare(y[1].name)).forEach(([id, t]) => add(id, "Replace: " + t.name));
+    to.value = editingId && all[editingId] ? editingId : "";
+    n.value = to.value ? all[to.value].name : "";
+    to.onchange = () => { n.value = to.value ? all[to.value].name : ""; };
+    $("saveNote").textContent = (features.some(f => f.type === "serial") ? "" : "There's no Serial number box yet, so Register won't read text with this template. ") +
+      "Saved on this phone; it appears in Register's View list. Replacing keeps the same place in that list (you can change the name too).";
     dlg.returnValue = "";
     dlg.onclose = () => {
       dlg.onclose = null; if (dlg.returnValue !== "save") return;
-      const name = n.value.trim().replace(/\s+/g, " ").slice(0, 40);
+      const name = n.value.trim().replace(/\s+/g, " ").slice(0, 40), target = to.value;
       if (!name) { setStatus("bad", "Not saved: give the template a name."); return; }
-      const all = loadTemplates(), id = Object.keys(all).find(key => all[key].name.toLowerCase() === name.toLowerCase()) || ("t" + Date.now().toString(36));
-      if (all[id] && !confirm(`Replace the template "${all[id].name}"?`)) return;
+      const clash = Object.keys(all).find(key => key !== target && all[key].name.toLowerCase() === name.toLowerCase());
+      if (clash) { setStatus("bad", `Not saved: there's already a template called "${all[clash].name}". Choose "Replace: ${all[clash].name}" under Save to, or use another name.`); return; }
+      const id = target || ("t" + Date.now().toString(36)), replaced = !!target;
       all[id] = buildTemplate(name);
       try { localStorage.setItem(TPL_STORE, JSON.stringify(all)); }
       catch (e) { setStatus("bad", "Couldn't save: this phone's storage for the site is full."); return; }
-      setStatus("ok", `Saved "${name}". Open Register Sensus HRI and pick it from the View list.`);
+      editingId = id; markUi();
+      setStatus("ok", `${replaced ? "Updated" : "Saved"} "${name}". Open Register Sensus HRI and pick it from the View list.`);
       if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) {} }
     };
-    dlg.showModal(); n.focus(); n.select();
+    dlg.showModal();
   };
+  // ---- Open template: lay a saved template over this photo to improve it ----
+  $("openBtn").onclick = () => {
+    const all = loadTemplates(), list = $("openList"); list.innerHTML = "";
+    Object.entries(all).sort((x, y) => x[1].name.localeCompare(y[1].name)).forEach(([id, t]) => {
+      const bt = document.createElement("button"); bt.value = id; bt.className = "primary"; bt.textContent = t.name; list.append(bt);
+    });
+    const c = document.createElement("button"); c.value = ""; c.textContent = "Cancel"; list.append(c);
+    const dlg = $("openDlg"); dlg.returnValue = "";
+    dlg.onclose = () => { dlg.onclose = null; if (all[dlg.returnValue]) openTemplate(dlg.returnValue, all[dlg.returnValue]); };
+    dlg.showModal();
+  };
+  $("openDlg").addEventListener("click", (e) => { if (e.target === $("openDlg")) $("openDlg").close(); });
+  function openTemplate(id, t) {
+    // The template was drawn on a w x h frame; fit that frame into this photo, centred, keeping its shape.
+    const pw = still.width, ph = still.height, tw = +t.w || pw, th = +t.h || ph, k = Math.min(pw / tw, ph / th);
+    const ox = (pw - tw * k) / 2, oy = (ph - th * k) / 2;
+    const map = ([u, v]) => [+((u * tw * k + ox) / pw).toFixed(4), +((v * th * k + oy) / ph).toFixed(4)];
+    outline = (t.outline || []).map(map);
+    const fs = Array.isArray(t.features) ? t.features : Object.entries(t.boxes || {}).map(([nm, pl]) => ({
+      type: nm === "Serial" ? "serial" : nm === "Barcode" ? "barcode" : "qr",
+      box: [Math.min(...pl.map(q => q[0])), Math.min(...pl.map(q => q[1])), Math.max(...pl.map(q => q[0])), Math.max(...pl.map(q => q[1]))] }));
+    features = fs.filter(f => FEAT[f.type] && Array.isArray(f.box)).map(f => { const a = map([f.box[0], f.box[1]]), b = map([f.box[2], f.box[3]]); return { type: f.type, box: [a[0], a[1], b[0], b[1]] }; });
+    rough = []; history = []; fhist = []; sel = -1; fsel = -1; tool = null; picks = []; placing = null; locked = false; editingId = id;
+    draw(); markUi();
+    setStatus("ok", `Opened "${t.name}". Drag points to fit this photo, then Done. Save offers to replace "${t.name}" or save as new.`);
+  }
   $("tplName").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("saveDlg").close("save"); } });
   $("delFeatBtn").onclick = () => { if (fsel < 0) return; saveFeat(); features.splice(fsel, 1); fsel = -1; draw(); markUi(); clearStatus(); };
   $("curveBtn").onclick = () => startTool("curve");
@@ -694,6 +745,8 @@
     $("doneBtn").textContent = locked ? "Edit outline" : "Done";
     $("doneBtn").classList.toggle("primary", !locked);
     $("featBtn").classList.toggle("hidden", !locked);
+    let haveTpl = false; try { haveTpl = Object.keys(loadTemplates()).length > 0; } catch (e) {}
+    $("openBtn").classList.toggle("hidden", !frozen || !!outline.length || !haveTpl);
     $("featBtn").textContent = placing ? "Cancel" : "Add feature";
     $("featBtn").classList.toggle("primary", !!placing);
     $("saveBtn").classList.toggle("hidden", !locked || !!placing);
