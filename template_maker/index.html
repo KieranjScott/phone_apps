@@ -64,7 +64,10 @@
     <li>Tap <b>Start camera</b> to take a photo of the device, or <b>Use a photo</b> to pick one from your gallery.</li>
     <li>With the camera on: tap the picture to focus, use the flash button top left if it's dark, and tap the round button to take the photo.</li>
     <li><b>Retake</b> goes back to the camera, or to your gallery if the photo came from there.</li>
-    <li>Once you have a photo, the app has a go at finding the device's outline and draws it as a green dashed line. It works best with the device on a plain background that contrasts with it.</li>
+    <li>On the photo, tap points roughly around the edge of the device, in order (yellow dots). Put extra points on curves, corners and notches.</li>
+    <li>Tap <b>Snap to edges</b>: the app moves your points onto the device's real edge and draws the outline as a green dashed line.</li>
+    <li>Not right? <b>Undo point</b> takes back the snap or your last point; <b>Clear</b> starts the points again.</li>
+    <li>With no points, <b>Find outline for me</b> lets the app try on its own (best on a plain background; it can't follow notches).</li>
     <li>Adjusting the outline by hand, and marking the serial number and barcode boxes, come later (not built yet).</li>
   </ul>
   <form method="dialog"><button class="primary">Close</button></form>
@@ -90,6 +93,11 @@
 </div>
 <input type="file" id="photoInput" accept="image/*" hidden>
 <div id="status" class="status hidden"></div>
+<div class="row hidden" id="markRow">
+  <button id="undoBtn">Undo point</button>
+  <button id="clearBtn">Clear</button>
+  <button class="primary" id="snapBtn">Snap to edges</button>
+</div>
 
 <script src="../camera.js"></script>
 <script>
@@ -139,14 +147,15 @@
     still.getContext("2d").drawImage(img, 0, 0, w, h);
     still.classList.remove("hidden"); video.classList.add("hidden");
     frozen = true; buttons();
-    findOutline();
+    rough = []; outline = []; draw(); markUi();
+    setStatus("ok", "Tap points roughly around the edge of the device, going round it in order, then tap Snap to edges.");
   }
 
   // ---- Have a go at the device's outline ----
   // Shrink the photo, measure how different each pixel is from the background (the colour round the edges),
   // split "device" from "background" with Otsu's threshold, close small gaps, keep the biggest blob near the middle,
   // then wrap it in a convex hull thinned to at most 24 points. Points are fractions of the photo (0..1).
-  let outline = [];
+  let outline = [], rough = [];   // snapped outline; your rough points (fractions of the photo)
   function findOutline() {
     const W0 = still.width, H0 = still.height; if (!W0 || !H0) return;
     const k = 240 / Math.max(W0, H0), w = Math.max(8, Math.round(W0 * k)), h = Math.max(8, Math.round(H0 * k));
@@ -228,15 +237,132 @@
     draw();
     setStatus("ok", `Outline found (${outline.length} points). If it's wrong, retake with a plainer background behind the device.`);
   }
-  // Draw the outline over the photo. The whole photo is shown (letterboxed) in the viewer.
+  // ---- Snap your rough points to the device's real edge ----
+  // Works on a shrunk copy of the photo: blur, then edge strength (Sobel). The rough outline is filled in with a
+  // point every few pixels; each point looks in and out (square to the outline) for the strongest edge nearby.
+  // Odd jumps are smoothed out against the neighbours, it's done twice (the second time looking less far),
+  // and the result is thinned to the points that matter. Inward notches are kept.
+  function snapOutline() {
+    const W0 = still.width, H0 = still.height;
+    const k = 640 / Math.max(W0, H0), w = Math.max(16, Math.round(W0 * k)), h = Math.max(16, Math.round(H0 * k));
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(still, 0, 0, w, h);
+    const px = g.getImageData(0, 0, w, h).data, n = w * h;
+    let L = new Float32Array(n);
+    for (let i = 0; i < n; i++) L[i] = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2];
+    const blur = (a) => {   // 3x3 box blur
+      const o = new Float32Array(n);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        let s = 0, m = 0;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < w && Y < h) { s += a[Y * w + X]; m++; } }
+        o[y * w + x] = s / m;
+      }
+      return o;
+    };
+    L = blur(blur(L));
+    const G = new Float32Array(n);
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      const gx = L[i - w + 1] + 2 * L[i + 1] + L[i + w + 1] - L[i - w - 1] - 2 * L[i - 1] - L[i + w - 1];
+      const gy = L[i + w - 1] + 2 * L[i + w] + L[i + w + 1] - L[i - w - 1] - 2 * L[i - w] - L[i - w + 1];
+      G[i] = Math.hypot(gx, gy);
+    }
+    const gAt = (x, y) => { const X = Math.round(x), Y = Math.round(y); return (X < 1 || Y < 1 || X >= w - 1 || Y >= h - 1) ? 0 : G[Y * w + X]; };
+    // Rough points to pixels, filled in every 3 pixels round the closed loop.
+    const dense = (poly, step) => {
+      const out = [];
+      for (let i = 0; i < poly.length; i++) {
+        const a = poly[i], b = poly[(i + 1) % poly.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(1, Math.round(len / step));
+        for (let j = 0; j < m; j++) out.push([a[0] + (b[0] - a[0]) * j / m, a[1] + (b[1] - a[1]) * j / m]);
+      }
+      return out;
+    };
+    let loop = dense(rough.map(([u, v]) => [u * w, v * h]), 3);
+    const smoothOffsets = (t) => {   // median of 9, then average of 5, round the loop
+      const N = t.length, med = new Array(N), out = new Array(N);
+      for (let i = 0; i < N; i++) { const win = []; for (let j = -4; j <= 4; j++) win.push(t[(i + j + N) % N]); win.sort((a, b) => a - b); med[i] = win[4]; }
+      for (let i = 0; i < N; i++) { let s = 0; for (let j = -2; j <= 2; j++) s += med[(i + j + N) % N]; out[i] = s / 5; }
+      return out;
+    };
+    for (const R of [Math.max(10, Math.max(w, h) * 0.06), Math.max(4, Math.max(w, h) * 0.015)]) {
+      const N = loop.length, t = new Array(N);
+      const normals = loop.map((p, i) => {
+        const a = loop[(i - 2 + N) % N], b = loop[(i + 2) % N], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+        return [-dy / l, dx / l];
+      });
+      for (let i = 0; i < N; i++) {
+        let bestT = 0, bestS = -1;
+        for (let d = -R; d <= R; d += 1) {
+          const sc = gAt(loop[i][0] + normals[i][0] * d, loop[i][1] + normals[i][1] * d) * (1 - 0.35 * Math.abs(d) / R);
+          if (sc > bestS) { bestS = sc; bestT = d; }
+        }
+        t[i] = bestT;
+      }
+      const st = smoothOffsets(t);
+      loop = dense(loop.map((p, i) => [p[0] + normals[i][0] * st[i], p[1] + normals[i][1] * st[i]]), 3);
+    }
+    // Thin out: drop the point that bends the line least, until every corner bends at least a little (max 40 points).
+    const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const bend = (i) => { const a = loop[(i + loop.length - 1) % loop.length], b = loop[(i + 1) % loop.length];
+      return Math.abs(cross(a, loop[i], b)) / Math.max(1, Math.hypot(b[0] - a[0], b[1] - a[1])); };
+    const tol = Math.max(w, h) * 0.003;
+    while (loop.length > 4) {
+      let iMin = 0, aMin = Infinity;
+      for (let i = 0; i < loop.length; i++) { const v = bend(i); if (v < aMin) { aMin = v; iMin = i; } }
+      if (loop.length <= 40 && aMin >= tol) break;
+      loop.splice(iMin, 1);
+    }
+    outline = loop.map(([x, y]) => [+Math.min(1, Math.max(0, x / w)).toFixed(4), +Math.min(1, Math.max(0, y / h)).toFixed(4)]);
+    draw(); markUi();
+    setStatus("ok", `Outline snapped to the edges (${outline.length} points). Not right? Tap Undo point or Clear, move your points closer to the edge, and snap again.`);
+  }
+
+  // Tapping the photo adds a rough point (a quick tap with one finger; not on the buttons).
+  function photoPoint(clientX, clientY) {
+    const r = stage.getBoundingClientRect(), k = Math.min(r.width / still.width, r.height / still.height);
+    const ox = (r.width - still.width * k) / 2, oy = (r.height - still.height * k) / 2;
+    const u = (clientX - r.left - ox) / (still.width * k), v = (clientY - r.top - oy) / (still.height * k);
+    return (u < 0 || v < 0 || u > 1 || v > 1) ? null : [+u.toFixed(4), +v.toFixed(4)];
+  }
+  let down = null;
+  stage.addEventListener("pointerdown", (e) => { down = (frozen && e.target === still && e.isPrimary) ? { x: e.clientX, y: e.clientY, t: performance.now() } : null; });
+  stage.addEventListener("pointerup", (e) => {
+    const d = down; down = null;
+    if (!d || performance.now() - d.t > 500 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12) return;
+    const q = photoPoint(e.clientX, e.clientY); if (!q) return;
+    outline = []; rough.push(q); draw(); markUi();
+    if (rough.length === 1) setStatus("ok", "Keep tapping round the edge in order. Add more points on curves and at corners.");
+  });
+  function markUi() {
+    $("markRow").classList.toggle("hidden", !frozen);
+    $("undoBtn").disabled = !rough.length && !outline.length;
+    $("clearBtn").disabled = !rough.length && !outline.length;
+    $("snapBtn").textContent = rough.length >= 3 ? "Snap to edges" : "Find outline for me";
+  }
+  $("undoBtn").onclick = () => { if (outline.length) outline = []; else rough.pop(); draw(); markUi(); clearStatus(); };
+  $("clearBtn").onclick = () => { rough = []; outline = []; draw(); markUi(); clearStatus(); };
+  // With 3 or more points, snap them; with fewer, let the app try the whole outline by itself.
+  $("snapBtn").onclick = () => { if (rough.length >= 3) snapOutline(); else { findOutline(); markUi(); } };
+
+  // Draw over the photo (shown whole, letterboxed): your rough points in yellow, the snapped outline in green.
   function draw() {
     const svg = $("overlay"), r = stage.getBoundingClientRect();
     svg.setAttribute("viewBox", `0 0 ${r.width} ${r.height}`); svg.innerHTML = "";
-    if (!frozen || !outline.length || !still.width) return;
+    if (!frozen || !still.width) return;
     const k = Math.min(r.width / still.width, r.height / still.height), ox = (r.width - still.width * k) / 2, oy = (r.height - still.height * k) / 2;
-    const pts = outline.map(([u, v]) => `${(ox + u * still.width * k).toFixed(1)},${(oy + v * still.height * k).toFixed(1)}`).join(" ");
-    svg.innerHTML = `<polygon points="${pts}" fill="rgba(0,184,48,0.12)" stroke="#000" stroke-opacity="0.5" stroke-width="5" stroke-linejoin="round"/>` +
-      `<polygon points="${pts}" fill="none" stroke="#00e040" stroke-width="3" stroke-dasharray="10 6" stroke-linejoin="round"/>`;
+    const P = ([u, v]) => [(ox + u * still.width * k).toFixed(1), (oy + v * still.height * k).toFixed(1)];
+    let html = "";
+    if (outline.length) {
+      const pts = outline.map(q => P(q).join(",")).join(" ");
+      html += `<polygon points="${pts}" fill="rgba(0,184,48,0.12)" stroke="#000" stroke-opacity="0.5" stroke-width="5" stroke-linejoin="round"/>` +
+        `<polygon points="${pts}" fill="none" stroke="#00e040" stroke-width="3" stroke-dasharray="10 6" stroke-linejoin="round"/>`;
+    } else if (rough.length) {
+      const pts = rough.map(q => P(q).join(",")).join(" ");
+      if (rough.length > 1) html += `<polyline points="${pts}${rough.length > 2 ? " " + P(rough[0]).join(",") : ""}" fill="none" stroke="#000" stroke-opacity="0.5" stroke-width="4"/>` +
+        `<polyline points="${pts}${rough.length > 2 ? " " + P(rough[0]).join(",") : ""}" fill="none" stroke="#ffd400" stroke-width="2" stroke-dasharray="6 5"/>`;
+      rough.forEach((q, i) => { const [x, y] = P(q); html += `<circle cx="${x}" cy="${y}" r="${i === rough.length - 1 ? 8 : 6}" fill="#ffd400" stroke="#000" stroke-width="2"/>`; });
+    }
+    svg.innerHTML = html;
   }
   addEventListener("resize", draw);
 
@@ -257,8 +383,8 @@
     } catch (err) { setStatus("bad", "Couldn't open that photo."); }
   };
   $("retakeBtn").onclick = async () => {
-    outline = []; draw(); clearStatus();
-    frozen = false; still.classList.add("hidden"); video.classList.remove("hidden"); buttons();
+    outline = []; rough = []; draw(); clearStatus();
+    frozen = false; markUi(); still.classList.add("hidden"); video.classList.remove("hidden"); buttons();
     if (lastSource === "photo") { $("photoInput").click(); return; }   // your tap still counts, so Chrome opens the picker
     await startCamera();
   };
