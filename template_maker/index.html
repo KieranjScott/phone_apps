@@ -125,6 +125,7 @@
     <li>To back templates up or copy them to another phone, use <b>Export templates</b> and <b>Import templates</b> on the Home page.</li>
     <li><b>Open template</b> (before you place any points): lays a saved template over the photo so you can adjust it, then Save to replace it or keep it as a new one.</li>
     <li>Tap a box to select it: drag its corner circles to adjust it, or tap <b>Delete feature</b>. <b>Undo</b> takes back the last feature change.</li>
+    <li><b>Curve box</b> (with a box selected): for text printed in an arc. A diamond handle appears in the middle of the box; drag it up or down to bend the box to follow the text. Register straightens the curved strip before reading it. <b>Straighten box</b> makes it a plain rectangle again.</li>
     <li><b>Pinch</b> to zoom in, <b>twist two fingers</b> to turn the photo, and <b>drag the photo</b> to move around; the outline and boxes move with it. It clicks to level near 0° and 90°. <b>Reset view</b> shows the whole photo again, straight.</li>
     <li>A box you add while the photo is turned lines up with the screen, so you can turn a tilted serial number level and draw a snug box round it.</li>
     <li><b>Undo</b> takes back the last change (then the snap, then your rough points); <b>Clear</b> starts again.</li>
@@ -161,6 +162,7 @@
     <button class="primary" id="snapBtn">Snap to edges</button>
     <button class="primary hidden" id="doneBtn">Done</button>
     <button class="hidden" id="delFeatBtn">Delete feature</button>
+    <button class="hidden" id="bendBtn">Curve box</button>
     <button class="hidden" id="featBtn">Add feature</button>
     <button class="primary hidden" id="saveBtn">Save</button>
   </div>
@@ -434,7 +436,8 @@
   // angle: how far the box is turned on the photo (degrees) }. A box drawn while the photo is turned lines up with the screen.
   let features = [], fhist = [], fsel = -1, placing = null;   // placing: { type, a: first corner or null }
   const FEAT = { serial: { name: "Serial number", col: "#3b82f6" }, barcode: { name: "Barcode", col: "#ff8a00" }, qr: { name: "QR code", col: "#e040fb" } };
-  const saveFeat = () => { fhist.push(features.map(f => ({ type: f.type, poly: f.poly.map(q => q.slice()), angle: f.angle }))); if (fhist.length > 50) fhist.shift(); };
+  const copyFeat = (f) => { const o = { type: f.type, poly: f.poly.map(q => q.slice()), angle: f.angle }; if (f.bend != null) o.bend = f.bend; return o; };
+  const saveFeat = () => { fhist.push(features.map(copyFeat)); if (fhist.length > 50) fhist.shift(); };
   // Photo fractions ↔ pixels, and a box (turned by angle) through two opposite corners.
   const px = ([u, v]) => [u * still.width, v * still.height], fr = ([x, y]) => [+(x / still.width).toFixed(4), +(y / still.height).toFixed(4)];
   function boxThrough(a, b, angle) {   // a, b: opposite corners (fractions)
@@ -442,6 +445,10 @@
     const x0 = Math.min(ax, bx), x1 = Math.max(ax, bx), y0 = Math.min(ay, by), y1 = Math.max(ay, by);
     return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => fr(rot(x, y, angle)));
   }
+  // A curved box (bend set) as a band; its outline and corners in photo fractions. Plain boxes are just their 4 corners.
+  const bandOf = (f) => PhoneTemplates.band(f.poly.map(px), f.bend);
+  const shapeOf = (f) => f.bend != null ? bandOf(f).outline().map(fr) : f.poly;
+  const cornersOf = (f) => { if (f.bend == null) return f.poly; const b = bandOf(f); return [b.at(0, -0.5), b.at(1, -0.5), b.at(1, 0.5), b.at(0, 0.5)].map(fr); };
   const boxSize = (poly) => { const [a, b, , d] = poly.map(px); return [Math.hypot(b[0] - a[0], b[1] - a[1]), Math.hypot(d[0] - a[0], d[1] - a[1])]; };
   function inPoly([u, v], poly) {
     let inside = false;
@@ -458,7 +465,7 @@
   function nearestCorner(sx, sy) {
     if (fsel < 0) return -1;
     let best = -1, bd = 26;
-    features[fsel].poly.forEach((q, c) => { const [x, y] = toScreen(q), d = Math.hypot(x - sx, y - sy); if (d < bd) { bd = d; best = c; } });
+    cornersOf(features[fsel]).forEach((q, c) => { const [x, y] = toScreen(q), d = Math.hypot(x - sx, y - sy); if (d < bd) { bd = d; best = c; } });
     return best;
   }   // "curve" / "straight" while picking points; picked point indexes; outline accepted with Done   // earlier versions of the outline (for Undo); the selected point
   const saveStep = () => { history.push(outline.map(q => q.slice())); if (history.length > 50) history.shift(); };
@@ -529,8 +536,17 @@
     if (fingers.size > 2) return;
     const sx = e.clientX - r.left, sy = e.clientY - r.top;
     if (locked && !placing) {
+      // The bend handle (curved boxes), then the corners.
+      if (fsel >= 0 && features[fsel].bend != null) {
+        const [hx, hy] = toScreen(fr(bandOf(features[fsel]).mid));
+        if (Math.hypot(hx - sx, hy - sy) < 28) { gesture = { kind: "bend", x0: e.clientX, y0: e.clientY, moved: false }; return; }
+      }
       const c = nearestCorner(sx, sy);
-      if (c >= 0) { gesture = { kind: "corner", c, opp: features[fsel].poly[(c + 2) % 4].slice(), x0: e.clientX, y0: e.clientY, moved: false }; return; }
+      if (c >= 0) {
+        // On a curved box the handle sits on the band's corner, a little off the box's corner: keep that offset while dragging.
+        const f = features[fsel], h = cornersOf(f)[c], off = [f.poly[c][0] - h[0], f.poly[c][1] - h[1]];
+        gesture = { kind: "corner", c, off, opp: f.poly[(c + 2) % 4].slice(), x0: e.clientX, y0: e.clientY, moved: false }; return;
+      }
     }
     const i = outline.length && !locked ? nearestPoint(sx, sy) : -1;
     gesture = i >= 0 ? { kind: "point", i, x0: e.clientX, y0: e.clientY, t: performance.now(), moved: false }
@@ -551,10 +567,20 @@
       view.tx = mx - sx0; view.ty = my - sy0;
       applyView(); return;
     }
+    if (gesture.kind === "bend") {
+      if (!gesture.moved && Math.hypot(e.clientX - gesture.x0, e.clientY - gesture.y0) < 4) return;
+      if (!gesture.moved) { saveFeat(); gesture.moved = true; }
+      // How far the finger is from the middle of the straight box, square to the box, as a fraction of its length.
+      const f = features[fsel], b = bandOf(f), [x, y] = px(toPhoto(e.clientX - r.left, e.clientY - r.top));
+      const d = (x - b.M[0]) * b.n0[0] + (y - b.M[1]) * b.n0[1];
+      f.bend = +Math.max(-0.6, Math.min(0.6, d / b.len)).toFixed(4);
+      draw(); return;
+    }
     if (gesture.kind === "corner") {
       if (!gesture.moved && Math.hypot(e.clientX - gesture.x0, e.clientY - gesture.y0) < 6) return;
       if (!gesture.moved) { saveFeat(); gesture.moved = true; }
-      const [u, v] = toPhoto(e.clientX - r.left, e.clientY - r.top), f = features[fsel];
+      let [u, v] = toPhoto(e.clientX - r.left, e.clientY - r.top); const f = features[fsel];
+      u += gesture.off[0]; v += gesture.off[1];
       // The opposite corner stays put; the box keeps its turn.
       f.poly = boxThrough(gesture.opp, [Math.min(1, Math.max(0, u)), Math.min(1, Math.max(0, v))], f.angle);
       draw(); return;
@@ -586,7 +612,7 @@
       sel = g.moved ? -1 : (sel === g.i ? -1 : g.i);   // a tap on a point selects it (tap again to unselect); a drag doesn't
       draw(); markUi(); return;
     }
-    if (g.kind === "corner") { draw(); markUi(); return; }
+    if (g.kind === "corner" || g.kind === "bend") { draw(); markUi(); return; }
     if (locked && g.kind === "tap" && performance.now() - g.t <= 500) { featureTap(sx, sy); return; }
     if (locked || tool) return;   // accepted outline: no outline edits; while picking, only points count
     if (g.kind !== "tap" || performance.now() - g.t > 500) return;
@@ -685,7 +711,7 @@
     // Tap inside a box selects it (the last one drawn wins); tap elsewhere unselects.
     fsel = -1;
     const P = px([u, v]);
-    for (let i = features.length - 1; i >= 0; i--) if (inPoly(P, features[i].poly.map(px))) { fsel = i; break; }
+    for (let i = features.length - 1; i >= 0; i--) if (inPoly(P, shapeOf(features[i]).map(px))) { fsel = i; break; }
     draw(); markUi();
   }
   // ---- Save: name it and keep it on this phone; Register lists it with its own templates ----
@@ -705,7 +731,7 @@
     if (first("barcode")) boxes.Barcode = copy(first("barcode"));
     if (first("qr")) boxes["QR code"] = copy(first("qr"));
     return { name, w: Math.round(still.width * k), h: Math.round(still.height * k), outline: outline.map(q => q.slice()), lines: [], shapes: [], boxes, fills: {},
-      features: features.map((f, i) => ({ type: f.type, label: featLabel(i), poly: f.poly.map(q => q.slice()), angle: f.angle })),
+      features: features.map((f, i) => ({ ...copyFeat(f), label: featLabel(i) })),
       photo: blankPhoto ? "" : smallPhoto(), created: new Date().toISOString() };
   }
   let editingId = null;   // the saved template you opened or last saved, offered first when you save again
@@ -786,13 +812,22 @@
     const fs = Array.isArray(t.features) && t.features.length ? t.features : Object.entries(t.boxes || {}).map(([nm, pl]) => ({ type: nm === "Serial" ? "serial" : nm === "Barcode" ? "barcode" : "qr", poly: pl }));
     features = fs.filter(f => FEAT[f.type] && toPoly(f)).map(f => {
       const poly = toPoly(f).map(map), [a, b] = poly.map(px);
-      return { type: f.type, poly, angle: +(Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI).toFixed(2) };
+      const o = { type: f.type, poly, angle: +(Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI).toFixed(2) };
+      if (f.bend != null && Number.isFinite(+f.bend)) o.bend = +f.bend;
+      return o;
     });
     rough = []; history = []; fhist = []; sel = -1; fsel = -1; tool = null; picks = []; placing = null; locked = false; editingId = id;
     draw(); markUi();
     setStatus("ok", `Opened "${t.name}". Drag points to fit this photo, then Done. Save offers to replace "${t.name}" or save as new.`);
   }
   $("tplName").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("saveDlg").close("save"); } });
+  // Curve box: give the selected box a bend handle (starts straight); tap again (Straighten box) to make it a rectangle.
+  $("bendBtn").onclick = () => {
+    if (fsel < 0) return; const f = features[fsel]; saveFeat();
+    if (f.bend != null) { delete f.bend; setStatus("ok", `${featLabel(fsel)} is a plain rectangle again.`); }
+    else { f.bend = 0; setStatus("ok", "Drag the diamond in the middle of the box up or down until the box follows the curve of the text. Drag the corners to fit the ends."); }
+    draw(); markUi();
+  };
   $("delFeatBtn").onclick = () => { if (fsel < 0) return; saveFeat(); features.splice(fsel, 1); fsel = -1; draw(); markUi(); clearStatus(); };
   $("curveBtn").onclick = () => startTool("curve");
   $("straightBtn").onclick = () => startTool("straight");
@@ -821,6 +856,8 @@
     $("featBtn").classList.toggle("primary", !!placing);
     $("saveBtn").classList.toggle("hidden", !locked || !!placing);
     $("delFeatBtn").classList.toggle("hidden", !locked || fsel < 0 || !!placing);
+    $("bendBtn").classList.toggle("hidden", !locked || fsel < 0 || !!placing);
+    if (fsel >= 0 && features[fsel]) $("bendBtn").textContent = features[fsel].bend != null ? "Straighten box" : "Curve box";
     $("viewBtn").classList.toggle("hidden", !editing || (locked && fsel >= 0));   // make room for Delete feature
     $("doneBtn").classList.toggle("hidden", !editing || !!placing || (locked && fsel >= 0));
     $("clearBtn").classList.toggle("hidden", locked);
@@ -872,12 +909,16 @@
     }
     if (outline.length) {
       features.forEach((f, i) => {
-        const sp = f.poly.map(toScreen), pts = sp.map(q => q.map(n => n.toFixed(1)).join(",")).join(" "), col = FEAT[f.type].col, on = i === fsel;
+        const sp = shapeOf(f).map(toScreen), pts = sp.map(q => q.map(n => n.toFixed(1)).join(",")).join(" "), col = FEAT[f.type].col, on = i === fsel;
         const top = sp.reduce((m, q) => q[1] < m[1] ? q : m, sp[0]);   // label above the box's highest corner
         html += `<polygon points="${pts}" fill="${col}" fill-opacity="${on ? 0.28 : 0.15}" stroke="#000" stroke-opacity="0.5" stroke-width="${on ? 6 : 5}" stroke-linejoin="round"/>` +
           `<polygon points="${pts}" fill="none" stroke="${col}" stroke-width="${on ? 4 : 3}" stroke-linejoin="round"/>` +
           `<text x="${top[0].toFixed(1)}" y="${(top[1] - 6).toFixed(1)}" font-size="13" font-weight="700" fill="${col}" stroke="#000" stroke-width="3" paint-order="stroke">${featLabel(i)}</text>`;
-        if (on) f.poly.forEach(q => { const [x, y] = toScreen(q); html += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9" fill="#fff" stroke="${col}" stroke-width="3"/>`; });
+        if (on) cornersOf(f).forEach(q => { const [x, y] = toScreen(q); html += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9" fill="#fff" stroke="${col}" stroke-width="3"/>`; });
+        if (on && f.bend != null) {   // bend handle: a diamond in the middle of the band
+          const [x, y] = toScreen(fr(bandOf(f).mid)), d = 13;
+          html += `<polygon points="${x},${y - d} ${x + d},${y} ${x},${y + d} ${x - d},${y}" fill="#ffd400" stroke="#000" stroke-width="2.5"/>`;
+        }
       });
       if (placing && placing.a) { const [x, y] = toScreen(placing.a); html += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9" fill="${FEAT[placing.type].col}" stroke="#000" stroke-width="2"/>`; }
     }

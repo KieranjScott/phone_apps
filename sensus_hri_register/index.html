@@ -185,7 +185,10 @@
       if (!t || !Array.isArray(t.outline) || !(+t.w > 0) || !(+t.h > 0)) continue;
       const key = "my_" + id, boxes = {};
       for (const b of ["Serial", "Barcode", "QR code"]) if (t.boxes && Array.isArray(t.boxes[b])) boxes[b] = t.boxes[b].filter(Array.isArray).map(num);
-      TPL[key] = { w: +t.w, h: +t.h, outline: t.outline.filter(Array.isArray).map(num), lines: polys(t.lines), shapes: polys(t.shapes), boxes, fills: {} };
+      // Curved boxes: each box's bend comes from the first feature of its kind (the one its box was copied from).
+      const bends = {}, KIND = { Serial: "serial", Barcode: "barcode", "QR code": "qr" };
+      for (const b of Object.keys(boxes)) { const f = (t.features || []).find(x => x.type === KIND[b]); if (f && f.bend != null && Number.isFinite(+f.bend)) bends[b] = +f.bend; }
+      TPL[key] = { w: +t.w, h: +t.h, outline: t.outline.filter(Array.isArray).map(num), lines: polys(t.lines), shapes: polys(t.shapes), boxes, bends, fills: {} };
       NAMES[key] = String(t.name || "My template").slice(0, 40);
       HAS_BARCODE[key] = !!boxes.Barcode;
       const o = document.createElement("option"); o.value = key; o.textContent = NAMES[key]; grp.append(o);
@@ -246,6 +249,10 @@
     const [cx, cy] = T([(x0 + x1) / 2, (y0 + y1) / 2]);
     return { cx, cy, w: (x1 - x0) * tplAdj.z, h: (y1 - y0) * tplAdj.z, r: tplAdj.r };
   }
+  // Curved boxes (made with Create or Edit Template): the band's outline in template fractions.
+  const bendOf = (name) => { const b = TPL[tKey].bends; return b && b[name] != null ? b[name] : null; };
+  const bandOf = (poly, bend) => { const t = TPL[tKey]; return PhoneTemplates.band(poly.map(([u, v]) => [u * t.w, v * t.h]), bend); };
+  const bandShape = (poly, bend) => { const t = TPL[tKey]; return bandOf(poly, bend).outline().map(([x, y]) => [x / t.w, y / t.h]); };
   function boxRect(poly) {   // axis-aligned box in frame fractions
     const p = poly.map(pt), xs = p.map(q => q[0]), ys = p.map(q => q[1]);
     return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
@@ -266,7 +273,7 @@
       s += `<polygon points="${P(poly)}" fill="rgba(0,230,60,0.28)" stroke="#00e63c" stroke-width="${sw * 0.7}" stroke-dasharray="${sw * 3} ${sw * 2}"/>`;
     }
     for (const [name, poly] of Object.entries(t.boxes)) {
-      line(poly, true, sw * 0.9);
+      line(bendOf(name) != null ? bandShape(poly, bendOf(name)) : poly, true, sw * 0.9);
       const r = boxRect(poly), fs = sw * 5.5;
       const x = r.x * f.w, y = (r.y + r.h) * f.h + fs * 1.1;
       s += `<text x="${x}" y="${y}" fill="#00e63c" font-size="${fs}" font-weight="700" font-family="system-ui,sans-serif" stroke="#000" stroke-width="${fs / 12}" paint-order="stroke">${name}</text>`;
@@ -648,6 +655,40 @@
     return c;
   }
 
+  // Straighten a curved box into a flat strip: walk along the band's centre line and, at each step, copy the line of
+  // pixels square to it into one column of the strip (with a margin all round). Then turn it by angle for the retries.
+  let readPx = null;   // the picture's pixels, read once per Read
+  function unbend(poly, bend, margin, minH, angle = 0) {
+    const t = TPL[tKey], W = readCanvas.width, H = readCanvas.height, b = bandOf(poly, bend);
+    const toC = ([x, y]) => { const [u, v] = pt([x / t.w, y / t.h]); return [u * W, v * H]; };   // template pixels → picture pixels
+    const o = toC([0, 0]), e = toC([t.w, 0]), sc = Math.hypot(e[0] - o[0], e[1] - o[1]) / t.w;
+    const span = 1 + 2 * margin;
+    let ow = b.arc * sc * span, oh = b.h * sc * span;
+    const k = Math.min(Math.max(1, minH / Math.max(1, oh)), 2000 / Math.max(1, ow));
+    ow = Math.max(8, Math.round(ow * k)); oh = Math.max(8, Math.round(oh * k));
+    if (!readPx || readPx.w !== W || readPx.h !== H) readPx = { w: W, h: H, d: readCanvas.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, W, H).data };
+    const src = readPx.d, c = document.createElement("canvas"); c.width = ow; c.height = oh;
+    const g = c.getContext("2d"), im = g.createImageData(ow, oh), d = im.data;
+    for (let i = 0; i < ow; i++) {
+      const u = -margin + (i + 0.5) / ow * span, { P, T } = b.frame(u);
+      for (let j = 0; j < oh; j++) {
+        const v = (-0.5 - margin + (j + 0.5) / oh * span) * b.h;
+        const [x, y] = toC([P[0] - T[1] * v, P[1] + T[0] * v]), o4 = (j * ow + i) * 4;
+        const x0 = Math.floor(x - 0.5), y0 = Math.floor(y - 0.5), fx = x - 0.5 - x0, fy = y - 0.5 - y0;
+        if (x0 < 0 || y0 < 0 || x0 + 1 >= W || y0 + 1 >= H) { d[o4] = d[o4 + 1] = d[o4 + 2] = 255; d[o4 + 3] = 255; continue; }
+        const a = (y0 * W + x0) * 4, bq = a + 4, cq = a + W * 4, dq = cq + 4;   // blend the 4 nearest pixels
+        for (let ch = 0; ch < 3; ch++) d[o4 + ch] = (src[a + ch] * (1 - fx) + src[bq + ch] * fx) * (1 - fy) + (src[cq + ch] * (1 - fx) + src[dq + ch] * fx) * fy;
+        d[o4 + 3] = 255;
+      }
+    }
+    g.putImageData(im, 0, 0);
+    if (!angle) return c;
+    const r = document.createElement("canvas"); r.width = ow; r.height = oh;
+    const rg = r.getContext("2d"); rg.fillStyle = "#fff"; rg.fillRect(0, 0, ow, oh);
+    rg.translate(ow / 2, oh / 2); rg.rotate(angle * Math.PI / 180); rg.drawImage(c, -ow / 2, -oh / 2);
+    return r;
+  }
+
   // ---- Remove-text list (shared with the reader), then keep the serial number's digits ----
   function removals() { try { return PhoneSettings.get("sensusHri").removals || []; } catch (e) { return []; } }
   function tidy(v) {
@@ -728,7 +769,8 @@
     return best;
   }
   async function readTextAt(poly, angle) {
-    const c = crop(poly, 0.18, 90, angle);
+    const bend = bendOf("Serial");
+    const c = bend != null && window.PhoneTemplates ? unbend(poly, bend, 0.18, 90, angle) : crop(poly, 0.18, 90, angle);
     // Grey and stretch the contrast; helps with dirty labels.
     const g = c.getContext("2d"), im = g.getImageData(0, 0, c.width, c.height), d = im.data;
     let lo = 255, hi = 0;
@@ -745,7 +787,7 @@
   async function read() {
     const t = TPL[tKey];
     // Full-detail copy of the picture as lined up on screen.
-    readCanvas = document.createElement("canvas"); render(readCanvas, 2400);
+    readCanvas = document.createElement("canvas"); render(readCanvas, 2400); readPx = null;
     // While reading (including the automatic retries) the results and Add to file are hidden and locked,
     // and the number box is filled once, at the end. Nothing changes the number after that unless you tap Read again.
     $("camBtn").disabled = true; $("sendBtn").disabled = true;

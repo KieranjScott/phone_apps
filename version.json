@@ -1,5 +1,5 @@
 {
-  "version": "1.18.1",
-  "built": "2026-12-09 15:38",
-  "summary": "Template page: outline no longer disappears when you pan or zoom"
+  "version": "1.19.0",
+  "built": "2026-12-09 20:05",
+  "summary": "Curve box: bend a serial box to follow arched text; Register straightens it"
 }
