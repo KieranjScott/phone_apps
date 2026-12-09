@@ -4,7 +4,7 @@
 // tools/bump_version.py updates the number below and version.json before each commit.
 (function () {
   "use strict";
-  const LOADED = {"version": "1.21.0", "built": "2026-12-09 20:41", "summary": "Align: photo snaps into line with your template automatically or on tap"};
+  const LOADED = {"version": "1.22.0", "built": "2026-12-09 20:43", "summary": "New Security information page for IT, linked from Home"};
   const base = new URL(".", document.currentScript.src).href;
   function when(b) {
     const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)$/.exec(b || ""); if (!m) return b || "";

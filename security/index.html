@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Security: Chrome blocks this page from loading or connecting to anything outside this site. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self'; worker-src 'self'; font-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Security information for IT</title>
+<meta name="theme-color" content="#1d4ed8">
+<link rel="manifest" href="../manifest.json">
+<link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+<style>
+  :root { --bg:#f4f5f7; --card:#fff; --text:#15181d; --muted:#5d6470; --line:#d9dce1; --accent:#1d4ed8; --code:#eef0f3; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111317; --card:#1b1e24; --text:#eceef2; --muted:#9aa1ad; --line:#2e333b; --accent:#5b8cff; --code:#252932; } }
+  * { box-sizing: border-box; }
+  body { margin:0 auto; max-width:760px; padding:12px 16px 40px; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, sans-serif; }
+  .topbar { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+  .topbar a { display:inline-flex; align-items:center; min-height:44px; color:var(--accent); text-decoration:none; font-weight:600; flex:none; }
+  .topbar h1 { flex:1; margin:0; text-align:center; font-size:1.1rem; padding-right:64px; }
+  section, nav { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin:12px 0; }
+  h2 { font-size:1.1rem; margin:0 0 8px; scroll-margin-top:12px; }
+  h3 { font-size:0.98rem; margin:14px 0 4px; }
+  p, li { font-size:0.95rem; }
+  p { margin:0 0 10px; }
+  ul, ol { margin:0 0 10px; padding-left:20px; }
+  li { margin:3px 0; }
+  nav ol { margin:0; }
+  nav a, section a { color:var(--accent); }
+  code { background:var(--code); padding:1px 5px; border-radius:5px; font-size:0.85em; word-break:break-word; }
+  pre { background:var(--code); padding:10px; border-radius:8px; font-size:0.78rem; white-space:pre-wrap; word-break:break-all; margin:0 0 10px; }
+  .tbl { overflow-x:auto; margin:0 0 10px; }
+  table { border-collapse:collapse; width:100%; font-size:0.85rem; }
+  th, td { text-align:left; vertical-align:top; padding:6px 8px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:600; }
+  .muted { color:var(--muted); font-size:0.88rem; }
+  .key { border-left:4px solid var(--accent); padding-left:12px; }
+  .top { display:block; text-align:right; font-size:0.85rem; margin-top:6px; }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <a href="../">‹ Home</a>
+  <h1>Security information for IT</h1>
+</div>
+
+<p class="muted">A plain-language summary of how these phone apps work, where their code comes from, what they can and can't do on the phone, and how an IT reviewer can check this for themselves. Written for version shown at the bottom of the page; details may change with later versions.</p>
+
+<nav aria-label="Contents">
+  <h2>Contents</h2>
+  <ol>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#what">What the apps are</a></li>
+    <li><a href="#where">Where the code is stored and how it reaches the phone</a></li>
+    <li><a href="#language">Languages and files</a></li>
+    <li><a href="#source">Where the code comes from</a></li>
+    <li><a href="#network">Network connections</a></li>
+    <li><a href="#data">Data: what is kept, and where</a></li>
+    <li><a href="#perms">Phone permissions</a></li>
+    <li><a href="#change">How changes are made and controlled</a></li>
+    <li><a href="#risks">Risks and how they're handled</a></li>
+    <li><a href="#verify">How IT can check this</a></li>
+  </ol>
+</nav>
+
+<section id="summary" class="key">
+  <h2>1. Summary</h2>
+  <ul>
+    <li>A small set of <b>web pages</b> that run in <b>Google Chrome</b> on the phone. They are not an installed Android app (APK) and have no access beyond what Chrome gives any website.</li>
+    <li>The code is <b>HTML, CSS and JavaScript</b>, plus one third-party text-recognition engine (Tesseract, open source, Apache 2.0) compiled to <b>WebAssembly</b>.</li>
+    <li>Everything is hosted in <b>one public GitHub repository</b> and served by <b>GitHub Pages</b> over HTTPS. There is <b>no server-side code, no database, no accounts and no login</b>.</li>
+    <li>The pages <b>load nothing from any other website</b>: no CDNs, analytics, ads, trackers or web fonts. A <b>Content Security Policy</b> on every page makes Chrome block any attempt to connect elsewhere.</li>
+    <li><b>Photos and readings stay on the phone.</b> Text and barcode reading happen on the phone itself. Data leaves the phone only when the user explicitly saves a file to a folder they choose, or taps Share.</li>
+    <li>The only <b>personal-data-style information</b> handled is what the user types or photographs: serial numbers, locations, status, a name in "Updated By", and photos of devices.</li>
+  </ul>
+  <a class="top" href="#">Back to top</a>
+</section>
+
+<section id="what">
+  <h2>2. What the apps are</h2>
+  <ul>
+    <li><b>Serial Checker</b>: opens a CSV list of serial numbers from the phone, scans a barcode or QR code, says whether it's on the list, and saves an updated CSV.</li>
+    <li><b>Serial No./Barcode/QR Code Reader</b>: reads serial numbers from photos (text, barcode, QR code) and adds rows to a CSV file laid out like the fleet tracker spreadsheet.</li>
+    <li><b>Register Sensus HRI</b>: lines a photo of a Sensus HRI unit up with a template so the serial number and barcode can be read from known positions.</li>
+    <li><b>Create or Edit Template</b>: makes those templates from a photo of a device.</li>
+    <li>This <b>Security information</b> page.</li>
+  </ul>
+  <a class="top" href="#">Back to top</a>
+</section>
+
+<section id="where">
+  <h2>3. Where the code is stored and how it reaches the phone</h2>
+  <ul>
+    <li><b>Repository:</b> <code>github.com/KieranjScott/phone_apps</code> (public, so anyone can read the code; only the owner's account can change it).</li>
+    <li><b>Hosting:</b> GitHub Pages, from the repository's single <code>main</code> branch, at <code>kieranjscott.github.io/phone_apps/</code>. Served over HTTPS only.</li>
+    <li><b>No build step:</b> the files in the repository are exactly the files the phone runs. There is no bundler, package manager or compiled output of the app's own code, so what you read on GitHub is what runs.</li>
+    <li><b>Updates:</b> when a change is pushed to <code>main</code>, GitHub Pages publishes it within a minute or two, and the phone uses it the next time a page is opened. Each page shows a version number and date at the bottom, and offers to reload when a newer version is published.</li>
+    <li><b>Offline/caching:</b> a minimal service worker (<code>sw.js</code>, 12 lines) lets Chrome offer "Install". It always re-checks pages and code with the site, and only lets the large text-recognition files come from Chrome's cache. It does not fetch anything by itself.</li>
+  </ul>
+  <a class="top" href="#">Back to top</a>
+</section>
+
+<section id="language">
+  <h2>4. Languages and files</h2>
+  <p>HTML for the pages, CSS for layout, JavaScript for behaviour, and WebAssembly for the text-recognition engine. No other languages, plug-ins or native code.</p>
+  <div class="tbl"><table>
+    <tr><th>File</th><th>What it is</th><th>Written by</th></tr>
+    <tr><td><code>index.html</code></td><td>Home page; export/import of settings and templates</td><td>App's own code</td></tr>
+    <tr><td><code>serial_checker/index.html</code></td><td>Serial Checker</td><td>App's own code</td></tr>
+    <tr><td><code>sensus_hri/index.html</code></td><td>Serial No./Barcode/QR Code Reader</td><td>App's own code</td></tr>
+    <tr><td><code>sensus_hri_register/index.html</code></td><td>Register Sensus HRI, including Align (image matching)</td><td>App's own code</td></tr>
+    <tr><td><code>template_maker/index.html</code></td><td>Create or Edit Template</td><td>App's own code</td></tr>
+    <tr><td><code>security/index.html</code></td><td>This page</td><td>App's own code</td></tr>
+    <tr><td><code>settings.js, files.js, templates.js, camera.js, version.js</code></td><td>Shared helpers: settings, saving/opening files, templates, camera, version check</td><td>App's own code</td></tr>
+    <tr><td><code>sw.js, manifest.json, icons/</code></td><td>Service worker, install details, icons</td><td>App's own code</td></tr>
+    <tr><td><code>tools/bump_version.py</code></td><td>Python script run on the developer's side to bump the version number. Never runs on the phone.</td><td>App's own code</td></tr>
+    <tr><td><code>vendor/tesseract/ocr-worker.js</code></td><td>Small script that starts the text-recognition engine</td><td>App's own code</td></tr>
+    <tr><td><code>vendor/tesseract/tesseract-core-*.wasm.js</code></td><td>Tesseract text-recognition engine (WebAssembly)</td><td>Third party, see section 5</td></tr>
+    <tr><td><code>vendor/tesseract/eng.traineddata.gz</code></td><td>English language data for Tesseract (data, not code)</td><td>Third party, see section 5</td></tr>
+  </table></div>
+  <a class="top" href="#">Back to top</a>
+</section>
+
+<section id="source">
+  <h2>5. Where the code comes from</h2>
+  <h3>The app's own code</h3>
+  <p>Written for this project by an AI coding assistant (Anthropic's Claude) at the owner's direction, and tested by the owner. It is plain, readable JavaScript with comments, kept in the public repository. Repository history shows each change.</p>
+  <p>Features are built from standard techniques written from scratch in this code, not copied from outside sources. For example, Align (lining a photo up with a template) is about 160 lines of the app's own image-comparison code; no image-processing library was added for it.</p>
+  <h3>Third-party code (one item)</h3>
+  <ul>
+    <li><b>Tesseract text recognition</b>: <code>tesseract.js-core</code> version 5.1.1 (open source, Apache License 2.0, licence file included in <code>vendor/tesseract/</code>), plus the standard English data file (<code>4.0.0_best_int</code>).</li>
+    <li>These files are <b>copied into this repository</b> and served from the same site, rather than loaded from a CDN, so they can't change without a visible change to the repository. Their SHA-256 hashes are listed in section 11 for comparison with the official package on npm.</li>
+  </ul>
+  <h3>Chrome's built-in features (not downloaded code)</h3>
+  <ul>
+    <li><b>Barcode and QR reading</b>: Chrome's built-in <code>BarcodeDetector</code>.</li>
+    <li><b>Camera</b>, <b>file and folder pickers</b>, <b>Share</b>: standard Chrome web features, each used only when the user taps a button.</li>
+  </ul>
+  <h3>Rule for outside code</h3>
+  <p>No outside library may be added without the owner's explicit two-step manual approval.</p>
+  <a class="top" href="#">Back to top</a>
+</section>
+
+<section id="network">
+  <h2>6. Network connections</h2>
+  <ul>
+    <li>The only connections are to the app's own site (<code>kieranjscott.github.io</code>), to load its pages and files, and to check <code>version.json</code> for updates.</li>
+    <li>No photo, reading or file is ever uploaded. Recognition runs on the phone.</li>
+    <li>Every page carries this <b>Content Security Policy</b>, which Chrome enforces:</li>
+  </ul>
+  <pre>default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self'; worker-src 'self'; font-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'</pre>
+  <p>In plain terms: scripts, images, styles, connections and background workers may only come from this site; plug-ins, embedded frames and form submissions are blocked. <code>'unsafe-inline'</code> is needed because each page keeps its script inside the page; it allows that page's own script, not scripts from elsewhere.</p>
+  <p class="muted">Limit: GitHub Pages can't send security headers, so the policy is set inside each page. That covers the pages but not the text-recognition background worker, which loads only files from its own folder on this site (see <code>vendor/tesseract/ocr-worker.js</code>, about 80 lines).</p>
+  <a class="top" href="#">Back to top</a>
+</section>
+
+<section id="data">
+  <h2>7. Data: what is kept, and where</h2>
+  <div class="tbl"><table>
+    <tr><th>What</th><th>Where</th><th>Leaves the phone?</th></tr>
+    <tr><td>Settings (on/off options, drop-down lists, text-removal list)</td><td>Chrome's site storage on the phone</td><td>Only if the user exports or shares the settings file</td></tr>
+    <tr><td>Templates, each with a small photo of the device it was made from</td><td>Chrome's site storage on the phone</td><td>Only if the user exports or shares the templates file</td></tr>
+    <tr><td>Rows being recorded (serial number, contract, device type, location, status, date, "Updated By" name, notes) and the loaded Serial Checker list</td><td>Chrome's site storage on the phone, so work isn't lost if the page closes</td><td>Only when the user saves or shares a CSV file</td></tr>
+    <tr><td>The chosen save folder and open file</td><td>Chrome's site storage (a permission handle, not a copy of the folder)</td><td>No</td></tr>
+    <tr><td>Photos taken in the apps</td><td>Memory only, while the page is open (not saved to the gallery)</td><td>No</td></tr>
+    <tr><td>Saved and exported files</td><td>The folder the user picks, or Downloads</td><td>Only by the user's own action (Share, or moving the file)</td></tr>
+  </table></div>
+  <ul>
+    <li>Site storage belongs to Chrome on that phone. Clearing the site's data in Chrome removes it.</li>
+    <li>Nothing is stored in the public repository except code. Exported files (settings, templates, CSVs) should <b>not</b> be committed to the repository, because it is public.</li>
+    <li>Template photos may show whatever was in the background, so avoid photographing anything confidential when making templates.</li>
+  </ul>
+  <a class="top" href="#">Back to top</a>
+</section>
+
+<section id="perms">
+  <h2>8. Phone permissions</h2>
+  <ul>
+    <li><b>Camera</b>: requested by Chrome when the user taps Start camera. Can be withdrawn in Chrome's site settings.</li>
+    <li><b>Files and folders</b>: only through Chrome's own pickers, only the file or folder the user picks, and Chrome asks again for write permission on each visit.</li>
+    <li><b>Flash (torch)</b>: through the camera, when the user taps the flash button.</li>
+    <li><b>Not used</b>: location, microphone, contacts, notifications, Bluetooth, NFC, clipboard reading, background sync.</li>
+  </ul>
+  <a class="top" href="#">Back to top</a>
+</section>
+
+<section id="change">
+  <h2>9. How changes are made and controlled</h2>
+  <ul>
+    <li>Only the owner's GitHub account can change the repository. The account has <b>two-factor authentication</b> turned on.</li>
+    <li>Changes are made by the AI coding assistant at the owner's request, in a separate, isolated workspace, and pushed to <code>main</code>. Each change has a commit message saying what it does, and bumps the version number shown on every page.</li>
+    <li>Adding any outside library needs the owner's explicit two-step approval first.</li>
+    <li>There is currently <b>no separate review or staging step</b> before a change goes live (see risks).</li>
+  </ul>
+  <a class="top" href="#">Back to top</a>
+</section>
+
+<section id="risks">
+  <h2>10. Risks and how they're handled</h2>
+  <div class="tbl"><table>
+    <tr><th>Risk</th><th>How it's handled</th></tr>
+    <tr><td>A change goes live on the phone without review</td><td>Owner approval before changes; version number on every page; all changes visible in the public repository history. A staging copy could be added if IT requires it.</td></tr>
+    <tr><td>Owner's GitHub account is taken over and malicious code is published</td><td>Two-factor authentication on the account. The Content Security Policy stops pages sending data to other sites even if code were changed (though a changed page could also change its own policy, so account security is the main control).</td></tr>
+    <tr><td>Third-party code (supply chain)</td><td>Only one third-party component, copied into the repository with a fixed version and hashes; no CDN; no package manager at run time.</td></tr>
+    <tr><td>Data leaving the phone</td><td>No uploads; connections limited to the app's own site; files leave only by the user's own save, share or export.</td></tr>
+    <tr><td>Confidential images in template photos or exports</td><td>Photos stay on the phone unless exported; guidance to keep confidential items out of shot and never commit exports to the public repository.</td></tr>
+    <tr><td>Wrong reading (bug, not security)</td><td>Readings are shown for checking and can be edited before saving.</td></tr>
+  </table></div>
+  <a class="top" href="#">Back to top</a>
+</section>
+
+<section id="verify">
+  <h2>11. How IT can check this</h2>
+  <ol>
+    <li><b>Read the code</b> at <code>github.com/KieranjScott/phone_apps</code>. Pages are single files with their script inside.</li>
+    <li><b>Check the policy</b>: view any page's source and find the <code>Content-Security-Policy</code> line near the top.</li>
+    <li><b>Watch the network</b>: open a page in desktop Chrome with DevTools, Network tab; every request goes to the same <code>github.io</code> site.</li>
+    <li><b>Search for outside addresses</b>: in the repository, search for <code>http</code>; as of version 1.21 there are no outside web addresses in any code file, the app's own or the third-party engine (only the licence text mentions the Apache website).</li>
+    <li><b>Compare third-party files</b> with the official <code>tesseract.js-core@5.1.1</code> package on npm using these SHA-256 hashes (as of version 1.21):</li>
+  </ol>
+  <div class="tbl"><table>
+    <tr><th>File</th><th>SHA-256</th></tr>
+    <tr><td><code>tesseract-core-simd-lstm.wasm.js</code></td><td><code>ce20eda9533cbed1e6c2b4276fbae1e0adc61b6754b5513084be601787b457cf</code></td></tr>
+    <tr><td><code>tesseract-core-lstm.wasm.js</code></td><td><code>8f04aa0cc81e7bde33f80e92fa01a7a665f0b4884d098acf5de9c7104a11dfaa</code></td></tr>
+    <tr><td><code>eng.traineddata.gz</code></td><td><code>45b4cb346724ac1774f1c36f42f182b887bcdb28ebe63e6fff90ac41f3fcff91</code></td></tr>
+    <tr><td><code>LICENSE-tesseract.txt</code></td><td><code>c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08</code></td></tr>
+  </table></div>
+  <p class="muted">Owner and contact: Kieran (the person who showed you this page).</p>
+  <a class="top" href="#">Back to top</a>
+</section>
+
+<script src="../version.js"></script>
+</body>
+</html>
