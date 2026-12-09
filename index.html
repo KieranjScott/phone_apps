@@ -23,6 +23,12 @@
   .card p { font-size:0.9rem; margin:0 0 10px; }
   .row { display:flex; gap:8px; flex-wrap:wrap; }
   .row > * { flex:1 1 0; }
+  .card h3 { font-size:0.95rem; margin:14px 0 6px; }
+  .card h3 .muted { color:var(--muted); font-weight:400; }
+  .frow { display:flex; gap:8px; align-items:center; font-size:0.9rem; margin:0 0 4px; }
+  .frow span { flex:1; color:var(--muted); }
+  .frow button { flex:none; min-height:40px; }
+  summary { cursor:pointer; color:var(--muted); font-size:0.9rem; }
   button, .btn { display:inline-flex; align-items:center; justify-content:center; min-height:48px; padding:0 14px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--text); font:inherit; font-weight:600; cursor:pointer; }
   .btn input { display:none; }
   .hidden { display:none !important; }
@@ -55,21 +61,31 @@
   <div><b>Create Template from Photo</b><span class="d">Photograph a device, tap rough points round its edge, and the app snaps them to the outline.</span></div>
 </a>
 <section class="card" id="settingsCard">
-  <h2>Settings</h2>
-  <p>Settings are kept on this phone. Export them to a file as a backup, or to copy them to another phone, and import them back any time.</p>
+  <h2>Files</h2>
+  <p>Settings and templates are kept on this phone. Export them as a backup or to copy them to another phone, and import them back any time. Every page saves into the same folder.</p>
+  <div class="frow hidden" id="folderRow"><span id="folderLine"></span><button id="folderBtn">Choose folder</button></div>
+  <h3>Settings</h3>
   <div class="row">
-    <button id="exportBtn">Export settings</button>
-    <label class="btn">Import settings<input type="file" id="importInput" accept=".json,application/json"></label>
+    <button id="exportBtn">Export</button>
+    <button id="importBtn">Import</button>
+    <button id="shareSetBtn" class="hidden">Share</button>
   </div>
-  <div class="row hidden" id="shareRow" style="margin-top:8px"><button id="shareSetBtn">Share settings file</button></div>
+  <h3>Templates <span class="muted" id="tplCount"></span></h3>
+  <div class="row">
+    <button id="tplExportBtn">Export</button>
+    <button id="tplImportBtn">Import</button>
+    <button id="tplShareBtn" class="hidden">Share</button>
+  </div>
   <div id="setStatus" class="hidden"></div>
-  <dl id="setList"></dl>
+  <details style="margin-top:10px"><summary>Current settings</summary><dl id="setList"></dl></details>
 </section>
 
 <script src="settings.js"></script>
+<script src="files.js"></script>
+<script src="templates.js"></script>
 <script>
   (function () {
-    const S = window.PhoneSettings, $ = (id) => document.getElementById(id);
+    const S = window.PhoneSettings, F = window.PhoneFiles, T = window.PhoneTemplates, $ = (id) => document.getElementById(id);
     function show() {
       const all = S.all(), dl = $("setList"); dl.innerHTML = "";
       for (const [app, keys] of Object.entries(S.schema)) for (const [k, spec] of Object.entries(keys)) {
@@ -78,17 +94,35 @@
         dd.textContent = typeof v === "boolean" ? (v ? "On" : "Off") : Array.isArray(v) ? (v.map(i => typeof i === "object" ? `${i.text} (${i.where})` : i).join(", ") || "(empty)") : (v || "(none)");
         dl.append(dt, dd);
       }
+      const n = Object.keys(T.all()).length;
+      $("tplCount").textContent = n ? `(${n} saved)` : "(none saved yet)";
+      $("tplExportBtn").disabled = !n; $("tplShareBtn").disabled = !n;
     }
     function status(kind, text) { const s = $("setStatus"); s.className = kind; s.textContent = text; }
-    $("exportBtn").onclick = () => { S.download(); status("ok", "Saved " + S.FILE + " to your Downloads."); };
-    if (S.canShare()) $("shareRow").classList.remove("hidden");
-    $("shareSetBtn").onclick = async () => { try { await S.share(); } catch (e) {} };
-    $("importInput").onchange = async (e) => {
-      const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-      try { await S.importFile(f); show(); status("ok", "Settings imported."); }
-      catch (err) { status("bad", err.message); }
-    };
-    show();
+    async function showFolder() {
+      if (!F.canFolder) return;
+      const d = await F.folder();
+      $("folderRow").classList.remove("hidden");
+      $("folderLine").textContent = d ? "Save folder: " + d.name : "No save folder yet: files go where you choose each time.";
+    }
+    // One way to save, import and share, for every kind of file.
+    const run = async (fn) => { try { await fn(); } catch (e) { if (!e || e.name !== "AbortError") status("bad", (e && e.message) || "That didn't work."); } };
+    $("folderBtn").onclick = () => run(async () => { const d = await F.chooseFolder(); await showFolder(); status("ok", "Save folder set to " + d.name + "."); });
+    $("exportBtn").onclick = () => run(async () => { const m = await F.save(S.FILE, S.toFileText()); if (m) status("ok", m); });
+    $("importBtn").onclick = () => run(async () => {
+      const f = await F.open(".json"); if (!f) return;
+      await S.importFile(new File([f.text], f.name)); show(); status("ok", "Settings imported from " + f.name + ".");
+    });
+    $("tplExportBtn").onclick = () => run(async () => { const m = await F.save(T.FILE, T.toFileText()); if (m) status("ok", m); });
+    $("tplImportBtn").onclick = () => run(async () => {
+      const f = await F.open(".json"); if (!f) return;
+      const r = T.importText(f.text); show();
+      status("ok", `Templates imported from ${f.name}: ${r.added} new${r.replaced ? `, ${r.replaced} replaced (same name)` : ""}.`);
+    });
+    if (F.canShare(S.FILE)) { $("shareSetBtn").classList.remove("hidden"); $("tplShareBtn").classList.remove("hidden"); }
+    $("shareSetBtn").onclick = () => run(() => F.share(S.FILE, S.toFileText()));
+    $("tplShareBtn").onclick = () => run(() => F.share(T.FILE, T.toFileText()));
+    show(); showFolder();
   })();
 </script>
 <script>

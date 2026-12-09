@@ -164,6 +164,7 @@
 </section>
 
 <script src="../settings.js"></script>
+<script src="../templates.js"></script>
 <script src="../camera.js"></script>
 <script>
 (function () {
@@ -176,7 +177,7 @@
   const HAS_BARCODE = { back: true, backclose: true, front: false, close: false };
   // Templates you made with Create Template from Photo (kept on this phone) join the View list under "My templates".
   try {
-    const mine = JSON.parse(localStorage.getItem("phoneApps.templates") || "{}") || {};
+    const mine = window.PhoneTemplates ? PhoneTemplates.all() : {};
     const num = (q) => [Math.min(1, Math.max(0, +q[0] || 0)), Math.min(1, Math.max(0, +q[1] || 0))];
     const polys = (a) => (Array.isArray(a) ? a : []).filter(Array.isArray).map(p => p.filter(Array.isArray).map(num));
     const grp = document.createElement("optgroup"); grp.label = "My templates";

@@ -1,5 +1,5 @@
 {
-  "version": "1.15.0",
-  "built": "2026-12-09 14:31",
-  "summary": "Templates: open a saved one to improve; save over it or as new"
+  "version": "1.16.0",
+  "built": "2026-12-09 14:34",
+  "summary": "Shared file handling; export and import templates from the Home page"
 }

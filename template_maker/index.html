@@ -122,6 +122,7 @@
     <li><b>Done</b> accepts the outline; <b>Edit outline</b> lets you change it again.</li>
     <li><b>Add feature</b>: choose Serial number, Barcode or QR code, then tap two opposite corners of its box. Add as many as you need (they're numbered).</li>
     <li><b>Save</b>: choose <b>New template</b> and give it a name, or <b>Replace</b> one you saved before to improve it. Templates are kept on this phone and show up in Register Sensus HRI's View list.</li>
+    <li>To back templates up or copy them to another phone, use <b>Export templates</b> and <b>Import templates</b> on the Home page.</li>
     <li><b>Open template</b> (before you place any points): lays a saved template over the photo so you can adjust it, then Save to replace it or keep it as a new one.</li>
     <li>Tap a box to select it: drag its corner circles to adjust it, or tap <b>Delete feature</b>. <b>Undo</b> takes back the last feature change.</li>
     <li><b>Pinch</b> to zoom in and <b>drag the photo</b> to move around; <b>Reset view</b> shows the whole photo again.</li>
@@ -173,6 +174,7 @@
 <div id="status" class="status hidden"></div>
 
 <script src="../camera.js"></script>
+<script src="../templates.js"></script>
 <script>
 (function () {
   "use strict";
@@ -656,8 +658,7 @@
   }
   // ---- Save: name it and keep it on this phone; Register lists it with its own templates ----
   // Same layout as Register's built-in templates: points are fractions of a w x h frame (the photo's shape).
-  const TPL_STORE = "phoneApps.templates";
-  function loadTemplates() { try { return JSON.parse(localStorage.getItem(TPL_STORE) || "{}") || {}; } catch (e) { return {}; } }
+  const loadTemplates = () => window.PhoneTemplates ? PhoneTemplates.all() : {};
   function buildTemplate(name) {
     const k = 1288 / Math.max(still.width, still.height), poly = (b) => [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]];
     const boxes = {}, first = (t) => features.find(f => f.type === t);
@@ -688,8 +689,7 @@
       if (clash) { setStatus("bad", `Not saved: there's already a template called "${all[clash].name}". Choose "Replace: ${all[clash].name}" under Save to, or use another name.`); return; }
       const id = target || ("t" + Date.now().toString(36)), replaced = !!target;
       all[id] = buildTemplate(name);
-      try { localStorage.setItem(TPL_STORE, JSON.stringify(all)); }
-      catch (e) { setStatus("bad", "Couldn't save: this phone's storage for the site is full."); return; }
+      if (!PhoneTemplates.saveAll(all)) { setStatus("bad", "Couldn't save: this phone's storage for the site is full."); return; }
       editingId = id; markUi();
       setStatus("ok", `${replaced ? "Updated" : "Saved"} "${name}". Open Register Sensus HRI and pick it from the View list.`);
       if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) {} }
