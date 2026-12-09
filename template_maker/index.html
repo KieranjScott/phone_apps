@@ -412,6 +412,8 @@
   function toPhoto(sx, sy) { const b = base(), [x, y] = rot((sx - view.tx) / view.z, (sy - view.ty) / view.z, -view.r); return [(x - b.ox) / (still.width * b.k), (y - b.oy) / (still.height * b.k)]; }
   function applyView() {
     const r = stage.getBoundingClientRect();
+    // Safety net: a broken number would hide the photo's lines, so fall back to a straight, whole view.
+    if (![view.z, view.tx, view.ty, view.r].every(Number.isFinite)) view = { z: 1, tx: 0, ty: 0, r: 0 };
     view.z = Math.min(10, Math.max(1, view.z));
     view.r = ((view.r % 360) + 540) % 360 - 180;   // keep between -180 and 180
     // Keep the middle of the photo from sliding right out of the viewer.
@@ -566,7 +568,8 @@
     }
     if (gesture.kind === "tap" && Math.hypot(e.clientX - gesture.x0, e.clientY - gesture.y0) > 10) gesture.kind = "pan";
     if (gesture.kind === "pan") {
-      view = { z: gesture.v.z, tx: gesture.v.tx + e.clientX - gesture.x0, ty: gesture.v.ty + e.clientY - gesture.y0 };
+      // Keep the zoom and the turn; only the position changes. (Leaving out the turn made the outline vanish.)
+      view = { z: gesture.v.z, tx: gesture.v.tx + e.clientX - gesture.x0, ty: gesture.v.ty + e.clientY - gesture.y0, r: gesture.v.r || 0 };
       applyView();
     }
   });
