@@ -15,6 +15,12 @@
 //   PhoneFiles.write(handle, text, type)              write a whole file
 //   PhoneFiles.pickSave(name, type)                   Chrome's "save as" picker → handle (throws AbortError if cancelled)
 //   PhoneFiles.pickOpen(accept)                       pick a file → { file, handle } (handle null on older Chrome), or null
+//   PhoneFiles.listFiles(dir, ext)                    names of the files in a folder ending in ext (e.g. ".csv"), A to Z
+//   PhoneFiles.removeFile(dir, name)                  delete a file from a folder, for good (there's no recycle bin)
+//   PhoneFiles.removeHandle(handle)                   delete a file picked with pickOpen, for good; PhoneFiles.canRemoveHandle says if Chrome can
+//   PhoneFiles.copyFile(dir, name, newName)           duplicate a file in a folder → the copy's handle (refuses if the new name is taken)
+//   PhoneFiles.renameFile(dir, oldName, newName)      rename a file in a folder → its new handle (refuses if the new name is taken)
+//   PhoneFiles.renameHandle(handle, newName)          rename a file picked with pickOpen → the same handle; PhoneFiles.canRenameHandle says if Chrome can
 //
 // The save folder is the same one the Serial No./Barcode/QR Code Reader uses for its CSV file.
 (function () {
@@ -83,6 +89,49 @@
 
   const PhoneFiles = {
     canFolder, canSavePick, canOpenPick, recall, remember, ensurePerm, write, pickSave, pickOpen,
+    canRemoveHandle: typeof window.FileSystemFileHandle === "function" && typeof window.FileSystemFileHandle.prototype.remove === "function",
+    canRenameHandle: typeof window.FileSystemFileHandle === "function" && typeof window.FileSystemFileHandle.prototype.move === "function",
+    async copyFile(dir, name, newName) {
+      if (!(await ensurePerm(dir))) throw new Error("Chrome wasn't allowed to change that folder.");
+      let taken = false; try { await dir.getFileHandle(newName); taken = true; } catch (e) {}
+      if (taken) throw new Error(`There's already a file called ${newName} there.`);
+      const blob = await (await dir.getFileHandle(name)).getFile(), nh = await dir.getFileHandle(newName, { create: true });
+      const w = await nh.createWritable(); await w.write(blob); await w.close();
+      return nh;
+    },
+    async renameFile(dir, oldName, newName) {
+      if (!(await ensurePerm(dir))) throw new Error("Chrome wasn't allowed to change that folder.");
+      if (oldName === newName) return dir.getFileHandle(oldName);
+      let taken = false; try { await dir.getFileHandle(newName); taken = true; } catch (e) {}
+      if (taken) throw new Error(`There's already a file called ${newName} there.`);
+      const h = await dir.getFileHandle(oldName);
+      // Chrome's own rename where it has one; otherwise copy to the new name, check the copy, then delete the old file.
+      if (typeof h.move === "function") { try { await h.move(newName); return h; } catch (e) { /* fall back to copying */ } }
+      const blob = await h.getFile(), nh = await dir.getFileHandle(newName, { create: true });
+      const w = await nh.createWritable(); await w.write(blob); await w.close();
+      if ((await nh.getFile()).size !== blob.size) { try { await dir.removeEntry(newName); } catch (e) {} throw new Error("The copy didn't come out the same size, so nothing was changed."); }
+      await dir.removeEntry(oldName);
+      return nh;
+    },
+    async renameHandle(h, newName) {
+      if (!h || typeof h.move !== "function") throw new Error("Chrome on this phone can't rename files from the app.");
+      if (!(await ensurePerm(h))) throw new Error("Chrome wasn't allowed to change that file.");
+      await h.move(newName); return h;
+    },
+    async listFiles(dir, ext) {
+      const out = [], e = String(ext || "").toLowerCase();
+      for await (const [name, h] of dir.entries()) if (h.kind === "file" && name.toLowerCase().endsWith(e)) out.push(name);
+      return out.sort((a, b) => a.localeCompare(b));
+    },
+    async removeFile(dir, name) {
+      if (!(await ensurePerm(dir))) throw new Error("Chrome wasn't allowed to change that folder.");
+      await dir.removeEntry(name);
+    },
+    async removeHandle(h) {
+      if (!h || typeof h.remove !== "function") throw new Error("Chrome on this phone can't delete files from the app.");
+      if (!(await ensurePerm(h))) throw new Error("Chrome wasn't allowed to change that file.");
+      await h.remove();
+    },
     async folder() { return recall(KEY); },
     async chooseFolder() {
       if (!canFolder) throw new Error("This browser can't choose a folder. Files will go to your Downloads.");

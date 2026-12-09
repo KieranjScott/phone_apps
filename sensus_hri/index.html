@@ -191,6 +191,11 @@
   dialog::backdrop { background: rgba(0,0,0,0.5); }
   dialog h3 { font-size: 1.05rem; margin: 0 0 8px; }
   dialog p { margin: 0 0 12px; }
+  /* List of files to choose from (Rename / Delete a CSV): scrolls when there are many. */
+  .filelist { display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow-y: auto; margin: 0 0 12px; }
+  .filelist button { justify-content: flex-start; text-align: left; word-break: break-all; }
+  button.dangerbtn { color: #b91c1c; border-color: #b91c1c; }
+  @media (prefers-color-scheme: dark) { button.dangerbtn { color: #ff9b9b; border-color: #ff9b9b; } }
   dialog input[type=text] { width: 100%; min-height: 48px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; margin-bottom: 8px; }
   dialog .edit-item { display: flex; gap: 8px; align-items: center; }
   dialog .edit-item input { margin: 0 0 8px; }
@@ -332,6 +337,7 @@
   <p>Saves as <b>hri_serial_numbers.csv</b> laid out like the fleet tracker: the guidelines note in row 3, the headings in row 5 starting at column B (TrackingId, Contract, Device SN or ICCID, Device Type, Current Location, Current Status, Current Status Date, Updated By, Notes), then one row per device.</p>
   <p><b>New CSV</b> starts an empty file: you name it and choose where it goes.</p>
   <p><b>Open a CSV</b> loads an earlier file so you can keep adding to it.</p>
+  <p><b>Manage files</b> lists the CSV files in your save folder. Tap a file (or tap and hold it) for: <b>Open</b> (keep adding to it), <b>Duplicate</b> (a copy under a new name), <b>Rename</b>, <b>Share</b> (send it to email, Drive and so on) and <b>Delete</b>. The file you're adding to is marked "(in use)"; renaming it keeps rows saving into it, and deleting it keeps your rows in the app so Save CSV can make a new copy. Delete is for good (there's no recycle bin), so it always asks first.</p>
   <form method="dialog" class="row"><button class="primary">Close</button></form>
 </dialog>
 <h1>File</h1>
@@ -362,7 +368,10 @@
   <div class="row" style="margin-top:8px">
     <button id="newBtn">New CSV</button>
     <button id="openBtn">Open a CSV</button>
-    <input type="file" id="openCsv" class="hidden"><!-- no file-type filter: Android greys out CSVs saved by other apps -->
+    <input type="file" id="openCsv" class="hidden">
+  </div>
+  <div class="row" style="margin-top:8px">
+    <button id="manageBtn">Manage files…</button><!-- no file-type filter: Android greys out CSVs saved by other apps -->
   </div>
   <div id="fileStatus" class="status hidden"></div>
 </section>
@@ -711,6 +720,92 @@
     if (r) loadCsv(r.file, r.handle);
   };
   $("fileHelpBtn").onclick = () => $("fileHelp").showModal();
+
+  // ---- Manage files: the CSV files in the save folder; tap (or tap and hold) one for Open, Duplicate, Rename, Share, Delete ----
+  $("manageBtn").onclick = () => manageFiles();
+  async function manageFiles() {
+    if (!folderHandle) {
+      if (!canFolder) { fileStatus("warn", "Chrome on this phone can't list a folder's files. Use Open a CSV, and the phone's Files app to rename or delete."); return; }
+      const r = await popup("Manage files", "Choose a save folder first. The app then lists the CSV files in it, so you can open, duplicate, rename, share or delete them.",
+        [{ label: "Cancel", value: "cancel" }, { label: "Choose folder", value: "ok", primary: true }]);
+      if (r === "ok") $("folderBtn").click();
+      return;
+    }
+    if (!(await ensurePerm(folderHandle))) { fileStatus("warn", `Chrome wasn't allowed to look in ${folderHandle.name}. Tap Manage files again and allow it.`); return; }
+    let names; try { names = await F.listFiles(folderHandle, ".csv"); } catch (e) { fileStatus("warn", `Couldn't list the files in ${folderHandle.name}.`); return; }
+    if (!names.length) { fileStatus("ok", `There are no CSV files in ${folderHandle.name} yet.`); return; }
+    const inUse = fileHandle ? await Promise.all(names.map(n => folderHandle.getFileHandle(n).then(h => fileHandle.isSameEntry(h)).catch(() => false))) : names.map(() => false);
+    const box = document.createElement("div");
+    const p = document.createElement("p"); p.textContent = `CSV files in ${folderHandle.name}. Tap one for options.`; box.append(p);
+    const list = document.createElement("div"); list.className = "filelist";
+    names.forEach((n, k) => {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = n + (inUse[k] ? "  (in use)" : "");
+      b.onclick = () => $("modal").close("f:" + n);
+      b.oncontextmenu = (e) => { e.preventDefault(); $("modal").close("f:" + n); };   // tap and hold does the same as a tap
+      list.append(b);
+    });
+    box.append(list);
+    const pick = await popup("Manage files", box, [{ label: "Close", value: "cancel" }]);
+    const name = pick.startsWith("f:") ? pick.slice(2) : ""; if (!names.includes(name)) return;
+    await fileMenu(name, inUse[names.indexOf(name)]);
+  }
+  // Ask for a file name; returns a clean name ending .csv, or "" if cancelled.
+  async function askName(title, text, def, okLabel) {
+    const box = document.createElement("div");
+    const p = document.createElement("p"); p.textContent = text; box.append(p);
+    const inp = document.createElement("input"); inp.type = "text"; inp.value = def.replace(/\.csv$/i, ""); inp.autocomplete = "off"; inp.enterKeyHint = "done";
+    inp.style.cssText = "width:100%;min-height:44px;padding:0 10px;border-radius:8px;border:2px solid var(--accent);background:var(--bg);color:var(--text);font:inherit;";
+    inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("modal").close("ok"); } });
+    box.append(inp);
+    const note = document.createElement("p"); note.className = "muted"; note.style.margin = "6px 0 0"; note.textContent = "Letters, digits, spaces and . _ - only; .csv is added for you."; box.append(note);
+    if (await popup(title, box, [{ label: "Cancel", value: "cancel" }, { label: okLabel, value: "ok", primary: true }]) !== "ok") return "";
+    return cleanName(inp.value);
+  }
+  async function fileMenu(name, current) {
+    const where = folderHandle.name;
+    const box = document.createElement("div");
+    const p = document.createElement("p"); p.textContent = current ? "This is the file you're adding rows to." : `In ${where}.`; box.append(p);
+    const list = document.createElement("div"); list.className = "filelist";
+    for (const [v, label] of [["open", current ? "Open again (reload it)" : "Open (keep adding to it)"], ["dup", "Duplicate"], ["ren", "Rename"], ["share", "Share"], ["del", "Delete"]]) {
+      if (v === "share" && !F.canShare(name)) continue;
+      const b = document.createElement("button"); b.type = "button"; b.textContent = label; if (v === "del") b.className = "dangerbtn";
+      b.onclick = () => $("modal").close("a:" + v); list.append(b);
+    }
+    box.append(list);
+    const act = (await popup(name, box, [{ label: "Cancel", value: "cancel" }])).replace(/^a:/, "");
+    try {
+      if (act === "open") { const h = await folderHandle.getFileHandle(name); await loadCsv(await h.getFile(), h); }
+      else if (act === "dup") {
+        const base = name.replace(/\.csv$/i, ""); let def = base + " copy", k = 2;
+        const exists = async (n) => { try { await folderHandle.getFileHandle(n); return true; } catch (e) { return false; } };
+        while (await exists(def + ".csv")) def = `${base} copy ${k++}`;
+        const nn = await askName("Duplicate", `Name for the copy of ${name}:`, def, "Duplicate"); if (!nn) return;
+        await F.copyFile(folderHandle, name, nn);
+        fileStatus("ok", `Made a copy of ${name} called ${nn} in ${where}.`);
+      }
+      else if (act === "ren") {
+        const nn = await askName("Rename", `New name for ${name}:`, name, "Rename"); if (!nn) return;
+        if (nn === name) { fileStatus("ok", "The name is the same, so nothing changed."); return; }
+        const h = await F.renameFile(folderHandle, name, nn);
+        if (current) { setFileHandle(h); setFileName(nn); renderFileLine(); }
+        fileStatus("ok", `Renamed ${name} to ${nn}.` + (current ? " Rows keep saving into it." : ""));
+      }
+      else if (act === "share") { const f = await (await folderHandle.getFileHandle(name)).getFile(); await F.share(name, await f.text(), "text/csv"); }
+      else if (act === "del") await confirmDelete(name, where, current, () => F.removeFile(folderHandle, name));
+    } catch (e) {
+      if (e && e.name === "AbortError") return;   // share sheet closed
+      fileStatus("warn", `That didn't work. ${(e && e.message) || ""}`.trim());
+    }
+  }
+  async function confirmDelete(name, where, current, del) {
+    const msg = `Delete ${name}${where ? " from " + where : ""}? It's deleted from the phone for good and can't be undone.` +
+      (current ? ` It's the file you're adding to now: your ${saved.length} row${saved.length === 1 ? "" : "s"} stay in the app, and Save CSV would make a new copy.` : "");
+    if (await popup("Delete this file?", msg, [{ label: "Cancel", value: "cancel" }, { label: "Delete", value: "del", primary: true }]) !== "del") return;
+    try { await del(); }
+    catch (e) { fileStatus("warn", `Couldn't delete ${name}. ${(e && e.message) || ""}`.trim()); return; }
+    if (current) { setFileHandle(null); setUnsaved(true); }
+    fileStatus("ok", `Deleted ${name}${where ? " from " + where : ""}.`);
+  }
   $("openCsv").addEventListener("change", (ev) => { const f = ev.target.files[0]; ev.target.value = ""; if (f) loadCsv(f, null); });
   // Load a CSV. With a handle (from Chrome's open picker) rows you add are saved back into that same file.
   async function loadCsv(f, handle) {
