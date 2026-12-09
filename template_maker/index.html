@@ -945,7 +945,7 @@
         html += `<polygon points="${pts}" fill="${col}" fill-opacity="${on ? 0.28 : 0.15}" stroke="#000" stroke-opacity="0.5" stroke-width="${on ? 6 : 5}" stroke-linejoin="round"/>` +
           `<polygon points="${pts}" fill="none" stroke="${col}" stroke-width="${on ? 4 : 3}" stroke-linejoin="round"/>` +
           `<polyline points="${bottomOf(f).map(toScreen).map(q => q.map(n => n.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="${col}" stroke-width="${on ? 9 : 7}" stroke-linecap="round" stroke-linejoin="round"/>` +
-          `<text x="${top[0].toFixed(1)}" y="${(top[1] - 6).toFixed(1)}" font-size="13" font-weight="700" fill="${col}" stroke="#000" stroke-width="3" paint-order="stroke">${featLabel(i)}</text>`;
+          `<text x="${top[0].toFixed(1)}" y="${(top[1] - 10).toFixed(1)}" font-size="26" font-weight="700" fill="${col}" stroke="#000" stroke-width="5" paint-order="stroke">${featLabel(i)}</text>`;   // box name, 26 px (doubled from 13)
         if (on) cornersOf(f).forEach(q => { const [x, y] = toScreen(q); html += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9" fill="#fff" stroke="${col}" stroke-width="3"/>`; });
         if (on && f.bend != null) {   // bend handle: a diamond in the middle of the band
           const [x, y] = toScreen(fr(bandOf(f).mid)), d = 13;
