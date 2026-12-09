@@ -324,6 +324,8 @@
     zoom = 1; zoomCaps(); applyZoom();
     $("msg").classList.add("hidden");
     buttons();
+    // Flash was on last time: turn it on again (looking for a back camera with a flash if this one has none).
+    if (PhoneCamera.torchWanted() && !torchBusy) turnTorch(true, true);
   }
   // ---- Pinch to zoom and twist to turn the camera picture only (the guides don't move) ----
   // Zoom uses the camera's own zoom where Chrome offers it; otherwise the picture is enlarged and cropped to match.
@@ -541,12 +543,16 @@
     try { const s = track.getSettings(); set = "torch" in s ? String(s.torch) : "none"; } catch (e) {}
     return `Camera: ${track.label || "unnamed"} · flash offered: ${caps} · flash setting: ${set}`;
   }
-  $("torchBtn").onclick = async () => {
+  $("torchBtn").onclick = () => {
+    if (!stream || torchBusy) return;
+    const want = !torchOn; PhoneCamera.rememberTorch(want); turnTorch(want, false);
+  };
+  // quiet: turning it back on by itself when the camera starts, so only say something if it doesn't work.
+  async function turnTorch(want, quiet) {
     if (!stream || torchBusy) return;
     torchBusy = true; $("torchBtn").classList.add("busy");
-    torchSay(torchOn ? "Turning the flash off…" : "Turning the flash on…", 20000);
+    if (!quiet) torchSay(want ? "Turning the flash on…" : "Turning the flash off…", 20000);
     try {
-      const want = !torchOn;
       let track = stream.getVideoTracks()[0];
       if (want && !(await PhoneCamera.waitForTorch(track, 3, 150))) {
         // This camera has no flash: try the phone's other back cameras.
@@ -566,7 +572,7 @@
     } catch (e) {
       torchSay("Flash error: " + (e && e.message || e), 12000);
     } finally { torchBusy = false; $("torchBtn").classList.remove("busy"); torchUi(); }
-  };
+  }
   for (const id of ["shutter", "photoMini", "msg", "tplBtn", "camBtn", "alignBtn", "torchBtn", "retakeBtn"]) {
     $(id).addEventListener("pointerdown", (e) => e.stopPropagation());
     $(id).addEventListener("pointerup", (e) => e.stopPropagation());

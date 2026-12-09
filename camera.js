@@ -98,5 +98,15 @@
     }
     return null;
   }
-  window.PhoneCamera = { canFocus, focusAt, ring, coverPoint, tapToFocus, hasTorch, setTorch, waitForTorch, findTorchStream };
+  // The flash setting you last chose (on or off), shared by every page: Chrome turns the flash off when a picture is
+  // taken or the camera closes, so each page turns it back on by itself the next time its camera starts.
+  const TORCH_KEY = "phoneApps.torchWanted";
+  function torchWanted() { try { return localStorage.getItem(TORCH_KEY) === "on"; } catch (e) { return false; } }
+  function rememberTorch(on) { try { localStorage.setItem(TORCH_KEY, on ? "on" : "off"); } catch (e) {} }
+  // Turn the flash back on for a camera that's just started, if it was on last time. True if it's now on.
+  async function restoreTorch(track) {
+    if (!track || !torchWanted() || !(await waitForTorch(track))) return false;
+    return setTorch(track, true);
+  }
+  window.PhoneCamera = { canFocus, focusAt, ring, coverPoint, tapToFocus, hasTorch, setTorch, waitForTorch, findTorchStream, torchWanted, rememberTorch, restoreTorch };
 })();

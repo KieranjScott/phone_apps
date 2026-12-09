@@ -602,6 +602,9 @@
     const caps = track.getCapabilities ? track.getCapabilities() : {};
     $("torchBtn").classList.toggle("hidden", !caps.torch);
     scanning = true; loop();
+    // Light was on last time: turn it on again (Chrome turns it off when the camera closes).
+    const s = stream;
+    PhoneCamera.restoreTorch(track).then(on => { if (on && stream === s) { torchOn = true; $("torchBtn").textContent = "Light off"; $("torchBtn").classList.remove("hidden"); } });
   }
   function stopCamera() {
     scanning = false;
@@ -628,7 +631,7 @@
   $("torchBtn").addEventListener("click", async () => {
     if (!stream) return;
     torchOn = !torchOn;
-    try { await stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: torchOn }] }); } catch (e) { torchOn = false; }
+    try { await stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: torchOn }] }); PhoneCamera.rememberTorch(torchOn); } catch (e) { torchOn = false; }
     $("torchBtn").textContent = torchOn ? "Light off" : "Light on";
   });
   $("photoInput").addEventListener("change", async (ev) => {

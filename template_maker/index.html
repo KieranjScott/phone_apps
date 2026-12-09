@@ -224,6 +224,8 @@
     video.srcObject = stream; await video.play().catch(() => {});
     frozen = false; still.classList.add("hidden"); video.classList.remove("hidden");
     buttons();
+    // Flash was on last time: turn it on again (Chrome turns it off when a picture is taken).
+    if (window.PhoneCamera) { const s = stream; PhoneCamera.restoreTorch(s.getVideoTracks()[0]).then(on => { if (on && stream === s) { torchOn = true; buttons(); } }); }
   }
   function stopCamera() { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } torchOn = false; }
 
@@ -998,7 +1000,7 @@
   };
   $("torchBtn").onclick = async () => {
     const track = stream && stream.getVideoTracks()[0]; if (!track) return;
-    try { await track.applyConstraints({ advanced: [{ torch: !torchOn }] }); torchOn = !torchOn; } catch (e) {}
+    try { await track.applyConstraints({ advanced: [{ torch: !torchOn }] }); torchOn = !torchOn; if (window.PhoneCamera) PhoneCamera.rememberTorch(torchOn); } catch (e) {}
     buttons();
   };
   // Tap the live picture to focus there.

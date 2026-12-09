@@ -4,7 +4,7 @@
 // tools/bump_version.py updates the number below and version.json before each commit.
 (function () {
   "use strict";
-  const LOADED = {"version": "1.23.2", "built": "2026-12-09 22:52", "summary": "Register: landscape templates now use a square, full-width preview"};
+  const LOADED = {"version": "1.24.0", "built": "2026-12-09 22:56", "summary": "Flash remembers your last choice and turns back on when the camera starts"};
   const base = new URL(".", document.currentScript.src).href;
   function when(b) {
     const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)$/.exec(b || ""); if (!m) return b || "";
