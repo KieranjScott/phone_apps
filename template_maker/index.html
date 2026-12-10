@@ -124,7 +124,7 @@
     <li>Tap <b>Snap to edges</b>: the app moves your points onto the device's real edge and draws the outline as a magenta dashed line.</li>
     <li>Then fix the outline: <b>drag a point</b> to move it, <b>tap the line</b> to add a point, <b>tap a point</b> (it turns yellow) then <b>Delete point</b> to remove it.</li>
     <li><b>Tidy wiggles</b> straightens the outline and drops points that aren't needed; sharp corners are kept.</li>
-    <li><b>Curve</b> (turns orange): tap 3 points on the outline, start, middle and end; the stretch between becomes a smooth curve through all three, with its ends lined up with the outline either side so there's no kink.</li>
+    <li><b>Curve</b> (turns orange): tap 3 points on the outline, start, middle and end; the stretch between becomes a smooth curve through all three, with its ends lined up with the outline either side so there's no kink. Tap <b>Curve</b> a second time for <b>Free curve</b>: the same, but the ends follow a clean arc through your 3 points instead of lining up with the outline either side (handy when the neighbouring points are rough, e.g. round a circle). A third tap cancels.</li>
     <li><b>Straight</b>: tap 2 points; the shorter stretch between them becomes a straight line. Tap the button again to cancel.</li>
     <li><b>Done</b> accepts the outline; <b>Edit outline</b> lets you change it again.</li>
     <li><b>Add feature</b>: choose Serial number, Barcode or QR code, then tap two opposite corners of its box. Add as many as you need (they're numbered).</li>
@@ -723,15 +723,18 @@
   }
   const stepsFwd = (i, j) => (j - i + outline.length) % outline.length;
   function startTool(t) {
-    if (tool === t) { tool = null; picks = []; clearStatus(); draw(); markUi(); return; }   // tap again to cancel
+    // Curve button: tap once = Curve (ends lined up with the outline), tap again = Free curve (ends not lined up), third tap cancels.
+    if (t === "curve" && tool === "curve") t = "freecurve";
+    else if (tool === t || (t === "curve" && tool === "freecurve")) { tool = null; picks = []; clearStatus(); draw(); markUi(); return; }   // tap again to cancel
     tool = t; picks = []; sel = -1; draw(); markUi();
-    setStatus("ok", t === "curve" ? "Curve: tap 3 points on the outline: where the curve starts, one along it, and where it ends." :
+    setStatus("ok", t === "freecurve" ? "Free curve: tap 3 points: start, one along it, and end. The ends follow the curve, not the outline either side. Tap Free curve again to cancel." :
+      t === "curve" ? "Curve: tap 3 points on the outline: where the curve starts, one along it, and where it ends. Tap Curve again for Free curve." :
       "Straight: tap 2 points on the outline. The shorter stretch between them becomes a straight line.");
   }
   function pickPoint(i) {
     if (picks.includes(i)) return;
     picks.push(i); draw();
-    const need = tool === "curve" ? 3 : 2;
+    const need = tool === "straight" ? 2 : 3;
     if (picks.length < need) { markUi(); return; }
     const W = still.width, H = still.height, px = (q) => [q[0] * W, q[1] * H], fr = ([x, y]) => [+(x / W).toFixed(4), +(y / H).toFixed(4)];
     saveStep();
@@ -752,7 +755,20 @@
       // At the free end of an open line there's nothing to line up with, so the curve just heads for the middle point.
       const openA = !closedNow() && a === 0, openC = !closedNow() && c === N - 1;
       const prev = openA ? null : px(outline[(a - 1 + N) % N]), next = openC ? null : px(outline[(c + 1) % N]);
-      const tA = openA ? unit([B[0] - A[0], B[1] - A[1]]) : unit([A[0] - prev[0], A[1] - prev[1]]), tC = openC ? unit([C[0] - B[0], C[1] - B[1]]) : unit([next[0] - C[0], next[1] - C[1]]), tB = unit([C[0] - A[0], C[1] - A[1]]);
+      let tA = openA ? unit([B[0] - A[0], B[1] - A[1]]) : unit([A[0] - prev[0], A[1] - prev[1]]), tC = openC ? unit([C[0] - B[0], C[1] - B[1]]) : unit([next[0] - C[0], next[1] - C[1]]), tB = unit([C[0] - A[0], C[1] - A[1]]);
+      const free = tool === "freecurve";
+      if (free) {
+        // Free curve: ignore the outline either side; follow the circle through the 3 points (a clean arc).
+        const d = 2 * (A[0] * (B[1] - C[1]) + B[0] * (C[1] - A[1]) + C[0] * (A[1] - B[1]));
+        if (Math.abs(d) > 1e-6) {
+          const sq = (P) => P[0] * P[0] + P[1] * P[1];
+          const ox = (sq(A) * (B[1] - C[1]) + sq(B) * (C[1] - A[1]) + sq(C) * (A[1] - B[1])) / d;
+          const oy = (sq(A) * (C[0] - B[0]) + sq(B) * (A[0] - C[0]) + sq(C) * (B[0] - A[0])) / d;
+          // Tangent at P (at right angles to the radius), turned to point the way the curve runs (toward).
+          const tan = (P, toward) => { const t = unit([-(P[1] - oy), P[0] - ox]); return t[0] * toward[0] + t[1] * toward[1] < 0 ? [-t[0], -t[1]] : t; };
+          tA = tan(A, [B[0] - A[0], B[1] - A[1]]); tB = tan(B, [C[0] - A[0], C[1] - A[1]]); tC = tan(C, [C[0] - B[0], C[1] - B[1]]);
+        } else { tA = tB = tC = unit([C[0] - A[0], C[1] - A[1]]); }   // the 3 points are in a line: a straight run
+      }
       const herm = (P0, P1, m0, m1, t) => { const t2 = t * t, t3 = t2 * t;
         const h00 = 2 * t3 - 3 * t2 + 1, h10 = t3 - 2 * t2 + t, h01 = -2 * t3 + 3 * t2, h11 = t3 - t2;
         return [h00 * P0[0] + h10 * m0[0] + h01 * P1[0] + h11 * m1[0], h00 * P0[1] + h10 * m0[1] + h01 * P1[1] + h11 * m1[1]]; };
@@ -763,7 +779,8 @@
       mid.push(outline[m].slice());   // the middle point you tapped stays exactly where it is
       for (let k = 1; k < n2; k++) mid.push(fr(herm(B, C, [tB[0] * L2, tB[1] * L2], [tC[0] * L2, tC[1] * L2], k / n2)));
       replaceBetween(a, c, mid);
-      setStatus("ok", "Curve fitted through your 3 points, its ends lined up with the outline either side. Tap Undo if it's not right.");
+      setStatus("ok", free ? "Free curve fitted through your 3 points (ends not lined up with the outline). Tap Undo if it's not right." :
+        "Curve fitted through your 3 points, its ends lined up with the outline either side. Tap Undo if it's not right.");
     }
     tool = null; picks = []; sel = -1; draw(); markUi();
   }
@@ -1008,7 +1025,7 @@
     $("doneBtn").classList.toggle("hidden", !editing || !!placing || (locked && fsel >= 0));
     $("clearBtn").classList.toggle("hidden", locked);
     if (locked) $("undoBtn").disabled = !fhist.length;
-    $("curveBtn").classList.toggle("on", tool === "curve"); $("straightBtn").classList.toggle("on", tool === "straight");
+    $("curveBtn").classList.toggle("on", tool === "curve" || tool === "freecurve"); $("curveBtn").textContent = tool === "freecurve" ? "Free curve" : "Curve"; $("straightBtn").classList.toggle("on", tool === "straight");
     $("undoBtn").disabled = !rough.length && !outline.length;
     $("clearBtn").disabled = !rough.length && !outline.length;
     $("snapBtn").textContent = outline.length ? "Snap again" : rough.length >= 3 ? "Snap to edges" : "Find outline for me";
