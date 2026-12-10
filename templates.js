@@ -29,7 +29,10 @@
     // A small copy of the photo the template was made on (a JPEG), so it can be opened and improved later.
     const photo = typeof t.photo === "string" && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(t.photo) && t.photo.length < 1500000 ? t.photo : "";
     return { name: t.name.trim().replace(/\s+/g, " ").slice(0, 40), w: Math.round(+t.w), h: Math.round(+t.h), outline: poly(t.outline),
-      lines: polys(t.lines), shapes: polys(t.shapes), boxes, fills: {}, features, photo, created: String(t.created || "").slice(0, 40) };
+      lines: polys(t.lines), shapes: polys(t.shapes), boxes, fills: {}, features, photo,
+      // Alignment marks: guides for lining photos up by eye (never read). Open lines need 2 points, closed shapes 3.
+      marks: (Array.isArray(t.marks) ? t.marks : []).filter(m => m && Array.isArray(m.pts)).slice(0, 50)
+        .map(m => ({ pts: poly(m.pts), closed: !!m.closed })).filter(m => m.pts.length >= (m.closed ? 3 : 2)), created: String(t.created || "").slice(0, 40) };
   }
   function all() {
     let raw = {};

@@ -92,6 +92,8 @@
     <button value="serial" class="primary">Serial number</button>
     <button value="barcode" class="primary">Barcode</button>
     <button value="qr" class="primary">QR code</button>
+    <button value="mark">Alignment mark: closed shape</button>
+    <button value="line">Alignment mark: open line</button>
     <button value="">Cancel</button>
   </form>
 </dialog>
@@ -125,6 +127,7 @@
     <li><b>Straight</b>: tap 2 points; the shorter stretch between them becomes a straight line. Tap the button again to cancel.</li>
     <li><b>Done</b> accepts the outline; <b>Edit outline</b> lets you change it again.</li>
     <li><b>Add feature</b>: choose Serial number, Barcode or QR code, then tap two opposite corners of its box. Add as many as you need (they're numbered).</li>
+    <li><b>Alignment marks</b> (in Add feature): guides for your eyes only, never read. Use a <b>closed shape</b> for screw holes and rounded corners, an <b>open line</b> for a sticker edge. Tap points along it; then drag points to move them, tap the line to add one, tap a point then Delete point to remove it, and use Curve (3 points) and Straight (2 points) as for the outline. Tap <b>Done mark</b> when it fits. Tap a mark later to select it, then <b>Edit mark</b> or <b>Delete mark</b>. Register shows them as fine dotted green lines to help you line photos up by hand.</li>
     <li><b>Save</b>: choose <b>New template</b> and give it a name, or <b>Replace</b> one you saved before to improve it. Templates are kept on this phone and show up in Register Sensus HRI's View list.</li>
     <li>To back templates up or copy them to another phone, use <b>Export templates</b> and <b>Import templates</b> on the Home page.</li>
     <li><b>Open template</b> (before you place any points): lays a saved template over the photo so you can adjust it, then Save to replace it or keep it as a new one.</li>
@@ -237,7 +240,7 @@
     still.getContext("2d").drawImage(img, 0, 0, w, h);
     still.classList.remove("hidden"); video.classList.add("hidden");
     frozen = true; buttons();
-    features = []; fhist = []; fsel = -1; placing = null;
+    features = []; fhist = []; fsel = -1; placing = null; marks = []; msel = -1; markEdit = null;
     rough = []; outline = []; history = []; sel = -1; tool = null; picks = []; locked = false; view = { z: 1, tx: 0, ty: 0, r: 0 }; applyView(); markUi();
     setStatus("ok", "Tap points roughly around the edge of the device, going round it in order, then tap Snap to edges.");
   }
@@ -442,9 +445,18 @@
   // Target features (boxes to read): { type: "serial" | "barcode" | "qr", poly: 4 corners as fractions of the photo,
   // angle: how far the box is turned on the photo (degrees) }. A box drawn while the photo is turned lines up with the screen.
   let features = [], fhist = [], fsel = -1, placing = null;   // placing: { type, a: first corner or null }
+  // Alignment marks (guides for your eyes only, never read): { pts: points as fractions of the photo, closed: true for a
+  // shape like a screw hole, false for an open line like a sticker edge }. While one is being drawn or edited, the
+  // outline is put aside (markEdit.keep) and the mark's points are edited in its place with the outline tools.
+  let marks = [], msel = -1, markEdit = null;   // markEdit: { i: index in marks (-1 = new), closed, keep: { outline, history } }
+  const closedNow = () => !markEdit || markEdit.closed;
+  const minPts = () => markEdit ? (markEdit.closed ? 3 : 2) : 3;
+  const realOutline = () => markEdit ? markEdit.keep.outline : outline;
+  const MARK_COL = "#00e5ff";
   const FEAT = { serial: { name: "Serial number", col: "#3b82f6" }, barcode: { name: "Barcode", col: "#ff8a00" }, qr: { name: "QR code", col: "#e040fb" } };
   const copyFeat = (f) => { const o = { type: f.type, poly: f.poly.map(q => q.slice()), angle: f.angle }; if (f.bend != null) o.bend = f.bend; return o; };
-  const saveFeat = () => { fhist.push(features.map(copyFeat)); if (fhist.length > 50) fhist.shift(); };
+  const copyMarks = () => marks.map(m => ({ pts: m.pts.map(q => q.slice()), closed: m.closed }));
+  const saveFeat = () => { const a = features.map(copyFeat); a.marks = copyMarks(); fhist.push(a); if (fhist.length > 50) fhist.shift(); };
   // Photo fractions ↔ pixels, and a box (turned by angle) through two opposite corners.
   const px = ([u, v]) => [u * still.width, v * still.height], fr = ([x, y]) => [+(x / still.width).toFixed(4), +(y / still.height).toFixed(4)];
   function boxThrough(a, b, angle) {   // a, b: opposite corners (fractions)
@@ -486,7 +498,7 @@
   }
   function nearestSegment(sx, sy) {   // index of the segment's first point, or -1
     let best = -1, bd = 18;
-    for (let i = 0; i < outline.length; i++) {
+    for (let i = 0; i < outline.length - (closedNow() ? 0 : 1); i++) {   // an open line has no closing segment
       const [ax, ay] = toScreen(outline[i]), [bx, by] = toScreen(outline[(i + 1) % outline.length]);
       const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((sx - ax) * dx + (sy - ay) * dy) / L));
       const d = Math.hypot(ax + dx * t - sx, ay + dy * t - sy);
@@ -497,8 +509,9 @@
   // Straighten the wiggles: gently pull each gentle bend towards its neighbours (sharp corners stay put),
   // then drop points that hardly bend the line.
   function tidy() {
-    if (outline.length < 5) return;
+    if (outline.length < (closedNow() ? 5 : 3)) return;
     saveStep();
+    const open = !closedNow();   // an open line keeps its two ends where they are
     const W = still.width, H = still.height;
     let P = outline.map(([u, v]) => [u * W, v * H]);
     const turn = (a, b, c) => { const a1 = Math.atan2(b[1] - a[1], b[0] - a[0]), a2 = Math.atan2(c[1] - b[1], c[0] - b[0]);
@@ -506,6 +519,7 @@
     for (let it = 0; it < 3; it++) {
       const N = P.length;
       P = P.map((b, i) => {
+        if (open && (i === 0 || i === N - 1)) return b;
         const a = P[(i - 1 + N) % N], c = P[(i + 1) % N];
         if (turn(a, b, c) > 40) return b;   // a real corner: keep it
         return [b[0] * 0.5 + (a[0] + c[0]) * 0.25, b[1] * 0.5 + (a[1] + c[1]) * 0.25];
@@ -513,11 +527,11 @@
     }
     const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
     const tol = Math.max(W, H) * 0.004;
-    while (P.length > 4) {
-      let iMin = 0, aMin = Infinity;
-      for (let i = 0; i < P.length; i++) { const a = P[(i - 1 + P.length) % P.length], c = P[(i + 1) % P.length];
+    while (P.length > (open ? 2 : 4)) {
+      let iMin = -1, aMin = Infinity;
+      for (let i = open ? 1 : 0; i < P.length - (open ? 1 : 0); i++) { const a = P[(i - 1 + P.length) % P.length], c = P[(i + 1) % P.length];
         const v = Math.abs(cross(a, P[i], c)) / Math.max(1, Math.hypot(c[0] - a[0], c[1] - a[1])); if (v < aMin) { aMin = v; iMin = i; } }
-      if (aMin >= tol) break;
+      if (iMin < 0 || aMin >= tol) break;
       P.splice(iMin, 1);
     }
     const before = outline.length;
@@ -649,6 +663,14 @@
     if (locked && g.kind === "tap" && performance.now() - g.t <= 500) { featureTap(sx, sy); return; }
     if (locked || tool) return;   // accepted outline: no outline edits; while picking, only points count
     if (g.kind !== "tap" || performance.now() - g.t > 500) return;
+    if (markEdit) {
+      // Drawing a mark: a tap on its line adds a point there; anywhere else adds the next point at the end.
+      const [u, v] = toPhoto(sx, sy); if (u < 0 || v < 0 || u > 1 || v > 1) return;
+      const i = outline.length >= 2 ? nearestSegment(sx, sy) : -1, q = [+u.toFixed(4), +v.toFixed(4)];
+      saveStep();
+      if (i >= 0 && (closedNow() || i < outline.length - 1)) { outline.splice(i + 1, 0, q); sel = i + 1; } else { outline.push(q); sel = -1; }
+      draw(); markUi(); return;
+    }
     if (outline.length) {
       // Tap on the line: add a point there.
       const i = nearestSegment(sx, sy);
@@ -689,18 +711,22 @@
     saveStep();
     if (tool === "straight") {
       let [a, b] = picks;
-      if (stepsFwd(a, b) > stepsFwd(b, a)) [a, b] = [b, a];   // straighten the shorter side
+      if (!closedNow()) { if (a > b) [a, b] = [b, a]; }   // an open line: the stretch between them along the line
+      else if (stepsFwd(a, b) > stepsFwd(b, a)) [a, b] = [b, a];   // straighten the shorter side
       replaceBetween(a, b, []);
       setStatus("ok", "Straightened. Tap Undo if it took the wrong side.");
     } else {
       let [a, m, c] = picks;
-      if (stepsFwd(a, m) > stepsFwd(a, c)) [a, c] = [c, a];   // go round the way that passes the middle point
+      if (!closedNow()) [a, m, c] = [a, m, c].sort((x, y) => x - y);   // an open line: in order along it
+      else if (stepsFwd(a, m) > stepsFwd(a, c)) [a, c] = [c, a];   // go round the way that passes the middle point
       const N = outline.length, A = px(outline[a]), B = px(outline[m]), C = px(outline[c]);
       // Smooth curve through the 3 points whose ends run on in line with the outline either side,
       // so there's no kink where it joins (two cubic Hermite pieces, A→B and B→C).
       const unit = (v) => { const l = Math.hypot(v[0], v[1]) || 1; return [v[0] / l, v[1] / l]; };
-      const prev = px(outline[(a - 1 + N) % N]), next = px(outline[(c + 1) % N]);
-      const tA = unit([A[0] - prev[0], A[1] - prev[1]]), tC = unit([next[0] - C[0], next[1] - C[1]]), tB = unit([C[0] - A[0], C[1] - A[1]]);
+      // At the free end of an open line there's nothing to line up with, so the curve just heads for the middle point.
+      const openA = !closedNow() && a === 0, openC = !closedNow() && c === N - 1;
+      const prev = openA ? null : px(outline[(a - 1 + N) % N]), next = openC ? null : px(outline[(c + 1) % N]);
+      const tA = openA ? unit([B[0] - A[0], B[1] - A[1]]) : unit([A[0] - prev[0], A[1] - prev[1]]), tC = openC ? unit([C[0] - B[0], C[1] - B[1]]) : unit([next[0] - C[0], next[1] - C[1]]), tB = unit([C[0] - A[0], C[1] - A[1]]);
       const herm = (P0, P1, m0, m1, t) => { const t2 = t * t, t3 = t2 * t;
         const h00 = 2 * t3 - 3 * t2 + 1, h10 = t3 - 2 * t2 + t, h01 = -2 * t3 + 3 * t2, h11 = t3 - t2;
         return [h00 * P0[0] + h10 * m0[0] + h01 * P1[0] + h11 * m1[0], h00 * P0[1] + h10 * m0[1] + h01 * P1[1] + h11 * m1[1]]; };
@@ -720,7 +746,9 @@
     if (placing) { placing = null; clearStatus(); draw(); markUi(); return; }   // tap again to cancel
     const dlg = $("pick"); dlg.returnValue = "";
     dlg.onclose = () => {
-      dlg.onclose = null; const t = dlg.returnValue; if (!FEAT[t]) return;
+      dlg.onclose = null; const t = dlg.returnValue;
+      if (t === "mark" || t === "line") { startMark(-1, t === "mark"); return; }
+      if (!FEAT[t]) return;
       placing = { type: t, a: null }; fsel = -1; draw(); markUi();
       setStatus("ok", `${FEAT[t].name}: tap one corner of its box, then the opposite corner. Pinch to zoom in first for accuracy.`);
     };
@@ -741,11 +769,40 @@
       setStatus("ok", `${featLabel(fsel)} added. Drag its corners to adjust it, or Add feature for another.`);
       return;
     }
-    // Tap inside a box selects it (the last one drawn wins); tap elsewhere unselects.
-    fsel = -1;
+    // Tap inside a box selects it (the last one drawn wins); then a mark (on its line, or inside a closed one); tap elsewhere unselects.
+    fsel = -1; msel = -1;
     const P = px([u, v]);
     for (let i = features.length - 1; i >= 0; i--) if (inPoly(P, shapeOf(features[i]).map(px))) { fsel = i; break; }
+    if (fsel < 0) for (let i = marks.length - 1; i >= 0 && msel < 0; i--) {
+      const m = marks[i], n = m.pts.length;
+      if (m.closed && n >= 3 && inPoly(P, m.pts.map(px))) { msel = i; break; }
+      for (let j = 0; j < n - (m.closed ? 0 : 1); j++) {
+        const [ax, ay] = toScreen(m.pts[j]), [bx, by] = toScreen(m.pts[(j + 1) % n]), dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy || 1;
+        const t = Math.max(0, Math.min(1, ((sx - ax) * dx + (sy - ay) * dy) / L));
+        if (Math.hypot(ax + dx * t - sx, ay + dy * t - sy) < 20) { msel = i; break; }
+      }
+    }
     draw(); markUi();
+    if (msel >= 0) setStatus("ok", `Mark ${msel + 1} selected: Edit mark to change it, or Delete mark.`);
+  }
+  // ---- Alignment marks: drawn and edited with the outline tools while the outline is put aside ----
+  function startMark(i, closed) {
+    markEdit = { i, closed: i >= 0 ? marks[i].closed : closed, keep: { outline, history } };
+    outline = i >= 0 ? marks[i].pts.map(q => q.slice()) : []; history = []; sel = -1; tool = null; picks = [];
+    locked = false; placing = null; fsel = -1; msel = -1; draw(); markUi();
+    setStatus("ok", (i >= 0 ? `Editing mark ${i + 1}. ` : "") + (markEdit.closed ?
+      "Tap points round the shape (a screw hole, a rounded corner…). Drag points to move them, tap the line to add one, Curve and Straight to shape it, then Done mark." :
+      "Tap points along the line (a sticker edge…), from one end to the other. Drag points to move them, tap the line to add one, Curve and Straight to shape it, then Done mark."));
+  }
+  function finishMark() {
+    const pts = outline.map(q => q.slice()), m = markEdit;
+    if (pts.length && pts.length < minPts()) { setStatus("bad", `A ${m.closed ? "closed shape needs at least 3" : "line needs at least 2"} points. Tap to add more, or Undo them all to cancel.`); return; }
+    saveFeat();
+    if (pts.length) { if (m.i >= 0) marks[m.i] = { pts, closed: m.closed }; else marks.push({ pts, closed: m.closed }); }
+    else if (m.i >= 0) marks.splice(m.i, 1);
+    outline = m.keep.outline; history = m.keep.history; markEdit = null;
+    locked = true; sel = -1; tool = null; picks = []; msel = -1; draw(); markUi();
+    setStatus("ok", pts.length ? `Mark saved (${marks.length} mark${marks.length > 1 ? "s" : ""}). Add feature for another, or Save.` : "No points, so no mark was added.");
   }
   // ---- Save: name it and keep it on this phone; Register lists it with its own templates ----
   // Same layout as Register's built-in templates: points are fractions of a w x h frame (the photo's shape).
@@ -780,7 +837,7 @@
     if (first("barcode")) boxes.Barcode = copy(first("barcode"));
     if (first("qr")) boxes["QR code"] = copy(first("qr"));
     return { name, w: Math.round(fr.fw * k), h: Math.round(fr.fh * k), outline: outline.map(fr.map), lines: [], shapes: [], boxes, fills: {},
-      features: feats, photo: blankPhoto ? "" : smallPhoto(fr), created: new Date().toISOString() };
+      features: feats, marks: marks.map(m => ({ pts: m.pts.map(fr.map), closed: m.closed })), photo: blankPhoto ? "" : smallPhoto(fr), created: new Date().toISOString() };
   }
   let editingId = null;   // the saved template you opened or last saved, offered first when you save again
   $("saveBtn").onclick = () => {
@@ -864,23 +921,28 @@
       if (f.bend != null && Number.isFinite(+f.bend)) o.bend = +f.bend;
       return o;
     });
-    rough = []; history = []; fhist = []; sel = -1; fsel = -1; tool = null; picks = []; placing = null; locked = false; editingId = id;
+    marks = (Array.isArray(t.marks) ? t.marks : []).filter(m => m && Array.isArray(m.pts) && m.pts.length >= 2).map(m => ({ pts: m.pts.map(map), closed: !!m.closed }));
+    rough = []; history = []; fhist = []; sel = -1; fsel = -1; msel = -1; markEdit = null; tool = null; picks = []; placing = null; locked = false; editingId = id;
     draw(); markUi();
     setStatus("ok", `Opened "${t.name}". Drag points to fit this photo, then Done. Save offers to replace "${t.name}" or save as new.`);
   }
   $("tplName").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("saveDlg").close("save"); } });
   // Curve box: give the selected box a bend handle (starts straight); tap again (Straighten box) to make it a rectangle.
   $("bendBtn").onclick = () => {
+    if (msel >= 0) { startMark(msel, true); return; }   // Edit mark
     if (fsel < 0) return; const f = features[fsel]; saveFeat();
     if (f.bend != null) { delete f.bend; setStatus("ok", `${featLabel(fsel)} is a plain rectangle again.`); }
     else { f.bend = 0; setStatus("ok", "Drag the diamond in the middle of the box up or down until the box follows the curve of the text. Drag the corners to fit the ends."); }
     draw(); markUi();
   };
-  $("delFeatBtn").onclick = () => { if (fsel < 0) return; saveFeat(); features.splice(fsel, 1); fsel = -1; draw(); markUi(); clearStatus(); };
+  $("delFeatBtn").onclick = () => {
+    if (msel >= 0) { saveFeat(); marks.splice(msel, 1); msel = -1; draw(); markUi(); setStatus("ok", "Mark deleted. Undo brings it back."); return; }
+    if (fsel < 0) return; saveFeat(); features.splice(fsel, 1); fsel = -1; draw(); markUi(); clearStatus(); };
   $("curveBtn").onclick = () => startTool("curve");
   $("straightBtn").onclick = () => startTool("straight");
   // Done: accept the outline (no more point editing). Tap Edit outline to change it again.
   $("doneBtn").onclick = () => {
+    if (markEdit) { finishMark(); return; }
     if (!outline.length) return;
     locked = !locked; tool = null; picks = []; sel = -1; placing = null; fsel = -1; draw(); markUi();
     if (locked) setStatus("ok", `Outline accepted (${outline.length} points). Next: tap Add feature to mark the serial number, barcode or QR code.`);
@@ -915,18 +977,34 @@
     $("clearBtn").disabled = !rough.length && !outline.length;
     $("snapBtn").textContent = outline.length ? "Snap again" : rough.length >= 3 ? "Snap to edges" : "Find outline for me";
     $("snapBtn").disabled = !!outline.length && rough.length < 3;
-    $("delBtn").disabled = sel < 0 || outline.length <= 3;
+    $("delBtn").disabled = sel < 0 || outline.length <= minPts();
+    const anySel = fsel >= 0 || msel >= 0;
+    $("delFeatBtn").classList.toggle("hidden", !locked || !anySel || !!placing);
+    $("bendBtn").classList.toggle("hidden", !locked || !anySel || !!placing);
+    $("viewBtn").classList.toggle("hidden", !editing || (locked && anySel));
+    $("doneBtn").classList.toggle("hidden", !editing || !!placing || (locked && anySel));
+    if (msel >= 0) { $("bendBtn").textContent = "Edit mark"; $("delFeatBtn").textContent = "Delete mark"; }
+    else $("delFeatBtn").textContent = "Delete feature";
+    if (markEdit) {   // drawing or editing a mark: the outline tools, plus Undo and Done mark
+      $("editRow").classList.remove("hidden"); $("markRow").classList.remove("hidden");
+      for (const id of ["snapBtn", "clearBtn", "openBtn", "featBtn", "saveBtn", "delFeatBtn", "bendBtn"]) $(id).classList.add("hidden");
+      $("doneBtn").classList.remove("hidden"); $("doneBtn").textContent = "Done mark"; $("doneBtn").classList.add("primary");
+      $("viewBtn").classList.remove("hidden");
+      $("undoBtn").disabled = !outline.length;
+      $("smoothBtn").disabled = outline.length < (closedNow() ? 5 : 3);
+    } else $("smoothBtn").disabled = false;
   }
   // Undo: the last edit to the outline; then the snap itself; then your rough points one at a time.
   $("undoBtn").onclick = () => {
-    if (locked) { if (fhist.length) { features = fhist.pop(); fsel = -1; placing = null; draw(); markUi(); clearStatus(); } return; }
+    if (locked) { if (fhist.length) { const h = fhist.pop(); features = h; if (h.marks) marks = h.marks; fsel = -1; msel = -1; placing = null; draw(); markUi(); clearStatus(); } return; }
     tool = null; picks = [];
+    if (markEdit) { if (history.length) outline = history.pop(); else outline = []; sel = -1; draw(); markUi(); return; }
     if (outline.length && history.length) outline = history.pop();
     else if (outline.length) outline = [];
     else rough.pop();
     sel = -1; draw(); markUi(); clearStatus();
   };
-  $("clearBtn").onclick = () => { features = []; fhist = []; fsel = -1; placing = null; rough = []; outline = []; history = []; sel = -1; tool = null; picks = []; locked = false; draw(); markUi(); clearStatus(); };
+  $("clearBtn").onclick = () => { marks = []; msel = -1; markEdit = null; features = []; fhist = []; fsel = -1; placing = null; rough = []; outline = []; history = []; sel = -1; tool = null; picks = []; locked = false; draw(); markUi(); clearStatus(); };
   // With 3 or more points, snap them; with fewer, let the app try the whole outline by itself.
   $("snapBtn").onclick = () => { if (rough.length >= 3) snapOutline(); else { findOutline(); markUi(); } };
   $("delBtn").onclick = () => { if (sel < 0 || outline.length <= 3) return; saveStep(); outline.splice(sel, 1); sel = -1; draw(); markUi(); };
@@ -940,7 +1018,23 @@
     if (!frozen || !still.width) return;
     const P = (q) => toScreen(q).map(n => n.toFixed(1));
     let html = "";
-    if (outline.length) {
+    const lineOf = (pts, closed, col, w, dash) => { const t = closed ? "polygon" : "polyline", ps = pts.map(q => P(q).join(",")).join(" ");
+      return `<${t} points="${ps}" fill="none" stroke="#000" stroke-opacity="0.5" stroke-width="${w + 2}" stroke-linejoin="round" stroke-linecap="round"/>` +
+        `<${t} points="${ps}" fill="none" stroke="${col}" stroke-width="${w}" stroke-dasharray="${dash}" stroke-linejoin="round" stroke-linecap="round"/>`; };
+    // Alignment marks (cyan; the selected one thicker). While a mark is being edited, the outline and other marks show faintly.
+    if (markEdit && markEdit.keep.outline.length) html += `<g opacity="0.45">${lineOf(markEdit.keep.outline, true, "#00e040", 3, "10 6")}</g>`;
+    marks.forEach((m, i) => {
+      if (markEdit && markEdit.i === i) return;
+      html += `<g opacity="${markEdit ? 0.45 : 1}">${lineOf(m.pts, m.closed, MARK_COL, i === msel ? 4 : 2.5, "3 4")}</g>`;
+      if (!markEdit) { const [x, y] = P(m.pts[0]); html += `<text x="${x}" y="${(+y - 10).toFixed(1)}" font-size="18" font-weight="700" fill="${MARK_COL}" stroke="#000" stroke-width="4" paint-order="stroke">Mark ${i + 1}</text>`; }
+    });
+    if (outline.length && markEdit) {
+      html += lineOf(outline, closedNow() && outline.length > 2, MARK_COL, 3, "3 4");
+      outline.forEach((q, i) => { const [x, y] = P(q), pk = picks.indexOf(i);
+        html += pk >= 0 ? `<circle cx="${x}" cy="${y}" r="12" fill="#ff8a00" stroke="#000" stroke-width="2"/><text x="${x}" y="${(+y + 5).toFixed(1)}" text-anchor="middle" font-size="14" font-weight="700" fill="#000">${pk + 1}</text>`
+              : i === sel ? `<circle cx="${x}" cy="${y}" r="10" fill="#ffd400" stroke="#000" stroke-width="2"/>`
+                          : `<circle cx="${x}" cy="${y}" r="6" fill="#fff" stroke="${MARK_COL}" stroke-width="2.5"/>`; });
+    } else if (outline.length) {
       const pts = outline.map(q => P(q).join(",")).join(" ");
       html += `<polygon points="${pts}" fill="rgba(0,184,48,0.12)" stroke="#000" stroke-opacity="0.5" stroke-width="5" stroke-linejoin="round"/>` +
         `<polygon points="${pts}" fill="none" stroke="#00e040" stroke-width="3" stroke-dasharray="10 6" stroke-linejoin="round"/>`;
@@ -948,14 +1042,14 @@
         html += pk >= 0 ? `<circle cx="${x}" cy="${y}" r="12" fill="#ff8a00" stroke="#000" stroke-width="2"/><text x="${x}" y="${(+y + 5).toFixed(1)}" text-anchor="middle" font-size="14" font-weight="700" fill="#000">${pk + 1}</text>`
               : i === sel ? `<circle cx="${x}" cy="${y}" r="10" fill="#ffd400" stroke="#000" stroke-width="2"/>`
                           : `<circle cx="${x}" cy="${y}" r="6" fill="#fff" stroke="#00a030" stroke-width="2.5"/>`; });
-    } else if (rough.length) {
+    } else if (rough.length && !markEdit) {
       const pts = rough.map(q => P(q).join(",")).join(" ");
       const loop = pts + (rough.length > 2 ? " " + P(rough[0]).join(",") : "");
       if (rough.length > 1) html += `<polyline points="${loop}" fill="none" stroke="#000" stroke-opacity="0.5" stroke-width="4"/>` +
         `<polyline points="${loop}" fill="none" stroke="#ffd400" stroke-width="2" stroke-dasharray="6 5"/>`;
       rough.forEach((q, i) => { const [x, y] = P(q); html += `<circle cx="${x}" cy="${y}" r="${i === rough.length - 1 ? 8 : 6}" fill="#ffd400" stroke="#000" stroke-width="2"/>`; });
     }
-    if (outline.length) {
+    if (realOutline().length) {
       features.forEach((f, i) => {
         const sp = shapeOf(f).map(toScreen), pts = sp.map(q => q.map(n => n.toFixed(1)).join(",")).join(" "), col = FEAT[f.type].col, on = i === fsel;
         const top = sp.reduce((m, q) => q[1] < m[1] ? q : m, sp[0]);   // label above the box's highest corner
@@ -992,7 +1086,7 @@
     } catch (err) { setStatus("bad", "Couldn't open that photo."); }
   };
   $("retakeBtn").onclick = async () => {
-    features = []; fhist = []; fsel = -1; placing = null;
+    features = []; fhist = []; fsel = -1; placing = null; marks = []; msel = -1; markEdit = null;
     outline = []; rough = []; history = []; sel = -1; tool = null; picks = []; locked = false; resetView(); clearStatus();
     frozen = false; markUi(); still.classList.add("hidden"); video.classList.remove("hidden"); buttons();
     if (lastSource === "photo") { $("photoInput").click(); return; }   // your tap still counts, so Chrome opens the picker
