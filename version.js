@@ -1,10 +1,11 @@
 // App version and update check, shared by every page.
-// Shows "Version N · date time" at the bottom of the page, and checks the site for a newer copy
+// Shows the version tiny in the top bar ("V1.4.2" over "4:42 pm", between the page name and Help) on pages that
+// have one, otherwise "Version N · date time" at the bottom of the page, and checks the site for a newer copy
 // (when the page opens and whenever you come back to it). If there is one, a bar offers to reload.
 // tools/bump_version.py updates the number below and version.json before each commit.
 (function () {
   "use strict";
-  const LOADED = {"version": "1.27.0", "built": "2026-12-10 16:42", "summary": "Angle button: Automatic, Corner handles or new Match points; remembers last"};
+  const LOADED = {"version": "1.28.0", "built": "2026-12-10 16:43", "summary": "Magenta outline and read boxes, green marks; tiny version in top bar"};
   const base = new URL(".", document.currentScript.src).href;
   function when(b) {
     const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)$/.exec(b || ""); if (!m) return b || "";
@@ -12,7 +13,21 @@
     let h = +m[4]; const ap = h >= 12 ? "pm" : "am"; h = h % 12 || 12;
     return `${+m[3]} ${mon} ${m[1]}, ${h}:${m[5]} ${ap}`;
   }
+  function clock(b) {   // just the time, e.g. "4:42 pm"
+    const m = /(\d\d):(\d\d)$/.exec(b || ""); if (!m) return "";
+    let h = +m[1]; const ap = h >= 12 ? "pm" : "am"; h = h % 12 || 12; return `${h}:${m[2]} ${ap}`;
+  }
   function footer() {
+    const help = document.querySelector(".topbar .help");
+    if (help) {   // tiny, in the top bar: two short lines so it takes almost no room
+      const v = document.createElement("span");
+      v.id = "appVersion"; v.title = "Tap to see what changed";
+      v.style.cssText = "flex:none;display:flex;flex-direction:column;align-items:flex-end;justify-content:center;font-size:0.6rem;line-height:1.15;color:var(--muted,#6b7280);cursor:pointer;white-space:nowrap;padding:0 2px;";
+      v.innerHTML = `<span>V${LOADED.version}</span><span>${clock(LOADED.built)}</span>`;
+      v.addEventListener("click", (e) => { if (e.target.tagName !== "A") showSummary(); });
+      help.before(v);
+      return;
+    }
     const f = document.createElement("p");
     f.id = "appVersion";
     f.style.cssText = "margin:24px 0 8px;text-align:center;font-size:0.8rem;color:var(--muted,#6b7280);cursor:pointer;";
@@ -54,7 +69,12 @@
   document.addEventListener("keydown", hideBar, true);
   function offer(v) {
     const f = document.getElementById("appVersion");
-    if (f && !f.dataset.update) {
+    if (f && !f.dataset.update && f.tagName === "SPAN") {   // top-bar version: add a tiny Update link under it
+      f.dataset.update = "1";
+      const a = document.createElement("a"); a.href = "#"; a.textContent = `Update`; a.style.cssText = "color:#1d4ed8;font-weight:700;";
+      a.onclick = (e) => { e.preventDefault(); location.reload(); };
+      f.append(a);
+    } else if (f && !f.dataset.update) {
       f.dataset.update = "1";
       f.innerHTML = "";
       f.append(`Version ${LOADED.version} · ${when(LOADED.built)} · `);

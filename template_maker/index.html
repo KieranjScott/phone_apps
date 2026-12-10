@@ -121,7 +121,7 @@
     <li>With the camera on: tap the picture to focus, use the flash button top left if it's dark, and tap the round button to take the photo.</li>
     <li><b>Retake</b> goes back to the camera, or to your gallery if the photo came from there.</li>
     <li>On the photo, tap points roughly around the edge of the device, in order (yellow dots). Put extra points on curves, corners and notches.</li>
-    <li>Tap <b>Snap to edges</b>: the app moves your points onto the device's real edge and draws the outline as a green dashed line.</li>
+    <li>Tap <b>Snap to edges</b>: the app moves your points onto the device's real edge and draws the outline as a magenta dashed line.</li>
     <li>Then fix the outline: <b>drag a point</b> to move it, <b>tap the line</b> to add a point, <b>tap a point</b> (it turns yellow) then <b>Delete point</b> to remove it.</li>
     <li><b>Tidy wiggles</b> straightens the outline and drops points that aren't needed; sharp corners are kept.</li>
     <li><b>Curve</b> (turns orange): tap 3 points on the outline, start, middle and end; the stretch between becomes a smooth curve through all three, with its ends lined up with the outline either side so there's no kink.</li>
@@ -129,7 +129,7 @@
     <li><b>Done</b> accepts the outline; <b>Edit outline</b> lets you change it again.</li>
     <li><b>Add feature</b>: choose Serial number, Barcode or QR code, then tap two opposite corners of its box. Add as many as you need (they're numbered).</li>
     <li><b>Match points</b> (in Add feature): place at least 4 numbered crosshairs, very carefully, on spots you'll be able to find again on a slanted photo: the centre of a screw hole, a sticker corner, the edge of a circle. Spread them out towards the edges of the unit, not in a line. Tap a point where you want it, zoom right in, then drag it (slow drags move finely). Tap a point to select it; Delete feature removes it. On Register, Angle → Match points uses them to straighten a photo exactly.</li>
-    <li><b>Alignment marks</b> (in Add feature): guides for your eyes only, never read. Use a <b>closed shape</b> for screw holes and rounded corners, an <b>open line</b> for a sticker edge. Tap points along it; then drag points to move them, tap the line to add one, tap a point then Delete point to remove it, and use Curve (3 points) and Straight (2 points) as for the outline. Tap <b>Done mark</b> when it fits. Tap a mark later to select it, then <b>Edit mark</b> or <b>Delete mark</b>. Register shows them as fine dotted green lines to help you line photos up by hand.</li>
+    <li><b>Alignment marks</b> (in Add feature): guides for your eyes only, never read. Use a <b>closed shape</b> for screw holes and rounded corners, an <b>open line</b> for a sticker edge. Tap points along it; then drag points to move them, tap the line to add one, tap a point then Delete point to remove it, and use Curve (3 points) and Straight (2 points) as for the outline. Tap <b>Done mark</b> when it fits. Tap a mark later to select it, then <b>Edit mark</b> or <b>Delete mark</b>. Register shows them as fine dotted green lines (the outline and read boxes are magenta) to help you line photos up by hand.</li>
     <li><b>Save</b>: choose <b>New template</b> and give it a name, or <b>Replace</b> one you saved before to improve it. Templates are kept on this phone and show up in Register Sensus HRI's View list.</li>
     <li>To back templates up or copy them to another phone, use <b>Export templates</b> and <b>Import templates</b> on the Home page.</li>
     <li><b>Open template</b> (before you place any points): lays a saved template over the photo so you can adjust it, then Save to replace it or keep it as a new one.</li>
@@ -458,8 +458,8 @@
   const closedNow = () => !markEdit || markEdit.closed;
   const minPts = () => markEdit ? (markEdit.closed ? 3 : 2) : 3;
   const realOutline = () => markEdit ? markEdit.keep.outline : outline;
-  const MARK_COL = "#00e5ff";
-  const FEAT = { serial: { name: "Serial number", col: "#3b82f6" }, barcode: { name: "Barcode", col: "#ff8a00" }, qr: { name: "QR code", col: "#e040fb" } };
+  const MARK_COL = "#00e040";   // alignment marks: green (the outline is magenta)
+  const FEAT = { serial: { name: "Serial number", col: "#3b82f6" }, barcode: { name: "Barcode", col: "#ff8a00" }, qr: { name: "QR code", col: "#00bcd4" } };
   const copyFeat = (f) => { const o = { type: f.type, poly: f.poly.map(q => q.slice()), angle: f.angle }; if (f.bend != null) o.bend = f.bend; return o; };
   const copyMarks = () => marks.map(m => ({ pts: m.pts.map(q => q.slice()), closed: m.closed }));
   const saveFeat = () => { const a = features.map(copyFeat); a.marks = copyMarks(); a.cpts = cpts.map(q => q.slice()); fhist.push(a); if (fhist.length > 50) fhist.shift(); };
@@ -1046,7 +1046,7 @@
   $("smoothBtn").onclick = tidy;
   $("viewBtn").onclick = resetView;
 
-  // Draw over the photo: your rough points in yellow; the snapped outline in green with a handle on each point.
+  // Draw over the photo: your rough points in yellow; the snapped outline in magenta with a handle on each point.
   function draw() {
     const svg = $("overlay"), r = stage.getBoundingClientRect();
     svg.setAttribute("viewBox", `0 0 ${r.width} ${r.height}`); svg.innerHTML = "";
@@ -1057,7 +1057,7 @@
       return `<${t} points="${ps}" fill="none" stroke="#000" stroke-opacity="0.5" stroke-width="${w + 2}" stroke-linejoin="round" stroke-linecap="round"/>` +
         `<${t} points="${ps}" fill="none" stroke="${col}" stroke-width="${w}" stroke-dasharray="${dash}" stroke-linejoin="round" stroke-linecap="round"/>`; };
     // Alignment marks (cyan; the selected one thicker). While a mark is being edited, the outline and other marks show faintly.
-    if (markEdit && markEdit.keep.outline.length) html += `<g opacity="0.45">${lineOf(markEdit.keep.outline, true, "#00e040", 3, "10 6")}</g>`;
+    if (markEdit && markEdit.keep.outline.length) html += `<g opacity="0.45">${lineOf(markEdit.keep.outline, true, "#ff00ff", 3, "10 6")}</g>`;
     marks.forEach((m, i) => {
       if (markEdit && markEdit.i === i) return;
       html += `<g opacity="${markEdit ? 0.45 : 1}">${lineOf(m.pts, m.closed, MARK_COL, i === msel ? 4 : 2.5, "3 4")}</g>`;
@@ -1071,12 +1071,12 @@
                           : `<circle cx="${x}" cy="${y}" r="6" fill="#fff" stroke="${MARK_COL}" stroke-width="2.5"/>`; });
     } else if (outline.length) {
       const pts = outline.map(q => P(q).join(",")).join(" ");
-      html += `<polygon points="${pts}" fill="rgba(0,184,48,0.12)" stroke="#000" stroke-opacity="0.5" stroke-width="5" stroke-linejoin="round"/>` +
-        `<polygon points="${pts}" fill="none" stroke="#00e040" stroke-width="3" stroke-dasharray="10 6" stroke-linejoin="round"/>`;
+      html += `<polygon points="${pts}" fill="rgba(255,0,255,0.10)" stroke="#000" stroke-opacity="0.5" stroke-width="5" stroke-linejoin="round"/>` +
+        `<polygon points="${pts}" fill="none" stroke="#ff00ff" stroke-width="3" stroke-dasharray="10 6" stroke-linejoin="round"/>`;
       if (!locked) outline.forEach((q, i) => { const [x, y] = P(q), pk = picks.indexOf(i);
         html += pk >= 0 ? `<circle cx="${x}" cy="${y}" r="12" fill="#ff8a00" stroke="#000" stroke-width="2"/><text x="${x}" y="${(+y + 5).toFixed(1)}" text-anchor="middle" font-size="14" font-weight="700" fill="#000">${pk + 1}</text>`
               : i === sel ? `<circle cx="${x}" cy="${y}" r="10" fill="#ffd400" stroke="#000" stroke-width="2"/>`
-                          : `<circle cx="${x}" cy="${y}" r="6" fill="#fff" stroke="#00a030" stroke-width="2.5"/>`; });
+                          : `<circle cx="${x}" cy="${y}" r="6" fill="#fff" stroke="#c000c0" stroke-width="2.5"/>`; });
     } else if (rough.length && !markEdit) {
       const pts = rough.map(q => P(q).join(",")).join(" ");
       const loop = pts + (rough.length > 2 ? " " + P(rough[0]).join(",") : "");
