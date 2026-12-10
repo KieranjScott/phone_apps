@@ -59,6 +59,7 @@
   .shutter::after { content:""; position:absolute; inset:5px; border-radius:50%; background:#fff; }
   .shutter:active::after { inset:9px; }
   .alignbtn { position:absolute; left:10px; top:calc(50% + 32px); z-index:2; min-width:84px; border:2px solid #fff; background:rgba(0,0,0,0.55); color:#fff; box-shadow:0 2px 10px rgba(0,0,0,0.45); }
+  .tiltbtn { top:calc(50% + 88px); }
   .readbtn { position:absolute; left:10px; top:50%; transform:translateY(-50%); z-index:2; min-width:84px; box-shadow:0 2px 10px rgba(0,0,0,0.45); }
   .retake { position:absolute; right:14px; bottom:24px; z-index:2; min-width:110px; min-height:48px; padding:0 18px; border-radius:24px; border:2px solid #fff; background:rgba(0,0,0,0.55); color:#fff; font-weight:700; font-size:1rem; box-shadow:0 2px 10px rgba(0,0,0,0.45); }
   .tplbtn { position:absolute; left:10px; top:10px; z-index:2; width:48px; height:48px; min-height:0; padding:0; border-radius:12px; border:1px solid rgba(255,255,255,0.6); background:rgba(0,0,0,0.35); color:#fff; }
@@ -109,6 +110,7 @@
     <li>Tap the magnifier-and-template button (top left of the picture) to adjust the green guides instead: drag, pinch and twist move, zoom and turn the template while it flashes. Tap the button again to finish. Each view remembers its template position.</li>
     <li>Double-tap to reset (the picture, or the template while it's flashing).</li>
     <li><b>Align</b> (your own templates only): line the picture up roughly (within about a quarter turn of 25° and a quarter bigger or smaller), then tap Align. The app compares the picture with the photo the template was made on and lines it up exactly. If it isn't sure, it leaves the picture alone. Turn on <b>Align as soon as a photo loads</b> to have it happen straight after you take or pick a photo. Double-tap undoes it.</li>
+    <li><b>Fix angle</b> (your own templates only): for photos taken at a slant rather than square-on. Tap Align first, then Fix angle: the app tilts and stretches the picture (each corner separately) so the flat face of the unit matches the template's square-on photo. It works for any outline shape. If it isn't sure, it leaves the picture alone. Double-tap undoes it.</li>
   </ul>
   <form method="dialog"><button class="primary">Close</button></form>
 </dialog>
@@ -133,6 +135,7 @@
   <button class="shutter hidden" id="shutter" aria-label="Take photo"></button>
   <button class="primary readbtn hidden" id="camBtn">Read</button>
   <button class="alignbtn hidden" id="alignBtn">Align</button>
+  <button class="alignbtn tiltbtn hidden" id="tiltBtn">Fix angle</button>
   <button class="retake hidden" id="retakeBtn">Retake</button>
   <button class="tplbtn torchbtn hidden" id="torchBtn" aria-pressed="false" aria-label="Flash light on or off">
     <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round">
@@ -380,6 +383,52 @@
     g.translate(W * (0.5 + adj.px), H * (0.5 + adj.py)); g.rotate(r * Math.PI / 180); g.scale(base * adj.z, base * adj.z);
     g.drawImage(src, -sw / 2, -sh / 2);
     g.restore();
+    persp(c);
+  }
+  // ---- Fix angle: a perspective correction (all the app's own code) ----
+  // adj.H is a 3x3 matrix (9 numbers, row by row) in frame fractions: the picture shown at spot (u, v) is taken from
+  // spot H(u, v) of the picture as moved, zoomed and turned. Without adj.H there's no correction.
+  const mul3 = (A, B) => [0, 1, 2].flatMap(r => [0, 1, 2].map(c => A[r * 3] * B[c] + A[r * 3 + 1] * B[3 + c] + A[r * 3 + 2] * B[6 + c]));
+  // The matrix taking the unit square's corners (0,0) (1,0) (1,1) (0,1) to the four corners q (Heckbert's method).
+  function squareTo(q) {
+    const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = q;
+    const dx1 = x1 - x2, dx2 = x3 - x2, dx3 = x0 - x1 + x2 - x3, dy1 = y1 - y2, dy2 = y3 - y2, dy3 = y0 - y1 + y2 - y3;
+    let g = 0, h = 0;
+    if (Math.abs(dx3) > 1e-12 || Math.abs(dy3) > 1e-12) {
+      const den = dx1 * dy2 - dx2 * dy1; if (Math.abs(den) < 1e-12) return null;
+      g = (dx3 * dy2 - dx2 * dy3) / den; h = (dx1 * dy3 - dx3 * dy1) / den;
+    }
+    return [x1 - x0 + g * x1, x3 - x0 + h * x3, x0, y1 - y0 + g * y1, y3 - y0 + h * y3, y0, g, h, 1];
+  }
+  // A four-cornered shape that doesn't fold over itself (every turn goes the same way).
+  function convex(q) {
+    let sg = 0;
+    for (let i = 0; i < 4; i++) {
+      const a = q[i], b = q[(i + 1) % 4], c = q[(i + 2) % 4];
+      const z = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+      if (Math.abs(z) < 1e-9) return false; if (!sg) sg = Math.sign(z); else if (Math.sign(z) !== sg) return false;
+    }
+    return true;
+  }
+  // Apply adj.H to a canvas in place: each pixel blends the 4 nearest pixels of where H says it comes from.
+  function persp(c) {
+    const M = adj && adj.H; if (!M) return;
+    const W = c.width, H = c.height, g = c.getContext("2d", { willReadFrequently: true });
+    const sd = g.getImageData(0, 0, W, H).data, out = g.createImageData(W, H), d = out.data;
+    for (let y = 0; y < H; y++) {
+      const v = (y + 0.5) / H;
+      for (let x = 0; x < W; x++) {
+        const u = (x + 0.5) / W, w = M[6] * u + M[7] * v + M[8], o = (y * W + x) * 4;
+        d[o + 3] = 255;
+        if (!(w > 1e-6)) continue;
+        const X = (M[0] * u + M[1] * v + M[2]) / w * W - 0.5, Y = (M[3] * u + M[4] * v + M[5]) / w * H - 0.5;
+        const x0 = Math.floor(X), y0 = Math.floor(Y);
+        if (x0 < 0 || y0 < 0 || x0 + 1 >= W || y0 + 1 >= H) continue;   // outside the picture: black
+        const fx = X - x0, fy = Y - y0, a = (y0 * W + x0) * 4, b = a + 4, cq = a + W * 4, dq = cq + 4;
+        for (let ch = 0; ch < 3; ch++) d[o + ch] = (sd[a + ch] * (1 - fx) + sd[b + ch] * fx) * (1 - fy) + (sd[cq + ch] * (1 - fx) + sd[dq + ch] * fx) * fy;
+      }
+    }
+    g.putImageData(out, 0, 0);
   }
   let rafStill = 0;
   function renderStill() {
@@ -387,7 +436,7 @@
     rafStill = requestAnimationFrame(() => {
       rafStill = 0; if (!src || !adj) return;
       const st = $("stage").getBoundingClientRect();
-      render(still, Math.min(1600, Math.max(st.width, st.height) * (window.devicePixelRatio || 1)));
+      render(still, Math.min(adj.H ? 1100 : 1600, Math.max(st.width, st.height) * (window.devicePixelRatio || 1)));
       const parts = [], r = Math.abs(adj.r) < 0.5 ? 0 : adj.r;
       if (Math.abs(adj.z - 1) > 0.01) parts.push(adj.z.toFixed(2) + "×");
       if (r) parts.push((r > 0 ? "↻ " : "↺ ") + Math.abs(r).toFixed(1) + "°");
@@ -516,6 +565,7 @@
     $("camBtn").classList.toggle("hidden", !frozen);
     const canAlign = !!(TPL[tKey] && TPL[tKey].photo);
     $("alignBtn").classList.toggle("hidden", !frozen || !canAlign);
+    $("tiltBtn").classList.toggle("hidden", !frozen || !canAlign);
     $("autoAlignRow").classList.toggle("hidden", !canAlign);
     torchUi();
   }
@@ -573,7 +623,7 @@
       torchSay("Flash error: " + (e && e.message || e), 12000);
     } finally { torchBusy = false; $("torchBtn").classList.remove("busy"); torchUi(); }
   }
-  for (const id of ["shutter", "photoMini", "msg", "tplBtn", "camBtn", "alignBtn", "torchBtn", "retakeBtn"]) {
+  for (const id of ["shutter", "photoMini", "msg", "tplBtn", "camBtn", "alignBtn", "tiltBtn", "torchBtn", "retakeBtn"]) {
     $(id).addEventListener("pointerdown", (e) => e.stopPropagation());
     $(id).addEventListener("pointerup", (e) => e.stopPropagation());
   }
@@ -681,6 +731,7 @@
   $("autoAlign").checked = autoAlignOn();
   $("autoAlign").onchange = () => { if (window.PhoneSettings) PhoneSettings.set("sensusHri", { autoAlign: $("autoAlign").checked }); };
   $("alignBtn").onclick = () => align(false);
+  $("tiltBtn").onclick = () => fixAngle();
   $("unsavedWarning").onchange = () => { if (window.PhoneSettings) PhoneSettings.set("sensusHri", { unsavedWarning: $("unsavedWarning").checked }); };
 
   // Cut a box out of the still (with a margin), turned upright if the guides were turned.
@@ -773,6 +824,7 @@
     const cv = mk(), cg = cv.getContext("2d", { willReadFrequently: true }), sw = src.width, sh = src.height, base = Math.max(W / sw, H / sh);
     cg.fillStyle = "#000"; cg.fillRect(0, 0, W, H); cg.translate(W * (0.5 + adj.px), H * (0.5 + adj.py)); cg.rotate(adj.r * Math.PI / 180); cg.scale(base * adj.z, base * adj.z);
     cg.fillStyle = "#fff"; cg.fillRect(-sw / 2, -sh / 2, sw, sh);
+    cg.setTransform(1, 0, 0, 1, 0, 0); persp(cv);
     const R = edges(ref), C = edges(cur), rvm = maskOf(rv, 2), omm = maskOf(om, 0), cvm = maskOf(cv, 2);
     const pts = [];   // reference points that count: [x, y, edge value]
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (rvm[i] && omm[i]) pts.push(x, y, R[i]); }
@@ -780,11 +832,21 @@
   }
   // Score one guess. Guess: turn th (degrees), size sg, shift (dx, dy) in fractions of W. A reference spot x is matched
   // with the current picture at  R(-th)(x - centre)/sg + centre + shift.
-  function matchScore(L, th, sg, dx, dy, smooth) {
-    const { W, H, C, cvm, pts } = L, a = -th * Math.PI / 180, c = Math.cos(a) / sg, s = Math.sin(a) / sg, cx = W / 2, cy = H / 2, ox = dx * W, oy = dy * W;
+  // The guess as a 3x3 matrix in pixels of the copies (reference spot → current picture spot).
+  function simMatrix(L, th, sg, dx, dy) {
+    const { W, H } = L, a = -th * Math.PI / 180, c = Math.cos(a) / sg, s = Math.sin(a) / sg, cx = W / 2, cy = H / 2, ox = dx * W, oy = dy * W;
+    return [c, -s, cx + ox - c * cx + s * cy, s, c, cy + oy - s * cx - c * cy, 0, 0, 1];
+  }
+  const matchScore = (L, th, sg, dx, dy, smooth) => scoreM(L, simMatrix(L, th, sg, dx, dy), smooth);
+  // Frame-fraction matrix ↔ pixels of the copies.
+  const toPx = (L, M) => mul3(mul3([L.W, 0, 0, 0, L.H, 0, 0, 0, 1], M), [1 / L.W, 0, 0, 0, 1 / L.H, 0, 0, 0, 1]);
+  const toFrac = (L, P) => mul3(mul3([1 / L.W, 0, 0, 0, 1 / L.H, 0, 0, 0, 1], P), [L.W, 0, 0, 0, L.H, 0, 0, 0, 1]);
+  function scoreM(L, M, smooth) {
+    const { W, H, C, cvm, pts } = L;
     let n = 0, sr = 0, sc = 0, srr = 0, scc = 0, src2 = 0;
     for (let k = 0; k < pts.length; k += 3) {
-      const X = pts[k] - cx, Y = pts[k + 1] - cy, x = X * c - Y * s + cx + ox, y = X * s + Y * c + cy + oy;
+      const X = pts[k], Y = pts[k + 1], w = M[6] * X + M[7] * Y + M[8]; if (!(w > 1e-6)) continue;
+      const x = (M[0] * X + M[1] * Y + M[2]) / w, y = (M[3] * X + M[4] * Y + M[5]) / w;
       let v;
       if (smooth) {
         const x0 = Math.floor(x), y0 = Math.floor(y); if (x0 < 0 || y0 < 0 || x0 >= W - 1 || y0 >= H - 1) continue;
@@ -805,7 +867,7 @@
     if (aligning || !frozen || !src || !adj) return;
     const img = await templatePhoto().catch(() => null);
     if (!img) { if (!auto) setStatus("bad", "This template has no photo to match against. Align works with templates made with Create or Edit Template."); return; }
-    aligning = true; $("alignBtn").disabled = true; $("camBtn").disabled = true;
+    aligning = true; $("alignBtn").disabled = true; $("tiltBtn").disabled = true; $("camBtn").disabled = true;
     setStatus("warn", "Aligning…");
     await new Promise(r => setTimeout(r, 30));   // let "Aligning…" show
     try {
@@ -851,7 +913,9 @@
       // settings are: size z·sg, turn r + th, and Δ' = sg·R(th)·(Δ − shift).
       const W = L.W, H = L.H, a = best.th * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
       const Dx = adj.px * W - best.dx * W, Dy = adj.py * H - best.dy * W;
-      adj = { z: adj.z * best.sg, r: adj.r + best.th, px: best.sg * (Dx * c - Dy * s) / W, py: best.sg * (Dx * s + Dy * c) / H };
+      // With an angle fix in place, the line-up is added to it instead (the fix sits on top of the move, zoom and turn).
+      if (adj.H) adj = { ...adj, H: mul3(adj.H, toFrac(L, simMatrix(L, best.th, best.sg, best.dx, best.dy))) };
+      else adj = { z: adj.z * best.sg, r: adj.r + best.th, px: best.sg * (Dx * c - Dy * s) / W, py: best.sg * (Dx * s + Dy * c) / H };
       renderStill();
       const parts = [];
       if (Math.abs(best.th) >= 0.1) parts.push(`turned ${Math.abs(best.th).toFixed(1)}° ${best.th > 0 ? "clockwise" : "anticlockwise"}`);
@@ -859,7 +923,58 @@
       setStatus("ok", `Lined up${parts.length ? " (" + parts.join(", ") + ")" : ""}, match ${Math.round(best.s * 100)}%, ${(ms / 1000).toFixed(1)} s. Check the guides, then tap Read. Double-tap undoes it.`);
     } catch (e) {
       setStatus("bad", "Align didn't work on this picture. Line it up by hand, then tap Read.");
-    } finally { aligning = false; $("alignBtn").disabled = false; $("camBtn").disabled = false; }
+    } finally { aligning = false; $("alignBtn").disabled = false; $("tiltBtn").disabled = false; $("camBtn").disabled = false; }
+  }
+
+  // ---- Fix angle: straighten a photo taken at a slant ----
+  // Starts from the picture as it is (best after Align) and moves each of the frame's four corners separately, which
+  // tilts and stretches the picture the way a slanted camera does, until the edge pictures match the template's photo
+  // best (same scoring as Align). The unit's outline can be any shape: only the flat face's printing and edges count.
+  async function fixAngle() {
+    if (aligning || !frozen || !src || !adj) return;
+    const img = await templatePhoto().catch(() => null);
+    if (!img) { setStatus("bad", "This template has no photo to match against. Fix angle works with templates made with Create or Edit Template."); return; }
+    aligning = true; $("alignBtn").disabled = true; $("tiltBtn").disabled = true; $("camBtn").disabled = true;
+    setStatus("warn", "Fixing the angle…");
+    await new Promise(r => setTimeout(r, 30));
+    try {
+      const t0 = performance.now();
+      // d: how far each corner moves, as fractions of the frame: [x0, y0, x1, y1, x2, y2, x3, y3].
+      const quad = (d) => [[d[0], d[1]], [1 + d[2], d[3]], [1 + d[4], 1 + d[5]], [d[6], 1 + d[7]]];
+      const ok = (d) => d.every(v => Math.abs(v) <= 0.35) && convex(quad(d));
+      let d = [0, 0, 0, 0, 0, 0, 0, 0], L = null, s = -2, start = -2;
+      // Coarse to fine: small copies with big nudges first, then bigger copies with smaller nudges, halving until tiny.
+      for (const [S, px] of [[96, 5], [160, 3], [320, 1.5]]) {
+        L = level(S, img);
+        const score = (dd) => { const M = squareTo(quad(dd)); return M ? scoreM(L, toPx(L, M), true) : -2; };
+        s = score(d);
+        let st = px / L.W;
+        for (let it = 0; it < 80 && st * L.W > 0.1; it++) {
+          let moved = false;
+          for (let i = 0; i < 8; i++) for (const sign of [1, -1]) {
+            const g = d.slice(); g[i] += sign * (i % 2 ? st * L.W / L.H : st);
+            if (!ok(g)) continue;
+            const v = score(g); if (v > s) { s = v; d = g; moved = true; }
+          }
+          if (!moved) st /= 2;
+          if (it % 4 === 3) await new Promise(r => setTimeout(r, 0));   // keep the page responsive
+        }
+        if (S === 320) start = score([0, 0, 0, 0, 0, 0, 0, 0]);   // how good the picture was before
+      }
+      const ms = Math.round(performance.now() - t0);
+      const most = Math.max(...d.map((v, i) => Math.abs(v)));
+      if (!(s >= 0.3 && s >= start + 0.01) || most < 0.002) {
+        setStatus(s >= 0.3 && most < 0.004 ? "ok" : "bad", s >= 0.3 && most < 0.004 ? "No angle to fix: it already matches. Tap Read." :
+          "Couldn't fix the angle confidently, so the picture was left as it was. Tap Align first, then Fix angle, or just tap Read.");
+        return;
+      }
+      const G = squareTo(quad(d));
+      adj = { ...adj, H: adj.H ? mul3(adj.H, G) : G };
+      renderStill();
+      setStatus("ok", `Angle fixed (corners moved up to ${Math.round(most * 100)}%), match ${Math.round(start * 100)}% → ${Math.round(s * 100)}%, ${(ms / 1000).toFixed(1)} s. Check the guides, then tap Read. Double-tap undoes it.`);
+    } catch (e) {
+      setStatus("bad", "Fix angle didn't work on this picture. Tap Align, or line it up by hand, then tap Read.");
+    } finally { aligning = false; $("alignBtn").disabled = false; $("tiltBtn").disabled = false; $("camBtn").disabled = false; }
   }
 
   // Straighten a box (curved, or with freely placed corners) into a flat strip: walk along it and, at each step, copy the

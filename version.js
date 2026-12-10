@@ -4,7 +4,7 @@
 // tools/bump_version.py updates the number below and version.json before each commit.
 (function () {
   "use strict";
-  const LOADED = {"version": "1.24.0", "built": "2026-12-09 22:56", "summary": "Flash remembers your last choice and turns back on when the camera starts"};
+  const LOADED = {"version": "1.25.0", "built": "2026-12-10 16:13", "summary": "New Fix angle button straightens photos taken at a slant"};
   const base = new URL(".", document.currentScript.src).href;
   function when(b) {
     const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)$/.exec(b || ""); if (!m) return b || "";
