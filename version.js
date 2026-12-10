@@ -1,11 +1,11 @@
 // App version and update check, shared by every page.
-// Shows the version tiny in the top bar ("V1.4.2" over "4:42 pm", between the page name and Help) on pages that
+// Shows the version tiny just under the page name in the top bar ("V1.4.2 4:42 pm") on pages that
 // have one, otherwise "Version N · date time" at the bottom of the page, and checks the site for a newer copy
 // (when the page opens and whenever you come back to it). If there is one, a bar offers to reload.
 // tools/bump_version.py updates the number below and version.json before each commit.
 (function () {
   "use strict";
-  const LOADED = {"version": "1.28.0", "built": "2026-12-10 16:43", "summary": "Magenta outline and read boxes, green marks; tiny version in top bar"};
+  const LOADED = {"version": "1.28.1", "built": "2026-12-10 16:44", "summary": "Version and time moved to a tiny line under the page name"};
   const base = new URL(".", document.currentScript.src).href;
   function when(b) {
     const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)$/.exec(b || ""); if (!m) return b || "";
@@ -18,14 +18,17 @@
     let h = +m[1]; const ap = h >= 12 ? "pm" : "am"; h = h % 12 || 12; return `${h}:${m[2]} ${ap}`;
   }
   function footer() {
-    const help = document.querySelector(".topbar .help");
-    if (help) {   // tiny, in the top bar: two short lines so it takes almost no room
+    const h1 = document.querySelector(".topbar h1");
+    if (h1) {   // tiny, on one line just under the page name, so the name keeps its full width
+      const wrap = document.createElement("div");
+      wrap.style.cssText = "flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;";
+      h1.before(wrap); wrap.append(h1); h1.style.width = "100%"; h1.style.lineHeight = "1.2";
       const v = document.createElement("span");
       v.id = "appVersion"; v.title = "Tap to see what changed";
-      v.style.cssText = "flex:none;display:flex;flex-direction:column;align-items:flex-end;justify-content:center;font-size:0.6rem;line-height:1.15;color:var(--muted,#6b7280);cursor:pointer;white-space:nowrap;padding:0 2px;";
-      v.innerHTML = `<span>V${LOADED.version}</span><span>${clock(LOADED.built)}</span>`;
+      v.style.cssText = "font-size:0.6rem;line-height:1.2;color:var(--muted,#6b7280);cursor:pointer;white-space:nowrap;";
+      v.textContent = `V${LOADED.version} ${clock(LOADED.built)}`;
       v.addEventListener("click", (e) => { if (e.target.tagName !== "A") showSummary(); });
-      help.before(v);
+      wrap.append(v);
       return;
     }
     const f = document.createElement("p");
@@ -69,11 +72,11 @@
   document.addEventListener("keydown", hideBar, true);
   function offer(v) {
     const f = document.getElementById("appVersion");
-    if (f && !f.dataset.update && f.tagName === "SPAN") {   // top-bar version: add a tiny Update link under it
+    if (f && !f.dataset.update && f.tagName === "SPAN") {   // top-bar version: add a tiny Update link after it
       f.dataset.update = "1";
       const a = document.createElement("a"); a.href = "#"; a.textContent = `Update`; a.style.cssText = "color:#1d4ed8;font-weight:700;";
       a.onclick = (e) => { e.preventDefault(); location.reload(); };
-      f.append(a);
+      f.append(" · ", a);
     } else if (f && !f.dataset.update) {
       f.dataset.update = "1";
       f.innerHTML = "";
