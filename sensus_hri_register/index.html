@@ -704,7 +704,7 @@
       if (!mg.twisting) { mg.dead += da; if (Math.abs(mg.dead) > 2) { mg.twisting = true; da = mg.dead - Math.sign(mg.dead) * 2; } else da = 0; }
       const pdx = mx - mg.mx, pdy = my - mg.my; mg.mx = mx; mg.my = my;
       const anchor = mF(mx - r.left - pdx, my - r.top - pdy);
-      mview.z = Math.min(20, Math.max(1, mview.z * Math.exp(lnz * gain(Math.abs(lnz) / dt * 1000, 0.15, 1.5))));
+      mview.z = Math.min(40, Math.max(1, mview.z * Math.exp(lnz * gain(Math.abs(lnz) / dt * 1000, 0.15, 1.5))));
       if (da) mview.r += da * gain(Math.abs(da) / dt * 1000, 15, 120);
       const gp = gain(Math.hypot(pdx, pdy) / dt * 1000, 60, 600);
       mview.tx = 0; mview.ty = 0; const [ax, ay] = mS(anchor);

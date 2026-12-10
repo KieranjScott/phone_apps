@@ -5,7 +5,7 @@
 // tools/bump_version.py updates the number below and version.json before each commit.
 (function () {
   "use strict";
-  const LOADED = {"version": "1.28.2", "built": "2026-12-10 16:47", "summary": "Template page: zoom into spots near photo edges; zoom up to 20x"};
+  const LOADED = {"version": "1.28.3", "built": "2026-12-11 09:18", "summary": "Maximum zoom doubled from 20x to 40x on register and template pages"};
   const base = new URL(".", document.currentScript.src).href;
   function when(b) {
     const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)$/.exec(b || ""); if (!m) return b || "";
