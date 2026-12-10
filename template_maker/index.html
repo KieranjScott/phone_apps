@@ -94,6 +94,7 @@
     <button value="qr" class="primary">QR code</button>
     <button value="mark">Alignment mark: closed shape</button>
     <button value="line">Alignment mark: open line</button>
+    <button value="cpt">Match point (for Match points)</button>
     <button value="">Cancel</button>
   </form>
 </dialog>
@@ -127,6 +128,7 @@
     <li><b>Straight</b>: tap 2 points; the shorter stretch between them becomes a straight line. Tap the button again to cancel.</li>
     <li><b>Done</b> accepts the outline; <b>Edit outline</b> lets you change it again.</li>
     <li><b>Add feature</b>: choose Serial number, Barcode or QR code, then tap two opposite corners of its box. Add as many as you need (they're numbered).</li>
+    <li><b>Match points</b> (in Add feature): place at least 4 numbered crosshairs, very carefully, on spots you'll be able to find again on a slanted photo: the centre of a screw hole, a sticker corner, the edge of a circle. Spread them out towards the edges of the unit, not in a line. Tap a point where you want it, zoom right in, then drag it (slow drags move finely). Tap a point to select it; Delete feature removes it. On Register, Angle → Match points uses them to straighten a photo exactly.</li>
     <li><b>Alignment marks</b> (in Add feature): guides for your eyes only, never read. Use a <b>closed shape</b> for screw holes and rounded corners, an <b>open line</b> for a sticker edge. Tap points along it; then drag points to move them, tap the line to add one, tap a point then Delete point to remove it, and use Curve (3 points) and Straight (2 points) as for the outline. Tap <b>Done mark</b> when it fits. Tap a mark later to select it, then <b>Edit mark</b> or <b>Delete mark</b>. Register shows them as fine dotted green lines to help you line photos up by hand.</li>
     <li><b>Save</b>: choose <b>New template</b> and give it a name, or <b>Replace</b> one you saved before to improve it. Templates are kept on this phone and show up in Register Sensus HRI's View list.</li>
     <li>To back templates up or copy them to another phone, use <b>Export templates</b> and <b>Import templates</b> on the Home page.</li>
@@ -240,7 +242,7 @@
     still.getContext("2d").drawImage(img, 0, 0, w, h);
     still.classList.remove("hidden"); video.classList.add("hidden");
     frozen = true; buttons();
-    features = []; fhist = []; fsel = -1; placing = null; marks = []; msel = -1; markEdit = null;
+    features = []; fhist = []; fsel = -1; placing = null; marks = []; msel = -1; markEdit = null; cpts = []; psel = -1;
     rough = []; outline = []; history = []; sel = -1; tool = null; picks = []; locked = false; view = { z: 1, tx: 0, ty: 0, r: 0 }; applyView(); markUi();
     setStatus("ok", "Tap points roughly around the edge of the device, going round it in order, then tap Snap to edges.");
   }
@@ -448,7 +450,11 @@
   // Alignment marks (guides for your eyes only, never read): { pts: points as fractions of the photo, closed: true for a
   // shape like a screw hole, false for an open line like a sticker edge }. While one is being drawn or edited, the
   // outline is put aside (markEdit.keep) and the mark's points are edited in its place with the outline tools.
-  let marks = [], msel = -1, markEdit = null;   // markEdit: { i: index in marks (-1 = new), closed, keep: { outline, history } }
+  let marks = [], msel = -1, markEdit = null;
+  // Match points: numbered crosshairs placed precisely on spots that can be found again on a slanted photo (screw hole
+  // centres, sticker corners…). Register's Angle → Match points pairs each with the same spot on the photo.
+  let cpts = [], psel = -1;
+  const CPT_COL = "#ff3b30";   // markEdit: { i: index in marks (-1 = new), closed, keep: { outline, history } }
   const closedNow = () => !markEdit || markEdit.closed;
   const minPts = () => markEdit ? (markEdit.closed ? 3 : 2) : 3;
   const realOutline = () => markEdit ? markEdit.keep.outline : outline;
@@ -456,7 +462,7 @@
   const FEAT = { serial: { name: "Serial number", col: "#3b82f6" }, barcode: { name: "Barcode", col: "#ff8a00" }, qr: { name: "QR code", col: "#e040fb" } };
   const copyFeat = (f) => { const o = { type: f.type, poly: f.poly.map(q => q.slice()), angle: f.angle }; if (f.bend != null) o.bend = f.bend; return o; };
   const copyMarks = () => marks.map(m => ({ pts: m.pts.map(q => q.slice()), closed: m.closed }));
-  const saveFeat = () => { const a = features.map(copyFeat); a.marks = copyMarks(); fhist.push(a); if (fhist.length > 50) fhist.shift(); };
+  const saveFeat = () => { const a = features.map(copyFeat); a.marks = copyMarks(); a.cpts = cpts.map(q => q.slice()); fhist.push(a); if (fhist.length > 50) fhist.shift(); };
   // Photo fractions ↔ pixels, and a box (turned by angle) through two opposite corners.
   const px = ([u, v]) => [u * still.width, v * still.height], fr = ([x, y]) => [+(x / still.width).toFixed(4), +(y / still.height).toFixed(4)];
   function boxThrough(a, b, angle) {   // a, b: opposite corners (fractions)
@@ -562,6 +568,10 @@
     if (fingers.size > 2) return;
     const sx = e.clientX - r.left, sy = e.clientY - r.top;
     if (locked && !placing) {
+      // A match point (moved relative to the finger, slow = fine, so it can be placed very precisely).
+      let ci = -1, cd = 30;
+      cpts.forEach((q, i) => { const [x, y] = toScreen(q), d = Math.hypot(x - sx, y - sy); if (d < cd) { cd = d; ci = i; } });
+      if (ci >= 0) { gesture = { kind: "cpt", i: ci, x0: e.clientX, y0: e.clientY, lx: e.clientX, ly: e.clientY, lt: performance.now(), moved: false }; return; }
       // The bend handle (curved boxes), then the corners.
       if (fsel >= 0 && features[fsel].bend != null) {
         const [hx, hy] = toScreen(fr(bandOf(features[fsel]).mid));
@@ -615,6 +625,15 @@
       f.bend = +Math.max(-0.6, Math.min(0.6, d / b.len)).toFixed(4);
       draw(); return;
     }
+    if (gesture.kind === "cpt") {
+      if (!gesture.moved && Math.hypot(e.clientX - gesture.x0, e.clientY - gesture.y0) < 6) return;
+      if (!gesture.moved) { saveFeat(); gesture.moved = true; psel = gesture.i; fsel = -1; msel = -1; gesture.lx = e.clientX; gesture.ly = e.clientY; gesture.lt = performance.now(); return; }
+      const now = performance.now(), dt = Math.max(8, now - gesture.lt), dx = e.clientX - gesture.lx, dy = e.clientY - gesture.ly;
+      gesture.lx = e.clientX; gesture.ly = e.clientY; gesture.lt = now;
+      const k = gain(Math.hypot(dx, dy) / dt * 1000, 60, 600), [x, y] = toScreen(cpts[gesture.i]), [u, v] = toPhoto(x + dx * k, y + dy * k);
+      cpts[gesture.i] = [+Math.min(1, Math.max(0, u)).toFixed(5), +Math.min(1, Math.max(0, v)).toFixed(5)];
+      draw(); return;
+    }
     if (gesture.kind === "corner") {
       if (!gesture.moved && Math.hypot(e.clientX - gesture.x0, e.clientY - gesture.y0) < 6) return;
       if (!gesture.moved) { saveFeat(); gesture.moved = true; }
@@ -658,6 +677,12 @@
       if (tool && !g.moved) { pickPoint(g.i); return; }
       sel = g.moved ? -1 : (sel === g.i ? -1 : g.i);   // a tap on a point selects it (tap again to unselect); a drag doesn't
       draw(); markUi(); return;
+    }
+    if (g.kind === "cpt") {
+      if (!g.moved) { psel = psel === g.i ? -1 : g.i; fsel = -1; msel = -1; }
+      draw(); markUi();
+      if (psel >= 0) setStatus("ok", `Match point ${psel + 1} selected. Zoom in and drag it onto the exact spot (slow drags move finely), or Delete feature.`);
+      return;
     }
     if (g.kind === "corner" || g.kind === "bend") { draw(); markUi(); return; }
     if (locked && g.kind === "tap" && performance.now() - g.t <= 500) { featureTap(sx, sy); return; }
@@ -748,6 +773,8 @@
     dlg.onclose = () => {
       dlg.onclose = null; const t = dlg.returnValue;
       if (t === "mark" || t === "line") { startMark(-1, t === "mark"); return; }
+      if (t === "cpt") { placing = { type: "cpt", a: null }; fsel = -1; msel = -1; psel = -1; draw(); markUi();
+        setStatus("ok", `Match point ${cpts.length + 1}: tap the spot (a screw hole centre, a sticker corner…). Then zoom in and drag it until it's exact.`); return; }
       if (!FEAT[t]) return;
       placing = { type: t, a: null }; fsel = -1; draw(); markUi();
       setStatus("ok", `${FEAT[t].name}: tap one corner of its box, then the opposite corner. Pinch to zoom in first for accuracy.`);
@@ -757,6 +784,12 @@
   $("pick").addEventListener("click", (e) => { if (e.target === $("pick")) $("pick").close(); });
   function featureTap(sx, sy) {
     const [u, v] = toPhoto(sx, sy);
+    if (placing && placing.type === "cpt") {
+      if (u < 0 || v < 0 || u > 1 || v > 1) return;
+      saveFeat(); cpts.push([+u.toFixed(5), +v.toFixed(5)]); psel = cpts.length - 1; placing = null; draw(); markUi();
+      setStatus("ok", `Match point ${cpts.length} placed. Zoom in and drag it onto the exact spot.` + (cpts.length < 4 ? ` Add at least ${4 - cpts.length} more, spread out towards the edges.` : ""));
+      return;
+    }
     if (placing) {
       if (u < 0 || v < 0 || u > 1 || v > 1) return;
       const q = [+u.toFixed(4), +v.toFixed(4)];
@@ -770,7 +803,7 @@
       return;
     }
     // Tap inside a box selects it (the last one drawn wins); then a mark (on its line, or inside a closed one); tap elsewhere unselects.
-    fsel = -1; msel = -1;
+    fsel = -1; msel = -1; psel = -1;
     const P = px([u, v]);
     for (let i = features.length - 1; i >= 0; i--) if (inPoly(P, shapeOf(features[i]).map(px))) { fsel = i; break; }
     if (fsel < 0) for (let i = marks.length - 1; i >= 0 && msel < 0; i--) {
@@ -837,7 +870,7 @@
     if (first("barcode")) boxes.Barcode = copy(first("barcode"));
     if (first("qr")) boxes["QR code"] = copy(first("qr"));
     return { name, w: Math.round(fr.fw * k), h: Math.round(fr.fh * k), outline: outline.map(fr.map), lines: [], shapes: [], boxes, fills: {},
-      features: feats, marks: marks.map(m => ({ pts: m.pts.map(fr.map), closed: m.closed })), photo: blankPhoto ? "" : smallPhoto(fr), created: new Date().toISOString() };
+      features: feats, marks: marks.map(m => ({ pts: m.pts.map(fr.map), closed: m.closed })), points: cpts.map(fr.map), photo: blankPhoto ? "" : smallPhoto(fr), created: new Date().toISOString() };
   }
   let editingId = null;   // the saved template you opened or last saved, offered first when you save again
   $("saveBtn").onclick = () => {
@@ -922,6 +955,7 @@
       return o;
     });
     marks = (Array.isArray(t.marks) ? t.marks : []).filter(m => m && Array.isArray(m.pts) && m.pts.length >= 2).map(m => ({ pts: m.pts.map(map), closed: !!m.closed }));
+    cpts = (Array.isArray(t.points) ? t.points : []).filter(q => Array.isArray(q) && q.length === 2).map(map); psel = -1;
     rough = []; history = []; fhist = []; sel = -1; fsel = -1; msel = -1; markEdit = null; tool = null; picks = []; placing = null; locked = false; editingId = id;
     draw(); markUi();
     setStatus("ok", `Opened "${t.name}". Drag points to fit this photo, then Done. Save offers to replace "${t.name}" or save as new.`);
@@ -936,6 +970,7 @@
     draw(); markUi();
   };
   $("delFeatBtn").onclick = () => {
+    if (psel >= 0) { saveFeat(); cpts.splice(psel, 1); psel = -1; draw(); markUi(); setStatus("ok", "Match point deleted (the others are renumbered). Undo brings it back."); return; }
     if (msel >= 0) { saveFeat(); marks.splice(msel, 1); msel = -1; draw(); markUi(); setStatus("ok", "Mark deleted. Undo brings it back."); return; }
     if (fsel < 0) return; saveFeat(); features.splice(fsel, 1); fsel = -1; draw(); markUi(); clearStatus(); };
   $("curveBtn").onclick = () => startTool("curve");
@@ -978,9 +1013,9 @@
     $("snapBtn").textContent = outline.length ? "Snap again" : rough.length >= 3 ? "Snap to edges" : "Find outline for me";
     $("snapBtn").disabled = !!outline.length && rough.length < 3;
     $("delBtn").disabled = sel < 0 || outline.length <= minPts();
-    const anySel = fsel >= 0 || msel >= 0;
+    const anySel = fsel >= 0 || msel >= 0 || psel >= 0;
     $("delFeatBtn").classList.toggle("hidden", !locked || !anySel || !!placing);
-    $("bendBtn").classList.toggle("hidden", !locked || !anySel || !!placing);
+    $("bendBtn").classList.toggle("hidden", !locked || !(fsel >= 0 || msel >= 0) || !!placing);
     $("viewBtn").classList.toggle("hidden", !editing || (locked && anySel));
     $("doneBtn").classList.toggle("hidden", !editing || !!placing || (locked && anySel));
     if (msel >= 0) { $("bendBtn").textContent = "Edit mark"; $("delFeatBtn").textContent = "Delete mark"; }
@@ -996,7 +1031,7 @@
   }
   // Undo: the last edit to the outline; then the snap itself; then your rough points one at a time.
   $("undoBtn").onclick = () => {
-    if (locked) { if (fhist.length) { const h = fhist.pop(); features = h; if (h.marks) marks = h.marks; fsel = -1; msel = -1; placing = null; draw(); markUi(); clearStatus(); } return; }
+    if (locked) { if (fhist.length) { const h = fhist.pop(); features = h; if (h.marks) marks = h.marks; if (h.cpts) cpts = h.cpts; fsel = -1; msel = -1; psel = -1; placing = null; draw(); markUi(); clearStatus(); } return; }
     tool = null; picks = [];
     if (markEdit) { if (history.length) outline = history.pop(); else outline = []; sel = -1; draw(); markUi(); return; }
     if (outline.length && history.length) outline = history.pop();
@@ -1004,7 +1039,7 @@
     else rough.pop();
     sel = -1; draw(); markUi(); clearStatus();
   };
-  $("clearBtn").onclick = () => { marks = []; msel = -1; markEdit = null; features = []; fhist = []; fsel = -1; placing = null; rough = []; outline = []; history = []; sel = -1; tool = null; picks = []; locked = false; draw(); markUi(); clearStatus(); };
+  $("clearBtn").onclick = () => { cpts = []; psel = -1; marks = []; msel = -1; markEdit = null; features = []; fhist = []; fsel = -1; placing = null; rough = []; outline = []; history = []; sel = -1; tool = null; picks = []; locked = false; draw(); markUi(); clearStatus(); };
   // With 3 or more points, snap them; with fewer, let the app try the whole outline by itself.
   $("snapBtn").onclick = () => { if (rough.length >= 3) snapOutline(); else { findOutline(); markUi(); } };
   $("delBtn").onclick = () => { if (sel < 0 || outline.length <= 3) return; saveStep(); outline.splice(sel, 1); sel = -1; draw(); markUi(); };
@@ -1063,6 +1098,14 @@
           html += `<polygon points="${x},${y - d} ${x + d},${y} ${x},${y + d} ${x - d},${y}" fill="#ffd400" stroke="#000" stroke-width="2.5"/>`;
         }
       });
+      // Match points: numbered red crosshairs (the selected one bigger), drawn last so they're always on top.
+      cpts.forEach((q, i) => {
+        const [x, y] = toScreen(q), on = i === psel, R = on ? 16 : 12, X = x.toFixed(1), Y = y.toFixed(1);
+        html += `<circle cx="${X}" cy="${Y}" r="${R}" fill="none" stroke="#000" stroke-opacity="0.6" stroke-width="5"/><circle cx="${X}" cy="${Y}" r="${R}" fill="none" stroke="${CPT_COL}" stroke-width="${on ? 3 : 2}"/>` +
+          `<path d="M${x - R - 6} ${y}H${x - 3}M${x + 3} ${y}H${x + R + 6}M${x} ${y - R - 6}V${y - 3}M${x} ${y + 3}V${y + R + 6}" stroke="#000" stroke-width="3"/>` +
+          `<path d="M${x - R - 6} ${y}H${x - 3}M${x + 3} ${y}H${x + R + 6}M${x} ${y - R - 6}V${y - 3}M${x} ${y + 3}V${y + R + 6}" stroke="${CPT_COL}" stroke-width="1.5"/>` +
+          `<text x="${x + R + 4}" y="${y - R - 2}" font-size="18" font-weight="700" fill="${CPT_COL}" stroke="#000" stroke-width="4" paint-order="stroke">${i + 1}</text>`;
+      });
       if (placing && placing.a) { const [x, y] = toScreen(placing.a); html += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9" fill="${FEAT[placing.type].col}" stroke="#000" stroke-width="2"/>`; }
     }
     svg.innerHTML = html;
@@ -1086,7 +1129,7 @@
     } catch (err) { setStatus("bad", "Couldn't open that photo."); }
   };
   $("retakeBtn").onclick = async () => {
-    features = []; fhist = []; fsel = -1; placing = null; marks = []; msel = -1; markEdit = null;
+    features = []; fhist = []; fsel = -1; placing = null; marks = []; msel = -1; markEdit = null; cpts = []; psel = -1;
     outline = []; rough = []; history = []; sel = -1; tool = null; picks = []; locked = false; resetView(); clearStatus();
     frozen = false; markUi(); still.classList.add("hidden"); video.classList.remove("hidden"); buttons();
     if (lastSource === "photo") { $("photoInput").click(); return; }   // your tap still counts, so Chrome opens the picker

@@ -32,7 +32,9 @@
       lines: polys(t.lines), shapes: polys(t.shapes), boxes, fills: {}, features, photo,
       // Alignment marks: guides for lining photos up by eye (never read). Open lines need 2 points, closed shapes 3.
       marks: (Array.isArray(t.marks) ? t.marks : []).filter(m => m && Array.isArray(m.pts)).slice(0, 50)
-        .map(m => ({ pts: poly(m.pts), closed: !!m.closed })).filter(m => m.pts.length >= (m.closed ? 3 : 2)), created: String(t.created || "").slice(0, 40) };
+        .map(m => ({ pts: poly(m.pts), closed: !!m.closed })).filter(m => m.pts.length >= (m.closed ? 3 : 2)),
+      // Match points: numbered spots used by Register's Angle → Match points.
+      points: poly(t.points).slice(0, 20), created: String(t.created || "").slice(0, 40) };
   }
   function all() {
     let raw = {};

@@ -66,10 +66,16 @@
   .tplbtn svg { position:static; width:30px; height:30px; }
   .tplbtn.on { background:#00b830; border-color:#fff; }
   .torchbtn { top:66px; }
-  .tiltmode { top:66px; }
-  /* While tilting, the other picture buttons step aside so all four handles can be reached. */
-  .stage.tilting #camBtn, .stage.tilting #alignBtn, .stage.tilting #tiltBtn, .stage.tilting #photoMini, .stage.tilting #retakeBtn { display:none !important; }
-  .tiltmode.on { background:#ffd400; border-color:#fff; color:#222; }
+  /* While straightening by hand, the other picture buttons step aside so the handles can be reached. */
+  .stage.busy #camBtn, .stage.busy #alignBtn, .stage.busy #tiltBtn, .stage.busy #photoMini, .stage.busy #retakeBtn, .stage.matching #tplBtn { display:none !important; }
+  .anglemenu { position:absolute; left:12px; right:12px; top:50%; transform:translateY(-50%); z-index:5; display:flex; flex-direction:column; gap:8px; padding:12px; border-radius:14px; background:rgba(0,0,0,0.82); color:#fff; }
+  .anglemenu b { font-size:1rem; }
+  .anglemenu button { min-height:48px; text-align:left; justify-content:flex-start; flex-direction:column; align-items:flex-start; padding:6px 12px; }
+  .anglemenu button small { font-weight:400; font-size:0.78rem; opacity:0.85; }
+  .modebar { display:flex; gap:6px; margin:8px 0 0; }
+  .modebar button { flex:1 1 0; min-height:48px; padding:0 6px; font-size:0.92rem; }
+  .modebar button.primary { background:var(--accent); color:var(--accent-text); }
+  .stage .flash { animation:tplflash 0.8s ease-in-out infinite; }
   .torchbtn.on { background:#ffd400; color:#222; }
   .torchbtn.on .bolt { fill:#222; }
   .torchbtn.on .slash { display:none; }
@@ -114,8 +120,12 @@
     <li>Tap the magnifier-and-template button (top left of the picture) to adjust the green guides instead: drag, pinch and twist move, zoom and turn the template while it flashes. Tap the button again to finish. Each view remembers its template position.</li>
     <li>Double-tap to reset (the picture, or the template while it's flashing).</li>
     <li><b>Align</b> (your own templates only): line the picture up roughly (within about a quarter turn of 25° and a quarter bigger or smaller), then tap Align. The app compares the picture with the photo the template was made on and lines it up exactly. If it isn't sure, it leaves the picture alone. Turn on <b>Align as soon as a photo loads</b> to have it happen straight after you take or pick a photo. Double-tap undoes it.</li>
-    <li><b>Tilt by hand</b> (the four-dots button, top left of a captured picture): yellow handles appear near the four corners. Drag a handle and that part of the picture goes with it, while the other three stay put, so you can tilt and stretch a slanted photo until its screw holes, sticker edges and outline sit on the green guides (dotted lines are the template's alignment marks). Slow drags move finely, quick ones fully. Double-tap undoes the tilt. Tap the button again to finish. Works after Fix angle too, to tidy it up.</li>
-    <li><b>Fix angle</b> (your own templates only): for photos taken at a slant rather than square-on. Tap Align first, then Fix angle: the app tilts and stretches the picture (each corner separately) so the flat face of the unit matches the template's square-on photo. It works for any outline shape. If it isn't sure, it leaves the picture alone. Double-tap undoes it.</li>
+    <li><b>Angle</b>: for photos taken at a slant rather than square-on. Tap it to choose how to straighten the picture; the one you used last is highlighted. Double-tap the picture undoes it.
+      <ul>
+        <li><b>Automatic</b> (your own templates): tap Align first, then this. The app tilts and stretches the picture so the unit's flat face matches the template's square-on photo. If it isn't sure, it leaves the picture alone.</li>
+        <li><b>Corner handles</b>: four yellow handles. Drag one and that part of the picture follows while the other three stay put, until the outline, screw holes and sticker edges sit on the green guides (dotted lines are the template's alignment marks). Undo tilt, or Done when it fits.</li>
+        <li><b>Match points</b> (templates with 4 or more match points): tap a numbered red point; it flashes and the view zooms in on it. Pinch, twist and drag to look closely (this only moves your view, not the picture), then drag the yellow crosshair, or tap, onto the same spot on the photo. Tap Accept point. Do the same for at least 4 points, then Apply: the picture is straightened so every pair lines up.</li>
+      </ul></li>
   </ul>
   <form method="dialog"><button class="primary">Close</button></form>
 </dialog>
@@ -140,7 +150,14 @@
   <button class="shutter hidden" id="shutter" aria-label="Take photo"></button>
   <button class="primary readbtn hidden" id="camBtn">Read</button>
   <button class="alignbtn hidden" id="alignBtn">Align</button>
-  <button class="alignbtn tiltbtn hidden" id="tiltBtn">Fix angle</button>
+  <button class="alignbtn tiltbtn hidden" id="tiltBtn" aria-haspopup="menu">Angle ▾</button>
+  <div class="anglemenu hidden" id="angleMenu" role="menu" aria-label="Straighten a slanted photo">
+    <b>Straighten a slanted photo</b>
+    <button id="angAuto"><span>Automatic</span><small>The app matches the template's photo (tap Align first)</small></button>
+    <button id="angCorner"><span>Corner handles</span><small>Drag four handles to tilt and stretch by eye</small></button>
+    <button id="angMatch"><span>Match points</span><small>Pair the template's numbered points with the same spots on the photo</small></button>
+    <button id="angCancel">Cancel</button>
+  </div>
   <button class="retake hidden" id="retakeBtn">Retake</button>
   <button class="tplbtn torchbtn hidden" id="torchBtn" aria-pressed="false" aria-label="Flash light on or off">
     <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round">
@@ -150,13 +167,6 @@
   </button>
   <div class="torchmsg hidden" id="torchMsg" role="status"></div>
   <svg id="tiltLayer" class="hidden" aria-hidden="true"></svg>
-  <button class="tplbtn tiltmode hidden" id="tiltModeBtn" aria-pressed="false" aria-label="Tilt by hand: drag the four corner handles">
-    <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
-      <path d="M9 8 L23 6 L28 26 L4 24 Z" stroke-dasharray="3 2"/>
-      <circle cx="9" cy="8" r="2.6" fill="currentColor"/><circle cx="23" cy="6" r="2.6" fill="currentColor"/>
-      <circle cx="28" cy="26" r="2.6" fill="currentColor"/><circle cx="4" cy="24" r="2.6" fill="currentColor"/>
-    </svg>
-  </button>
   <button class="tplbtn hidden" id="tplBtn" aria-pressed="false" aria-label="Adjust template: move, zoom and turn the green guides">
     <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round">
       <circle cx="13" cy="13" r="10" stroke-width="2.5"/>
@@ -165,6 +175,8 @@
     </svg>
   </button>
 </div>
+<!-- Just below the picture (not over it), so no handle or point is ever hidden behind it. -->
+<div class="modebar hidden" id="modeBar"><button id="mbA"></button><button id="mbB"></button><button id="mbC"></button></div>
 <input type="file" id="photoInput" accept="image/*" hidden>
 <dialog id="warn" aria-labelledby="warnTitle">
   <h2 id="warnTitle">Serial number not added</h2>
@@ -213,6 +225,7 @@
       for (const b of Object.keys(boxes)) { const f = (t.features || []).find(x => x.type === KIND[b]); if (f && f.bend != null && Number.isFinite(+f.bend)) bends[b] = +f.bend; }
       TPL[key] = { w: +t.w, h: +t.h, outline: t.outline.filter(Array.isArray).map(num), lines: polys(t.lines), shapes: polys(t.shapes), boxes, bends, fills: {},
         photo: typeof t.photo === "string" ? t.photo : "",   // the photo it was made on, used by Align
+        points: (Array.isArray(t.points) ? t.points : []).filter(q => Array.isArray(q) && q.length === 2).map(num),
         marks: (Array.isArray(t.marks) ? t.marks : []).filter(m => m && Array.isArray(m.pts) && m.pts.length >= 2).map(m => ({ pts: m.pts.filter(Array.isArray).map(num), closed: !!m.closed })) };
       NAMES[key] = String(t.name || "My template").slice(0, 40);
       HAS_BARCODE[key] = !!boxes.Barcode;
@@ -498,7 +511,7 @@
     if (on) { tplTag(); setStatus("ok", "Adjusting the template: drag, pinch and twist the green guides. Double-tap to reset it. Tap the magnifier again when done."); }
     else { if (Math.abs(tplAdj.r) < 0.5) tplAdj.r = 0; saveTpl(); draw(); $("status").classList.add("hidden"); if (frozen) renderStill(); else showTransform(); }
   }
-  $("tplBtn").onclick = () => { if (!tplMode && tiltMode) setTiltMode(false); setTplMode(!tplMode); };
+  $("tplBtn").onclick = () => { if (!tplMode && tiltMode) setTiltMode(false); if (!tplMode && matchMode) setMatchMode(false); setTplMode(!tplMode); };
 
   // ---- Tilt by hand: four yellow handles; drag one and that spot of the picture follows the finger while the spots
   // under the other three stay put (a perspective change, all the app's own code). It's added on top of any Fix angle.
@@ -521,7 +534,7 @@
     if (!adj.H) delete adj.H;
   }
   function drawTilt() {
-    const L = $("tiltLayer"); L.classList.toggle("hidden", !tiltMode); if (!tiltMode || !tilt) return;
+    const L = $("tiltLayer"); if (matchMode) return; L.classList.toggle("hidden", !tiltMode); if (!tiltMode || !tilt) return;
     const r = stage.getBoundingClientRect(), W = r.width, H = r.height;
     L.setAttribute("viewBox", `0 0 ${W} ${H}`);
     const P = tilt.h.map(([u, v]) => [u * W, v * H]), pts = P.map(q => q.map(n => n.toFixed(1)).join(",")).join(" ");
@@ -531,16 +544,193 @@
   function setTiltMode(on) {
     if (on && (!frozen || !src || !adj)) return;
     if (on && tplMode) setTplMode(false);
-    tiltMode = on; stage.classList.toggle("tilting", on);
-    $("tiltModeBtn").classList.toggle("on", on); $("tiltModeBtn").setAttribute("aria-pressed", String(on));
-    if (on) { tiltStart(); setStatus("ok", "Tilt by hand: drag a yellow handle and that part of the picture follows; the other three stay put. Line the outline, screw holes and sticker edges up with the green guides. Double-tap undoes the tilt. Tap the yellow four-dots button again when done (Read and the other buttons come back)."); }
-    else { tilt = null; fastStill = false; $("status").classList.add("hidden"); if (frozen) renderStill(); }
+    tiltMode = on; stage.classList.toggle("busy", on);
+    if (on) {
+      tiltStart(); setStatus("ok", "Corner handles: drag a yellow handle and that part of the picture follows; the other three stay put. Line the outline, screw holes and sticker edges up with the green guides, then Done.");
+      bar([["Undo tilt", () => { tilt.h = tilt.p.map(q => q.slice()); tiltApply(); renderStill(); drawTilt(); }], ["Done", () => setTiltMode(false), true]]);
+    } else { tilt = null; fastStill = false; bar(null); $("status").classList.add("hidden"); if (frozen) renderStill(); }
     drawTilt();
   }
-  $("tiltModeBtn").onclick = () => setTiltMode(!tiltMode);
+  // The bar along the bottom of the picture while straightening by hand: [label, action, highlighted, disabled] per button.
+  function bar(items) {
+    $("modeBar").classList.toggle("hidden", !items);
+    ["mbA", "mbB", "mbC"].forEach((id, i) => {
+      const it = items && items[i], b = $(id); b.classList.toggle("hidden", !it); if (!it) return;
+      b.textContent = it[0]; b.onclick = it[1]; b.classList.toggle("primary", !!it[2]); b.disabled = !!it[3];
+    });
+  }
+
+  // ---- Angle menu: one button, three ways to straighten a slanted photo; the last one used is highlighted ----
+  const angleLast = () => { const v = wOpts().angleMode; return ["auto", "corner", "match"].includes(v) ? v : "auto"; };
+  function angleMenu(open) {
+    $("angleMenu").classList.toggle("hidden", !open); if (!open) return;
+    const t = TPL[tKey], hasPhoto = !!(t && t.photo), nPts = t && t.points ? t.points.length : 0, last = angleLast();
+    for (const id of ["angAuto", "angCorner", "angMatch"]) if (!$(id).dataset.hint) $(id).dataset.hint = $(id).querySelector("small").textContent;
+    const set = (id, key, ok, why) => {
+      const b = $(id); b.disabled = !ok; b.classList.toggle("primary", key === last && ok);
+      b.querySelector("small").textContent = ok ? b.dataset.hint + (key === last ? " · last used" : "") : why;
+    };
+    set("angAuto", "auto", hasPhoto, "Needs one of your own templates (made with Create or Edit Template)");
+    set("angCorner", "corner", true, "");
+    set("angMatch", "match", nPts >= 4, `Needs 4 or more match points on the template (this one has ${nPts}): add them with Create or Edit Template`);
+  }
+  function angleGo(key) {
+    angleMenu(false);
+    if (window.PhoneSettings) PhoneSettings.set("sensusHri", { angleMode: key });
+    if (key === "auto") fixAngle(); else if (key === "corner") setTiltMode(true); else setMatchMode(true);
+  }
+  $("angAuto").onclick = () => angleGo("auto"); $("angCorner").onclick = () => angleGo("corner"); $("angMatch").onclick = () => angleGo("match");
+  $("angCancel").onclick = () => angleMenu(false);
+  $("angleMenu").addEventListener("pointerdown", (e) => e.stopPropagation()); $("angleMenu").addEventListener("pointerup", (e) => e.stopPropagation());
+
+  // ---- Match points: pair each of the template's numbered points with the same spot on the photo ----
+  // Tap a point (it flashes and the view zooms in on it), pinch / twist / drag to look closely (only the view moves, not
+  // the picture), put the yellow crosshair on the same spot (drag it, or tap), Accept point. With 4 or more pairs, Apply
+  // works out the perspective that lines every pair up (least squares when there are more than 4) and adds it to the picture.
+  let matchMode = false, match = null, mview = { z: 1, tx: 0, ty: 0, r: 0 };
+  const mp = new Map(); let mg = null;   // fingers and the current gesture, in Match points
+  const tplPoints = () => (TPL[tKey].points || []).map(pt);   // the template's points, in frame fractions
+  function mS([u, v]) {   // frame fraction → screen pixels in the stage (after the view's zoom, turn and move)
+    const r = stage.getBoundingClientRect(), a = mview.r * Math.PI / 180, x = u * r.width * mview.z, y = v * r.height * mview.z;
+    return [x * Math.cos(a) - y * Math.sin(a) + mview.tx, x * Math.sin(a) + y * Math.cos(a) + mview.ty];
+  }
+  function mF(sx, sy) {   // and back
+    const r = stage.getBoundingClientRect(), a = -mview.r * Math.PI / 180, x = sx - mview.tx, y = sy - mview.ty;
+    return [(x * Math.cos(a) - y * Math.sin(a)) / mview.z / r.width, (x * Math.sin(a) + y * Math.cos(a)) / mview.z / r.height];
+  }
+  function applyMview() {
+    const tf = mview.z === 1 && !mview.r && !mview.tx && !mview.ty ? "" : `translate(${mview.tx}px, ${mview.ty}px) rotate(${mview.r}deg) scale(${mview.z})`;
+    for (const el of [still, svg]) { el.style.transformOrigin = "0 0"; el.style.transform = tf; }
+    drawMatch();
+  }
+  function zoomOn(q, z) {   // centre the view on frame point q at zoom z (keeping the turn)
+    const r = stage.getBoundingClientRect(); mview = { ...mview, z, tx: 0, ty: 0 };
+    const [x, y] = mS(q); mview.tx = r.width / 2 - x; mview.ty = r.height / 2 - y; applyMview();
+  }
+  function setMatchMode(on) {
+    if (on && (!frozen || !src || !adj)) return;
+    if (on && tplMode) setTplMode(false);
+    if (on && tiltMode) setTiltMode(false);
+    matchMode = on; stage.classList.toggle("busy", on); stage.classList.toggle("matching", on);
+    mp.clear(); mg = null; mview = { z: 1, tx: 0, ty: 0, r: 0 }; applyMview();
+    if (on) { match = { pairs: {}, active: -1, marker: null }; matchBar(); setStatus("ok", "Match points: tap a numbered red point on the template to start with it."); }
+    else { match = null; bar(null); $("status").classList.add("hidden"); }
+    drawMatch();
+  }
+  function matchBar() {
+    const n = Object.keys(match.pairs).length;
+    bar([["Accept point", matchAccept, match.active >= 0, match.active < 0],
+         [n >= 4 ? `Apply (${n} points)` : `Apply (${n} of 4)`, matchApply, n >= 4 && match.active < 0, n < 4],
+         ["Cancel", () => setMatchMode(false)]]);
+  }
+  function matchPick(k) {
+    match.active = k; match.marker = (match.pairs[k] || tplPoints()[k]).slice();
+    zoomOn(match.marker, Math.max(mview.z, 4)); matchBar();
+    setStatus("ok", `Point ${k + 1}: pinch, twist and drag to look closely, then drag the yellow crosshair (or tap) onto the same spot on the photo, and Accept point.`);
+  }
+  function matchAccept() {
+    if (!match || match.active < 0) return;
+    match.pairs[match.active] = match.marker.slice(); match.active = -1; match.marker = null;
+    mview = { z: 1, tx: 0, ty: 0, r: 0 }; applyMview(); matchBar();
+    const n = Object.keys(match.pairs).length, total = tplPoints().length;
+    setStatus("ok", n >= 4 ? `${n} of ${total} points matched. Tap Apply, or match more for an even better fit.` : `${n} of ${total} points matched. Tap another numbered point (at least ${4 - n} more).`);
+  }
+  // Perspective (3x3, last number 1) that best takes each src point to its dst point: least squares on 8 unknowns.
+  function fitPersp(src, dst) {
+    const N = 8, A = Array.from({ length: N }, () => new Array(N + 1).fill(0));
+    const add = (row, b) => { for (let i = 0; i < N; i++) { for (let j = 0; j < N; j++) A[i][j] += row[i] * row[j]; A[i][N] += row[i] * b; } };
+    src.forEach(([x, y], i) => { const [u, v] = dst[i]; add([x, y, 1, 0, 0, 0, -x * u, -y * u], u); add([0, 0, 0, x, y, 1, -x * v, -y * v], v); });
+    for (let c = 0; c < N; c++) {
+      let p = c; for (let r = c + 1; r < N; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+      if (Math.abs(A[p][c]) < 1e-12) return null;   // points in a line, or on top of each other
+      [A[c], A[p]] = [A[p], A[c]];
+      for (let r = 0; r < N; r++) if (r !== c) { const f = A[r][c] / A[c][c]; for (let k = c; k <= N; k++) A[r][k] -= f * A[c][k]; }
+    }
+    return [...A.map((row, i) => row[N] / row[i]), 1];
+  }
+  const applyP = (G, [x, y]) => { const w = G[6] * x + G[7] * y + G[8]; return [(G[0] * x + G[1] * y + G[2]) / w, (G[3] * x + G[4] * y + G[5]) / w]; };
+  function matchApply() {
+    const ks = Object.keys(match.pairs).map(Number), T = tplPoints();
+    if (ks.length < 4) return;
+    const src = ks.map(k => T[k]), dst = ks.map(k => match.pairs[k]), G = fitPersp(src, dst);
+    if (!G || !convex([[0, 0], [1, 0], [1, 1], [0, 1]].map(q => applyP(G, q)))) { setStatus("bad", "Those points can't be lined up: check none are on the wrong spot, and that they're spread out (not all in a line). Tap a point to redo it."); return; }
+    // How far each pair is off after the fit (as a % of the view's width): shows a point placed on the wrong spot.
+    const f = frameSize(), errs = src.map((q, i) => { const [u, v] = applyP(G, q); return Math.hypot((u - dst[i][0]) * f.w, (v - dst[i][1]) * f.h) / f.w * 100; });
+    const worst = errs.indexOf(Math.max(...errs));
+    adj = { ...adj, H: adj.H ? mul3(adj.H, G) : G };
+    setMatchMode(false); renderStill();
+    setStatus("ok", `Straightened using ${ks.length} matched points. ` + (ks.length > 4 ? (errs[worst] > 1.5 ? `Point ${ks[worst] + 1} is ${errs[worst].toFixed(1)}% off the others: if the guides look wrong, double-tap to undo and redo that point. ` : `All points agree to within ${errs[worst].toFixed(1)}%. `) : "") + "Check the guides, then tap Read. Double-tap undoes it.");
+  }
+  function drawMatch() {
+    const L = $("tiltLayer");
+    if (!matchMode || !match) { if (!tiltMode) L.classList.add("hidden"); return; }
+    const r = stage.getBoundingClientRect(); L.classList.remove("hidden"); L.setAttribute("viewBox", `0 0 ${r.width} ${r.height}`);
+    const cross = (x, y, R, col, w) => { const d = `M${x - R - 7} ${y}H${x - 3}M${x + 3} ${y}H${x + R + 7}M${x} ${y - R - 7}V${y - 3}M${x} ${y + 3}V${y + R + 7}`;
+      return `<path d="${d}" stroke="#000" stroke-width="${w + 2}"/><path d="${d}" stroke="${col}" stroke-width="${w}"/>`; };
+    let h = "";
+    tplPoints().forEach((q, k) => {
+      const [x, y] = mS(q), done = k in match.pairs, on = k === match.active, col = done ? "#00e63c" : "#ff3b30", R = on ? 15 : 12;
+      if (done && !on) { const [px, py] = mS(match.pairs[k]); h += `<line x1="${x}" y1="${y}" x2="${px}" y2="${py}" stroke="#ffd400" stroke-width="1.5"/><circle cx="${px}" cy="${py}" r="3" fill="#ffd400" stroke="#000"/>`; }
+      h += `<g class="${on ? "flash" : ""}"><circle cx="${x}" cy="${y}" r="${R}" fill="none" stroke="#000" stroke-width="4"/><circle cx="${x}" cy="${y}" r="${R}" fill="none" stroke="${col}" stroke-width="2"/>${cross(x, y, R, col, 1.5)}` +
+        `<text x="${x + 16}" y="${y - 14}" font-size="18" font-weight="700" fill="${col}" stroke="#000" stroke-width="4" paint-order="stroke">${done && !on ? "✓" : ""}${k + 1}</text></g>`;
+    });
+    if (match.active >= 0 && match.marker) {
+      const [x, y] = mS(match.marker);
+      h += `<circle cx="${x}" cy="${y}" r="22" fill="rgba(255,212,0,0.15)" stroke="#000" stroke-width="4"/><circle cx="${x}" cy="${y}" r="22" fill="none" stroke="#ffd400" stroke-width="2"/>${cross(x, y, 22, "#ffd400", 1.2)}<circle cx="${x}" cy="${y}" r="1.6" fill="#ffd400"/>`;
+    }
+    L.innerHTML = h;
+  }
+  addEventListener("resize", () => { if (matchMode) applyMview(); });
+  // Gestures while matching: one finger drags the crosshair (from on or near it), taps a point or places the crosshair,
+  // or drags the view; two fingers zoom, turn and move the view. Same speed-based feel as everywhere else.
+  function matchDown(e) {
+    stage.setPointerCapture(e.pointerId); mp.set(e.pointerId, [e.clientX, e.clientY]);
+    const r = stage.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top, now = performance.now();
+    if (mp.size === 2) { const [a, b] = [...mp.values()]; mg = { kind: "pinch", d: Math.hypot(a[0] - b[0], a[1] - b[1]), a: Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI, mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2, t: now, dead: 0, twisting: false }; return; }
+    if (mp.size > 2) return;
+    if (match.active >= 0 && match.marker) { const [x, y] = mS(match.marker); if (Math.hypot(x - sx, y - sy) < 48) { mg = { kind: "marker", lx: e.clientX, ly: e.clientY, t: now, x0: e.clientX, y0: e.clientY, moved: false }; return; } }
+    let best = -1, bd = 34; tplPoints().forEach((q, k) => { const [x, y] = mS(q), d = Math.hypot(x - sx, y - sy); if (d < bd) { bd = d; best = k; } });
+    mg = { kind: "tap", k: best, x0: e.clientX, y0: e.clientY, lx: e.clientX, ly: e.clientY, t: now, t0: now };
+  }
+  function matchMove(e) {
+    if (!mp.has(e.pointerId) || !mg) return; mp.set(e.pointerId, [e.clientX, e.clientY]);
+    const now = performance.now(), r = stage.getBoundingClientRect();
+    if (mg.kind === "pinch" && mp.size >= 2) {
+      const [a, b] = [...mp.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), an = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI;
+      const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, dt = Math.max(8, now - mg.t); mg.t = now;
+      const lnz = Math.log(Math.max(20, d) / Math.max(20, mg.d)); mg.d = d;
+      let da = an - mg.a; if (da > 180) da -= 360; if (da < -180) da += 360; mg.a = an;
+      if (!mg.twisting) { mg.dead += da; if (Math.abs(mg.dead) > 2) { mg.twisting = true; da = mg.dead - Math.sign(mg.dead) * 2; } else da = 0; }
+      const pdx = mx - mg.mx, pdy = my - mg.my; mg.mx = mx; mg.my = my;
+      const anchor = mF(mx - r.left - pdx, my - r.top - pdy);
+      mview.z = Math.min(20, Math.max(1, mview.z * Math.exp(lnz * gain(Math.abs(lnz) / dt * 1000, 0.15, 1.5))));
+      if (da) mview.r += da * gain(Math.abs(da) / dt * 1000, 15, 120);
+      const gp = gain(Math.hypot(pdx, pdy) / dt * 1000, 60, 600);
+      mview.tx = 0; mview.ty = 0; const [ax, ay] = mS(anchor);
+      mview.tx = mx - r.left - pdx + pdx * gp - ax; mview.ty = my - r.top - pdy + pdy * gp - ay;
+      applyMview(); return;
+    }
+    if (mp.size !== 1) return;
+    const dt = Math.max(8, now - mg.t), dx = e.clientX - mg.lx, dy = e.clientY - mg.ly, k = gain(Math.hypot(dx, dy) / dt * 1000, 60, 600);
+    if (mg.kind === "marker") {
+      if (!mg.moved && Math.hypot(e.clientX - mg.x0, e.clientY - mg.y0) < 4) return;
+      mg.moved = true; mg.lx = e.clientX; mg.ly = e.clientY; mg.t = now;
+      const [x, y] = mS(match.marker); match.marker = mF(x + dx * k, y + dy * k); drawMatch(); return;
+    }
+    if (mg.kind === "tap" && Math.hypot(e.clientX - mg.x0, e.clientY - mg.y0) > 10) mg.kind = "pan";
+    if (mg.kind === "pan") { mg.lx = e.clientX; mg.ly = e.clientY; mg.t = now; mview.tx += dx * k; mview.ty += dy * k; applyMview(); }
+  }
+  function matchUp(e) {
+    if (!mp.has(e.pointerId)) return; mp.delete(e.pointerId);
+    const g = mg; if (g && g.kind === "pinch") { if (!mp.size) mg = null; return; }
+    mg = null; if (!g || e.type !== "pointerup" || g.kind !== "tap" || performance.now() - g.t0 > 500) return;
+    if (g.k >= 0 && g.k !== match.active) { matchPick(g.k); return; }
+    if (match.active >= 0) { const r = stage.getBoundingClientRect(); match.marker = mF(e.clientX - r.left, e.clientY - r.top); drawMatch(); }   // a tap places the crosshair
+  }
   addEventListener("resize", drawTilt);
 
   stage.addEventListener("pointerdown", (e) => {
+    if (matchMode) { matchDown(e); return; }
     if (!tplMode && !(frozen ? src : stream)) return;
     stage.setPointerCapture(e.pointerId); pointers.set(e.pointerId, [e.clientX, e.clientY]);
     if (pointers.size === 1) {
@@ -560,6 +750,7 @@
     if (pointers.size === 2) { const q = pair(); g1 = null; g0 = { d: q.d, z: tplMode ? tplAdj.z : frozen ? adj.z : zoom, a: q.a, t: performance.now(), dead: 0, twisting: false, mx: q.mx, my: q.my }; }
   });
   stage.addEventListener("pointermove", (e) => {
+    if (matchMode) { matchMove(e); return; }
     if (!pointers.has(e.pointerId)) return; pointers.set(e.pointerId, [e.clientX, e.clientY]);
     const st = stage.getBoundingClientRect();
     if (pointers.size === 1 && g1 && tiltMode && tilt && g1.k != null) {   // drag a tilt handle
@@ -608,6 +799,7 @@
     } else { zoom = z; rot = Math.max(-45, Math.min(45, rot + dr)); applyZoom(); }
   });
   const up = (e) => {
+    if (matchMode || mp.has(e.pointerId)) { matchUp(e); return; }
     pointers.delete(e.pointerId);
     if (pointers.size < 2 && g0) {
       g0 = null;
@@ -630,14 +822,15 @@
     $("msg").classList.toggle("hidden", live || frozen);
     $("photoMini").classList.toggle("hidden", !(live || frozen));
     $("tplBtn").classList.toggle("hidden", !(live || frozen));
-    $("tiltModeBtn").classList.toggle("hidden", !frozen);
     if (!frozen && tiltMode) setTiltMode(false);
+    if (!frozen && matchMode) setMatchMode(false);
+    if (!frozen) angleMenu(false);
     if (!(live || frozen) && tplMode) setTplMode(false);
     $("retakeBtn").classList.toggle("hidden", !frozen);
     $("camBtn").classList.toggle("hidden", !frozen);
     const canAlign = !!(TPL[tKey] && TPL[tKey].photo);
     $("alignBtn").classList.toggle("hidden", !frozen || !canAlign);
-    $("tiltBtn").classList.toggle("hidden", !frozen || !canAlign);
+    $("tiltBtn").classList.toggle("hidden", !frozen);   // Angle: Corner handles works with any template
     $("autoAlignRow").classList.toggle("hidden", !canAlign);
     torchUi();
   }
@@ -695,14 +888,14 @@
       torchSay("Flash error: " + (e && e.message || e), 12000);
     } finally { torchBusy = false; $("torchBtn").classList.remove("busy"); torchUi(); }
   }
-  for (const id of ["shutter", "photoMini", "msg", "tplBtn", "camBtn", "alignBtn", "tiltBtn", "tiltModeBtn", "torchBtn", "retakeBtn"]) {
+  for (const id of ["shutter", "photoMini", "msg", "tplBtn", "camBtn", "alignBtn", "tiltBtn", "torchBtn", "retakeBtn"]) {
     $(id).addEventListener("pointerdown", (e) => e.stopPropagation());
     $(id).addEventListener("pointerup", (e) => e.stopPropagation());
   }
   document.addEventListener("visibilitychange", () => { if (document.hidden && !frozen) { stopCamera(); $("msg").classList.remove("hidden"); } });
 
   function freeze() {
-    if (tiltMode) setTiltMode(false);
+    if (tiltMode) setTiltMode(false); if (matchMode) setMatchMode(false); angleMenu(false);
     frozen = true; still.classList.remove("hidden"); video.classList.add("hidden"); $("msg").classList.add("hidden");
     buttons();
     $("results").classList.add("hidden");
@@ -804,7 +997,7 @@
   $("autoAlign").checked = autoAlignOn();
   $("autoAlign").onchange = () => { if (window.PhoneSettings) PhoneSettings.set("sensusHri", { autoAlign: $("autoAlign").checked }); };
   $("alignBtn").onclick = () => align(false);
-  $("tiltBtn").onclick = () => fixAngle();
+  $("tiltBtn").onclick = () => angleMenu($("angleMenu").classList.contains("hidden"));
   $("unsavedWarning").onchange = () => { if (window.PhoneSettings) PhoneSettings.set("sensusHri", { unsavedWarning: $("unsavedWarning").checked }); };
 
   // Cut a box out of the still (with a margin), turned upright if the guides were turned.
@@ -940,7 +1133,7 @@
     if (aligning || !frozen || !src || !adj) return;
     const img = await templatePhoto().catch(() => null);
     if (!img) { if (!auto) setStatus("bad", "This template has no photo to match against. Align works with templates made with Create or Edit Template."); return; }
-    if (tiltMode) setTiltMode(false);
+    if (tiltMode) setTiltMode(false); if (matchMode) setMatchMode(false);
     aligning = true; $("alignBtn").disabled = true; $("tiltBtn").disabled = true; $("camBtn").disabled = true;
     setStatus("warn", "Aligning…");
     await new Promise(r => setTimeout(r, 30));   // let "Aligning…" show
@@ -1007,8 +1200,8 @@
   async function fixAngle() {
     if (aligning || !frozen || !src || !adj) return;
     const img = await templatePhoto().catch(() => null);
-    if (!img) { setStatus("bad", "This template has no photo to match against. Fix angle works with templates made with Create or Edit Template."); return; }
-    if (tiltMode) setTiltMode(false);
+    if (!img) { setStatus("bad", "This template has no photo to match against. Automatic works with templates made with Create or Edit Template; try Corner handles or Match points."); return; }
+    if (tiltMode) setTiltMode(false); if (matchMode) setMatchMode(false);
     aligning = true; $("alignBtn").disabled = true; $("tiltBtn").disabled = true; $("camBtn").disabled = true;
     setStatus("warn", "Fixing the angle…");
     await new Promise(r => setTimeout(r, 30));
@@ -1040,7 +1233,7 @@
       const most = Math.max(...d.map((v, i) => Math.abs(v)));
       if (!(s >= 0.3 && s >= start + 0.01) || most < 0.002) {
         setStatus(s >= 0.3 && most < 0.004 ? "ok" : "bad", s >= 0.3 && most < 0.004 ? "No angle to fix: it already matches. Tap Read." :
-          "Couldn't fix the angle confidently, so the picture was left as it was. Tap Align first, then Fix angle, or just tap Read.");
+          "Couldn't fix the angle confidently, so the picture was left as it was. Tap Align first, then Angle → Automatic again, or use Corner handles or Match points.");
         return;
       }
       const G = squareTo(quad(d));
@@ -1048,7 +1241,7 @@
       renderStill();
       setStatus("ok", `Angle fixed (corners moved up to ${Math.round(most * 100)}%), match ${Math.round(start * 100)}% → ${Math.round(s * 100)}%, ${(ms / 1000).toFixed(1)} s. Check the guides, then tap Read. Double-tap undoes it.`);
     } catch (e) {
-      setStatus("bad", "Fix angle didn't work on this picture. Tap Align, or line it up by hand, then tap Read.");
+      setStatus("bad", "The automatic angle fix didn't work on this picture. Try Angle → Corner handles or Match points.");
     } finally { aligning = false; $("alignBtn").disabled = false; $("tiltBtn").disabled = false; $("camBtn").disabled = false; }
   }
 
