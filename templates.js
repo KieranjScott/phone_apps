@@ -24,6 +24,7 @@
         if (Array.isArray(f.poly) && f.poly.length === 4) { o.poly = poly(f.poly); o.angle = Math.max(-360, Math.min(360, +f.angle || 0)); }
         else o.box = f.box.map(v => Math.min(1, Math.max(0, +v || 0)));
         if (f.bend != null && Number.isFinite(+f.bend)) o.bend = Math.max(-0.6, Math.min(0.6, +f.bend));   // curved box
+        if (Array.isArray(f.lab) && f.lab.length === 2) { const q = poly([f.lab]); if (q.length) o.lab = q[0]; }   // where its name label was moved to
         return o;
       });
     // A small copy of the photo the template was made on (a JPEG), so it can be opened and improved later.

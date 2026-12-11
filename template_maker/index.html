@@ -138,7 +138,7 @@
     <li><b>Curve</b> (turns orange): tap 3 points on the outline, start, middle and end; the stretch between becomes a smooth curve through all three, with its ends lined up with the outline either side so there's no kink. Tap <b>Curve</b> a second time for <b>Free curve</b>: the same, but the ends follow a clean arc through your 3 points instead of lining up with the outline either side (handy when the neighbouring points are rough, e.g. round a circle). A third tap cancels.</li>
     <li><b>Straight</b>: tap 2 points; the shorter stretch between them becomes a straight line. Tap the button again to cancel.</li>
     <li><b>Done</b> accepts the outline; <b>Edit outline</b> lets you change it again.</li>
-    <li><b>Add feature</b>: choose Serial number, Barcode or QR code, then tap two opposite corners of its box. Add as many as you need (they're numbered). Drag a box, or its name label, to move the whole box (slow drags move finely); drag a corner to reshape it.</li>
+    <li><b>Add feature</b>: choose Serial number, Barcode or QR code, then tap two opposite corners of its box. Add as many as you need (they're numbered). Drag inside a box to move the whole box, drag its name label to move just the label (handy when it covers something), and drag a corner to reshape the box. Slow drags move finely.</li>
     <li><b>Match points</b> (in Add feature): place at least 4 numbered crosshairs, very carefully, on spots you'll be able to find again on a slanted photo: the centre of a screw hole, a sticker corner, the edge of a circle. Spread them out towards the edges of the unit, not in a line. Tap a point where you want it, zoom right in, then drag it (slow drags move finely). Tap a point to select it; Delete feature removes it. On Register, Angle → Match points uses them to straighten a photo exactly.</li>
     <li><b>Alignment marks</b> (in Add feature): guides for your eyes only, never read. Use a <b>closed shape</b> for screw holes and rounded corners (choose <b>Polygon</b> to tap points round it, or a ready-made <b>Circle</b>, <b>Rectangle</b> or <b>Square</b>: tap where its centre goes, drag with one finger to nudge it, pinch to size it, twist to turn it, then <b>Done shape</b>; for a rectangle, pinch across for width, up and down for height), an <b>open line</b> for a sticker edge. Tap points along it; then drag points to move them, tap the line to add one, tap a point then Delete point to remove it, and use Curve (3 points) and Straight (2 points) as for the outline. Tap <b>Done mark</b> when it fits. Tap a mark later to select it, then <b>Edit mark</b> or <b>Delete mark</b>. Register shows them as fine dotted green lines (the outline and read boxes are magenta) to help you line photos up by hand.</li>
     <li><b>Save</b>: choose <b>New template</b> and give it a name, or <b>Replace</b> one you saved before to improve it. Templates are kept on this phone and show up in Register Sensus HRI's View list.</li>
@@ -472,7 +472,7 @@
   const realOutline = () => markEdit ? markEdit.keep.outline : outline;
   const MARK_COL = "#00e040";   // alignment marks: green (the outline is magenta)
   const FEAT = { serial: { name: "Serial number", col: "#3b82f6" }, barcode: { name: "Barcode", col: "#ff8a00" }, qr: { name: "QR code", col: "#00bcd4" } };
-  const copyFeat = (f) => { const o = { type: f.type, poly: f.poly.map(q => q.slice()), angle: f.angle }; if (f.bend != null) o.bend = f.bend; return o; };
+  const copyFeat = (f) => { const o = { type: f.type, poly: f.poly.map(q => q.slice()), angle: f.angle }; if (f.bend != null) o.bend = f.bend; if (f.lab) o.lab = f.lab.slice(); return o; };
   const copyMarks = () => marks.map(m => ({ pts: m.pts.map(q => q.slice()), closed: m.closed }));
   const saveFeat = () => { const a = features.map(copyFeat); a.marks = copyMarks(); a.cpts = cpts.map(q => q.slice()); fhist.push(a); if (fhist.length > 50) fhist.shift(); };
   // Photo fractions ↔ pixels, and a box (turned by angle) through two opposite corners.
@@ -497,14 +497,24 @@
     }
     return inside;
   }
-  // Which box is under the finger: inside it, or on its name label just above it (the last one drawn wins).
+  // Where a box's name label sits on screen (left end of its baseline): where you dragged it (f.lab), or just above the box's highest corner.
+  function labelPos(f) {
+    if (f.lab) return toScreen(f.lab);
+    const sp = shapeOf(f).map(toScreen), top = sp.reduce((m, q) => q[1] < m[1] ? q : m, sp[0]);
+    return [top[0], top[1] - 10];
+  }
+  // Which name label is under the finger (the last one drawn wins).
+  function labelAt(sx, sy) {
+    for (let i = features.length - 1; i >= 0; i--) {
+      const [x, y] = labelPos(features[i]);
+      if (sx > x - 12 && sx < x + 26 * 0.6 * featLabel(i).length + 12 && sy > y - 32 && sy < y + 10) return i;
+    }
+    return -1;
+  }
+  // Which box is under the finger (the last one drawn wins).
   function boxAt(sx, sy) {
     const P = px(toPhoto(sx, sy));
-    for (let i = features.length - 1; i >= 0; i--) {
-      const f = features[i]; if (inPoly(P, shapeOf(f).map(px))) return i;
-      const sp = shapeOf(f).map(toScreen), top = sp.reduce((m, q) => q[1] < m[1] ? q : m, sp[0]);
-      if (sx > top[0] - 10 && sx < top[0] + 26 * 0.6 * featLabel(i).length + 10 && sy > top[1] - 40 && sy < top[1] + 4) return i;
-    }
+    for (let i = features.length - 1; i >= 0; i--) if (inPoly(P, shapeOf(features[i]).map(px))) return i;
     return -1;
   }
   function featLabel(i) {
@@ -610,7 +620,10 @@
       if (c >= 0) {
         gesture = { kind: "corner", c, x0: e.clientX, y0: e.clientY, moved: false }; return;
       }
-      // A box (or its name label): drag to move the whole box; a plain tap still just selects it.
+      // A name label: drag to move just the label (the box stays put).
+      const li = labelAt(sx, sy);
+      if (li >= 0) { gesture = { kind: "labelMove", i: li, x0: e.clientX, y0: e.clientY, lx: e.clientX, ly: e.clientY, lt: performance.now(), t: performance.now(), moved: false }; return; }
+      // A box: drag to move the whole box (its label goes with it); a plain tap still just selects it.
       const bi = boxAt(sx, sy);
       if (bi >= 0) { gesture = { kind: "boxMove", i: bi, x0: e.clientX, y0: e.clientY, lx: e.clientX, ly: e.clientY, lt: performance.now(), t: performance.now(), moved: false }; return; }
     }
@@ -687,7 +700,17 @@
       const k = gain(Math.hypot(dx, dy) / dt * 1000, 60, 600), f = features[gesture.i];
       const [x, y] = toScreen(f.poly[0]), [u, v] = toPhoto(x + dx * k, y + dy * k), du = u - f.poly[0][0], dv = v - f.poly[0][1];
       const ok = f.poly.every(([a, b]) => a + du >= 0 && a + du <= 1 && b + dv >= 0 && b + dv <= 1);   // keep it on the photo
-      if (ok) f.poly = f.poly.map(([a, b]) => [+(a + du).toFixed(4), +(b + dv).toFixed(4)]);
+      if (ok) { f.poly = f.poly.map(([a, b]) => [+(a + du).toFixed(4), +(b + dv).toFixed(4)]); if (f.lab) f.lab = [+(f.lab[0] + du).toFixed(4), +(f.lab[1] + dv).toFixed(4)]; }
+      draw(); return;
+    }
+    if (gesture.kind === "labelMove") {
+      if (!gesture.moved && Math.hypot(e.clientX - gesture.x0, e.clientY - gesture.y0) < 6) return;
+      if (!gesture.moved) { saveFeat(); gesture.moved = true; fsel = gesture.i; msel = -1; psel = -1; gesture.lx = e.clientX; gesture.ly = e.clientY; gesture.lt = performance.now(); markUi(); return; }
+      // Only the name label moves, following the finger (slow = fine); the box stays where it is.
+      const now = performance.now(), dt = Math.max(8, now - gesture.lt), dx = e.clientX - gesture.lx, dy = e.clientY - gesture.ly;
+      gesture.lx = e.clientX; gesture.ly = e.clientY; gesture.lt = now;
+      const k = gain(Math.hypot(dx, dy) / dt * 1000, 60, 600), f = features[gesture.i], [x, y] = labelPos(f), [u, v] = toPhoto(x + dx * k, y + dy * k);
+      f.lab = [+Math.min(1, Math.max(0, u)).toFixed(4), +Math.min(1, Math.max(0, v)).toFixed(4)];
       draw(); return;
     }
     if (gesture.kind === "bend") {
@@ -759,6 +782,10 @@
       return;
     }
     if (g.kind === "corner" || g.kind === "bend") { draw(); markUi(); return; }
+    if (g.kind === "labelMove") {
+      if (!g.moved && performance.now() - g.t <= 500) { fsel = g.i; msel = -1; psel = -1; draw(); markUi(); return; }
+      draw(); markUi(); if (g.moved) setStatus("ok", `${featLabel(g.i)} label moved. The box itself hasn't moved.`); return;
+    }
     if (g.kind === "boxMove") {
       if (!g.moved && performance.now() - g.t <= 500) { featureTap(sx, sy); return; }
       draw(); markUi(); if (g.moved) setStatus("ok", `${featLabel(g.i)} moved. Drag its corners to adjust it.`); return;
@@ -1000,7 +1027,7 @@
   function buildTemplate(name) {
     const fr = savedFrame(), k = 1288 / Math.max(fr.fw, fr.fh);
     const turnA = (x) => +((((x + fr.R) % 360) + 540) % 360 - 180).toFixed(2);
-    const feats = features.map((f, i) => ({ ...copyFeat(f), poly: f.poly.map(fr.map), angle: turnA(f.angle || 0), label: featLabel(i) }));
+    const feats = features.map((f, i) => ({ ...copyFeat(f), poly: f.poly.map(fr.map), angle: turnA(f.angle || 0), label: featLabel(i), ...(f.lab ? { lab: fr.map(f.lab) } : {}) }));
     const boxes = {}, first = (t) => feats.find(f => f.type === t), copy = (f) => f.poly.map(q => q.slice());
     if (first("serial")) boxes.Serial = copy(first("serial"));
     if (first("barcode")) boxes.Barcode = copy(first("barcode"));
@@ -1088,6 +1115,7 @@
       const poly = toPoly(f).map(map), [a, b] = poly.map(px);
       const o = { type: f.type, poly, angle: +(Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI).toFixed(2) };
       if (f.bend != null && Number.isFinite(+f.bend)) o.bend = +f.bend;
+      if (Array.isArray(f.lab) && f.lab.length === 2) o.lab = map(f.lab);   // a name label you'd moved
       return o;
     });
     marks = (Array.isArray(t.marks) ? t.marks : []).filter(m => m && Array.isArray(m.pts) && m.pts.length >= 2).map(m => ({ pts: m.pts.map(map), closed: !!m.closed }));
@@ -1227,11 +1255,11 @@
     if (realOutline().length) {
       features.forEach((f, i) => {
         const sp = shapeOf(f).map(toScreen), pts = sp.map(q => q.map(n => n.toFixed(1)).join(",")).join(" "), col = FEAT[f.type].col, on = i === fsel;
-        const top = sp.reduce((m, q) => q[1] < m[1] ? q : m, sp[0]);   // label above the box's highest corner
+        const top = labelPos(f);   // label above the box's highest corner, or where you dragged it
         html += `<polygon points="${pts}" fill="${col}" fill-opacity="${on ? 0.28 : 0.15}" stroke="#000" stroke-opacity="0.5" stroke-width="${on ? 6 : 5}" stroke-linejoin="round"/>` +
           `<polygon points="${pts}" fill="none" stroke="${col}" stroke-width="${on ? 4 : 3}" stroke-linejoin="round"/>` +
           `<polyline points="${bottomOf(f).map(toScreen).map(q => q.map(n => n.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="${col}" stroke-width="${on ? 9 : 7}" stroke-linecap="round" stroke-linejoin="round"/>` +
-          `<text x="${top[0].toFixed(1)}" y="${(top[1] - 10).toFixed(1)}" font-size="26" font-weight="700" fill="${col}" stroke="#000" stroke-width="5" paint-order="stroke">${featLabel(i)}</text>`;   // box name, 26 px (doubled from 13)
+          `<text x="${top[0].toFixed(1)}" y="${top[1].toFixed(1)}" font-size="26" font-weight="700" fill="${col}" stroke="#000" stroke-width="5" paint-order="stroke">${featLabel(i)}</text>`;   // box name, 26 px (doubled from 13)
         if (on) cornersOf(f).forEach(q => { const [x, y] = toScreen(q); html += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9" fill="#fff" stroke="${col}" stroke-width="3"/>`; });
         if (on && f.bend != null) {   // bend handle: a diamond in the middle of the band
           const [x, y] = toScreen(fr(bandOf(f).mid)), d = 13;
