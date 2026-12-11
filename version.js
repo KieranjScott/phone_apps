@@ -5,7 +5,7 @@
 // tools/bump_version.py updates the number below and version.json before each commit.
 (function () {
   "use strict";
-  const LOADED = {"version": "1.29.0", "built": "2026-12-11 09:26", "summary": "Curve tapped twice gives Free curve, ends not lined up with outline"};
+  const LOADED = {"version": "1.30.0", "built": "2026-12-11 17:22", "summary": "Circle, rectangle and square marks; drag whole boxes or their labels"};
   const base = new URL(".", document.currentScript.src).href;
   function when(b) {
     const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)$/.exec(b || ""); if (!m) return b || "";

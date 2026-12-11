@@ -1,5 +1,5 @@
 {
-  "version": "1.29.0",
-  "built": "2026-12-11 09:26",
-  "summary": "Curve tapped twice gives Free curve, ends not lined up with outline"
+  "version": "1.30.0",
+  "built": "2026-12-11 17:22",
+  "summary": "Circle, rectangle and square marks; drag whole boxes or their labels"
 }

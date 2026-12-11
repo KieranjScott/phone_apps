@@ -31,6 +31,7 @@
   dialog#pick { max-width:360px; width:calc(100% - 48px); border:1px solid var(--line); border-radius:16px; padding:16px 18px; background:var(--card); color:var(--text); }
   dialog#pick::backdrop { background:rgba(0,0,0,0.5); }
   dialog#pick h2 { margin:0 0 12px; font-size:1.1rem; }
+  dialog#shapeDlg .pick { display:flex; flex-direction:column; gap:8px; }
   dialog#pick .pick { display:flex; flex-direction:column; gap:8px; }
   dialog#saveDlg { max-width:400px; width:calc(100% - 40px); border:1px solid var(--line); border-radius:16px; padding:16px 18px; background:var(--card); color:var(--text); }
   dialog#saveDlg::backdrop { background:rgba(0,0,0,0.5); }
@@ -98,6 +99,16 @@
     <button value="">Cancel</button>
   </form>
 </dialog>
+<dialog id="shapeDlg" aria-labelledby="shapeTitle">
+  <h2 id="shapeTitle">Which closed shape?</h2>
+  <form method="dialog" class="pick">
+    <button value="poly" class="primary">Polygon (tap points round it)</button>
+    <button value="circle" class="primary">Circle</button>
+    <button value="rect" class="primary">Rectangle</button>
+    <button value="square" class="primary">Square</button>
+    <button value="">Cancel</button>
+  </form>
+</dialog>
 <dialog id="saveDlg" aria-labelledby="saveTitle">
   <h2 id="saveTitle">Save template</h2>
   <form method="dialog" id="saveForm">
@@ -127,9 +138,9 @@
     <li><b>Curve</b> (turns orange): tap 3 points on the outline, start, middle and end; the stretch between becomes a smooth curve through all three, with its ends lined up with the outline either side so there's no kink. Tap <b>Curve</b> a second time for <b>Free curve</b>: the same, but the ends follow a clean arc through your 3 points instead of lining up with the outline either side (handy when the neighbouring points are rough, e.g. round a circle). A third tap cancels.</li>
     <li><b>Straight</b>: tap 2 points; the shorter stretch between them becomes a straight line. Tap the button again to cancel.</li>
     <li><b>Done</b> accepts the outline; <b>Edit outline</b> lets you change it again.</li>
-    <li><b>Add feature</b>: choose Serial number, Barcode or QR code, then tap two opposite corners of its box. Add as many as you need (they're numbered).</li>
+    <li><b>Add feature</b>: choose Serial number, Barcode or QR code, then tap two opposite corners of its box. Add as many as you need (they're numbered). Drag a box, or its name label, to move the whole box (slow drags move finely); drag a corner to reshape it.</li>
     <li><b>Match points</b> (in Add feature): place at least 4 numbered crosshairs, very carefully, on spots you'll be able to find again on a slanted photo: the centre of a screw hole, a sticker corner, the edge of a circle. Spread them out towards the edges of the unit, not in a line. Tap a point where you want it, zoom right in, then drag it (slow drags move finely). Tap a point to select it; Delete feature removes it. On Register, Angle → Match points uses them to straighten a photo exactly.</li>
-    <li><b>Alignment marks</b> (in Add feature): guides for your eyes only, never read. Use a <b>closed shape</b> for screw holes and rounded corners, an <b>open line</b> for a sticker edge. Tap points along it; then drag points to move them, tap the line to add one, tap a point then Delete point to remove it, and use Curve (3 points) and Straight (2 points) as for the outline. Tap <b>Done mark</b> when it fits. Tap a mark later to select it, then <b>Edit mark</b> or <b>Delete mark</b>. Register shows them as fine dotted green lines (the outline and read boxes are magenta) to help you line photos up by hand.</li>
+    <li><b>Alignment marks</b> (in Add feature): guides for your eyes only, never read. Use a <b>closed shape</b> for screw holes and rounded corners (choose <b>Polygon</b> to tap points round it, or a ready-made <b>Circle</b>, <b>Rectangle</b> or <b>Square</b>: tap where its centre goes, drag with one finger to nudge it, pinch to size it, twist to turn it, then <b>Done shape</b>; for a rectangle, pinch across for width, up and down for height), an <b>open line</b> for a sticker edge. Tap points along it; then drag points to move them, tap the line to add one, tap a point then Delete point to remove it, and use Curve (3 points) and Straight (2 points) as for the outline. Tap <b>Done mark</b> when it fits. Tap a mark later to select it, then <b>Edit mark</b> or <b>Delete mark</b>. Register shows them as fine dotted green lines (the outline and read boxes are magenta) to help you line photos up by hand.</li>
     <li><b>Save</b>: choose <b>New template</b> and give it a name, or <b>Replace</b> one you saved before to improve it. Templates are kept on this phone and show up in Register Sensus HRI's View list.</li>
     <li>To back templates up or copy them to another phone, use <b>Export templates</b> and <b>Import templates</b> on the Home page.</li>
     <li><b>Open template</b> (before you place any points): lays a saved template over the photo so you can adjust it, then Save to replace it or keep it as a new one.</li>
@@ -486,6 +497,16 @@
     }
     return inside;
   }
+  // Which box is under the finger: inside it, or on its name label just above it (the last one drawn wins).
+  function boxAt(sx, sy) {
+    const P = px(toPhoto(sx, sy));
+    for (let i = features.length - 1; i >= 0; i--) {
+      const f = features[i]; if (inPoly(P, shapeOf(f).map(px))) return i;
+      const sp = shapeOf(f).map(toScreen), top = sp.reduce((m, q) => q[1] < m[1] ? q : m, sp[0]);
+      if (sx > top[0] - 10 && sx < top[0] + 26 * 0.6 * featLabel(i).length + 10 && sy > top[1] - 40 && sy < top[1] + 4) return i;
+    }
+    return -1;
+  }
   function featLabel(i) {
     const f = features[i], same = features.filter(g => g.type === f.type);
     return FEAT[f.type].name + (same.length > 1 ? " " + (same.indexOf(f) + 1) : "");
@@ -557,6 +578,12 @@
     try { stage.setPointerCapture(e.pointerId); } catch (er) {}
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const r = stage.getBoundingClientRect();
+    const shaping = placing && placing.type === "shape" && placing.c;
+    if (fingers.size === 2 && shaping) {   // sizing a shape: pinch resizes it, twist turns it (the photo stays still)
+      const [a, b] = [...fingers.values()];
+      gesture = { kind: "shapePinch", lastD: Math.hypot(a.x - b.x, a.y - b.y), lastA: Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI, t: performance.now(), dead: 0, twisting: false, saved: false };
+      return;
+    }
     if (fingers.size === 2) {
       const [a, b] = [...fingers.values()];
       if (gesture && gesture.kind === "point" && gesture.moved) { /* finish the drag first */ }
@@ -568,6 +595,7 @@
     }
     if (fingers.size > 2) return;
     const sx = e.clientX - r.left, sy = e.clientY - r.top;
+    if (shaping) { gesture = { kind: "shapeMove", x0: e.clientX, y0: e.clientY, lx: e.clientX, ly: e.clientY, lt: performance.now(), t: performance.now(), moved: false }; return; }
     if (locked && !placing) {
       // A match point (moved relative to the finger, slow = fine, so it can be placed very precisely).
       let ci = -1, cd = 30;
@@ -582,6 +610,9 @@
       if (c >= 0) {
         gesture = { kind: "corner", c, x0: e.clientX, y0: e.clientY, moved: false }; return;
       }
+      // A box (or its name label): drag to move the whole box; a plain tap still just selects it.
+      const bi = boxAt(sx, sy);
+      if (bi >= 0) { gesture = { kind: "boxMove", i: bi, x0: e.clientX, y0: e.clientY, lx: e.clientX, ly: e.clientY, lt: performance.now(), t: performance.now(), moved: false }; return; }
     }
     const i = outline.length && !locked ? nearestPoint(sx, sy) : -1;
     gesture = i >= 0 ? { kind: "point", i, x0: e.clientX, y0: e.clientY, t: performance.now(), moved: false }
@@ -616,6 +647,48 @@
       const [sx0, sy0] = toScreen(anchor);
       view.tx = mx - pdx + pdx * gp - sx0; view.ty = my - pdy + pdy * gp - sy0;
       applyView(); return;
+    }
+    if (gesture.kind === "shapePinch" && fingers.size >= 2) {
+      const [a, b] = [...fingers.values()], d = Math.hypot(a.x - b.x, a.y - b.y), g = gesture, now = performance.now(), dt = Math.max(8, now - g.t), p = placing;
+      g.t = now; if (!p || !p.c) return;
+      const lnz = Math.log(d / (g.lastD || d || 1)); g.lastD = d;
+      const k = Math.exp(lnz * gain(Math.abs(lnz) / dt * 1000, 0.15, 1.5));   // slow pinch = fine sizing
+      const ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+      let da = ang - g.lastA; if (da > 180) da -= 360; if (da < -180) da += 360; g.lastA = ang;
+      if (!g.twisting) { g.dead += da; if (Math.abs(g.dead) > 4) { g.twisting = true; da = g.dead - Math.sign(g.dead) * 4; } else da = 0; }
+      const minR = 4 * photoPerScreen(), maxR = Math.max(still.width, still.height);
+      if (p.shape === "rect") {
+        // Which way the fingers lie, measured against the rectangle's own sides: across = width, up and down = height.
+        const rel = Math.abs(((ang - view.r - p.ang) % 180 + 180) % 180 - 90);   // 90 = along the width, 0 = along the height
+        const wW = rel > 60 ? 1 : rel < 30 ? 0 : (rel - 30) / 30;
+        const doBoth = rel >= 30 && rel <= 60;
+        p.hw = Math.min(maxR, Math.max(minR, p.hw * (doBoth ? k : Math.pow(k, wW))));
+        p.hh = Math.min(maxR, Math.max(minR, p.hh * (doBoth ? k : Math.pow(k, 1 - wW))));
+      } else p.hw = Math.min(maxR, Math.max(minR, p.hw * k));
+      if (p.shape !== "circle" && g.twisting && da) p.ang += da * gain(Math.abs(da) / dt * 1000, 15, 120);
+      draw(); return;
+    }
+    if (gesture.kind === "shapeMove") {
+      if (!gesture.moved && Math.hypot(e.clientX - gesture.x0, e.clientY - gesture.y0) < 6) return;
+      if (!gesture.moved) { gesture.moved = true; gesture.lx = e.clientX; gesture.ly = e.clientY; gesture.lt = performance.now(); return; }
+      // Nudge: the shape follows the finger, slower when the finger moves slowly (0.3x) for fine placing.
+      const now = performance.now(), dt = Math.max(8, now - gesture.lt), dx = e.clientX - gesture.lx, dy = e.clientY - gesture.ly;
+      gesture.lx = e.clientX; gesture.ly = e.clientY; gesture.lt = now;
+      const k = gain(Math.hypot(dx, dy) / dt * 1000, 60, 600), [x, y] = toScreen(placing.c), [u, v] = toPhoto(x + dx * k, y + dy * k);
+      placing.c = [+Math.min(1, Math.max(0, u)).toFixed(5), +Math.min(1, Math.max(0, v)).toFixed(5)];
+      draw(); return;
+    }
+    if (gesture.kind === "boxMove") {
+      if (!gesture.moved && Math.hypot(e.clientX - gesture.x0, e.clientY - gesture.y0) < 6) return;
+      if (!gesture.moved) { saveFeat(); gesture.moved = true; fsel = gesture.i; msel = -1; psel = -1; gesture.lx = e.clientX; gesture.ly = e.clientY; gesture.lt = performance.now(); markUi(); return; }
+      // The whole box follows the finger, slower when the finger moves slowly (0.3x) for fine placing.
+      const now = performance.now(), dt = Math.max(8, now - gesture.lt), dx = e.clientX - gesture.lx, dy = e.clientY - gesture.ly;
+      gesture.lx = e.clientX; gesture.ly = e.clientY; gesture.lt = now;
+      const k = gain(Math.hypot(dx, dy) / dt * 1000, 60, 600), f = features[gesture.i];
+      const [x, y] = toScreen(f.poly[0]), [u, v] = toPhoto(x + dx * k, y + dy * k), du = u - f.poly[0][0], dv = v - f.poly[0][1];
+      const ok = f.poly.every(([a, b]) => a + du >= 0 && a + du <= 1 && b + dv >= 0 && b + dv <= 1);   // keep it on the photo
+      if (ok) f.poly = f.poly.map(([a, b]) => [+(a + du).toFixed(4), +(b + dv).toFixed(4)]);
+      draw(); return;
     }
     if (gesture.kind === "bend") {
       if (!gesture.moved && Math.hypot(e.clientX - gesture.x0, e.clientY - gesture.y0) < 4) return;
@@ -670,7 +743,7 @@
     if (!fingers.has(e.pointerId)) return;
     fingers.delete(e.pointerId);
     const g = gesture;
-    if (g && g.kind === "pinch") { if (!fingers.size) gesture = null; return; }   // lifting one finger of a pinch does nothing
+    if (g && (g.kind === "pinch" || g.kind === "shapePinch")) { if (!fingers.size) gesture = null; return; }   // lifting one finger of a pinch does nothing
     gesture = null;
     if (!g || e.type !== "pointerup") return;
     const r = stage.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top;
@@ -686,6 +759,11 @@
       return;
     }
     if (g.kind === "corner" || g.kind === "bend") { draw(); markUi(); return; }
+    if (g.kind === "boxMove") {
+      if (!g.moved && performance.now() - g.t <= 500) { featureTap(sx, sy); return; }
+      draw(); markUi(); if (g.moved) setStatus("ok", `${featLabel(g.i)} moved. Drag its corners to adjust it.`); return;
+    }
+    if (g.kind === "shapeMove") { if (!g.moved && performance.now() - g.t <= 500) featureTap(sx, sy); return; }
     if (locked && g.kind === "tap" && performance.now() - g.t <= 500) { featureTap(sx, sy); return; }
     if (locked || tool) return;   // accepted outline: no outline edits; while picking, only points count
     if (g.kind !== "tap" || performance.now() - g.t > 500) return;
@@ -790,7 +868,8 @@
     const dlg = $("pick"); dlg.returnValue = "";
     dlg.onclose = () => {
       dlg.onclose = null; const t = dlg.returnValue;
-      if (t === "mark" || t === "line") { startMark(-1, t === "mark"); return; }
+      if (t === "line") { startMark(-1, false); return; }
+      if (t === "mark") { pickShape(); return; }
       if (t === "cpt") { placing = { type: "cpt", a: null }; fsel = -1; msel = -1; psel = -1; draw(); markUi();
         setStatus("ok", `Match point ${cpts.length + 1}: tap the spot (a screw hole centre, a sticker corner…). Then zoom in and drag it until it's exact.`); return; }
       if (!FEAT[t]) return;
@@ -800,12 +879,51 @@
     dlg.showModal();
   };
   $("pick").addEventListener("click", (e) => { if (e.target === $("pick")) $("pick").close(); });
+  // ---- Closed-shape marks: Polygon (tap points, as before), or a ready-made Circle, Rectangle or Square ----
+  // Tap where its centre goes; then one finger drags it (slow = fine), two fingers pinch to size it and twist to turn it.
+  // Done shape saves it as a mark (circle = 32 points, rectangle/square = 4), so Edit mark can fine-tune it later.
+  const SHAPE_NAME = { circle: "Circle", rect: "Rectangle", square: "Square" };
+  function pickShape() {
+    const dlg = $("shapeDlg"); dlg.returnValue = "";
+    dlg.onclose = () => {
+      dlg.onclose = null; const t = dlg.returnValue;
+      if (t === "poly") { startMark(-1, true); return; }
+      if (!SHAPE_NAME[t]) return;
+      placing = { type: "shape", shape: t, c: null }; fsel = -1; msel = -1; psel = -1; draw(); markUi();
+      setStatus("ok", `${SHAPE_NAME[t]}: tap where its centre goes. Pinch to zoom in first if you need to.`);
+    };
+    dlg.showModal();
+  }
+  $("shapeDlg").addEventListener("click", (e) => { if (e.target === $("shapeDlg")) $("shapeDlg").close(); });
+  // Photo pixels per screen pixel at the current zoom.
+  const photoPerScreen = () => { const a = px(toPhoto(0, 0)), b = px(toPhoto(100, 0)); return Math.hypot(b[0] - a[0], b[1] - a[1]) / 100; };
+  function shapePts(p) {   // the shape's points, in photo fractions
+    const C = px(p.c), out = [], a = p.ang * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+    const at = (x, y) => fr([C[0] + x * ca - y * sa, C[1] + x * sa + y * ca]);
+    if (p.shape === "circle") for (let k = 0; k < 32; k++) { const t = k / 32 * 2 * Math.PI; out.push(at(p.hw * Math.cos(t), p.hw * Math.sin(t))); }
+    else { const h = p.shape === "square" ? p.hw : p.hh; out.push(at(-p.hw, -h), at(p.hw, -h), at(p.hw, h), at(-p.hw, h)); }
+    return out;
+  }
+  function finishShape() {
+    const p = placing; if (!p || p.type !== "shape" || !p.c) return;
+    saveFeat(); marks.push({ pts: shapePts(p), closed: true }); placing = null; msel = -1; draw(); markUi();
+    setStatus("ok", `${SHAPE_NAME[p.shape]} saved as mark ${marks.length}. Tap it, then Edit mark, to move single points. Add feature for another, or Save.`);
+  }
   function featureTap(sx, sy) {
     const [u, v] = toPhoto(sx, sy);
     if (placing && placing.type === "cpt") {
       if (u < 0 || v < 0 || u > 1 || v > 1) return;
       saveFeat(); cpts.push([+u.toFixed(5), +v.toFixed(5)]); psel = cpts.length - 1; placing = null; draw(); markUi();
       setStatus("ok", `Match point ${cpts.length} placed. Zoom in and drag it onto the exact spot.` + (cpts.length < 4 ? ` Add at least ${4 - cpts.length} more, spread out towards the edges.` : ""));
+      return;
+    }
+    if (placing && placing.type === "shape") {
+      if (u < 0 || v < 0 || u > 1 || v > 1) return;
+      const first = !placing.c; placing.c = [+u.toFixed(5), +v.toFixed(5)];   // a later tap moves the centre there
+      if (first) { const r0 = 60 * photoPerScreen(); placing.hw = r0; placing.hh = r0 * 0.6; placing.ang = -view.r; }
+      draw(); markUi();
+      setStatus("ok", `Drag with one finger to nudge it (slow = fine), pinch to size it` + (placing.shape === "circle" ? "" : ", twist to turn it") +
+        (placing.shape === "rect" ? ". Pinch across for width, up and down for height, corner to corner for both" : "") + `. Then Done shape.`);
       return;
     }
     if (placing) {
@@ -996,6 +1114,7 @@
   // Done: accept the outline (no more point editing). Tap Edit outline to change it again.
   $("doneBtn").onclick = () => {
     if (markEdit) { finishMark(); return; }
+    if (placing && placing.type === "shape") { finishShape(); return; }
     if (!outline.length) return;
     locked = !locked; tool = null; picks = []; sel = -1; placing = null; fsel = -1; draw(); markUi();
     if (locked) setStatus("ok", `Outline accepted (${outline.length} points). Next: tap Add feature to mark the serial number, barcode or QR code.`);
@@ -1046,6 +1165,9 @@
       $("undoBtn").disabled = !outline.length;
       $("smoothBtn").disabled = outline.length < (closedNow() ? 5 : 3);
     } else $("smoothBtn").disabled = false;
+    if (placing && placing.type === "shape" && placing.c) {   // sizing a shape: Done shape saves it, Cancel drops it
+      $("doneBtn").classList.remove("hidden"); $("doneBtn").textContent = "Done shape"; $("doneBtn").classList.add("primary");
+    }
   }
   // Undo: the last edit to the outline; then the snap itself; then your rough points one at a time.
   $("undoBtn").onclick = () => {
@@ -1124,7 +1246,11 @@
           `<path d="M${x - R - 6} ${y}H${x - 3}M${x + 3} ${y}H${x + R + 6}M${x} ${y - R - 6}V${y - 3}M${x} ${y + 3}V${y + R + 6}" stroke="${CPT_COL}" stroke-width="1.5"/>` +
           `<text x="${x + R + 4}" y="${y - R - 2}" font-size="18" font-weight="700" fill="${CPT_COL}" stroke="#000" stroke-width="4" paint-order="stroke">${i + 1}</text>`;
       });
-      if (placing && placing.a) { const [x, y] = toScreen(placing.a); html += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9" fill="${FEAT[placing.type].col}" stroke="#000" stroke-width="2"/>`; }
+      if (placing && placing.a && FEAT[placing.type]) { const [x, y] = toScreen(placing.a); html += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9" fill="${FEAT[placing.type].col}" stroke="#000" stroke-width="2"/>`; }
+      if (placing && placing.type === "shape" && placing.c) {   // the shape being sized, with a dot at its centre
+        html += lineOf(shapePts(placing), true, MARK_COL, 3.5, "6 4");
+        const [x, y] = P(placing.c); html += `<circle cx="${x}" cy="${y}" r="5" fill="${MARK_COL}" stroke="#000" stroke-width="2"/>`;
+      }
     }
     svg.innerHTML = html;
   }
