@@ -123,7 +123,7 @@
     <li><b>Angle</b>: for photos taken at a slant rather than square-on. Tap it to choose how to straighten the picture; the one you used last is highlighted. Double-tap the picture undoes it.
       <ul>
         <li><b>Automatic</b> (your own templates): tap Align first, then this. The app tilts and stretches the picture so the unit's flat face matches the template's square-on photo. If it isn't sure, it leaves the picture alone.</li>
-        <li><b>Corner handles</b>: four yellow handles. Drag one and that part of the picture follows while the other three stay put, until the outline, screw holes and sticker edges sit on the guides (green dotted lines are the template's alignment marks; the magenta lines are the outline and the boxes that are read). Undo tilt, or Done when it fits.</li>
+        <li><b>Corner handles</b>: four yellow handles. Drag one and that part of the picture follows while the other three stay put, until the outline, screw holes and sticker edges sit on the guides (fine dotted magenta lines are the template's alignment marks; the dashed magenta lines are the outline and the boxes that are read). Undo tilt, or Done when it fits.</li>
         <li><b>Match points</b> (templates with 4 or more match points): tap a numbered red point; it flashes and the view zooms in on it. Pinch, twist and drag to look closely (this only moves your view, not the picture), then drag the yellow crosshair, or tap, onto the same spot on the photo. Tap Accept point. Do the same for at least 4 points, then Apply: the picture is straightened so every pair lines up.</li>
       </ul></li>
   </ul>
@@ -311,9 +311,9 @@
     if (t.outline.length) line(t.outline, true, sw * 1.3);
     t.lines.forEach(l => line(l, false, sw * 1.3));
     t.shapes.forEach(l => line(l, true, sw));
-    // Colours: magenta for the outline and the boxes that get read; green for alignment marks (screw holes, sticker
+    // Colours: magenta for everything (green wasn't bright enough): dashed for the outline and the boxes that get read; fine dotted for alignment marks (screw holes, sticker
     // edges…), fine dotted lines only to help line the picture up by eye.
-    (t.marks || []).forEach(m => s += `<${m.closed ? "polygon" : "polyline"} points="${P(m.pts)}" fill="none" stroke="#00e63c" stroke-width="${sw * 0.8}" stroke-dasharray="${sw * 0.8} ${sw * 1.6}" stroke-linecap="round" stroke-linejoin="round"/>`);
+    (t.marks || []).forEach(m => s += `<${m.closed ? "polygon" : "polyline"} points="${P(m.pts)}" fill="none" stroke="#ff00ff" stroke-width="${sw * 0.8}" stroke-dasharray="${sw * 0.8} ${sw * 1.6}" stroke-linecap="round" stroke-linejoin="round"/>`);
     for (const [name, poly] of Object.entries(t.fills)) {
       s += `<polygon points="${P(poly)}" fill="rgba(255,0,255,0.25)" stroke="#ff00ff" stroke-width="${sw * 0.7}" stroke-dasharray="${sw * 3} ${sw * 2}"/>`;
     }

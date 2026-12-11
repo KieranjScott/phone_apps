@@ -62,8 +62,8 @@
   }
   #viewer canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .guide-h, .guide-v { position: absolute; pointer-events: none; }
-  .guide-h { left: 0; right: 0; top: 50%; border-top: 2px dashed #22c55e; }
-  .guide-v { top: 0; bottom: 0; left: 50%; border-left: 2px dashed #22c55e; }
+  .guide-h { left: 0; right: 0; top: 50%; border-top: 2px dashed #ff00ff; }
+  .guide-v { top: 0; bottom: 0; left: 50%; border-left: 2px dashed #ff00ff; }
   #hint {
     position: absolute; left: 8px; right: 8px; bottom: 8px; text-align: center;
     color: #fff; background: rgba(0,0,0,0.55); border-radius: 8px; padding: 6px 8px;
@@ -255,7 +255,7 @@
     </div>
     <ul class="tips">
       <li>These are tick boxes, not radio buttons: one photo can cover all four readings, or you can use a separate photo for each.</li>
-      <li><b>Printed text:</b> pinch to zoom until the number fills most of the width and sits on the green line, then tap its top-left and bottom-right corners.</li>
+      <li><b>Printed text:</b> pinch to zoom until the number fills most of the width and sits on the magenta line, then tap its top-left and bottom-right corners.</li>
       <li><b>Barcodes and QR codes:</b> the reader can usually find them anywhere in the photo, so a rough box is fine, or tap <b>Find it anywhere</b>. Shoot them flat and straight on, without glare, with a little blank margin around the code.</li>
     </ul>
     <div class="row" style="margin-top:10px">
@@ -1140,7 +1140,7 @@
     } else if (m === "mark1") {
       hint.textContent = isCode
         ? `${NAMES[target]}${step}: tap the TOP-LEFT corner of the code. A rough box is fine.`
-        : `${NAMES[target]}${step}: zoom so the number sits on the green line, then tap its TOP-LEFT corner.`;
+        : `${NAMES[target]}${step}: zoom so the number sits on the magenta line, then tap its TOP-LEFT corner.`;
       $("markBtn").textContent = "Cancel marking"; $("markBtn").disabled = false; $("markBtn").classList.add("on");
     } else if (m === "mark2") {
       hint.textContent = `${NAMES[target]}${step}: now tap the BOTTOM-RIGHT corner.`;
