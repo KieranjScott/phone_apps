@@ -5,7 +5,7 @@
 // tools/bump_version.py updates the number below and version.json before each commit.
 (function () {
   "use strict";
-  const LOADED = {"version": "1.32.0", "built": "2026-12-11 17:30", "summary": "All guide and mark lines now magenta instead of green"};
+  const LOADED = {"version": "1.32.1", "built": "2026-12-11 17:31", "summary": "Magenta dashed lines now have white gaps between dashes"};
   const base = new URL(".", document.currentScript.src).href;
   function when(b) {
     const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)$/.exec(b || ""); if (!m) return b || "";

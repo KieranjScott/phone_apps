@@ -1223,6 +1223,7 @@
     let html = "";
     const lineOf = (pts, closed, col, w, dash) => { const t = closed ? "polygon" : "polyline", ps = pts.map(q => P(q).join(",")).join(" ");
       return `<${t} points="${ps}" fill="none" stroke="#000" stroke-opacity="0.5" stroke-width="${w + 2}" stroke-linejoin="round" stroke-linecap="round"/>` +
+        `<${t} points="${ps}" fill="none" stroke="#fff" stroke-width="${w}" stroke-linejoin="round"/>` +   // white shows in the gaps between dashes
         `<${t} points="${ps}" fill="none" stroke="${col}" stroke-width="${w}" stroke-dasharray="${dash}" stroke-linejoin="round" stroke-linecap="round"/>`; };
     // Alignment marks (cyan; the selected one thicker). While a mark is being edited, the outline and other marks show faintly.
     if (markEdit && markEdit.keep.outline.length) html += `<g opacity="0.45">${lineOf(markEdit.keep.outline, true, "#ff00ff", 3, "10 6")}</g>`;
@@ -1240,6 +1241,7 @@
     } else if (outline.length) {
       const pts = outline.map(q => P(q).join(",")).join(" ");
       html += `<polygon points="${pts}" fill="rgba(255,0,255,0.10)" stroke="#000" stroke-opacity="0.5" stroke-width="5" stroke-linejoin="round"/>` +
+        `<polygon points="${pts}" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>` +   // white gaps between the magenta dashes
         `<polygon points="${pts}" fill="none" stroke="#ff00ff" stroke-width="3" stroke-dasharray="10 6" stroke-linejoin="round"/>`;
       if (!locked) outline.forEach((q, i) => { const [x, y] = P(q), pk = picks.indexOf(i);
         html += pk >= 0 ? `<circle cx="${x}" cy="${y}" r="12" fill="#ff8a00" stroke="#000" stroke-width="2"/><text x="${x}" y="${(+y + 5).toFixed(1)}" text-anchor="middle" font-size="14" font-weight="700" fill="#000">${pk + 1}</text>`
