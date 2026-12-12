@@ -26,6 +26,7 @@
   .row { display:flex; gap:8px; flex-wrap:wrap; }
   .row > * { flex:1 1 0; }
   .card h3 { font-size:0.95rem; margin:14px 0 6px; }
+  .litem.muted { color:var(--muted); font-size:0.9rem; padding:6px 4px; }
   .card h3 .muted { color:var(--muted); font-weight:400; }
   .frow { display:flex; gap:8px; align-items:center; font-size:0.9rem; margin:0 0 4px; }
   .frow span { flex:1; color:var(--muted); }
@@ -69,6 +70,20 @@
   .litem input[type=text] { flex:1; }
   .litem select { width:auto; flex:none; }
   .litem button { flex:none; min-height:44px; min-width:44px; padding:0 10px; }
+  .chead { width:100%; justify-content:space-between; gap:8px; font-weight:400; text-align:left; min-height:48px; }
+  .chead b { font-weight:600; }
+  .chead .ct { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .chead .arr { flex:none; color:var(--muted); }
+  .cbody { margin-top:6px; border:1px solid var(--line); border-radius:10px; padding:6px; }
+  .cbody .scroll { max-height:45vh; overflow-y:auto; }
+  .pickrow { flex:1; min-width:0; justify-content:flex-start; font-weight:400; text-align:left; border-color:transparent; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .litem .pickrow { flex:1; }
+  .pickrow.on { font-weight:700; color:var(--accent); }
+  .pickrow .tick { display:inline-block; width:1.3em; flex:none; }
+  .addrow { border-top:1px solid var(--line); padding-top:6px; margin-top:6px; }
+  #undoBar { position:fixed; left:50%; bottom:16px; transform:translateX(-50%); width:calc(100% - 32px); max-width:528px; display:flex; align-items:center; gap:10px; padding:6px 6px 6px 14px; border-radius:12px; background:#222831; color:#fff; box-shadow:0 4px 16px rgba(0,0,0,0.3); z-index:5; }
+  #undoBar span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #undoBar button { flex:none; background:none; border:0; color:#8fb3ff; min-height:44px; }
   .checks { display:flex; flex-wrap:wrap; gap:6px 16px; }
   .checks label { display:flex; align-items:center; gap:6px; font-size:0.92rem; }
   .checks input { width:22px !important; height:22px !important; }
@@ -93,6 +108,7 @@
   <div class="stop"><button type="button" class="backbtn" id="setClose">‹ Back</button><h1 id="setTitle">Settings</h1><span class="spacer"></span></div>
   <p>Changes save straight away and apply the next time you open a tool.</p>
   <div id="setGroups"></div>
+  <div id="undoBar" class="hidden" role="status"><span id="undoText"></span><button type="button" id="undoBtn">Undo</button></div>
 <section class="card" id="settingsCard">
     <h2>Files</h2>
     <p>Settings and templates are kept on this phone. Export them as a backup or to copy them to another phone, and import them back any time. Every page saves into the same folder.</p>
@@ -168,6 +184,22 @@
       if (!opts.some(([v]) => v === value)) sel.append(el("option", { value, textContent: value }));
       sel.value = value; return sel;
     }
+    let openKey = null, undoTimer = 0;   // which list chevron is open (only one at a time)
+    function chevron(key, name, summary, ...kids) {
+      const open = openKey === key;
+      const head = el("button", { type: "button", className: "chead" }, el("span", { className: "ct" }, name + ": ", el("b", { textContent: summary })), el("span", { className: "arr", textContent: open ? "▾" : "▸" }));
+      head.setAttribute("aria-expanded", open);
+      head.onclick = () => { openKey = open ? null : key; renderSettings(); };
+      const wrap = el("div", { className: "sitem" }, head);
+      if (open) wrap.append(el("div", { className: "cbody" }, ...kids));
+      return wrap;
+    }
+    // After a delete: a bar for about six seconds; Undo puts back exactly what was there.
+    function offerUndo(app, before, msg) {
+      $("undoText").textContent = msg; $("undoBar").classList.remove("hidden");
+      clearTimeout(undoTimer); undoTimer = setTimeout(() => $("undoBar").classList.add("hidden"), 6000);
+      $("undoBtn").onclick = () => { clearTimeout(undoTimer); $("undoBar").classList.add("hidden"); S.set(app, before); renderSettings(); };
+    }
     function renderSettings() {
       const box = $("setGroups"); if (!box) return;
       const all = S.all(); box.innerHTML = "";
@@ -189,47 +221,68 @@
             wrap.append(el("label", {}, cb, name));
           }
           item = el("div", { className: "sitem" }, el("span", { className: "lbl", textContent: "Readings ticked on a new photo" }), wrap);
-        } else if (CHOICES[k] || PICK_FROM[k]) {
-          const opts = CHOICES[k] || [["", "(none)"], ...all[app][PICK_FROM[k]].map(t => [t, t])];
-          const sel = selectOf(opts, v); sel.onchange = () => save(app, k, sel.value);
+        } else if (PICK_FROM[k]) {
+          continue;   // shown as the heading of its list's chevron
+        } else if (CHOICES[k]) {
+          const sel = selectOf(CHOICES[k], v); sel.onchange = () => save(app, k, sel.value);
           item = el("div", { className: "sitem" }, lbl, sel);
         } else if (spec.type === "string") {
           const inp = el("input", { type: "text", value: v, maxLength: 100 }); inp.onchange = () => save(app, k, inp.value.trim() || spec.def);
           item = el("div", { className: "sitem" }, lbl, inp);
         } else if (spec.type === "list") {
-          item = el("div", { className: "sitem" }, lbl);
-          const pick = LIST_OF[k];
+          // One chevron per list. Closed it shows the current pick; open it to pick, rename, delete (with Undo) or add.
+          const pick = LIST_OF[k], cur = pick ? all[app][pick] : "";
+          const title = pick ? splitLabel(S.schema[app][pick].label)[1].replace(/^Current /i, "") : text;
+          const name = title.charAt(0).toUpperCase() + title.slice(1);
+          const body = el("div", { className: "scroll" });
           v.forEach((t, i) => {
-            const inp = el("input", { type: "text", value: t, maxLength: 100, "aria-label": "Rename " + t });
-            inp.onchange = () => {   // rename (empty = delete); keep the current pick pointing at it
-              const list = v.slice(), nt = inp.value.trim();
-              if (nt) list[i] = nt; else list.splice(i, 1);
-              const upd = { [k]: list }; if (pick && all[app][pick] === t) upd[pick] = nt;
-              S.set(app, upd); renderSettings();
+            const on = pick && t === cur;
+            const row = el("button", { type: "button", className: "pickrow" + (on ? " on" : "") }, el("span", { className: "tick", textContent: on ? "✓" : "" }), t);
+            if (pick) row.onclick = () => { openKey = null; save(app, pick, on ? "" : t); };   // tap the ticked one again to clear it
+            const ren = el("button", { type: "button", textContent: "✎", title: "Rename" });
+            ren.onclick = () => {
+              const inp = el("input", { type: "text", value: t, maxLength: 100 });
+              const done = () => {
+                const nt = inp.value.trim();
+                if (!nt || nt === t) { renderSettings(); return; }
+                const list = v.slice(); list[i] = nt;
+                const upd = { [k]: [...new Set(list)] }; if (on) upd[pick] = nt;
+                S.set(app, upd); renderSettings();
+              };
+              inp.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); inp.blur(); } if (e.key === "Escape") renderSettings(); };
+              inp.onblur = done;
+              row.replaceWith(inp); ren.remove(); inp.focus(); inp.select();
             };
-            const del = el("button", { type: "button", textContent: "✕", title: "Delete", "aria-label": "Delete " + t });
-            del.onclick = () => { const upd = { [k]: v.filter((_, j) => j !== i) }; if (pick && all[app][pick] === t) upd[pick] = ""; S.set(app, upd); renderSettings(); };
-            item.append(el("div", { className: "litem" }, inp, del));
+            const del = el("button", { type: "button", textContent: "✕", title: "Delete" });
+            del.onclick = () => {
+              const before = { [k]: v.slice() }; if (pick) before[pick] = cur;
+              const upd = { [k]: v.filter((_, j) => j !== i) }; if (on) upd[pick] = "";
+              S.set(app, upd); renderSettings(); offerUndo(app, before, `"${t}" deleted`);
+            };
+            body.append(el("div", { className: "litem" }, row, ren, del));
           });
+          if (!v.length) body.append(el("div", { className: "litem muted", textContent: "No items yet." }));
           const add = el("input", { type: "text", maxLength: 100, placeholder: "Add an item" });
           const addBtn = el("button", { type: "button", textContent: "Add" });
           addBtn.onclick = () => { const t = add.value.trim(); if (t) save(app, k, [...v, t]); };
           add.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); addBtn.click(); } };
-          item.append(el("div", { className: "litem" }, add, addBtn));
+          item = chevron(k, name, pick ? (cur || "(none)") : `${v.length} item${v.length === 1 ? "" : "s"}`, body, el("div", { className: "litem addrow" }, add, addBtn));
         } else if (spec.type === "removals") {
-          item = el("div", { className: "sitem" }, lbl);
+          const body = el("div", { className: "scroll" });
           v.forEach((r, i) => {
             const inp = el("input", { type: "text", value: r.text, maxLength: 50 }), w = selectOf(WHERE, r.where);
             const upd = () => { const list = v.map(x => ({ ...x })); const t = inp.value.trim(); if (t) list[i] = { text: t, where: w.value }; else list.splice(i, 1); save(app, k, list); };
             inp.onchange = upd; w.onchange = upd;
             const del = el("button", { type: "button", textContent: "✕", title: "Delete" });
-            del.onclick = () => save(app, k, v.filter((_, j) => j !== i));
-            item.append(el("div", { className: "litem" }, inp, w, del));
+            del.onclick = () => { const before = { [k]: v.map(x => ({ ...x })) }; save(app, k, v.filter((_, j) => j !== i)); offerUndo(app, before, `"${r.text}" deleted`); };
+            body.append(el("div", { className: "litem" }, inp, w, del));
           });
-          const add = el("input", { type: "text", maxLength: 50, placeholder: "Text to remove" }), w = selectOf(WHERE, "start");
+          if (!v.length) body.append(el("div", { className: "litem muted", textContent: "Nothing to remove yet." }));
+          const add = el("input", { type: "text", maxLength: 50, placeholder: "Add text to remove" }), w = selectOf(WHERE, "start");
           const addBtn = el("button", { type: "button", textContent: "Add" });
           addBtn.onclick = () => { const t = add.value.trim(); if (t) save(app, k, [...v, { text: t, where: w.value }]); };
-          item.append(el("div", { className: "litem" }, add, w, addBtn));
+          add.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); addBtn.click(); } };
+          item = chevron(k, text, v.length ? v.map(r => r.text).join(", ") : "(none)", body, el("div", { className: "litem addrow" }, add, w, addBtn));
         }
         if (item) sec.append(item);
       }
@@ -262,7 +315,7 @@
     show(); showFolder();
     $("helpBtn").onclick = () => $("help").showModal();
     $("setBtn").onclick = () => { renderSettings(); $("settings").showModal(); $("settings").scrollTop = 0; };
-    $("setClose").onclick = () => $("settings").close();
+    $("setClose").onclick = () => { $("undoBar").classList.add("hidden"); $("settings").close(); };
     $("help").addEventListener("click", (e) => { if (e.target === $("help")) $("help").close(); });
   })();
 </script>
