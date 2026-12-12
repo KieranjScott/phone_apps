@@ -50,21 +50,68 @@
   #setStatus { margin-top:10px; font-size:0.9rem; padding:8px 10px; border-radius:8px; }
   #setStatus.ok { background:#e3f6e8; color:#0f5d2a; }
   #setStatus.bad { background:#fde7e7; color:#8f1d1d; }
+  .topbtns { display:flex; align-items:center; gap:2px; }
+  .gearbtn { flex:none; min-width:44px; min-height:44px; padding:0 6px; border:0; background:none; color:var(--accent); font-size:1.5rem; line-height:1; }
+  dialog#settings { margin:0; width:100%; max-width:100%; height:100%; max-height:100%; border:0; padding:0; background:var(--bg); color:var(--text); }
+  dialog#settings .sbody { max-width:560px; margin:0 auto; padding:12px 16px 40px; }
+  .stop { display:flex; align-items:center; gap:8px; position:sticky; top:0; background:var(--bg); padding:6px 0; z-index:1; }
+  .stop h1 { flex:1; text-align:center; margin:0; font-size:1.25rem; }
+  .stop .backbtn { flex:none; min-height:44px; border:0; background:none; color:var(--accent); padding:0 8px 0 0; }
+  .stop .spacer { width:64px; flex:none; }
+  .sitem { padding:10px 0; border-top:1px solid var(--line); }
+  .sitem:first-of-type { border-top:0; }
+  .sitem > .lbl { display:block; font-size:0.92rem; margin-bottom:6px; }
+  .sitem.tog { display:flex; align-items:center; gap:12px; }
+  .sitem.tog > .lbl { flex:1; margin:0; }
+  .sitem input[type=checkbox] { width:26px; height:26px; flex:none; accent-color:var(--accent); }
+  .sitem select, .sitem input[type=text] { width:100%; min-height:44px; font:inherit; padding:0 10px; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--text); }
+  .litem { display:flex; gap:6px; margin:4px 0; }
+  .litem input[type=text] { flex:1; }
+  .litem select { width:auto; flex:none; }
+  .litem button { flex:none; min-height:44px; min-width:44px; padding:0 10px; }
+  .checks { display:flex; flex-wrap:wrap; gap:6px 16px; }
+  .checks label { display:flex; align-items:center; gap:6px; font-size:0.92rem; }
+  .checks input { width:22px !important; height:22px !important; }
   @media (prefers-color-scheme: dark) { #setStatus.ok { background:#11331d; color:#8ee4a8; } #setStatus.bad { background:#3a1616; color:#ffaaaa; } }
 </style>
 </head>
 <body>
-<div class="hometop"><h1>Phone Apps</h1><button type="button" class="helpbtn" id="helpBtn" aria-haspopup="dialog">? Help</button></div>
+<div class="hometop"><h1>Phone Apps</h1><div class="topbtns"><button type="button" class="gearbtn" id="setBtn" aria-haspopup="dialog" aria-label="Settings" title="Settings">⚙</button><button type="button" class="helpbtn" id="helpBtn" aria-haspopup="dialog">? Help</button></div></div>
 <p>Pick a tool.</p>
 <dialog id="help" aria-labelledby="helpTitle">
   <h2 id="helpTitle">Help</h2>
   <ul>
     <li><a href="security/">Security self-assessment by Claude.ai</a>: how these apps work, where the code comes from and what they can and can't do, written for an IT person to read.</li>
     <li>Tap a tool to open it. Each tool has its own <b>? Help</b> at the top right.</li>
-    <li><b>Files</b> (below the tools): export settings and templates as a backup or to copy them to another phone, and import them back.</li>
+    <li><b>⚙ Settings</b> (top right): see and change every setting in one place, and export settings and templates as a backup or to copy them to another phone, then import them back.</li>
     <li>The version number at the bottom of each page shows which version you have; tap it to see what changed last.</li>
   </ul>
   <form method="dialog"><button class="primary">Close</button></form>
+</dialog>
+<dialog id="settings" aria-labelledby="setTitle">
+ <div class="sbody">
+  <div class="stop"><button type="button" class="backbtn" id="setClose">‹ Back</button><h1 id="setTitle">Settings</h1><span class="spacer"></span></div>
+  <p>Changes save straight away and apply the next time you open a tool.</p>
+  <div id="setGroups"></div>
+<section class="card" id="settingsCard">
+    <h2>Files</h2>
+    <p>Settings and templates are kept on this phone. Export them as a backup or to copy them to another phone, and import them back any time. Every page saves into the same folder.</p>
+    <div class="frow hidden" id="folderRow"><span id="folderLine"></span><button id="folderBtn">Choose folder</button></div>
+    <h3>Settings</h3>
+    <div class="row">
+      <button id="exportBtn">Export</button>
+      <button id="importBtn">Import</button>
+      <button id="shareSetBtn" class="hidden">Share</button>
+    </div>
+    <h3>Templates <span class="muted" id="tplCount"></span></h3>
+    <div class="row">
+      <button id="tplExportBtn">Export</button>
+      <button id="tplImportBtn">Import</button>
+      <button id="tplShareBtn" class="hidden">Share</button>
+    </div>
+    <div id="setStatus" class="hidden"></div>
+  </section>
+ </div>
 </dialog>
 <a class="app" href="serial_checker/">
   <div class="ico" style="background:#1d4ed8">▥</div>
@@ -82,25 +129,6 @@
   <div class="ico" style="background:#7c3aed">⬚</div>
   <div><b>Create or Edit Template</b><span class="d">Make a template from a photo of a device, or open a saved one to improve it.</span></div>
 </a>
-<section class="card" id="settingsCard">
-  <h2>Files</h2>
-  <p>Settings and templates are kept on this phone. Export them as a backup or to copy them to another phone, and import them back any time. Every page saves into the same folder.</p>
-  <div class="frow hidden" id="folderRow"><span id="folderLine"></span><button id="folderBtn">Choose folder</button></div>
-  <h3>Settings</h3>
-  <div class="row">
-    <button id="exportBtn">Export</button>
-    <button id="importBtn">Import</button>
-    <button id="shareSetBtn" class="hidden">Share</button>
-  </div>
-  <h3>Templates <span class="muted" id="tplCount"></span></h3>
-  <div class="row">
-    <button id="tplExportBtn">Export</button>
-    <button id="tplImportBtn">Import</button>
-    <button id="tplShareBtn" class="hidden">Share</button>
-  </div>
-  <div id="setStatus" class="hidden"></div>
-  <details style="margin-top:10px"><summary>Current settings</summary><dl id="setList"></dl></details>
-</section>
 
 <a class="app" href="security/">
   <div class="ico" style="background:#475569">⛨</div>
@@ -114,16 +142,98 @@
   (function () {
     const S = window.PhoneSettings, F = window.PhoneFiles, T = window.PhoneTemplates, $ = (id) => document.getElementById(id);
     function show() {
-      const all = S.all(), dl = $("setList"); dl.innerHTML = "";
-      for (const [app, keys] of Object.entries(S.schema)) for (const [k, spec] of Object.entries(keys)) {
-        const dt = document.createElement("dt"); dt.textContent = spec.label;
-        const dd = document.createElement("dd"); const v = all[app][k];
-        dd.textContent = typeof v === "boolean" ? (v ? "On" : "Off") : Array.isArray(v) ? (v.map(i => typeof i === "object" ? `${i.text} (${i.where})` : i).join(", ") || "(empty)") : (v || "(none)");
-        dl.append(dt, dd);
-      }
+      renderSettings();
       const n = Object.keys(T.all()).length;
       $("tplCount").textContent = n ? `(${n} saved)` : "(none saved yet)";
       $("tplExportBtn").disabled = !n; $("tplShareBtn").disabled = !n;
+    }
+    // ---- Settings screen: every setting, editable. Each change is saved at once. ----
+    const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props || {}); e.append(...kids); return e; };
+    // Current pick ↔ the list it is picked from.
+    const PICK_FROM = { contract: "contracts", equipmentType: "equipmentTypes", location: "locations", status: "statuses", assessedBy: "assessors", comment: "comments" };
+    const LIST_OF = Object.fromEntries(Object.entries(PICK_FROM).map(([a, b]) => [b, a]));
+    const CHOICES = {
+      letterCase: [["upper", "Force capitals"], ["asRead", "Keep as read"]],
+      angleMode: [["auto", "Automatic"], ["corner", "Corner handles (Tilt)"], ["match", "Four-point match"]]
+    };
+    const PHOTO_ITEMS = [["t1", "Text 1"], ["t2", "Text 2"], ["bc", "Barcode"], ["qr", "QR code"]];
+    const WHERE = [["start", "Start"], ["anywhere", "Anywhere"], ["end", "End"]];
+    function splitLabel(label) { const i = label.indexOf(": "); let [g, t] = i < 0 ? ["Other", label] : [label.slice(0, i), label.slice(i + 2)];
+      t = t.replace(/ \((upper|auto,|start, anywhere)[^)]*\)/, "").replace(/^last way used to straighten/, "how to straighten");   // the choices are shown, so drop the explanation
+      return [g, t.charAt(0).toUpperCase() + t.slice(1)];
+    }
+    function selectOf(opts, value) {
+      const sel = el("select");
+      for (const [v, t] of opts) sel.append(el("option", { value: v, textContent: t }));
+      if (!opts.some(([v]) => v === value)) sel.append(el("option", { value, textContent: value }));
+      sel.value = value; return sel;
+    }
+    function renderSettings() {
+      const box = $("setGroups"); if (!box) return;
+      const all = S.all(); box.innerHTML = "";
+      const save = (app, k, v) => { S.set(app, { [k]: v }); renderSettings(); };
+      const groups = new Map();
+      for (const [app, keys] of Object.entries(S.schema)) for (const [k, spec] of Object.entries(keys)) {
+        const [g, text] = splitLabel(spec.label), v = all[app][k];
+        if (!groups.has(g)) groups.set(g, el("section", { className: "card" }, el("h2", { textContent: g })));
+        const sec = groups.get(g), lbl = el("span", { className: "lbl", textContent: text });
+        let item;
+        if (spec.type === "boolean") {
+          const cb = el("input", { type: "checkbox", checked: v }); cb.onchange = () => save(app, k, cb.checked);
+          item = el("label", { className: "sitem tog" }, lbl, cb);
+        } else if (k === "photoItems") {
+          const on = new Set(String(v).split(",")), wrap = el("div", { className: "checks" });
+          for (const [code, name] of PHOTO_ITEMS) {
+            const cb = el("input", { type: "checkbox", checked: on.has(code) });
+            cb.onchange = () => save(app, k, [...wrap.querySelectorAll("input")].map((c, i) => c.checked ? PHOTO_ITEMS[i][0] : "").filter(Boolean).join(","));
+            wrap.append(el("label", {}, cb, name));
+          }
+          item = el("div", { className: "sitem" }, el("span", { className: "lbl", textContent: "Readings ticked on a new photo" }), wrap);
+        } else if (CHOICES[k] || PICK_FROM[k]) {
+          const opts = CHOICES[k] || [["", "(none)"], ...all[app][PICK_FROM[k]].map(t => [t, t])];
+          const sel = selectOf(opts, v); sel.onchange = () => save(app, k, sel.value);
+          item = el("div", { className: "sitem" }, lbl, sel);
+        } else if (spec.type === "string") {
+          const inp = el("input", { type: "text", value: v, maxLength: 100 }); inp.onchange = () => save(app, k, inp.value.trim() || spec.def);
+          item = el("div", { className: "sitem" }, lbl, inp);
+        } else if (spec.type === "list") {
+          item = el("div", { className: "sitem" }, lbl);
+          const pick = LIST_OF[k];
+          v.forEach((t, i) => {
+            const inp = el("input", { type: "text", value: t, maxLength: 100, "aria-label": "Rename " + t });
+            inp.onchange = () => {   // rename (empty = delete); keep the current pick pointing at it
+              const list = v.slice(), nt = inp.value.trim();
+              if (nt) list[i] = nt; else list.splice(i, 1);
+              const upd = { [k]: list }; if (pick && all[app][pick] === t) upd[pick] = nt;
+              S.set(app, upd); renderSettings();
+            };
+            const del = el("button", { type: "button", textContent: "✕", title: "Delete", "aria-label": "Delete " + t });
+            del.onclick = () => { const upd = { [k]: v.filter((_, j) => j !== i) }; if (pick && all[app][pick] === t) upd[pick] = ""; S.set(app, upd); renderSettings(); };
+            item.append(el("div", { className: "litem" }, inp, del));
+          });
+          const add = el("input", { type: "text", maxLength: 100, placeholder: "Add an item" });
+          const addBtn = el("button", { type: "button", textContent: "Add" });
+          addBtn.onclick = () => { const t = add.value.trim(); if (t) save(app, k, [...v, t]); };
+          add.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); addBtn.click(); } };
+          item.append(el("div", { className: "litem" }, add, addBtn));
+        } else if (spec.type === "removals") {
+          item = el("div", { className: "sitem" }, lbl);
+          v.forEach((r, i) => {
+            const inp = el("input", { type: "text", value: r.text, maxLength: 50 }), w = selectOf(WHERE, r.where);
+            const upd = () => { const list = v.map(x => ({ ...x })); const t = inp.value.trim(); if (t) list[i] = { text: t, where: w.value }; else list.splice(i, 1); save(app, k, list); };
+            inp.onchange = upd; w.onchange = upd;
+            const del = el("button", { type: "button", textContent: "✕", title: "Delete" });
+            del.onclick = () => save(app, k, v.filter((_, j) => j !== i));
+            item.append(el("div", { className: "litem" }, inp, w, del));
+          });
+          const add = el("input", { type: "text", maxLength: 50, placeholder: "Text to remove" }), w = selectOf(WHERE, "start");
+          const addBtn = el("button", { type: "button", textContent: "Add" });
+          addBtn.onclick = () => { const t = add.value.trim(); if (t) save(app, k, [...v, { text: t, where: w.value }]); };
+          item.append(el("div", { className: "litem" }, add, w, addBtn));
+        }
+        if (item) sec.append(item);
+      }
+      box.append(...groups.values());
     }
     function status(kind, text) { const s = $("setStatus"); s.className = kind; s.textContent = text; }
     async function showFolder() {
@@ -151,6 +261,8 @@
     $("tplShareBtn").onclick = () => run(() => F.share(T.FILE, T.toFileText()));
     show(); showFolder();
     $("helpBtn").onclick = () => $("help").showModal();
+    $("setBtn").onclick = () => { renderSettings(); $("settings").showModal(); $("settings").scrollTop = 0; };
+    $("setClose").onclick = () => $("settings").close();
     $("help").addEventListener("click", (e) => { if (e.target === $("help")) $("help").close(); });
   })();
 </script>

@@ -5,7 +5,7 @@
 // tools/bump_version.py updates the number below and version.json before each commit.
 (function () {
   "use strict";
-  const LOADED = {"version": "1.32.3", "built": "2026-12-12 13:08", "summary": "Register Sensus HRI page renamed to Sensus HRI SNo. everywhere"};
+  const LOADED = {"version": "1.33.0", "built": "2026-12-13 12:10", "summary": "Home page settings icon opens a screen to change every setting"};
   const base = new URL(".", document.currentScript.src).href;
   function when(b) {
     const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)$/.exec(b || ""); if (!m) return b || "";
