@@ -8,9 +8,9 @@
   // The only settings that exist, with their types and defaults. Anything else in an imported file is ignored.
   const SCHEMA = {
     serialChecker: {
-      serialColumn: { type: "string", def: "Serial Number", label: "Serial Checker: serial number column" },
-      statusColumn: { type: "string", def: "Status", label: "Serial Checker: results column" },
-      addSuffix: { type: "boolean", def: true, label: "Serial Checker: add \" checked\" to the saved file's name" }
+      serialColumn: { type: "string", def: "Serial Number", label: "Check Against List: serial number column" },
+      statusColumn: { type: "string", def: "Status", label: "Check Against List: results column" },
+      addSuffix: { type: "boolean", def: true, label: "Check Against List: add \" checked\" to the saved file's name" }
     },
     sensusHri: {
       numbersOnly: { type: "boolean", def: true, label: "Sensus HRI: digits only (letters switch off)" },

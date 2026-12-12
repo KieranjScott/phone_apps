@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Phone Apps",
   "short_name": "Phone Apps",
-  "description": "Kieran's small phone apps: Serial Checker and Sensus HRI serial reader.",
+  "description": "Kieran's small phone apps: Check Against List and Sensus HRI serial reader.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
