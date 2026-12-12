@@ -5,7 +5,7 @@
 // tools/bump_version.py updates the number below and version.json before each commit.
 (function () {
   "use strict";
-  const LOADED = {"version": "1.34.2", "built": "2026-12-13 12:57", "summary": "Shorter labels: Auto-align photo when it loads, Straightening method"};
+  const LOADED = {"version": "1.34.3", "built": "2026-12-13 12:59", "summary": "Renamed Straightening method setting to Camera angle fix"};
   const base = new URL(".", document.currentScript.src).href;
   function when(b) {
     const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)$/.exec(b || ""); if (!m) return b || "";
