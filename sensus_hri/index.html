@@ -1452,7 +1452,7 @@
     if (fromRegister) {
       // Came from Register Sensus HRI: save, then go straight back there for the next unit.
       fromRegister = false;
-      ss.className = "status ok"; ss.textContent = `Added ${v} as TrackingId ${row.item}. Going back to Register Sensus HRI…`;
+      ss.className = "status ok"; ss.textContent = `Added ${v} as TrackingId ${row.item}. Going back to Sensus HRI SNo.…`;
       $("dupNote").classList.add("hidden"); freshStart = true;
       if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) {} }
       if (fileHandle) await saveFile(true);
@@ -1671,7 +1671,7 @@
       $("readCard").classList.remove("hidden");
       userPicked = true; useValue(clean(h.serial.slice(0, 100)), "identified");
       fromRegister = true;
-      setStatus("ok", `Serial number from Register Sensus HRI${h.from ? " (" + h.from + ")" : ""}. Check it, then tap Add to file: you'll go straight back to Register for the next unit.`);
+      setStatus("ok", `Serial number from Sensus HRI SNo.${h.from ? " (" + h.from + ")" : ""}. Check it, then tap Add to file: you'll go straight back to Register for the next unit.`);
       setTimeout(() => $("readCard").scrollIntoView({ behavior: "smooth", block: "start" }), 300);
     }
   } catch (e) {}
