@@ -91,13 +91,13 @@
 </style>
 </head>
 <body>
-<div class="hometop"><h1>Phone Apps</h1><div class="topbtns"><button type="button" class="gearbtn" id="setBtn" aria-haspopup="dialog" aria-label="Settings" title="Settings">⚙</button><button type="button" class="helpbtn" id="helpBtn" aria-haspopup="dialog">? Help</button></div></div>
+<div class="hometop"><h1>Phone Apps</h1><div class="topbtns"><button type="button" class="gearbtn" id="setBtn" aria-haspopup="dialog" aria-label="Settings" title="Settings">⚙</button><button type="button" class="helpbtn" id="helpBtn" aria-haspopup="dialog">Help</button></div></div>
 <p>Pick a tool.</p>
 <dialog id="help" aria-labelledby="helpTitle">
   <h2 id="helpTitle">Help</h2>
   <ul>
     <li><a href="security/">Security self-assessment by Claude.ai</a>: how these apps work, where the code comes from and what they can and can't do, written for an IT person to read.</li>
-    <li>Tap a tool to open it. Each tool has its own <b>? Help</b> at the top right.</li>
+    <li>Tap a tool to open it. Each tool has its own <b>Help</b> at the top right.</li>
     <li><b>⚙ Settings</b> (top right): see and change every setting in one place, and export settings and templates as a backup or to copy them to another phone, then import them back.</li>
     <li>The version number at the bottom of each page shows which version you have; tap it to see what changed last.</li>
   </ul>
@@ -314,8 +314,12 @@
     $("tplShareBtn").onclick = () => run(() => F.share(T.FILE, T.toFileText()));
     show(); showFolder();
     $("helpBtn").onclick = () => $("help").showModal();
-    $("setBtn").onclick = () => { renderSettings(); $("settings").showModal(); $("settings").scrollTop = 0; };
-    $("setClose").onclick = () => { $("undoBar").classList.add("hidden"); $("settings").close(); };
+    const openSettings = () => { renderSettings(); $("settings").showModal(); $("settings").scrollTop = 0; };
+    $("setBtn").onclick = openSettings;
+    // Opened from another page's ⚙ (link to ../#settings): Back returns to that page.
+    const fromPage = location.hash === "#settings";
+    if (fromPage) { history.replaceState(null, "", location.pathname); openSettings(); }
+    $("setClose").onclick = () => { $("undoBar").classList.add("hidden"); $("settings").close(); if (fromPage && history.length > 1) history.back(); };
     $("help").addEventListener("click", (e) => { if (e.target === $("help")) $("help").close(); });
   })();
 </script>

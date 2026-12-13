@@ -1,5 +1,5 @@
 {
-  "version": "1.40.0",
-  "built": "2026-12-14 10:46",
-  "summary": "Removed the disk icon; Add to file already saves"
+  "version": "1.41.0",
+  "built": "2026-12-14 10:54",
+  "summary": "Settings cog beside Help on the reader; Help loses its question mark"
 }
