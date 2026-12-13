@@ -84,7 +84,23 @@
   .torchbtn.on .bolt { fill:#222; }
   .torchbtn.on .slash { display:none; }
   .torchbtn.busy { opacity:0.5; }
-  .torchmsg { pointer-events:none; position:absolute; left:66px; right:8px; top:66px; z-index:3; padding:6px 10px; border-radius:8px; background:rgba(0,0,0,0.75); color:#fff; font-size:0.85rem; line-height:1.3; }
+  /* File icons, right side of the picture: folder (always there) opens the HRI file; disk saves the reading, greyed out until there's one to save. */
+  .filebtn { left:auto; right:10px; top:38px; z-index:3; }
+  .savebtn { top:94px; }
+  .filebtn:disabled { opacity:0.35; background:rgba(0,0,0,0.2); }
+  .savebtn:not(:disabled) { background:var(--accent); border-color:#fff; }
+  .stage.busy #fileBtn, .stage.busy #saveBtn { display:none !important; }
+  dialog#fileDlg { max-width:560px; width:calc(100% - 24px); max-height:calc(90 * var(--vh, 1vh)); border:1px solid var(--line); border-radius:16px; padding:14px 14px; background:var(--card); color:var(--text); }
+  dialog#fileDlg::backdrop { background:rgba(0,0,0,0.5); }
+  dialog#fileDlg h2 { margin:0 0 6px; font-size:1.15rem; }
+  #fileWrap { overflow:auto; max-height:calc(55 * var(--vh, 1vh)); border:1px solid var(--line); border-radius:8px; margin:8px 0; }
+  #fileTable { border-collapse:separate; border-spacing:0; font-size:0.82rem; min-width:100%; }
+  #fileTable th, #fileTable td { padding:5px 8px; border-bottom:1px solid var(--line); white-space:nowrap; text-align:left; background:var(--card); }
+  #fileTable th { position:sticky; top:0; background:var(--bg); font-weight:700; }
+  #fileTable td.sn { font:700 0.88rem ui-monospace, monospace; }
+  dialog#fileDlg .row { flex-wrap:wrap; }
+  dialog#fileDlg a.btn { text-decoration:none; }
+  .torchmsg { pointer-events:none; position:absolute; left:66px; right:66px; top:66px; z-index:3; padding:6px 10px; border-radius:8px; background:rgba(0,0,0,0.75); color:#fff; font-size:0.85rem; line-height:1.3; }
   @keyframes tplflash { 0%, 100% { opacity:1; } 50% { opacity:0.2; } }
   #overlay.flash { animation:tplflash 0.9s ease-in-out infinite; }
   .stage svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
@@ -123,6 +139,8 @@
     <li>After capturing (or picking a photo) you can also drag to move it; tap Read when it lines up.</li>
     <li>Tap the magnifier-and-template button (top left of the picture) to adjust the guides instead: drag, pinch and twist move, zoom and turn the template while it flashes. Tap the button again to finish. Each view remembers its template position.</li>
     <li>Double-tap to reset (the picture, or the template while it's flashing).</li>
+    <li><b>Folder</b> (top right of the picture): look at the HRI file any time, newest rows first. From there you can go to the File screen to open another CSV, start a new one or change the values added to each row.</li>
+    <li><b>Disk</b> (under the folder): saves the number just read to the file, the same as Add to file. It stays greyed out until there's a new reading to save.</li>
     <li><b>Align</b> (your own templates only): line the picture up roughly (within about a quarter turn of 25° and a quarter bigger or smaller), then tap Align. The app compares the picture with the photo the template was made on and lines it up exactly. If it isn't sure, it leaves the picture alone. Turn on <b>Auto-align photo when it loads</b> to have it happen straight after you take or pick a photo. Double-tap undoes it.</li>
     <li><b>Angle</b>: for photos taken at a slant rather than square-on. Tap it to choose how to straighten the picture; the one you used last is highlighted. Double-tap the picture undoes it.
       <ul>
@@ -170,6 +188,19 @@
     </svg>
   </button>
   <div class="torchmsg hidden" id="torchMsg" role="status"></div>
+  <button class="tplbtn filebtn" id="fileBtn" aria-haspopup="dialog" aria-label="Open the HRI file">
+    <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round">
+      <path d="M3 8 V25 a2 2 0 0 0 2 2 H27 a2 2 0 0 0 2 -2 V11 a2 2 0 0 0 -2 -2 H15 L12 5 H5 a2 2 0 0 0 -2 2 Z"/>
+      <path d="M3 13 H29"/>
+    </svg>
+  </button>
+  <button class="tplbtn filebtn savebtn" id="saveBtn" disabled aria-label="Save this reading to the HRI file (nothing to save yet)">
+    <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round">
+      <path d="M5 4 H23 L28 9 V27 a1 1 0 0 1 -1 1 H5 a1 1 0 0 1 -1 -1 V5 a1 1 0 0 1 1 -1 Z"/>
+      <path d="M10 4 V11 H21 V4"/>
+      <rect x="9" y="17" width="14" height="11" rx="1"/>
+    </svg>
+  </button>
   <svg id="tiltLayer" class="hidden" aria-hidden="true"></svg>
   <button class="tplbtn hidden" id="tplBtn" aria-pressed="false" aria-label="Adjust template: move, zoom and turn the guides">
     <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round">
@@ -190,6 +221,15 @@
     <button value="go">Carry on, don't add</button>
     <button value="add" class="primary">Add to file</button>
   </form>
+</dialog>
+<dialog id="fileDlg" aria-labelledby="fileTitle">
+  <h2 id="fileTitle">HRI file</h2>
+  <p class="muted" id="fileInfo" style="margin:0"></p>
+  <div id="fileWrap"><table id="fileTable"><thead></thead><tbody></tbody></table></div>
+  <div class="row">
+    <a class="btn" href="../sensus_hri/#file">Open, new or change values ›</a>
+    <button type="button" class="primary" id="fileClose">Close</button>
+  </div>
 </dialog>
 <dialog id="dupDlg" aria-labelledby="dupTitle">
   <h2 id="dupTitle">Duplicate serial number</h2>
@@ -906,7 +946,7 @@
       torchSay("Flash error: " + (e && e.message || e), 12000);
     } finally { torchBusy = false; $("torchBtn").classList.remove("busy"); torchUi(); }
   }
-  for (const id of ["shutter", "photoMini", "msg", "tplBtn", "camBtn", "alignBtn", "tiltBtn", "torchBtn", "retakeBtn"]) {
+  for (const id of ["shutter", "photoMini", "msg", "tplBtn", "camBtn", "alignBtn", "tiltBtn", "torchBtn", "retakeBtn", "fileBtn", "saveBtn"]) {
     $(id).addEventListener("pointerdown", (e) => e.stopPropagation());
     $(id).addEventListener("pointerup", (e) => e.stopPropagation());
   }
@@ -1494,8 +1534,37 @@
       const keep = $("status").className, txt = $("status").textContent;
       try { await retake(); } catch (e) {}
       $("status").className = keep; $("status").textContent = txt;
-    } finally { adding = false; $("sendBtn").disabled = false; }
+    } finally { adding = false; $("sendBtn").disabled = false; saveUi(); }
   };
+
+  // ---- File icons on the picture ----
+  // Disk: lit only while there's a read (or typed) number not yet added; tapping it is the same as Add to file.
+  function saveUi() {
+    const v = $("serial").value.trim(), can = !$("results").classList.contains("hidden") && !!v && !$("sendBtn").disabled && !adding;
+    $("saveBtn").disabled = !can;
+    $("saveBtn").setAttribute("aria-label", can ? `Save ${v} to the HRI file` : "Save this reading to the HRI file (nothing to save yet)");
+  }
+  $("saveBtn").onclick = () => { if (!$("saveBtn").disabled) $("sendBtn").click(); };
+  $("serial").addEventListener("input", saveUi);
+  // Watch the results card and Add to file button, so the disk greys out the moment a reading is saved, retaken or still being read.
+  new MutationObserver(saveUi).observe($("results"), { attributes: true, attributeFilter: ["class"] });
+  new MutationObserver(saveUi).observe($("sendBtn"), { attributes: true, attributeFilter: ["disabled"] });
+  saveUi();
+  // Folder: look at the HRI file any time (newest rows first). Opening another CSV, a new one, or changing the values is on the File screen.
+  function showFile() {
+    const rows = HriFile.loadRows(), cols = HriFile.COLS;
+    let unsaved = false; try { unsaved = localStorage.getItem("sensusHri.unsaved") === "1"; } catch (e) {}
+    $("fileInfo").innerHTML = `<b>${esc(HriFile.fileName())}</b> · ${rows.length} row${rows.length === 1 ? "" : "s"}` +
+      (unsaved ? " · <b>not yet written to the CSV file</b>" : "") + `. Next TrackingId ${HriFile.nextItem(rows)}.`;
+    const th = $("fileTable").tHead, tb = $("fileTable").tBodies[0];
+    th.innerHTML = "<tr>" + cols.map(c => `<th>${esc(c.head)}</th>`).join("") + "</tr>";
+    tb.innerHTML = rows.length ? rows.slice().reverse().map(r => "<tr>" + cols.map(c => `<td${c.key === "serial" ? ' class="sn"' : ""}>${esc(r[c.key] || "")}</td>`).join("") + "</tr>").join("")
+      : `<tr><td colspan="${cols.length}">No rows yet.</td></tr>`;
+    $("fileWrap").scrollTop = 0; $("fileDlg").showModal();
+  }
+  $("fileBtn").onclick = showFile;
+  $("fileClose").onclick = () => $("fileDlg").close();
+  $("fileDlg").addEventListener("click", (e) => { if (e.target === $("fileDlg")) $("fileDlg").close(); });
 
   $("helpBtn").onclick = () => $("help").showModal();
   $("help").addEventListener("click", (e) => { if (e.target === $("help")) $("help").close(); });   // tap outside to close
