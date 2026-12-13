@@ -85,7 +85,7 @@
   .torchbtn.on .bolt { fill:#222; }
   .torchbtn.on .slash { display:none; }
   .torchbtn.busy { opacity:0.5; }
-  /* File icons, right side of the picture: folder (always there) opens the HRI file; disk saves the reading, greyed out until there's one to save. */
+  /* File icons, right side of the picture: page (always there) opens the HRI file; disk saves the reading, greyed out until there's one to save. */
   .filebtn { left:auto; right:10px; top:38px; z-index:3; }
   .savebtn { top:94px; }
   .filebtn:disabled { opacity:0.35; background:rgba(0,0,0,0.2); }
@@ -191,8 +191,9 @@
   <div class="torchmsg hidden" id="torchMsg" role="status"></div>
   <button class="tplbtn filebtn" id="fileBtn" aria-haspopup="dialog" aria-label="Open the HRI file">
     <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round">
-      <path d="M3 8 V25 a2 2 0 0 0 2 2 H27 a2 2 0 0 0 2 -2 V11 a2 2 0 0 0 -2 -2 H15 L12 5 H5 a2 2 0 0 0 -2 2 Z"/>
-      <path d="M3 13 H29"/>
+      <path d="M7 3 H19 L26 10 V27 a2 2 0 0 1 -2 2 H8 a2 2 0 0 1 -2 -2 V5 a2 2 0 0 1 1 -2 Z"/>
+      <path d="M19 3 V10 H26"/>
+      <path d="M10.5 16 H21.5 M10.5 20.5 H21.5 M10.5 25 H17.5" stroke-linecap="round"/>
     </svg>
   </button>
   <button class="tplbtn filebtn savebtn" id="saveBtn" disabled aria-label="Save this reading to the HRI file (nothing to save yet)">
