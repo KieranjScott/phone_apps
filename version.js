@@ -5,7 +5,7 @@
 // tools/bump_version.py updates the number below and version.json before each commit.
 (function () {
   "use strict";
-  const LOADED = {"version": "1.36.0", "built": "2026-12-14 09:47", "summary": "Reader page: folder icon views the HRI file, disk icon saves the reading"};
+  const LOADED = {"version": "1.36.1", "built": "2026-12-14 09:57", "summary": "Reader page: no green message after adding a number to file"};
   const base = new URL(".", document.currentScript.src).href;
   function when(b) {
     const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)$/.exec(b || ""); if (!m) return b || "";

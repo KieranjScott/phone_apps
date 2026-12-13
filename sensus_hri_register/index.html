@@ -1526,7 +1526,8 @@
       readSerial = "";   // added: no "not added" warning for this number
       if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) {} }
       const msg = `Added ${v} as TrackingId ${r.row.item}${r.dups.length ? ", marked [duplicate]" : ""}`;
-      if (r.saved) setStatus("ok", `${msg}, saved in ${r.where}. ` + "Ready for the next unit.");
+      // Saved fine: no message (the buzz and the disk greying out are enough). Only a problem gets a message.
+      if (r.saved) $("status").classList.add("hidden");
       else setStatus("warn", `${msg} on this phone, but couldn't write the CSV file (no save folder or file chosen, or Chrome didn't allow it). Open the Serial No./Barcode/QR Code Reader's File screen and tap Save CSV.`);
       $("results").classList.add("hidden"); $("dupNote").classList.add("hidden");
       // Go back to where the photo came from, duplicate or not: the camera opens again, or the photo picker
