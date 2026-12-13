@@ -5,7 +5,7 @@
 // tools/bump_version.py updates the number below and version.json before each commit.
 (function () {
   "use strict";
-  const LOADED = {"version": "1.36.3", "built": "2026-12-14 09:59", "summary": "Check Against List: no green Added summary after adding a number"};
+  const LOADED = {"version": "1.37.0", "built": "2026-12-14 10:23", "summary": "Read button turns green once Align has lined the photo up"};
   const base = new URL(".", document.currentScript.src).href;
   function when(b) {
     const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)$/.exec(b || ""); if (!m) return b || "";

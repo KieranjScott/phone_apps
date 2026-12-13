@@ -65,6 +65,7 @@
   .alignbtn { position:absolute; left:10px; top:calc(50% + 32px); z-index:2; min-width:84px; border:2px solid #fff; background:rgba(0,0,0,0.55); color:#fff; box-shadow:0 2px 10px rgba(0,0,0,0.45); }
   .tiltbtn { top:calc(50% + 88px); }
   .readbtn { position:absolute; left:10px; top:50%; transform:translateY(-50%); z-index:2; min-width:84px; box-shadow:0 2px 10px rgba(0,0,0,0.45); }
+  .readbtn.aligned { background:#16a34a; border-color:#16a34a; color:#fff; }   /* green once Align has lined the picture up */
   .retake { position:absolute; right:14px; bottom:24px; z-index:2; min-width:110px; min-height:48px; padding:0 18px; border-radius:24px; border:2px solid #fff; background:rgba(0,0,0,0.55); color:#fff; font-weight:700; font-size:1rem; box-shadow:0 2px 10px rgba(0,0,0,0.45); }
   .tplbtn { position:absolute; left:10px; top:10px; z-index:2; width:48px; height:48px; min-height:0; padding:0; border-radius:12px; border:1px solid rgba(255,255,255,0.6); background:rgba(0,0,0,0.35); color:#fff; }
   .tplbtn svg { position:static; width:30px; height:30px; }
@@ -518,7 +519,14 @@
     g.putImageData(out, 0, 0);
   }
   let rafStill = 0, fastStill = false;   // fastStill: a smaller picture while dragging a tilt handle, so it keeps up
+  // Green Read button: remember exactly where the picture was when Align (or Fix angle) confirmed a match; any later
+  // move, zoom, turn, tilt or new picture no longer matches that, so the button goes back to its normal colour.
+  let alignedKey = null;
+  const adjKey = () => adj ? JSON.stringify(adj) : "";
+  function markAligned(on) { alignedKey = on ? adjKey() : null; showAligned(); }
+  function showAligned() { $("camBtn").classList.toggle("aligned", !!alignedKey && frozen && alignedKey === adjKey()); }
   function renderStill() {
+    showAligned();
     if (rafStill) return;
     rafStill = requestAnimationFrame(() => {
       rafStill = 0; if (!src || !adj) return;
@@ -966,14 +974,14 @@
   let lastSource = "camera"; try { if (localStorage.getItem(SRC_KEY) === "photo") lastSource = "photo"; } catch (e) {}
   function setLastSource(v) { lastSource = v; try { localStorage.setItem(SRC_KEY, v); } catch (e) {} }
   function unfreeze() {
-    frozen = false; still.classList.add("hidden"); video.classList.remove("hidden"); $("results").classList.add("hidden"); $("status").classList.add("hidden");
+    frozen = false; alignedKey = null; showAligned(); still.classList.add("hidden"); video.classList.remove("hidden"); $("results").classList.add("hidden"); $("status").classList.add("hidden");
     $("zoomTag").classList.add("hidden");
     buttons();
     if (!stream) $("msg").classList.remove("hidden");
   }
   function setSource(img, a) {
     if (src && src.close) src.close();
-    src = img; adj0 = a; adj = { ...a };
+    src = img; adj0 = a; adj = { ...a }; markAligned(false);
   }
 
   $("camBtn").onclick = async () => {
@@ -1228,8 +1236,8 @@
       // 3. Only move the picture if the match is convincing and clearly better than where it was.
       const inRange = Math.abs(best.th) <= 30 && best.sg > 0.7 && best.sg < 1.4;
       if (!(best.s >= 0.3 && inRange && best.s >= start + 0.02)) {
-        if (best.s >= 0.3 && best.s < start + 0.02 && Math.abs(best.th) < 0.3 && Math.abs(best.sg - 1) < 0.005) setStatus("ok", "Already lined up. Tap Read.");
-        else setStatus(auto ? "ok" : "bad", (auto ? "" : "Couldn't line it up confidently, so the picture was left as it was. ") +
+        if (best.s >= 0.3 && best.s < start + 0.02 && Math.abs(best.th) < 0.3 && Math.abs(best.sg - 1) < 0.005) { markAligned(true); setStatus("ok", "Already lined up. Tap Read."); }
+        else markAligned(false), setStatus(auto ? "ok" : "bad", (auto ? "" : "Couldn't line it up confidently, so the picture was left as it was. ") +
           "Line it up roughly by hand (within about 25° and a quarter of the size), then tap Align, or just tap Read.");
         return;
       }
@@ -1241,13 +1249,13 @@
       // With an angle fix in place, the line-up is added to it instead (the fix sits on top of the move, zoom and turn).
       if (adj.H) adj = { ...adj, H: mul3(adj.H, toFrac(L, simMatrix(L, best.th, best.sg, best.dx, best.dy))) };
       else adj = { z: adj.z * best.sg, r: adj.r + best.th, px: best.sg * (Dx * c - Dy * s) / W, py: best.sg * (Dx * s + Dy * c) / H };
-      renderStill();
+      markAligned(true); renderStill();
       const parts = [];
       if (Math.abs(best.th) >= 0.1) parts.push(`turned ${Math.abs(best.th).toFixed(1)}° ${best.th > 0 ? "clockwise" : "anticlockwise"}`);
       if (Math.abs(best.sg - 1) >= 0.005) parts.push(`${best.sg > 1 ? "enlarged" : "shrunk"} ${Math.abs((best.sg - 1) * 100).toFixed(0)}%`);
       setStatus("ok", `Lined up${parts.length ? " (" + parts.join(", ") + ")" : ""}, match ${Math.round(best.s * 100)}%, ${(ms / 1000).toFixed(1)} s. Check the guides, then tap Read. Double-tap undoes it.`);
     } catch (e) {
-      setStatus("bad", "Align didn't work on this picture. Line it up by hand, then tap Read.");
+      markAligned(false); setStatus("bad", "Align didn't work on this picture. Line it up by hand, then tap Read.");
     } finally { aligning = false; $("alignBtn").disabled = false; $("tiltBtn").disabled = false; $("camBtn").disabled = false; }
   }
 
@@ -1290,13 +1298,14 @@
       const ms = Math.round(performance.now() - t0);
       const most = Math.max(...d.map((v, i) => Math.abs(v)));
       if (!(s >= 0.3 && s >= start + 0.01) || most < 0.002) {
+        if (s >= 0.3 && most < 0.004) markAligned(true);
         setStatus(s >= 0.3 && most < 0.004 ? "ok" : "bad", s >= 0.3 && most < 0.004 ? "No angle to fix: it already matches. Tap Read." :
           "Couldn't fix the angle confidently, so the picture was left as it was. Tap Align first, then Angle → Automatic again, or use Corner handles or Match points.");
         return;
       }
       const G = squareTo(quad(d));
       adj = { ...adj, H: adj.H ? mul3(adj.H, G) : G };
-      renderStill();
+      markAligned(true); renderStill();
       setStatus("ok", `Angle fixed (corners moved up to ${Math.round(most * 100)}%), match ${Math.round(start * 100)}% → ${Math.round(s * 100)}%, ${(ms / 1000).toFixed(1)} s. Check the guides, then tap Read. Double-tap undoes it.`);
     } catch (e) {
       setStatus("bad", "The automatic angle fix didn't work on this picture. Try Angle → Corner handles or Match points.");
