@@ -1,5 +1,5 @@
 {
-  "version": "1.35.0",
-  "built": "2026-12-13 20:06",
-  "summary": "Sensus HRI SNo. Reader now adds to file directly, without leaving the page"
+  "version": "1.35.1",
+  "built": "2026-12-13 20:14",
+  "summary": "After adding to file, reopens the camera or photo picker for the next unit"
 }

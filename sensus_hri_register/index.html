@@ -1486,11 +1486,14 @@
       readSerial = "";   // added: no "not added" warning for this number
       if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) {} }
       const msg = `Added ${v} as TrackingId ${r.row.item}${r.dups.length ? ", marked [duplicate]" : ""}`;
-      if (r.saved) setStatus("ok", `${msg}, saved in ${r.where}. ` + (lastSource === "camera" ? "Ready for the next unit." : "Tap Use a photo for the next unit."));
+      if (r.saved) setStatus("ok", `${msg}, saved in ${r.where}. ` + "Ready for the next unit.");
       else setStatus("warn", `${msg} on this phone, but couldn't write the CSV file (no save folder or file chosen, or Chrome didn't allow it). Open the Serial No./Barcode/QR Code Reader's File screen and tap Save CSV.`);
       $("results").classList.add("hidden"); $("dupNote").classList.add("hidden");
-      // Using the camera: open it again, ready for the next unit. (Chrome only opens the photo picker after a tap.)
-      if (lastSource === "camera") { const keep = $("status").className, txt = $("status").textContent; try { await retake(); } catch (e) {} $("status").className = keep; $("status").textContent = txt; }
+      // Go back to where the photo came from, duplicate or not: the camera opens again, or the photo picker
+      // (your tap on Add to file / Add anyway still counts, so Chrome allows it; if not, tap Use a photo).
+      const keep = $("status").className, txt = $("status").textContent;
+      try { await retake(); } catch (e) {}
+      $("status").className = keep; $("status").textContent = txt;
     } finally { adding = false; $("sendBtn").disabled = false; }
   };
 

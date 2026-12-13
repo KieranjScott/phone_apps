@@ -5,7 +5,7 @@
 // tools/bump_version.py updates the number below and version.json before each commit.
 (function () {
   "use strict";
-  const LOADED = {"version": "1.35.0", "built": "2026-12-13 20:06", "summary": "Sensus HRI SNo. Reader now adds to file directly, without leaving the page"};
+  const LOADED = {"version": "1.35.1", "built": "2026-12-13 20:14", "summary": "After adding to file, reopens the camera or photo picker for the next unit"};
   const base = new URL(".", document.currentScript.src).href;
   function when(b) {
     const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)$/.exec(b || ""); if (!m) return b || "";
