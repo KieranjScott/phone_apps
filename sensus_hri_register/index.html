@@ -65,7 +65,10 @@
   .alignbtn { position:absolute; left:10px; top:calc(50% + 32px); z-index:2; min-width:84px; border:2px solid #fff; background:rgba(0,0,0,0.55); color:#fff; box-shadow:0 2px 10px rgba(0,0,0,0.45); }
   .tiltbtn { top:calc(50% + 88px); }
   .readbtn { position:absolute; left:10px; top:50%; transform:translateY(-50%); z-index:2; min-width:84px; box-shadow:0 2px 10px rgba(0,0,0,0.45); }
-  .readbtn.aligned { background:#16a34a; border-color:#16a34a; color:#fff; }   /* green once Align has lined the picture up */
+  button.primary.readbtn { background:#16a34a; border-color:#16a34a; color:#fff; }   /* Read is always ready, so always green */
+  /* Align: green outline and lettering until it has lined the picture up, then grey (still tappable); green again after any move, zoom, turn or new picture. */
+  #alignBtn { border-color:#22c55e; color:#22c55e; }
+  #alignBtn.aligned { border-color:#9ca3af; color:#9ca3af; }
   .retake { position:absolute; right:14px; bottom:24px; z-index:2; min-width:110px; min-height:48px; padding:0 18px; border-radius:24px; border:2px solid #fff; background:rgba(0,0,0,0.55); color:#fff; font-weight:700; font-size:1rem; box-shadow:0 2px 10px rgba(0,0,0,0.45); }
   .tplbtn { position:absolute; left:10px; top:10px; z-index:2; width:48px; height:48px; min-height:0; padding:0; border-radius:12px; border:1px solid rgba(255,255,255,0.6); background:rgba(0,0,0,0.35); color:#fff; }
   .tplbtn svg { position:static; width:30px; height:30px; }
@@ -520,12 +523,12 @@
     g.putImageData(out, 0, 0);
   }
   let rafStill = 0, fastStill = false;   // fastStill: a smaller picture while dragging a tilt handle, so it keeps up
-  // Green Read button: remember exactly where the picture was when Align (or Fix angle) confirmed a match; any later
-  // move, zoom, turn, tilt or new picture no longer matches that, so the button goes back to its normal colour.
+  // Align button goes grey once used: remember exactly where the picture was when Align (or Fix angle) confirmed a match; any later
+  // move, zoom, turn, tilt or new picture no longer matches that, so Align goes back to green.
   let alignedKey = null;
   const adjKey = () => adj ? JSON.stringify(adj) : "";
   function markAligned(on) { alignedKey = on ? adjKey() : null; showAligned(); }
-  function showAligned() { $("camBtn").classList.toggle("aligned", !!alignedKey && frozen && alignedKey === adjKey()); }
+  function showAligned() { $("alignBtn").classList.toggle("aligned", !!alignedKey && frozen && alignedKey === adjKey()); }
   function renderStill() {
     showAligned();
     if (rafStill) return;

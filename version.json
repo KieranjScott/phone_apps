@@ -1,5 +1,5 @@
 {
-  "version": "1.37.2",
-  "built": "2026-12-14 10:26",
-  "summary": "Tidied the corner of the new page-shaped file icon"
+  "version": "1.38.0",
+  "built": "2026-12-14 10:30",
+  "summary": "Read always green; Align green until used, then grey"
 }
