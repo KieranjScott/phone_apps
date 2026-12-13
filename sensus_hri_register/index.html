@@ -88,12 +88,10 @@
   .torchbtn.on .bolt { fill:#222; }
   .torchbtn.on .slash { display:none; }
   .torchbtn.busy { opacity:0.5; }
-  /* File icons, right side of the picture: page (always there) opens the HRI file; disk saves the reading, greyed out until there's one to save. */
+  /* File icon, right side of the picture: page (always there) opens the HRI file. */
   .filebtn { left:auto; right:10px; top:38px; z-index:3; }
-  .savebtn { top:94px; }
   .filebtn:disabled { opacity:0.35; background:rgba(0,0,0,0.2); }
-  .savebtn:not(:disabled) { background:var(--accent); border-color:#fff; }
-  .stage.busy #fileBtn, .stage.busy #saveBtn { display:none !important; }
+  .stage.busy #fileBtn { display:none !important; }
   dialog#fileDlg { max-width:560px; width:calc(100% - 24px); max-height:calc(90 * var(--vh, 1vh)); border:1px solid var(--line); border-radius:16px; padding:14px 14px; background:var(--card); color:var(--text); }
   dialog#fileDlg::backdrop { background:rgba(0,0,0,0.5); }
   dialog#fileDlg h2 { margin:0 0 6px; font-size:1.15rem; }
@@ -197,13 +195,6 @@
       <path d="M8 3 H19 L26 10 V27 a2 2 0 0 1 -2 2 H8 a2 2 0 0 1 -2 -2 V5 a2 2 0 0 1 2 -2 Z"/>
       <path d="M19 3 V10 H26"/>
       <path d="M10.5 16 H21.5 M10.5 20.5 H21.5 M10.5 25 H17.5" stroke-linecap="round"/>
-    </svg>
-  </button>
-  <button class="tplbtn filebtn savebtn" id="saveBtn" disabled aria-label="Save this reading to the HRI file (nothing to save yet)">
-    <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round">
-      <path d="M5 4 H23 L28 9 V27 a1 1 0 0 1 -1 1 H5 a1 1 0 0 1 -1 -1 V5 a1 1 0 0 1 1 -1 Z"/>
-      <path d="M10 4 V11 H21 V4"/>
-      <rect x="9" y="17" width="14" height="11" rx="1"/>
     </svg>
   </button>
   <svg id="tiltLayer" class="hidden" aria-hidden="true"></svg>
@@ -958,7 +949,7 @@
       torchSay("Flash error: " + (e && e.message || e), 12000);
     } finally { torchBusy = false; $("torchBtn").classList.remove("busy"); torchUi(); }
   }
-  for (const id of ["shutter", "photoMini", "msg", "tplBtn", "camBtn", "alignBtn", "tiltBtn", "torchBtn", "retakeBtn", "fileBtn", "saveBtn"]) {
+  for (const id of ["shutter", "photoMini", "msg", "tplBtn", "camBtn", "alignBtn", "tiltBtn", "torchBtn", "retakeBtn", "fileBtn"]) {
     $(id).addEventListener("pointerdown", (e) => e.stopPropagation());
     $(id).addEventListener("pointerup", (e) => e.stopPropagation());
   }
@@ -1539,7 +1530,7 @@
       readSerial = "";   // added: no "not added" warning for this number
       if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) {} }
       const msg = `Added ${v} as TrackingId ${r.row.item}${r.dups.length ? ", marked [duplicate]" : ""}`;
-      // Saved fine: no message (the buzz and the disk greying out are enough). Only a problem gets a message.
+      // Saved fine: no message (the buzz is enough). Only a problem gets a message.
       if (r.saved) $("status").classList.add("hidden");
       else setStatus("warn", `${msg} on this phone, but couldn't write the CSV file (no save folder or file chosen, or Chrome didn't allow it). Open the Serial No./Barcode/QR Code Reader's File screen and tap Save CSV.`);
       $("results").classList.add("hidden"); $("dupNote").classList.add("hidden");
@@ -1548,38 +1539,11 @@
       const keep = $("status").className, txt = $("status").textContent;
       try { await retake(); } catch (e) {}
       $("status").className = keep; $("status").textContent = txt;
-    } finally { adding = false; $("sendBtn").disabled = false; saveUi(); }
+    } finally { adding = false; $("sendBtn").disabled = false; }
   };
 
-  // ---- File icons on the picture ----
-  // Disk: lit while there's a read (or typed) number not yet added, or rows added on this phone that haven't been
-  // written to the CSV file yet. Tapping it adds the number (same as Add to file), or else writes the file.
-  const fileUnsaved = () => { try { return localStorage.getItem("sensusHri.unsaved") === "1"; } catch (e) { return false; } };
-  const readingToAdd = () => !$("results").classList.contains("hidden") && !!$("serial").value.trim() && !$("sendBtn").disabled && !adding;
-  let writing = false;
-  function saveUi() {
-    const v = $("serial").value.trim(), add = readingToAdd(), file = !add && !adding && !writing && fileUnsaved();
-    $("saveBtn").disabled = !(add || file);
-    $("saveBtn").setAttribute("aria-label", add ? `Save ${v} to the HRI file` : file ? "Write the unsaved rows to the CSV file" : "Save this reading to the HRI file (nothing to save yet)");
-  }
-  $("saveBtn").onclick = async () => {
-    if ($("saveBtn").disabled) return;
-    if (readingToAdd()) { $("sendBtn").click(); return; }
-    writing = true; saveUi();
-    try {
-      const where = await HriFile.writeFile(HriFile.loadRows());
-      if (where) { $("status").classList.add("hidden"); if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) {} } }
-      else setStatus("warn", "Couldn't write the CSV file (no save folder or file chosen, or Chrome didn't allow it). Open the Serial No./Barcode/QR Code Reader's File screen and tap Save CSV.");
-    } finally { writing = false; saveUi(); }
-  };
-  window.addEventListener("pageshow", saveUi);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) saveUi(); });
-  $("serial").addEventListener("input", saveUi);
-  // Watch the results card and Add to file button, so the disk greys out the moment a reading is saved, retaken or still being read.
-  new MutationObserver(saveUi).observe($("results"), { attributes: true, attributeFilter: ["class"] });
-  new MutationObserver(saveUi).observe($("sendBtn"), { attributes: true, attributeFilter: ["disabled"] });
-  saveUi();
-  // Folder: look at the HRI file any time (newest rows first). Opening another CSV, a new one, or changing the values is on the File screen.
+  // ---- File icon on the picture ----
+  // Page icon: look at the HRI file any time (newest rows first). Opening another CSV, a new one, or changing the values is on the File screen.
   function showFile() {
     const rows = HriFile.loadRows(), cols = HriFile.COLS;
     let unsaved = false; try { unsaved = localStorage.getItem("sensusHri.unsaved") === "1"; } catch (e) {}
