@@ -394,7 +394,9 @@
     rebuildIndex();
     markDirty();
     lastScan.matches = [state.rows.length - 1];
-    showResult("ok", "Added to the list", lastScan.raw, "Added as a new row. Remember to save.");
+    // No green "Added to the list" summary: clear the result and buzz instead.
+    $("result").innerHTML = "";
+    if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) {} }
     const h = state.history[0];
     if (h && h.serial === lastScan.raw) { h.added = true; renderHistory(); persist(); }
   }
