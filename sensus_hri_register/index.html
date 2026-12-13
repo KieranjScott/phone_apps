@@ -30,6 +30,10 @@
   dialog#help form { display:flex; justify-content:flex-end; }
   dialog#warn { max-width:520px; width:calc(100% - 32px); border:1px solid var(--line); border-radius:16px; padding:16px 18px; background:var(--card); color:var(--text); }
   dialog#warn::backdrop { background:rgba(0,0,0,0.5); }
+  dialog#dupDlg { max-width:520px; width:calc(100% - 32px); border:1px solid var(--line); border-radius:16px; padding:16px 18px; background:var(--card); color:var(--text); }
+  dialog#dupDlg::backdrop { background:rgba(0,0,0,0.5); }
+  dialog#dupDlg h2 { margin:0 0 8px; font-size:1.15rem; }
+  #rowLine a { font-weight:700; }
   dialog#warn h2 { margin:0 0 8px; font-size:1.15rem; }
   dialog#warn .row { flex-wrap:wrap; }
   label.switch { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; font-size:0.95rem; }
@@ -187,17 +191,28 @@
     <button value="add" class="primary">Add to file</button>
   </form>
 </dialog>
+<dialog id="dupDlg" aria-labelledby="dupTitle">
+  <h2 id="dupTitle">Duplicate serial number</h2>
+  <p id="dupText"></p>
+  <form method="dialog" class="row">
+    <button value="cancel">Cancel</button>
+    <button value="ok" class="primary">Add anyway</button>
+  </form>
+</dialog>
 <label class="switch hidden" id="autoAlignRow"><span>Auto-align photo when it loads<span class="hint">Off: line it up roughly yourself, then tap Align. Only for your own templates (they hold a photo to match against).</span></span><input type="checkbox" id="autoAlign"></label>
 <div id="status" class="status hidden"></div>
 <section class="card hidden" id="results">
   <div id="resList"></div>
   <div class="res"><span>Serial number to save (you can fix it)</span><input id="serial" inputmode="numeric" autocomplete="off" spellcheck="false"></div>
+  <div id="dupNote" class="status warn hidden"></div>
   <div class="row"><button id="againBtn">Try again</button><button class="primary" id="sendBtn">Add to file</button></div>
+  <p class="muted" id="rowLine" style="margin:0"></p>
   <label class="switch"><span>Warn if not added<span class="hint">Before retaking or using another photo, if this number hasn't been added to the file. Turn off while testing.</span></span><input type="checkbox" id="unsavedWarning"></label>
-  <p class="muted" style="margin:0">Add to file opens the Serial No./Barcode/QR Code Reader with this number filled in, ready to add to your HRI CSV file.</p>
 </section>
 
 <script src="../settings.js"></script>
+<script src="../files.js"></script>
+<script src="../hri_file.js"></script>
 <script src="../templates.js"></script>
 <script src="../camera.js"></script>
 <script>
@@ -1419,6 +1434,7 @@
       else setStatus("warn", `Barcode (${bcVal}) and text (${tx.value}) differ. The barcode is usually right; check before adding.`);
     } else if (best) setStatus("ok", `Read ${best}. Check it matches the label before adding.`);
     else setStatus("bad", "Nothing read. Line the unit up with the guides and try again, or type the number.");
+    renderRowLine(); checkDup();
     $("results").classList.remove("hidden");
     $("results").scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -1433,27 +1449,50 @@
   $("serial").setAttribute("enterkeyhint", "done");
   $("serial").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); acceptBox(e.target); } });
 
-  // Hand the number to the reader page, which does the saving (same file, lists and duplicate check).
-  $("sendBtn").onclick = () => {
-    const v = $("serial").value.trim();
+  // ---- Add to file: saved straight from this page, into the same HRI CSV the reader page uses (hri_file.js) ----
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const dupOn = () => wOpts().dupWarning !== false;
+  const where1 = (r) => [r.item ? "TrackingId " + r.item : "", r.date].filter(Boolean).join(", ") || "no TrackingId";
+  const dupWhere = (d) => d.length === 1 ? where1(d[0]) : `${d.length} times`;
+  // What the new row will hold. "Change" opens the reader's File screen, where the values are picked.
+  function renderRowLine() {
+    const v = HriFile.currentValues(), parts = [`TrackingId <b>${HriFile.nextItem(HriFile.loadRows())}</b>`];
+    for (const k of ["contract", "type", "location", "status", "by", "comment"]) if (v[k]) parts.push(esc(v[k]));
+    $("rowLine").innerHTML = `Adds ${parts.join(" · ")} · today's date, to <b>${esc(HriFile.fileName())}</b>. <a href="../sensus_hri/#file">Change ›</a>`;
+  }
+  // Shown as soon as the number is read or typed: is it already in the file?
+  function checkDup() {
+    const v = $("serial").value.trim(), d = v ? HriFile.findDups(HriFile.loadRows(), v) : [];
+    $("dupNote").classList.toggle("hidden", !d.length || !dupOn());
+    if (d.length) $("dupNote").textContent = `Already in the file (${dupWhere(d)}). If you add it, it's marked [duplicate].`;
+  }
+  $("serial").addEventListener("input", checkDup);
+  function askDup(v, d) {
+    if (navigator.vibrate) { try { navigator.vibrate([80, 60, 80]); } catch (e) {} }
+    $("dupText").textContent = `${v} is already in the file (${dupWhere(d)}). Add it again? It will be marked [duplicate] in the Notes column.`;
+    const dlg = $("dupDlg"); dlg.returnValue = "";
+    return new Promise((res) => { dlg.onclose = () => { dlg.onclose = null; res(dlg.returnValue || "cancel"); }; dlg.showModal(); });
+  }
+  let adding = false;
+  $("sendBtn").onclick = async () => {
+    if (adding) return;
+    const v = $("serial").value.trim().slice(0, 100);
     if (!v) { setStatus("bad", "There's no serial number to add."); return; }
-    readSerial = "";
-    try { localStorage.setItem("sensusHri.handoff", JSON.stringify({ serial: v, at: Date.now(), from: NAMES[tKey] })); } catch (e) {}
-    location.href = "../sensus_hri/";
+    const d = HriFile.findDups(HriFile.loadRows(), v);
+    if (d.length && dupOn() && await askDup(v, d) !== "ok") return;
+    adding = true; $("sendBtn").disabled = true;
+    try {
+      const r = await HriFile.addRow(v);
+      readSerial = "";   // added: no "not added" warning for this number
+      if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) {} }
+      const msg = `Added ${v} as TrackingId ${r.row.item}${r.dups.length ? ", marked [duplicate]" : ""}`;
+      if (r.saved) setStatus("ok", `${msg}, saved in ${r.where}. ` + (lastSource === "camera" ? "Ready for the next unit." : "Tap Use a photo for the next unit."));
+      else setStatus("warn", `${msg} on this phone, but couldn't write the CSV file (no save folder or file chosen, or Chrome didn't allow it). Open the Serial No./Barcode/QR Code Reader's File screen and tap Save CSV.`);
+      $("results").classList.add("hidden"); $("dupNote").classList.add("hidden");
+      // Using the camera: open it again, ready for the next unit. (Chrome only opens the photo picker after a tap.)
+      if (lastSource === "camera") { const keep = $("status").className, txt = $("status").textContent; try { await retake(); } catch (e) {} $("status").className = keep; $("status").textContent = txt; }
+    } finally { adding = false; $("sendBtn").disabled = false; }
   };
-
-  // Back from the reader page after adding a number: say so, ready for the next unit.
-  try {
-    const a = JSON.parse(localStorage.getItem("sensusHri.added") || "null");
-    localStorage.removeItem("sensusHri.added");
-    if (a && typeof a.serial === "string" && Date.now() - (a.at || 0) < 2 * 60 * 1000) {
-      const msg = `Added ${a.serial.slice(0, 100)} to the file${a.item ? " as TrackingId " + a.item : ""}${a.dup ? ", marked [duplicate]" : ""}. `;
-      if (lastSource === "camera") {
-        // You were using the camera: open it again, ready for the next unit.
-        (async () => { try { await startCamera(); } catch (e) {} if (stream) setStatus("ok", msg + "Ready for the next unit."); })();
-      } else setStatus("ok", msg + "Tap Use a photo for the next unit.");   // Chrome only opens the photo picker after a tap
-    }
-  } catch (e) {}
 
   $("helpBtn").onclick = () => $("help").showModal();
   $("help").addEventListener("click", (e) => { if (e.target === $("help")) $("help").close(); });   // tap outside to close

@@ -381,6 +381,7 @@
 
 <script src="../settings.js"></script>
 <script src="../files.js"></script>
+<script src="../hri_file.js"></script>
 <script>
 (function () {
   "use strict";
@@ -389,17 +390,10 @@
   // ================= The file: saved rows =================
   // Fixed columns. "key" is the field name each saved row uses.
   // Same headings, in the same order, as row 5 of the fleet tracker spreadsheet.
-  const COLS = [
-    { key: "item", head: "TrackingId" }, { key: "contract", head: "Contract" },
-    { key: "serial", head: "Device SN or ICCID" }, { key: "type", head: "Device Type" },
-    { key: "location", head: "Current Location" }, { key: "status", head: "Current Status" },
-    { key: "date", head: "Current Status Date" }, { key: "by", head: "Updated By" },
-    { key: "comment", head: "Notes" }
-  ];
+  // Columns, guidelines note and CSV layout are shared with the Sensus HRI SNo. Reader (hri_file.js).
+  const COLS = HriFile.COLS;
   const SERIAL_COL = COLS.findIndex(c => c.key === "serial");
-  // The tracker's layout: the table starts in column B, its headings are in row 5, and row 3 holds the guidelines note.
-  const GUIDELINES = ["Guidelines", "1. DO NOT ADD any extra columns | 2. Create a new row for every change in tracking status of the device to keep historical log | 3. Keep Notes targeted and concise"];
-  const emptyRow = () => ({ item: "", contract: "", serial: "", type: "", location: "", status: "", date: "", by: "", comment: "" });
+  const emptyRow = HriFile.emptyRow;
   const STORE = "sensusHri.rows.v2", OLD_STORE = "sensusHri.v1";
   let saved = [];   // { item, contract, serial, type, location, status, date, by, comment }
   try { saved = JSON.parse(localStorage.getItem(STORE) || "null"); } catch (e) { saved = null; }
@@ -412,10 +406,7 @@
     }));
   }
   function persist() { try { localStorage.setItem(STORE, JSON.stringify(saved)); } catch (e) {} }
-  function today() {
-    const d = new Date(), p = (x) => String(x).padStart(2, "0");
-    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-  }
+  const today = HriFile.today;
   function nextItem() {
     let n = 0;
     for (const r of saved) { const k = parseInt(r.item, 10); if (k > n) n = k; }
@@ -574,13 +565,7 @@
     });
     renderRowLine();
   }
-  function csvField(v) { v = String(v ?? ""); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
-  function toCSV() {
-    // Rows 1-2 empty, row 3 the guidelines note, row 4 empty, row 5 the headings; column A left empty.
-    const line = (cells) => [""].concat(cells).map(csvField).join(",");
-    return [line([]), line([]), line(GUIDELINES), line([]), line(COLS.map(c => c.head))]
-      .concat(saved.map(r => line(COLS.map(c => r[c.key])))).join("\r\n") + "\r\n";
-  }
+  const toCSV = () => HriFile.toCSV(saved);
   // ---- The CSV file: its name, and (where Chrome allows it) the place you chose to save it ----
   const NAME_KEY = "sensusHri.fileName", DIRTY_KEY = "sensusHri.unsaved";
   let fileName = "hri_serial_numbers.csv";
