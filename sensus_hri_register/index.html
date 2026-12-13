@@ -145,7 +145,7 @@
     <li>Double-tap to reset (the picture, or the template while it's flashing).</li>
     <li><b>Folder</b> (top right of the picture): look at the HRI file any time, newest rows first. From there you can go to the File screen to open another CSV, start a new one or change the values added to each row.</li>
     <li><b>Disk</b> (under the folder): saves the number just read to the file, the same as Add to file. It stays greyed out until there's a new reading to save.</li>
-    <li><b>Align</b> (your own templates only): line the picture up roughly (within about a quarter turn of 25° and a quarter bigger or smaller), then tap Align. The app compares the picture with the photo the template was made on and lines it up exactly. If it isn't sure, it leaves the picture alone. Turn on <b>Auto-align photo when it loads</b> to have it happen straight after you take or pick a photo. Double-tap undoes it.</li>
+    <li><b>Align</b> (your own templates only): line the picture up roughly (within about a quarter turn of 25° and a quarter bigger or smaller), then tap Align. The app compares the picture with the photo the template was made on and lines it up exactly. If it isn't sure, it leaves the picture alone. Turn on <b>auto-align photo when it loads</b> in ⚙ Settings to have it happen straight after you take or pick a photo. Double-tap undoes it.</li>
     <li><b>Angle</b>: for photos taken at a slant rather than square-on. Tap it to choose how to straighten the picture; the one you used last is highlighted. Double-tap the picture undoes it.
       <ul>
         <li><b>Automatic</b> (your own templates): tap Align first, then this. The app tilts and stretches the picture so the unit's flat face matches the template's square-on photo. If it isn't sure, it leaves the picture alone.</li>
@@ -237,7 +237,6 @@
     <button value="ok" class="primary">Add anyway</button>
   </form>
 </dialog>
-<label class="switch hidden" id="autoAlignRow"><span>Auto-align photo when it loads<span class="hint">Off: line it up roughly yourself, then tap Align. Only for your own templates (they hold a photo to match against).</span></span><input type="checkbox" id="autoAlign"></label>
 <div id="status" class="status hidden"></div>
 <section class="card hidden" id="results">
   <div id="resList"></div>
@@ -894,7 +893,6 @@
     const canAlign = !!(TPL[tKey] && TPL[tKey].photo);
     $("alignBtn").classList.toggle("hidden", !frozen || !canAlign);
     $("tiltBtn").classList.toggle("hidden", !frozen);   // Angle: Corner handles works with any template
-    $("autoAlignRow").classList.toggle("hidden", !canAlign);
     torchUi();
   }
   $("startBtn").onclick = () => startCamera();
@@ -1057,8 +1055,7 @@
   });
   $("unsavedWarning").checked = wOpts().unsavedWarning !== false;
   const autoAlignOn = () => wOpts().autoAlign !== false;   // on unless turned off
-  $("autoAlign").checked = autoAlignOn();
-  $("autoAlign").onchange = () => { if (window.PhoneSettings) PhoneSettings.set("sensusHri", { autoAlign: $("autoAlign").checked }); };
+  // The on/off switch for this is on the Settings screen (⚙ at the top).
   $("alignBtn").onclick = () => align(false);
   $("tiltBtn").onclick = () => angleMenu($("angleMenu").classList.contains("hidden"));
   $("unsavedWarning").onchange = () => { if (window.PhoneSettings) PhoneSettings.set("sensusHri", { unsavedWarning: $("unsavedWarning").checked }); };

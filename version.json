@@ -1,5 +1,5 @@
 {
-  "version": "1.41.0",
+  "version": "1.41.1",
   "built": "2026-12-14 10:54",
-  "summary": "Settings cog beside Help on the reader; Help loses its question mark"
+  "summary": "Auto-align switch moved off the reader page into Settings"
 }

@@ -5,7 +5,7 @@
 // tools/bump_version.py updates the number below and version.json before each commit.
 (function () {
   "use strict";
-  const LOADED = {"version": "1.41.0", "built": "2026-12-14 10:54", "summary": "Settings cog beside Help on the reader; Help loses its question mark"};
+  const LOADED = {"version": "1.41.1", "built": "2026-12-14 10:54", "summary": "Auto-align switch moved off the reader page into Settings"};
   const base = new URL(".", document.currentScript.src).href;
   function when(b) {
     const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)$/.exec(b || ""); if (!m) return b || "";
