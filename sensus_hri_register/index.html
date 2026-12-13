@@ -1552,13 +1552,28 @@
   };
 
   // ---- File icons on the picture ----
-  // Disk: lit only while there's a read (or typed) number not yet added; tapping it is the same as Add to file.
+  // Disk: lit while there's a read (or typed) number not yet added, or rows added on this phone that haven't been
+  // written to the CSV file yet. Tapping it adds the number (same as Add to file), or else writes the file.
+  const fileUnsaved = () => { try { return localStorage.getItem("sensusHri.unsaved") === "1"; } catch (e) { return false; } };
+  const readingToAdd = () => !$("results").classList.contains("hidden") && !!$("serial").value.trim() && !$("sendBtn").disabled && !adding;
+  let writing = false;
   function saveUi() {
-    const v = $("serial").value.trim(), can = !$("results").classList.contains("hidden") && !!v && !$("sendBtn").disabled && !adding;
-    $("saveBtn").disabled = !can;
-    $("saveBtn").setAttribute("aria-label", can ? `Save ${v} to the HRI file` : "Save this reading to the HRI file (nothing to save yet)");
+    const v = $("serial").value.trim(), add = readingToAdd(), file = !add && !adding && !writing && fileUnsaved();
+    $("saveBtn").disabled = !(add || file);
+    $("saveBtn").setAttribute("aria-label", add ? `Save ${v} to the HRI file` : file ? "Write the unsaved rows to the CSV file" : "Save this reading to the HRI file (nothing to save yet)");
   }
-  $("saveBtn").onclick = () => { if (!$("saveBtn").disabled) $("sendBtn").click(); };
+  $("saveBtn").onclick = async () => {
+    if ($("saveBtn").disabled) return;
+    if (readingToAdd()) { $("sendBtn").click(); return; }
+    writing = true; saveUi();
+    try {
+      const where = await HriFile.writeFile(HriFile.loadRows());
+      if (where) { $("status").classList.add("hidden"); if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) {} } }
+      else setStatus("warn", "Couldn't write the CSV file (no save folder or file chosen, or Chrome didn't allow it). Open the Serial No./Barcode/QR Code Reader's File screen and tap Save CSV.");
+    } finally { writing = false; saveUi(); }
+  };
+  window.addEventListener("pageshow", saveUi);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) saveUi(); });
   $("serial").addEventListener("input", saveUi);
   // Watch the results card and Add to file button, so the disk greys out the moment a reading is saved, retaken or still being read.
   new MutationObserver(saveUi).observe($("results"), { attributes: true, attributeFilter: ["class"] });
