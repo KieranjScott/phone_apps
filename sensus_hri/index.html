@@ -1437,7 +1437,7 @@
     if (fromRegister) {
       // Came from Register Sensus HRI: save, then go straight back there for the next unit.
       fromRegister = false;
-      ss.className = "status ok"; ss.textContent = `Added ${v} as TrackingId ${row.item}. Going back to Sensus HRI SNo. Reader…`;
+      ss.className = "status hidden"; ss.textContent = "";   // no "Added …" message: the buzz is enough
       $("dupNote").classList.add("hidden"); freshStart = true;
       if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) {} }
       if (fileHandle) await saveFile(true);
@@ -1446,8 +1446,7 @@
       return;
     }
     if (fileHandle) saveFile(true);
-    ss.className = "status ok";
-    ss.textContent = `Added ${v} as TrackingId ${row.item}${dups.length ? ", marked [duplicate]" : ""}. Take the next device's first photo when you're ready: these photos and readings clear automatically.`;
+    ss.className = "status hidden"; ss.textContent = "";   // no "Added …" message: the buzz is enough
     $("dupNote").classList.add("hidden");
     freshStart = true; renderPhotos();
     if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) {} }
