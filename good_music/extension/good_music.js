@@ -5,7 +5,7 @@
 // This script only runs on YouTube pages. It makes no network requests and stores nothing.
 (function () {
   "use strict";
-  const VERSION = "0.1.0";
+  const VERSION = "0.1.1";
   const AD_VOLUME = 0.1;          // 10% during ads. Set to 0 to mute ads completely.
   const CHECK_EVERY_MS = 300;     // how often to check whether an ad is playing
 

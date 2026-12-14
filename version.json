@@ -1,5 +1,5 @@
 {
-  "version": "1.42.0",
-  "built": "2026-12-14 19:49",
-  "summary": "Good Music proof of concept: Firefox add-on hiding Shorts, quieter ads"
+  "version": "1.42.1",
+  "built": "2026-12-14 19:57",
+  "summary": "Good Music add-on readied for Mozilla signing, signed install steps added"
 }
