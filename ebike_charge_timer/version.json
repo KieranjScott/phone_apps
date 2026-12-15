@@ -1,5 +1,5 @@
 {
-  "version": "1.6.4",
-  "summary": "Help explains why trip temperature is taken only at the start",
-  "built": "2026-12-15 22:55"
+  "version": "1.7.0",
+  "summary": "Trip comments: pick list with sticky default, plus free text",
+  "built": "2026-12-16 07:23"
 }

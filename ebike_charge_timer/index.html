@@ -65,6 +65,22 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
 .sheet p,.sheet li{font-size:15px}
 .close{float:right;background:none;border:0;color:var(--blue);font:inherit;cursor:pointer}
 .note{font-size:13px;color:var(--muted);margin-top:8px}
+[hidden]{display:none!important}
+/* Compact comment pick list: closed it shows the current choice, tap to pick another or add one */
+details.clist{border:1px solid var(--line);border-radius:10px;padding:0 10px;margin-top:12px}
+details.clist summary{display:flex;align-items:center;gap:8px;min-height:46px;padding:0}
+details.clist summary::before{content:none}
+details.clist .clab{color:var(--muted);font-size:14px;font-weight:400}
+details.clist .cval{flex:1;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+details.clist .chev{font-size:22px;line-height:1;color:var(--muted);transition:transform .15s}
+details.clist[open] .chev{transform:rotate(90deg)}
+.citem{display:flex;gap:6px;border-top:1px solid var(--line)}
+.citem .cpick{flex:1;min-height:44px;text-align:left;background:none;border:0;color:var(--ink);font:inherit;cursor:pointer;padding:0 4px}
+.citem .cpick.on{font-weight:700;color:var(--green)}
+.citem .cdel{background:none;border:0;color:var(--red);font-size:18px;min-width:44px;cursor:pointer}
+.crow{display:flex;gap:6px;padding:8px 0 10px;border-top:1px solid var(--line)}
+.crow input{flex:1;margin-top:0;font-size:17px;padding:10px}
+.crow button{background:var(--green);color:#fff;border:0;border-radius:10px;padding:0 14px;font:inherit;font-weight:600;cursor:pointer}
 </style>
 </head>
 <body>
@@ -115,6 +131,14 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
       </div>
       <div class="note" id="windNote"></div>
       <button class="btn secondary small" id="retryWind" hidden>Try the wind again</button>
+      <details class="clist" id="c1Box">
+        <summary><span class="clab">Comment</span><span class="cval" id="c1Val"></span><span class="chev" aria-hidden="true">›</span></summary>
+        <div id="c1List"></div>
+        <div class="crow"><input type="text" id="c1New" maxlength="40" placeholder="Add a new comment"><button type="button" id="c1Add">Add</button></div>
+      </details>
+      <label style="margin-top:10px">Extra comment (optional)
+        <input type="text" id="c2" maxlength="80" placeholder="Up to 80 characters" style="font-size:17px">
+      </label>
       <button class="btn" id="saveTrip">Save journey</button>
     </div>
     <button class="btn secondary small" id="discardTrip">Discard this journey</button>
@@ -293,7 +317,9 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
   // ---------- storage ----------
   const defaults = { target: 90, guess: 3, sessions: [], pending: null, nextId: 1,
     autoTemp: true, useGps: true, lat: -43.53, lon: 172.64,     // fixed fallback: Christchurch
-    trips: [], trip: null, places: {}, useWU: true, wuKey: '' };
+    trips: [], trip: null, places: {}, useWU: true, wuKey: '',
+    // Trip comment pick list ('' = the blank line) and the choice last used, which becomes the next default.
+    commentList: ['Hard effort', 'Medium effort', 'Light to no effort', ''], commentLast: '' };
   let st;
   try { st = Object.assign({}, defaults, JSON.parse(localStorage.getItem(KEY) || '{}')); }
   catch { st = Object.assign({}, defaults); }
@@ -656,6 +682,7 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
         : w ? `Wind over the ride: ${windText(w)} (${w.src}${w.stations.length ? ', ' + w.stations.length + ' station' + (w.stations.length > 1 ? 's' : '') : ''}${w.spots > 1 ? ' across ' + w.spots + ' spots on the route' : ''}${w.ignored && w.ignored.length ? ', ' + w.ignored.length + ' out-of-line station' + (w.ignored.length > 1 ? 's' : '') + ' ignored' : ''}, ${w.n} readings).`
           + (hasT(w.head) ? '' : ' Direction of travel unknown, so no head/tail split.') : '';
       $('retryWind').hidden = p.windState !== 'failed';
+      renderComments();
     }
   }
 
@@ -669,7 +696,7 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
       const w = t.wind;
       const wTxt = w ? `${w.speed}${hasT(w.head) ? (w.head >= 0 ? ' · head ' + w.head : ' · tail ' + (-w.head)) : ''}` : '–';
       h += `<tr><td>${new Date(t.time).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</td>
-        <td>${esc(tripLabel(t))}</td><td>${hasT(t.km) ? t.km : '–'}</td><td>${t.startBatt}→${t.endBatt}%</td><td>${perKm}</td>
+        <td>${esc(tripLabel(t))}${t.comment || t.note ? `<div class="note" style="margin-top:2px">${esc([t.comment, t.note].filter(Boolean).join(' · '))}</div>` : ''}</td><td>${hasT(t.km) ? t.km : '–'}</td><td>${t.startBatt}→${t.endBatt}%</td><td>${perKm}</td>
         <td>${wTxt}</td><td>${fmtT(t.tempC)}</td><td class="x"><button data-deltrip="${t.id}" aria-label="Delete">×</button></td></tr>`;
     });
     box.innerHTML = h + '</table></div><div class="note">Wind is averaged over the ride. "head" is the part blowing in your face, "tail" the part behind you. Temp is at the start.</div>';
@@ -828,13 +855,15 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
     if (p.windState === 'fetching') { toast('Still working out the wind — a moment'); return; }
     st.trips.push({ id: p.id, time: p.time, endTime: p.endTime, kind: p.kind, name: p.name, startBatt: p.startBatt, endBatt: e,
       km: isNaN(km) ? null : Math.round(km * 10) / 10, tempC: hasT(p.tempC) ? p.tempC : null,
-      sLat: p.sLat, sLon: p.sLon, eLat: p.eLat, eLon: p.eLon, wind: p.wind || null });
+      sLat: p.sLat, sLon: p.sLon, eLat: p.eLat, eLon: p.eLon, wind: p.wind || null,
+      comment: curC1(), note: $('c2').value.trim().slice(0, 80) });
+    st.commentLast = curC1();     // the next journey starts with the same comment
     // Learn Home and Work from commutes, so later commutes have a direction even if location fails.
     if (hasT(p.sLat) && hasT(p.eLat)) {
       if (p.kind === 'hw') { st.places.home = st.places.home || { lat: p.sLat, lon: p.sLon }; st.places.work = st.places.work || { lat: p.eLat, lon: p.eLon }; }
       if (p.kind === 'wh') { st.places.work = st.places.work || { lat: p.sLat, lon: p.sLon }; st.places.home = st.places.home || { lat: p.eLat, lon: p.eLon }; }
     }
-    st.trip = null; save(); $('tripEndBatt').value = ''; $('tripKm').value = '';
+    st.trip = null; save(); $('tripEndBatt').value = ''; $('tripKm').value = ''; $('c2').value = '';
     if (!st.pending) $('startPct').value = e;
     renderAll();
     toast(`Saved: ${tripLabel(p)}, ${p.startBatt}% → ${e}%`);
@@ -852,6 +881,42 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
     const [gone] = st.trips.splice(idx, 1); save(); renderAll();
     toast('Journey deleted', () => { st.trips.push(gone); save(); renderAll(); });
   };
+
+  // ---------- journeys: comments ----------
+  // Comment 1 is picked from a list kept on the phone (with the rest of the app's settings); the default is whatever
+  // was used last. Comment 2 is free text, up to 80 characters. Both are optional.
+  const cTxt = v => v === '' ? '(blank)' : v;
+  function curC1() { const p = st.trip; return p && typeof p.c1 === 'string' ? p.c1 : st.commentLast; }
+  function renderComments() {
+    const cur = curC1();
+    $('c1Val').textContent = cTxt(cur);
+    const box = $('c1List'); box.innerHTML = '';
+    st.commentList.forEach((v, i) => {
+      const row = document.createElement('div'); row.className = 'citem';
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'cpick' + (v === cur ? ' on' : '');
+      b.textContent = (v === cur ? '✓ ' : '') + cTxt(v);
+      b.onclick = () => { if (st.trip) st.trip.c1 = v; save(); $('c1Box').open = false; renderComments(); };
+      const d = document.createElement('button'); d.type = 'button'; d.className = 'cdel'; d.textContent = '×'; d.setAttribute('aria-label', 'Remove');
+      d.onclick = () => {
+        const [gone] = st.commentList.splice(i, 1); save(); renderComments();
+        toast('Comment removed', () => { st.commentList.splice(Math.min(i, st.commentList.length), 0, gone); save(); renderComments(); });
+      };
+      row.append(b, d); box.append(row);
+    });
+    const p = st.trip;
+    if (p && document.activeElement !== $('c2')) $('c2').value = p.c2 || '';
+  }
+  function addComment() {
+    const v = $('c1New').value.trim().slice(0, 40);
+    if (!v) { $('c1New').focus(); return; }
+    if (!st.commentList.some(x => x.toLowerCase() === v.toLowerCase())) st.commentList.push(v);
+    if (st.trip) st.trip.c1 = st.commentList.find(x => x.toLowerCase() === v.toLowerCase());
+    $('c1New').value = ''; save(); $('c1Box').open = false; renderComments();
+  }
+  $('c1Add').onclick = addComment;
+  $('c1New').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addComment(); } };
+  // Keep the free text with the journey as it's typed, so closing the app doesn't lose it.
+  $('c2').oninput = () => { if (st.trip) { st.trip.c2 = $('c2').value.slice(0, 80); save(); } };
 
   // ---------- graphs ----------
   // Drawn by hand as SVG, no outside library. Text in the SVG is numbers only.
@@ -930,11 +995,12 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
   $('exportTrips').onclick = () => {
     const o = v => hasT(v) ? v : '';
     const rows = [['start_time', 'end_time', 'trip', 'start_pct', 'end_pct', 'km', 'outdoor_temp_c', 'start_lat', 'start_lon', 'end_lat', 'end_lon',
-      'wind_source', 'wind_avg_kmh', 'wind_from_deg', 'trip_bearing_deg', 'headwind_kmh', 'crosswind_kmh', 'wind_readings', 'stations_used', 'stations_ignored']];
+      'wind_source', 'wind_avg_kmh', 'wind_from_deg', 'trip_bearing_deg', 'headwind_kmh', 'crosswind_kmh', 'wind_readings', 'stations_used', 'stations_ignored', 'comment', 'extra_comment']];
+    const q = s => '"' + String(s || '').replace(/"/g, '""') + '"';
     st.trips.forEach(t => { const w = t.wind || {};
       rows.push([new Date(t.time).toISOString(), new Date(t.endTime).toISOString(), '"' + tripLabel(t).replace(/"/g, '""') + '"',
         t.startBatt, t.endBatt, o(t.km), o(t.tempC), o(t.sLat), o(t.sLon), o(t.eLat), o(t.eLon),
-        w.src || '', o(w.speed), o(w.dir), o(w.bearing), o(w.head), o(w.cross), o(w.n), (w.stations || []).join(' '), (w.ignored || []).join(' ')]); });
+        w.src || '', o(w.speed), o(w.dir), o(w.bearing), o(w.head), o(w.cross), o(w.n), (w.stations || []).join(' '), (w.ignored || []).join(' '), q(t.comment), q(t.note)]); });
     const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
