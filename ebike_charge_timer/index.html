@@ -249,7 +249,7 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
     <li>Type the battery % and the distance from the bike's speedometer, then <b>Save journey</b>. These can wait until later; the journey stays saved on the phone.</li>
   </ol>
   <p>The wind is averaged over the whole ride, from the time you began to the time you ended. With a Weather Underground key (Settings), it uses real weather stations, which report every few minutes, at three spots along the ride: where you started, the middle, and where you finished. At each spot it uses the three nearest stations that have readings; if one is well out of line with the other two (say a sheltered station reading nearly calm), it's ignored. The three spots count equally in the average. Without one, it uses Open-Meteo's hourly figures, blended across the ride.</p>
-  <p>The app works out the straight-line direction from start to finish and splits the wind into a <b>headwind</b> (or tailwind) part and a <b>crosswind</b> part. The journey log shows the average wind speed and the head or tail part.</p>
+  <p>The app works out the straight-line direction from start to finish and splits the wind into a <b>headwind</b> (or tailwind) part and a <b>crosswind</b> part (how much blows across you, whichever side it comes from). The journey log shows the average wind speed and the head or tail part.</p>
 </div></div>
 
 <!-- Graphs: pick one -->
@@ -529,13 +529,13 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
     S.forEach(s => {
       const w = s.w || 1; W += w;
       spd += w * s.spd; u += w * s.spd * Math.sin(s.dir * R); v += w * s.spd * Math.cos(s.dir * R);
-      if (brg !== null) { head += w * s.spd * Math.cos((s.dir - brg) * R); cross += w * s.spd * Math.sin((s.dir - brg) * R); }
+      if (brg !== null) { head += w * s.spd * Math.cos((s.dir - brg) * R); cross += w * Math.abs(s.spd * Math.sin((s.dir - brg) * R)); }
     });
     const r1 = x => Math.round(x * 10) / 10;
     return { src: got.src, stations: got.stations, ignored: got.ignored || [], spots: got.spots || 1, n, speed: r1(spd / W), dir: Math.round((Math.atan2(u, v) / R + 360) % 360),
       bearing: brg === null ? null : Math.round(brg), head: brg === null ? null : r1(head / W), cross: brg === null ? null : r1(cross / W) };
   }
-  // head > 0 means wind in your face, < 0 behind you. cross > 0 means wind from your right.
+  // head > 0 means wind in your face, < 0 behind you. cross is how much blows across you, either side (no left/right).
   function windText(w) {
     if (!w) return '–';
     let s = `${w.speed} km/h from ${compass(w.dir)}`;
@@ -930,7 +930,7 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
   $('exportTrips').onclick = () => {
     const o = v => hasT(v) ? v : '';
     const rows = [['start_time', 'end_time', 'trip', 'start_pct', 'end_pct', 'km', 'outdoor_temp_c', 'start_lat', 'start_lon', 'end_lat', 'end_lon',
-      'wind_source', 'wind_avg_kmh', 'wind_from_deg', 'trip_bearing_deg', 'headwind_kmh', 'crosswind_from_right_kmh', 'wind_readings', 'stations_used', 'stations_ignored']];
+      'wind_source', 'wind_avg_kmh', 'wind_from_deg', 'trip_bearing_deg', 'headwind_kmh', 'crosswind_kmh', 'wind_readings', 'stations_used', 'stations_ignored']];
     st.trips.forEach(t => { const w = t.wind || {};
       rows.push([new Date(t.time).toISOString(), new Date(t.endTime).toISOString(), '"' + tripLabel(t).replace(/"/g, '""') + '"',
         t.startBatt, t.endBatt, o(t.km), o(t.tempC), o(t.sLat), o(t.sLon), o(t.eLat), o(t.eLon),
