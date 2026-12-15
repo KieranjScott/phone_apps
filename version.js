@@ -1,11 +1,11 @@
 // App version and update check, shared by every page.
-// Shows the version tiny just under the page name in the top bar ("V1.4.2 4:42 pm") on pages that
-// have one, otherwise "Version N · date time" at the bottom of the page, and checks the site for a newer copy
+// Shows "Version N · date time" at the bottom of every page and, the same size, just under the page name
+// in the top bar on pages that have one, and checks the site for a newer copy
 // (when the page opens and whenever you come back to it). If there is one, a bar offers to reload.
 // tools/bump_version.py updates the number below and version.json before each commit.
 (function () {
   "use strict";
-  const LOADED = {"version": "1.45.0", "built": "2026-12-15 22:28", "summary": "Home: editable favourites, then All apps groups (Serial number reader, E-bike)"};
+  const LOADED = {"version": "1.46.0", "built": "2026-12-16 07:25", "summary": "Version shown at bottom and compactly under every page heading"};
   // An app with its own version number (e.g. ebike_charge_timer/app_version.js, loaded just before this file)
   // shows and checks its own version and version.json instead of the site's.
   const APP = window.APP_VERSION || null;
@@ -21,28 +21,33 @@
     const m = /(\d\d):(\d\d)$/.exec(b || ""); if (!m) return "";
     let h = +m[1]; const ap = h >= 12 ? "pm" : "am"; h = h % 12 || 12; return `${h}:${m[2]} ${ap}`;
   }
+  // The version line, the same size in both places: in full at the bottom of every page ("Version 1.7.0 · 16 Dec 2026,
+  // 7:23 am"), and compact, centred just under the page name at the top ("v1.7.0 - 16/12 7:23 am", cut short if it doesn't fit). Tap either to see what changed.
+  function short(b) {   // "16/12 7:23 am": day/month, no year, no comma
+    const m = /^\d{4}-(\d\d)-(\d\d) /.exec(b || ""); return m ? `${+m[2]}/${+m[1]} ${clock(b)}` : clock(b);
+  }
+  const VSIZE = "0.8rem";
+  function line(id) {
+    const f = document.createElement(id === "appVersionTop" ? "div" : "p");
+    f.id = id; f.className = "app-version";
+    f.title = "Tap to see what changed";
+    f.style.cssText = id === "appVersionTop"
+      ? `font-size:${VSIZE};font-weight:400;line-height:1.2;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted,#6b7280);cursor:pointer;text-align:center;text-transform:none;letter-spacing:0;`
+      : `margin:24px 0 8px;text-align:center;font-size:${VSIZE};color:var(--muted,#6b7280);cursor:pointer;`;
+    f.textContent = id === "appVersionTop" ? `v${CUR.version} - ${short(CUR.built)}` : `Version ${CUR.version} · ${when(CUR.built)}`;
+    f.addEventListener("click", (e) => { if (e.target.tagName !== "A") showSummary(); });
+    return f;
+  }
   function footer() {
-    const h1 = document.querySelector(".topbar h1");
-    if (h1) {   // tiny, on one line just under the page name, so the name keeps its full width
+    // The page name: the heading in the top bar, else the page's first heading (not one inside a pop-up).
+    const h1 = document.querySelector(".topbar h1, header h1") || [...document.querySelectorAll("h1")].find(h => !h.closest("dialog"));
+    if (h1) {   // under the page name, so the name keeps its full width
       const wrap = document.createElement("div");
       wrap.style.cssText = "flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;";
       h1.before(wrap); wrap.append(h1); h1.style.width = "100%"; h1.style.lineHeight = "1.2";
-      const v = document.createElement("span");
-      v.id = "appVersion"; v.title = "Tap to see what changed";
-      v.style.cssText = "font-size:0.6rem;line-height:1.2;color:var(--muted,#6b7280);cursor:pointer;white-space:nowrap;";
-      v.textContent = `V${CUR.version} ${clock(CUR.built)}`;
-      v.addEventListener("click", (e) => { if (e.target.tagName !== "A") showSummary(); });
-      wrap.append(v);
-      return;
+      wrap.append(line("appVersionTop"));
     }
-    const f = document.createElement("p");
-    f.id = "appVersion";
-    f.style.cssText = "margin:24px 0 8px;text-align:center;font-size:0.8rem;color:var(--muted,#6b7280);cursor:pointer;";
-    f.textContent = `Version ${CUR.version} · ${when(CUR.built)}`;
-    f.title = "Tap to see what changed";
-    // Tap the version line to see a short note of what the latest change was, for about 3 seconds.
-    f.addEventListener("click", (e) => { if (e.target.tagName !== "A") showSummary(); });
-    document.body.append(f);
+    document.body.append(line("appVersion"));
   }
   let toast = null, toastTimer = 0;
   function showSummary() {
@@ -75,21 +80,16 @@
   document.addEventListener("pointerdown", hideBar, true);
   document.addEventListener("keydown", hideBar, true);
   function offer(v) {
-    const f = document.getElementById("appVersion");
-    if (f && !f.dataset.update && f.tagName === "SPAN") {   // top-bar version: add a tiny Update link after it
+    [document.getElementById("appVersion")].forEach(f => {   // the compact top line gets no Update link
+      if (!f) return;
+      if (f.dataset.update) return;
       f.dataset.update = "1";
-      const a = document.createElement("a"); a.href = "#"; a.textContent = `Update`; a.style.cssText = "color:#1d4ed8;font-weight:700;";
-      a.onclick = (e) => { e.preventDefault(); location.reload(); };
-      f.append(" · ", a);
-    } else if (f && !f.dataset.update) {
-      f.dataset.update = "1";
-      f.innerHTML = "";
-      f.append(`Version ${CUR.version} · ${when(CUR.built)} · `);
+      f.textContent = `Version ${CUR.version} · ${when(CUR.built)} · `;
       const a = document.createElement("a"); a.href = "#"; a.textContent = `Update to ${v.version}`;
       a.style.cssText = "color:#1d4ed8;font-weight:600;";
       a.onclick = (e) => { e.preventDefault(); location.reload(); };
       f.append(a);
-    }
+    });
     if (bar) return;
     bar = document.createElement("button");
     bar.type = "button";
