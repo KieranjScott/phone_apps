@@ -1,5 +1,5 @@
 {
-  "version": "1.43.5",
-  "built": "2026-12-15 21:16",
-  "summary": "Security notes: charge timer weather uses location rounded to 1 km"
+  "version": "1.43.6",
+  "built": "2026-12-15 21:50",
+  "summary": "Security notes: Weather Underground approval for e-bike journeys"
 }

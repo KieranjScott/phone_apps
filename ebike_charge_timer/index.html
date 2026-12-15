@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!-- Security: this page may connect only to this site and to the Open-Meteo weather service (outdoor temperature at the start of a charge, for a location rounded to about 1 km). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.open-meteo.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<!-- Security: this page may connect only to this site, the Open-Meteo weather service (temperature and wind, for locations
+     rounded to about 1 km) and Weather Underground's data API (station wind for journeys, only when the owner has pasted a key). Data only. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.open-meteo.com https://api.weather.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>E-bike Charge Timer</title>
 <style>
@@ -94,6 +95,30 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
     <button class="btn secondary small" id="discardPending">Discard this charge</button>
   </section>
 
+  <!-- A journey in progress, or ended and waiting for the readings -->
+  <section class="card pending" id="tripCard" hidden>
+    <h2 id="tripTitle">Journey under way</h2>
+    <div id="tripInfo" class="note" style="margin-top:0"></div>
+    <div id="tripRiding">
+      <button class="btn" id="endTrip">End journey</button>
+      <div class="note">Tap when you arrive. It records where you are (rounded to about 1 km) and works out the wind over the ride.</div>
+    </div>
+    <div id="tripEnded" hidden>
+      <div class="row">
+        <label>Battery now (%)
+          <input type="number" id="tripEndBatt" inputmode="decimal" min="0" max="100" step="1" placeholder="e.g. 63">
+        </label>
+        <label>Distance (km, from the bike)
+          <input type="number" id="tripKm" inputmode="decimal" min="0" step="0.1" placeholder="e.g. 14.2">
+        </label>
+      </div>
+      <div class="note" id="windNote"></div>
+      <button class="btn secondary small" id="retryWind" hidden>Try the wind again</button>
+      <button class="btn" id="saveTrip">Save journey</button>
+    </div>
+    <button class="btn secondary small" id="discardTrip">Discard this journey</button>
+  </section>
+
   <!-- Calculator -->
   <section class="card">
     <h2>Plan a charge</h2>
@@ -111,6 +136,23 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
     <div class="note">Set the plug's countdown in the Ikuü app to the time shown, then tap start so this charge gets logged.</div>
   </section>
 
+  <!-- Begin a journey -->
+  <section class="card" id="beginCard">
+    <h2>Begin a journey</h2>
+    <label>Battery now (%)
+      <input type="number" id="tripStartBatt" inputmode="decimal" min="0" max="100" step="1" placeholder="e.g. 90">
+    </label>
+    <div class="note" id="battHint"></div>
+    <div class="row">
+      <button class="btn" data-trip="hw">Home → Work</button>
+      <button class="btn" data-trip="wh">Work → Home</button>
+    </div>
+    <label style="margin-top:10px">Other trip (optional name)
+      <input type="text" id="tripName" maxlength="40" placeholder="e.g. to the beach" style="font-size:17px">
+    </label>
+    <button class="btn secondary" data-trip="new">New trip from here</button>
+  </section>
+
   <!-- Learning / log -->
   <section class="card">
     <details id="learnedBox">
@@ -120,6 +162,10 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
     <details>
       <summary>Charge log</summary>
       <div id="log"></div>
+    </details>
+    <details>
+      <summary>Journey log</summary>
+      <div id="tripLog"></div>
     </details>
     <details>
       <summary>Add a past charge</summary>
@@ -159,8 +205,19 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
     <label>Longitude<input type="number" id="setLon" inputmode="decimal" step="0.01"></label>
   </div>
   <div class="note">Fixed location defaults to Christchurch. Only a latitude and longitude are sent to the Open-Meteo weather service: your phone's location rounded to about 1 km, or the fixed one. No exact location, account or key. The temperature (and the rounded location) is recorded for later analysis and isn't used in the predictions yet.</div>
+  <h3 style="margin-top:18px">Wind for journeys</h3>
+  <label style="display:flex;align-items:center;gap:10px;color:var(--ink)">
+    <input type="checkbox" id="setWU" style="width:22px;height:22px"> Use Weather Underground stations when a key is set
+  </label>
+  <label style="margin-top:8px">Weather Underground API key
+    <input type="password" id="setWUKey" autocomplete="off" spellcheck="false" placeholder="paste your key" style="font-size:16px">
+  </label>
+  <div class="note">The key is kept only on this phone, in Chrome's storage for this page. It's never put in the app's code or the public repository, and it isn't included in any export. With no key, or if Weather Underground doesn't answer, the wind comes from the Open-Meteo weather service instead (hourly figures blended over the ride).</div>
+  <div class="note" id="wuKeyState"></div>
+
   <h3 style="margin-top:18px">Data</h3>
-  <button class="btn secondary" id="exportCsv">Export log (CSV)</button>
+  <button class="btn secondary" id="exportCsv">Export charge log (CSV)</button>
+  <button class="btn secondary" id="exportTrips">Export journey log (CSV)</button>
   <button class="btn secondary" id="importBtn">Import log (CSV)</button>
   <input type="file" id="importFile" accept=".csv,text/csv" hidden>
   <div class="note">Your log is stored on this phone in Chrome. Export it now and then as a backup.</div>
@@ -183,6 +240,15 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
   <p>Each logged charge only tells it the total time across a range, so steps with little or no data borrow from their neighbours and your overall average. The more charges you log, especially starting from different percentages, the more each step stands on its own data.</p>
   <p>When you tap start, the app also records the outdoor temperature (from a weather service, for your phone's location rounded to about 1 km, or the fixed location in Settings). It's stored with each charge so it can be analysed once there's plenty of data; it doesn't change the predicted time yet. Tap a temperature in the charge log to type or correct it.</p>
   <p>Read the battery before you ride. A charge that reaches 100% isn't used for learning, because the charger may have stopped early.</p>
+  <h3>Journeys</h3>
+  <ol>
+    <li>Before you ride, check the battery % (it's pre-filled with the last reading) and tap <b>Home → Work</b>, <b>Work → Home</b>, or <b>New trip from here</b>.</li>
+    <li>The app notes the time, where you are (rounded to about 1 km) and the outdoor temperature at that moment. Temperature is only taken at the start.</li>
+    <li>You can close the app while you ride. When you arrive, open it and tap <b>End journey</b>.</li>
+    <li>Type the battery % and the distance from the bike's speedometer, then <b>Save journey</b>. These can wait until later; the journey stays saved on the phone.</li>
+  </ol>
+  <p>The wind is averaged over the whole ride, from the time you began to the time you ended. With a Weather Underground key (Settings), it uses up to three real weather stations nearest the middle of your trip, which report every few minutes. Without one, it uses Open-Meteo's hourly figures, blended across the ride.</p>
+  <p>The app works out the straight-line direction from start to finish and splits the wind into a <b>headwind</b> (or tailwind) part and a <b>crosswind</b> part. The journey log shows the average wind speed and the head or tail part.</p>
 </div></div>
 
 <!-- Edit a logged charge's temperature -->
@@ -209,7 +275,8 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
 
   // ---------- storage ----------
   const defaults = { target: 90, guess: 3, sessions: [], pending: null, nextId: 1,
-    autoTemp: true, useGps: true, lat: -43.53, lon: 172.64 };   // fixed fallback: Christchurch
+    autoTemp: true, useGps: true, lat: -43.53, lon: 172.64,     // fixed fallback: Christchurch
+    trips: [], trip: null, places: {}, useWU: true, wuKey: '' };
   let st;
   try { st = Object.assign({}, defaults, JSON.parse(localStorage.getItem(KEY) || '{}')); }
   catch { st = Object.assign({}, defaults); }
@@ -325,6 +392,107 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
     } catch { return null; } finally { clearTimeout(timer); }
   }
 
+  // ---------- wind for journeys ----------
+  // Safety, for every reply below: read as JSON (which can't run code), only plain numbers inside sensible ranges
+  // and station IDs made of letters and digits are kept, everything else is thrown away, and nothing from a reply
+  // is ever put into the page as HTML. The Weather Underground key lives only in this phone's storage.
+  const R = Math.PI / 180;
+  const num = (v, lo, hi) => (typeof v === 'number' && isFinite(v) && v >= lo && v <= hi) ? v : null;
+  async function getJson(url, maxLen) {
+    const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 15000);
+    try {
+      const r = await fetch(url, { signal: ctl.signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
+      if (!r.ok) return null;
+      const text = await r.text();
+      return text.length > maxLen ? null : JSON.parse(text);
+    } catch { return null; } finally { clearTimeout(timer); }
+  }
+  function kmBetween(a, b) {
+    const dLat = (b.lat - a.lat) * R, dLon = (b.lon - a.lon) * R;
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * R) * Math.cos(b.lat * R) * Math.sin(dLon / 2) ** 2;
+    return 12742 * Math.asin(Math.sqrt(h));
+  }
+  function bearing(a, b) {           // compass direction from a to b, 0 = north, 90 = east
+    const y = Math.sin((b.lon - a.lon) * R) * Math.cos(b.lat * R);
+    const x = Math.cos(a.lat * R) * Math.sin(b.lat * R) - Math.sin(a.lat * R) * Math.cos(b.lat * R) * Math.cos((b.lon - a.lon) * R);
+    return (Math.atan2(y, x) / R + 360) % 360;
+  }
+  const compass = d => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(d / 45) % 8];
+
+  // Weather Underground: up to three stations nearest the middle of the trip, every observation inside the ride.
+  async function wuSamples(mid, t0, t1) {
+    const key = encodeURIComponent(st.wuKey.trim());
+    const near = await getJson(`https://api.weather.com/v3/location/near?geocode=${mid.lat.toFixed(2)},${mid.lon.toFixed(2)}&product=pws&format=json&apiKey=${key}`, 100000);
+    const ids = (near?.location?.stationId || []).filter(s => typeof s === 'string' && /^[A-Za-z0-9]{3,24}$/.test(s)).slice(0, 3);
+    const samples = [], used = [];
+    for (const id of ids) {
+      const d = await getJson(`https://api.weather.com/v2/pws/observations/all/1day?stationId=${id}&format=json&units=m&numericPrecision=decimal&apiKey=${key}`, 2000000);
+      let n = 0;
+      (Array.isArray(d?.observations) ? d.observations : []).forEach(o => {
+        const t = num(o?.epoch, 1e9, 1e10) ? o.epoch * 1000 : NaN;
+        const spd = num(o?.metric?.windspeedAvg, 0, 200), dir = num(o?.winddirAvg, 0, 360);
+        if (t >= t0 - 5 * 60000 && t <= t1 + 5 * 60000 && spd !== null && dir !== null) { samples.push({ spd, dir }); n++; }
+      });
+      if (n) used.push(id);
+    }
+    return samples.length ? { samples, src: 'Weather Underground', stations: used } : null;
+  }
+
+  // Open-Meteo: hourly wind, blended into 5-minute steps across the ride.
+  async function omSamples(mid, t0, t1) {
+    const d = await getJson(`https://api.open-meteo.com/v1/forecast?latitude=${mid.lat.toFixed(2)}&longitude=${mid.lon.toFixed(2)}&hourly=wind_speed_10m,wind_direction_10m&past_days=2&forecast_days=1&timezone=GMT`, 100000);
+    const h = d?.hourly; if (!h || !Array.isArray(h.time)) return null;
+    const pts = [];
+    h.time.forEach((ts, i) => {
+      const t = Date.parse(String(ts) + 'Z'), spd = num(h.wind_speed_10m?.[i], 0, 200), dir = num(h.wind_direction_10m?.[i], 0, 360);
+      if (isFinite(t) && spd !== null && dir !== null) pts.push({ t, spd, u: spd * Math.sin(dir * R), v: spd * Math.cos(dir * R) });
+    });
+    if (pts.length < 2) return null;
+    const samples = [];
+    for (let t = t0; t <= Math.max(t1, t0); t += 5 * 60000) {
+      const k = pts.findIndex(p => p.t > t); if (k < 1) continue;
+      const a = pts[k - 1], b = pts[k], f = (t - a.t) / (b.t - a.t);
+      const u = a.u + (b.u - a.u) * f, v = a.v + (b.v - a.v) * f;
+      samples.push({ spd: a.spd + (b.spd - a.spd) * f, dir: (Math.atan2(u, v) / R + 360) % 360 });
+    }
+    return samples.length ? { samples, src: 'Open-Meteo', stations: [] } : null;
+  }
+
+  // Start/end points for the trip's direction: the rounded phone locations, else Home/Work learned from earlier trips.
+  function tripEnds(p) {
+    let a = hasT(p.sLat) ? { lat: p.sLat, lon: p.sLon } : null, b = hasT(p.eLat) ? { lat: p.eLat, lon: p.eLon } : null;
+    const H = st.places.home, W = st.places.work;
+    if (p.kind === 'hw') { a = a || H || null; b = b || W || null; }
+    if (p.kind === 'wh') { a = a || W || null; b = b || H || null; }
+    return { a, b };
+  }
+
+  async function tripWind(p) {
+    const { a, b } = tripEnds(p);
+    const mid = (a && b) ? { lat: (a.lat + b.lat) / 2, lon: (a.lon + b.lon) / 2 } : (a || b || { lat: st.lat, lon: st.lon });
+    const brg = (a && b && kmBetween(a, b) >= 0.5) ? bearing(a, b) : null;
+    let got = null;
+    if (st.useWU && st.wuKey.trim()) got = await wuSamples(mid, p.time, p.endTime);
+    if (!got) got = await omSamples(mid, p.time, p.endTime);
+    if (!got) return null;
+    const S = got.samples, n = S.length;
+    let spd = 0, u = 0, v = 0, head = 0, cross = 0;
+    S.forEach(s => {
+      spd += s.spd; u += s.spd * Math.sin(s.dir * R); v += s.spd * Math.cos(s.dir * R);
+      if (brg !== null) { head += s.spd * Math.cos((s.dir - brg) * R); cross += s.spd * Math.sin((s.dir - brg) * R); }
+    });
+    const r1 = x => Math.round(x * 10) / 10;
+    return { src: got.src, stations: got.stations, n, speed: r1(spd / n), dir: Math.round((Math.atan2(u, v) / R + 360) % 360),
+      bearing: brg === null ? null : Math.round(brg), head: brg === null ? null : r1(head / n), cross: brg === null ? null : r1(cross / n) };
+  }
+  // head > 0 means wind in your face, < 0 behind you. cross > 0 means wind from your right.
+  function windText(w) {
+    if (!w) return '–';
+    let s = `${w.speed} km/h from ${compass(w.dir)}`;
+    if (hasT(w.head)) s += w.head >= 0 ? ` — headwind part ${w.head} km/h` : ` — tailwind part ${-w.head} km/h`;
+    return s;
+  }
+
   // ---------- render ----------
   let model = fit();
   let currentPlan = null;
@@ -400,7 +568,65 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
     box.innerHTML = h;
   }
 
-  function renderAll() { model = fit(); renderPending(); renderCalc(); renderLearned(); renderLog(); }
+  // ---------- journeys: render ----------
+  const tripLabel = p => p.kind === 'hw' ? 'Home → Work' : p.kind === 'wh' ? 'Work → Home' : (p.name || 'Trip');
+  const ago = t => { const m = Math.round((Date.now() - t) / 60000);
+    return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min ago`; };
+
+  // Most recent battery reading anywhere: end of the last journey, or end of the last charge.
+  function lastBattery() {
+    let best = null;
+    st.trips.forEach(t => { if (!best || t.endTime > best.t) best = { t: t.endTime, v: t.endBatt, from: 'journey' }; });
+    st.sessions.forEach(s => { const t = s.time + s.minutes * 60000; if (!best || t > best.t) best = { t, v: s.end, from: 'charge' }; });
+    return best;
+  }
+
+  function renderTrip() {
+    const p = st.trip;
+    $('tripCard').hidden = !p;
+    $('beginCard').hidden = !!p;
+    if (!p) {
+      const lb = lastBattery();
+      if (lb && document.activeElement !== $('tripStartBatt') && $('tripStartBatt').value === '') $('tripStartBatt').value = lb.v;
+      $('battHint').textContent = lb ? `Pre-filled with the last reading (${lb.v}% at the end of the last ${lb.from}). Change it if the battery shows something else.` : '';
+      return;
+    }
+    const ended = !!p.endTime;
+    $('tripTitle').textContent = ended ? `${tripLabel(p)} — how did it go?` : `${tripLabel(p)} — under way`;
+    let info = `Began ${when(p.time)} (${ago(p.time)}) at ${p.startBatt}%. Outdoor temperature at the start: ${p.tempState === 'fetching' ? 'getting it…' : fmtT(p.tempC)}.`;
+    if (ended) info += ` Ended ${when(p.endTime)}, after ${fmt((p.endTime - p.time) / 60000)}.`;
+    info += ' Kept on the phone, so you can close the app and come back.';
+    $('tripInfo').textContent = info;
+    $('tripRiding').hidden = ended;
+    $('tripEnded').hidden = !ended;
+    if (ended) {
+      const w = p.wind;
+      $('windNote').textContent = p.windState === 'fetching' ? 'Working out the wind over your ride…'
+        : p.windState === 'failed' ? "Couldn't get the wind (no signal?). Try again, or save without it."
+        : w ? `Wind over the ride: ${windText(w)} (${w.src}${w.stations.length ? ', ' + w.stations.length + ' station' + (w.stations.length > 1 ? 's' : '') : ''}, ${w.n} readings).`
+          + (hasT(w.head) ? '' : ' Direction of travel unknown, so no head/tail split.') : '';
+      $('retryWind').hidden = p.windState !== 'failed';
+    }
+  }
+
+  function renderTripLog() {
+    const box = $('tripLog');
+    if (!st.trips.length) { box.innerHTML = '<div class="empty">No journeys logged yet.</div>'; return; }
+    let h = '<div style="overflow-x:auto"><table><tr><th>Date</th><th>Trip</th><th>km</th><th>Battery</th><th>%/km</th><th>Wind km/h</th><th>Temp</th><th></th></tr>';
+    [...st.trips].sort((a, b) => b.time - a.time).forEach(t => {
+      const used = t.startBatt - t.endBatt;
+      const perKm = hasT(t.km) && t.km > 0 ? (used / t.km).toFixed(2) : '–';
+      const w = t.wind;
+      const wTxt = w ? `${w.speed}${hasT(w.head) ? (w.head >= 0 ? ' · head ' + w.head : ' · tail ' + (-w.head)) : ''}` : '–';
+      h += `<tr><td>${new Date(t.time).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</td>
+        <td>${esc(tripLabel(t))}</td><td>${hasT(t.km) ? t.km : '–'}</td><td>${t.startBatt}→${t.endBatt}%</td><td>${perKm}</td>
+        <td>${wTxt}</td><td>${fmtT(t.tempC)}</td><td class="x"><button data-deltrip="${t.id}" aria-label="Delete">×</button></td></tr>`;
+    });
+    box.innerHTML = h + '</table></div><div class="note">Wind is averaged over the ride. "head" is the part blowing in your face, "tail" the part behind you. Temp is at the start.</div>';
+  }
+  function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+  function renderAll() { model = fit(); renderPending(); renderCalc(); renderLearned(); renderLog(); renderTrip(); renderTripLog(); }
 
   // ---------- toast with undo ----------
   let toastTimer, undoFn = null;
@@ -497,6 +723,86 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
     toast('Charge deleted', () => { st.sessions.push(gone); save(); renderAll(); });
   };
 
+  // ---------- journeys: actions ----------
+  document.querySelectorAll('[data-trip]').forEach(btn => btn.onclick = () => {
+    if (st.trip) return;
+    const b = parseFloat($('tripStartBatt').value);
+    if (isNaN(b) || b < 0 || b > 100) { toast('Type the battery percentage first'); $('tripStartBatt').focus(); return; }
+    const kind = btn.getAttribute('data-trip');
+    const time = Date.now();
+    st.trip = { id: st.nextId++, time, kind, name: kind === 'new' ? $('tripName').value.trim().slice(0, 40) : '',
+      startBatt: b, sLat: null, sLon: null, tempC: null, tempState: st.autoTemp ? 'fetching' : '',
+      endTime: null, eLat: null, eLon: null, wind: null, windState: '' };
+    save(); $('tripName').value = ''; $('tripStartBatt').value = ''; renderTrip();
+    toast(`${tripLabel(st.trip)} begun at ${b}%`);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    // Start location, and the temperature at this moment only.
+    roundedPos().then(pos => {
+      const p = st.trip; if (!p || p.time !== time) return null;
+      if (pos) { p.sLat = pos.lat; p.sLon = pos.lon; save(); }
+      return fetchTemp(pos || { lat: st.lat, lon: st.lon });
+    }).then(t => {
+      const p = st.trip; if (!p || p.time !== time || p.tempState !== 'fetching') return;
+      p.tempC = t; p.tempState = hasT(t) ? 'done' : 'failed'; save(); renderTrip();
+    });
+  });
+
+  function getWind() {
+    const p = st.trip; if (!p || !p.endTime) return;
+    const time = p.time;
+    p.windState = 'fetching'; save(); renderTrip();
+    tripWind(p).then(w => {
+      const q = st.trip; if (!q || q.time !== time) return;
+      q.wind = w; q.windState = w ? 'done' : 'failed'; save(); renderTrip();
+    });
+  }
+
+  $('endTrip').onclick = () => {
+    const p = st.trip; if (!p || p.endTime) return;
+    const time = p.time;
+    p.endTime = Date.now(); p.windState = 'fetching'; save(); renderTrip();
+    roundedPos().then(pos => {
+      const q = st.trip; if (!q || q.time !== time) return;
+      if (pos) { q.eLat = pos.lat; q.eLon = pos.lon; save(); }
+      getWind();
+    });
+  };
+  $('retryWind').onclick = getWind;
+
+  $('saveTrip').onclick = () => {
+    const p = st.trip; if (!p || !p.endTime) return;
+    const e = parseFloat($('tripEndBatt').value), km = parseFloat($('tripKm').value);
+    if (isNaN(e) || e < 0 || e > 100) { toast('Type the battery percentage'); return; }
+    if (e > p.startBatt) { toast(`That's above the ${p.startBatt}% you started with`); return; }
+    if (!isNaN(km) && km < 0) { toast('Check the distance'); return; }
+    if (p.windState === 'fetching') { toast('Still working out the wind — a moment'); return; }
+    st.trips.push({ id: p.id, time: p.time, endTime: p.endTime, kind: p.kind, name: p.name, startBatt: p.startBatt, endBatt: e,
+      km: isNaN(km) ? null : Math.round(km * 10) / 10, tempC: hasT(p.tempC) ? p.tempC : null,
+      sLat: p.sLat, sLon: p.sLon, eLat: p.eLat, eLon: p.eLon, wind: p.wind || null });
+    // Learn Home and Work from commutes, so later commutes have a direction even if location fails.
+    if (hasT(p.sLat) && hasT(p.eLat)) {
+      if (p.kind === 'hw') { st.places.home = st.places.home || { lat: p.sLat, lon: p.sLon }; st.places.work = st.places.work || { lat: p.eLat, lon: p.eLon }; }
+      if (p.kind === 'wh') { st.places.work = st.places.work || { lat: p.sLat, lon: p.sLon }; st.places.home = st.places.home || { lat: p.eLat, lon: p.eLon }; }
+    }
+    st.trip = null; save(); $('tripEndBatt').value = ''; $('tripKm').value = '';
+    if (!st.pending) $('startPct').value = e;
+    renderAll();
+    toast(`Saved: ${tripLabel(p)}, ${p.startBatt}% → ${e}%`);
+  };
+
+  $('discardTrip').onclick = () => {
+    const old = st.trip; st.trip = null; save(); renderAll();
+    toast('Journey discarded', () => { st.trip = old; save(); renderAll(); });
+  };
+
+  $('tripLog').onclick = ev => {
+    const id = ev.target.getAttribute && ev.target.getAttribute('data-deltrip');
+    if (!id) return;
+    const idx = st.trips.findIndex(t => t.id == id); if (idx < 0) return;
+    const [gone] = st.trips.splice(idx, 1); save(); renderAll();
+    toast('Journey deleted', () => { st.trips.push(gone); save(); renderAll(); });
+  };
+
   // ---------- sheets ----------
   const open = id => { $(id).style.display = 'block'; };
   document.querySelectorAll('.sheet').forEach(sh => sh.addEventListener('click', e => {
@@ -506,8 +812,12 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
   $('openSettings').onclick = () => {
     $('setTarget').value = st.target; $('setGuess').value = st.guess;
     $('setAutoTemp').checked = !!st.autoTemp; $('setGps').checked = !!st.useGps; $('setLat').value = st.lat; $('setLon').value = st.lon;
+    $('setWU').checked = !!st.useWU; $('setWUKey').value = st.wuKey; showKeyState();
     open('settings');
   };
+  function showKeyState() { $('wuKeyState').textContent = st.wuKey.trim() ? 'A key is saved on this phone.' : 'No key saved yet, so journeys use Open-Meteo for wind.'; }
+  $('setWU').onchange = () => { st.useWU = $('setWU').checked; save(); };
+  $('setWUKey').onchange = () => { st.wuKey = $('setWUKey').value.trim().slice(0, 100); save(); showKeyState(); };
   $('setAutoTemp').onchange = () => { st.autoTemp = $('setAutoTemp').checked; save(); };
   $('setGps').onchange = () => { st.useGps = $('setGps').checked; save(); };
   $('setLat').onchange = () => { const v = parseFloat($('setLat').value); if (v >= -90 && v <= 90) { st.lat = v; save(); } };
@@ -530,6 +840,21 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `charge_log_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+  $('exportTrips').onclick = () => {
+    const o = v => hasT(v) ? v : '';
+    const rows = [['start_time', 'end_time', 'trip', 'start_pct', 'end_pct', 'km', 'outdoor_temp_c', 'start_lat', 'start_lon', 'end_lat', 'end_lon',
+      'wind_source', 'wind_avg_kmh', 'wind_from_deg', 'trip_bearing_deg', 'headwind_kmh', 'crosswind_from_right_kmh', 'wind_readings']];
+    st.trips.forEach(t => { const w = t.wind || {};
+      rows.push([new Date(t.time).toISOString(), new Date(t.endTime).toISOString(), '"' + tripLabel(t).replace(/"/g, '""') + '"',
+        t.startBatt, t.endBatt, o(t.km), o(t.tempC), o(t.sLat), o(t.sLon), o(t.eLat), o(t.eLon),
+        w.src || '', o(w.speed), o(w.dir), o(w.bearing), o(w.head), o(w.cross), o(w.n)]); });
+    const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `journey_log_${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
@@ -568,10 +893,26 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
     });
   }
 
+  // A journey whose lookups were cut short by closing the app: finish them now.
+  function resumeTrip() {
+    const p = st.trip; if (!p) return;
+    if (p.tempState === 'fetching') {
+      const time = p.time;
+      const where = hasT(p.sLat) ? { lat: p.sLat, lon: p.sLon } : { lat: st.lat, lon: st.lon };
+      fetchTempAt(where, time).then(t => {
+        const q = st.trip; if (!q || q.time !== time || q.tempState !== 'fetching') return;
+        q.tempC = t; q.tempState = hasT(t) ? 'done' : 'failed'; save(); renderTrip();
+      });
+    }
+    if (p.endTime && p.windState === 'fetching') getWind();
+  }
+
+  if (!$('startPct').value) { const lb = lastBattery(); if (lb && !st.pending) $('startPct').value = lb.v; }
   renderAll();
   resumePendingTemp();
-  // Coming back to the app after it was in the background: refresh the "… ago" time on the unfinished charge.
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && st.pending) renderPending(); });
+  resumeTrip();
+  // Coming back to the app after it was in the background: refresh the "… ago" times.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (st.pending) renderPending(); if (st.trip) renderTrip(); } });
 })();
 </script>
 <script src="app_version.js"></script>

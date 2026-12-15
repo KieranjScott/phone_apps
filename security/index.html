@@ -149,7 +149,7 @@
   <h2>6. Network connections</h2>
   <ul>
     <li>The only connections are to the app's own site (<code>kieranjscott.github.io</code>), to load its pages and files, and to check <code>version.json</code> for updates.</li>
-    <li><b>One exception, the E-bike Charge Timer page only</b> (<code>ebike_charge_timer/</code>, a personal app with its own version number): when a charge starts it asks the Open-Meteo weather service (<code>api.open-meteo.com</code>) for the current outdoor temperature. It sends only a latitude and longitude: the phone's location rounded to 0.01° (about 1 km) if location is allowed, otherwise a fixed point set in that page's Settings (default Christchurch). No exact location, cookies, account, key or referrer are sent. The rounded location is also stored with the charge on the phone. The reply is treated strictly as data: it is parsed as JSON (which cannot run code), only one value is kept and only if it is a plain number between −40 and 60 °C, and nothing from the reply is placed into the page as HTML. That page's policy allows <code>connect-src 'self' https://api.open-meteo.com</code>, data requests only; scripts are still allowed from this site alone. It can be switched off in that page's Settings. No other page can connect outside the site.</li>
+    <li><b>One exception, the E-bike Charge Timer page only</b> (<code>ebike_charge_timer/</code>, a personal app with its own version number): when a charge starts it asks the Open-Meteo weather service (<code>api.open-meteo.com</code>) for the current outdoor temperature. It sends only a latitude and longitude: the phone's location rounded to 0.01° (about 1 km) if location is allowed, otherwise a fixed point set in that page's Settings (default Christchurch). No exact location, cookies, account, key or referrer are sent. The rounded location is also stored with the charge on the phone. The reply is treated strictly as data: it is parsed as JSON (which cannot run code), only one value is kept and only if it is a plain number between −40 and 60 °C, and nothing from the reply is placed into the page as HTML. For journeys it also asks for wind over the ride: from Open-Meteo, or, only if the owner has pasted his own Weather Underground key into that page's Settings, from Weather Underground's data API (<code>api.weather.com</code>), which is sent a rounded location (two decimal places) and station IDs. The key is stored only in Chrome's storage on the phone, never in the code or the public repository, and is not included in exports. That page's policy allows <code>connect-src 'self' https://api.open-meteo.com https://api.weather.com</code>, data requests only; scripts are still allowed from this site alone. It can be switched off in that page's Settings. No other page can connect outside the site.</li>
     <li>No photo, reading or file is ever uploaded. Recognition runs on the phone.</li>
     <li>Every page carries this <b>Content Security Policy</b>, which Chrome enforces:</li>
   </ul>
@@ -166,12 +166,22 @@
     <li><b>Location (added 15 December 2026, approved by Kieran Scott):</b> the phone's location may be used, rounded to about 1 km, so the weather matches where the charge happens (mostly home in New Brighton or work), without sending the exact spot.</li>
     <li><b>Scope:</b> that one page and that one address only. It doesn't change the rule for any other page, and it doesn't approve any outside code or library.</li>
   </ul>
-  <h3>Advance approval: wind data for e-bike journeys (not built yet)</h3>
+  <h3>Approval record: wind data for e-bike journeys (built in E-bike Charge Timer 1.3.0)</h3>
   <ul>
     <li><b>Approved by:</b> Kieran Scott (owner), 15 December 2026, by voice, ahead of the feature being built.</li>
     <li><b>What was approved:</b> when journey logging is added to the E-bike Charge Timer, it may fetch wind direction (and the related wind data) for the time of a trip, so the wind direction over the trip can be averaged. Trip start and end locations sent to the weather service are rounded to about 1 km.</li>
     <li><b>Purpose:</b> to see how headwinds and tailwinds affect the battery used on a ride.</li>
     <li><b>Condition:</b> the same as above. Only data may come in, never code or instructions; only plain numbers within sensible ranges are kept; nothing from the reply is run or placed into the page as HTML. It is limited to the E-bike Charge Timer and the Open-Meteo weather service.</li>
+  </ul>
+  <h3>Approval record: Weather Underground connection</h3>
+  <ul>
+    <li><b>Approved by:</b> Kieran Scott (owner), for his own use.</li>
+    <li><b>Date:</b> 15 December 2026, by voice, when he agreed to have the journey tracker built using Weather Underground station data across Christchurch, with his API key kept on the phone only.</li>
+    <li><b>What was approved:</b> the E-bike Charge Timer page asking <code>api.weather.com</code> for the personal weather stations nearest the middle of a journey (up to three) and their last 24 hours of observations, so the wind over the ride can be averaged from real measurements taken every few minutes.</li>
+    <li><b>Purpose:</b> more accurate wind for the journey log than hourly modelled data.</li>
+    <li><b>Key:</b> the owner's own free contributor key. It is pasted into the page's Settings and kept only in Chrome's storage on the phone. It is never written into the code or the public repository and is not included in any export. Clearing Chrome's site data removes it.</li>
+    <li><b>Condition:</b> the same as for Open-Meteo. Only data may come in, never code or instructions. Replies are parsed as JSON only; just plain numbers in sensible ranges (wind speed 0–200 km/h, direction 0–360°, timestamps) and station IDs made only of letters and digits are kept; everything else is discarded; nothing from a reply is run or placed into the page as HTML. If there is no key or no answer, the page falls back to Open-Meteo.</li>
+    <li><b>Scope:</b> the E-bike Charge Timer page only.</li>
   </ul>
   <a class="top" href="#">Back to top</a>
 </section>
@@ -237,7 +247,7 @@
     <li><b>Read the code</b> at <code>github.com/KieranjScott/phone_apps</code>. Pages are single files with their script inside.</li>
     <li><b>Check the policy</b>: view any page's source and find the <code>Content-Security-Policy</code> line near the top.</li>
     <li><b>Watch the network</b>: open a page in desktop Chrome with DevTools, Network tab; every request goes to the same <code>github.io</code> site.</li>
-    <li><b>Search for outside addresses</b>: in the repository, search for <code>http</code>; as of version 1.21 there are no outside web addresses in any code file, the app's own or the third-party engine (only the licence text mentions the Apache website). The one exception since then is the Open-Meteo weather address in <code>ebike_charge_timer/index.html</code>, described in section 6.</li>
+    <li><b>Search for outside addresses</b>: in the repository, search for <code>http</code>; as of version 1.21 there are no outside web addresses in any code file, the app's own or the third-party engine (only the licence text mentions the Apache website). The only exceptions since then are the Open-Meteo and Weather Underground weather addresses in <code>ebike_charge_timer/index.html</code>, described in section 6.</li>
     <li><b>Compare third-party files</b> with the official <code>tesseract.js-core@5.1.1</code> package on npm using these SHA-256 hashes (as of version 1.21):</li>
   </ol>
   <div class="tbl"><table>
