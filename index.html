@@ -45,6 +45,8 @@
   dialog#help form { display:flex; justify-content:flex-end; }
   button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
   .hidden { display:none !important; }
+  h2.proj { font-size:0.85rem; text-transform:uppercase; letter-spacing:0.05em; color:var(--muted); margin:26px 4px 0; font-weight:700; }
+  h2.proj + a.app { margin-top:8px; }
   dl { margin:10px 0 0; font-size:0.9rem; }
   dt { color:var(--muted); margin-top:6px; }
   dd { margin:0; font-weight:600; }
@@ -92,7 +94,7 @@
 </head>
 <body>
 <div class="hometop"><h1>Phone Apps</h1><div class="topbtns"><button type="button" class="gearbtn" id="setBtn" aria-haspopup="dialog" aria-label="Settings" title="Settings">⚙</button><button type="button" class="helpbtn" id="helpBtn" aria-haspopup="dialog">Help</button></div></div>
-<p>Pick a tool.</p>
+<p>Pick a project, then a tool.</p>
 <dialog id="help" aria-labelledby="helpTitle">
   <h2 id="helpTitle">Help</h2>
   <ul>
@@ -129,6 +131,7 @@
   </section>
  </div>
 </dialog>
+<h2 class="proj">Serial number reader</h2>
 <a class="app" href="serial_checker/">
   <div class="ico" style="background:#1d4ed8">▥</div>
   <div><b>Check Against List</b><span class="d">Scan a QR code or barcode and check it against your CSV list.</span></div>
@@ -145,11 +148,12 @@
   <div class="ico" style="background:#7c3aed">⬚</div>
   <div><b>Create or Edit Template</b><span class="d">Make a template from a photo of a device, or open a saved one to improve it.</span></div>
 </a>
-
+<h2 class="proj">E-bike</h2>
 <a class="app" href="ebike_charge_timer/">
   <div class="ico" style="background:#15803d">⚡</div>
-  <div><b>E-bike Charge Timer</b><span class="d">Type the battery %, get the minutes to charge to your target. Learns from your readings.</span></div>
+  <div><b>E-bike Charge Timer</b><span class="d">Charge timer that learns from your readings, journey log with wind, and graphs.</span></div>
 </a>
+<h2 class="proj">About these apps</h2>
 <a class="app" href="security/">
   <div class="ico" style="background:#475569">⛨</div>
   <div><b>Security self-assessment by Claude.ai</b><span class="d">How these apps work, where the code comes from, what they can and can't do.</span></div>
