@@ -139,6 +139,7 @@ details.clist[open] .chev{transform:rotate(90deg)}
       <div class="note" id="windNote"></div>
       <button class="btn secondary small" id="retryWind" hidden>Try the wind again</button>
       <div class="assist"><span class="clab">Assist</span><div class="aseg" id="c0Seg"></div></div>
+      <div class="assist"><span class="clab">Breaks</span><div class="aseg" id="cbSeg"></div></div>
       <details class="clist" id="c1Box">
         <summary><span class="clab">Comment</span><span class="cval" id="c1Val"></span><span class="chev" aria-hidden="true">›</span></summary>
         <div id="c1List"></div>
@@ -333,6 +334,7 @@ details.clist[open] .chev{transform:rotate(90deg)}
     <label>Temp at start (°C)<input type="number" id="teTemp" inputmode="decimal" step="0.1" placeholder="–"></label>
   </div>
   <div class="assist"><span class="clab">Assist</span><div class="aseg" id="e0Seg"></div></div>
+  <div class="assist"><span class="clab">Breaks</span><div class="aseg" id="ebSeg"></div></div>
   <details class="clist" id="e1Box">
     <summary><span class="clab">Comment</span><span class="cval" id="e1Val"></span><span class="chev" aria-hidden="true">›</span></summary>
     <div id="e1List"></div>
@@ -740,7 +742,7 @@ details.clist[open] .chev{transform:rotate(90deg)}
       const w = t.wind;
       const wTxt = w ? `${w.speed}${hasT(w.head) ? (w.head >= 0 ? ' · head ' + w.head : ' · tail ' + (-w.head)) : ''}` : '–';
       h += `<tr data-edittrip="${t.id}" style="cursor:pointer"><td>${new Date(t.time).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</td>
-        <td>${esc(tripLabel(t))}${t.assist || t.comment || t.note ? `<div class="note" style="margin-top:2px">${esc([t.assist ? 'Assist ' + t.assist : '', t.comment, t.note].filter(Boolean).join(' · '))}</div>` : ''}</td><td>${hasT(t.km) ? t.km : '–'}</td><td>${t.startBatt}→${t.endBatt}%</td><td>${perKm}</td>
+        <td>${esc(tripLabel(t))}${t.assist || t.breaks || t.comment || t.note ? `<div class="note" style="margin-top:2px">${esc([t.assist ? 'Assist ' + t.assist : '', t.breaks ? 'Breaks' : '', t.comment, t.note].filter(Boolean).join(' · '))}</div>` : ''}</td><td>${hasT(t.km) ? t.km : '–'}</td><td>${t.startBatt}→${t.endBatt}%</td><td>${perKm}</td>
         <td>${wTxt}</td><td>${fmtT(t.tempC)}</td><td class="x"><button data-deltrip="${t.id}" aria-label="Delete">×</button></td></tr>`;
     });
     box.innerHTML = h + '</table></div><div class="note">Wind is averaged over the ride. "head" is the part blowing in your face, "tail" the part behind you. Temp is at the start. Tap a journey to change or correct it.</div>';
@@ -900,7 +902,7 @@ details.clist[open] .chev{transform:rotate(90deg)}
     st.trips.push({ id: p.id, time: p.time, endTime: p.endTime, kind: p.kind, name: p.name, startBatt: p.startBatt, endBatt: e,
       km: isNaN(km) ? null : Math.round(km * 10) / 10, tempC: hasT(p.tempC) ? p.tempC : null,
       sLat: p.sLat, sLon: p.sLon, eLat: p.eLat, eLon: p.eLon, wind: p.wind || null,
-      assist: curA(), comment: curC1(), note: $('c2').value.trim().slice(0, 80) });
+      assist: curA(), breaks: !!p.breaks, comment: curC1(), note: $('c2').value.trim().slice(0, 80) });
     st.commentLast = curC1();
     st.assistLast = curA();       // and the same assist level     // the next journey starts with the same comment
     // Learn Home and Work from commutes, so later commutes have a direction even if location fails.
@@ -982,8 +984,25 @@ details.clist[open] .chev{transform:rotate(90deg)}
   }
   const renderA0 = assistSeg('c0Seg', curA, v => { if (st.trip) { st.trip.assist = v; save(); } });
 
+  // Breaks: did the ride have extra stops or pauses? So those journeys can be filtered out later.
+  // Starts at No on every journey (not carried over).
+  function yesNo(id, get, set) {
+    function render() {
+      const cur = !!get(), box = $(id); box.innerHTML = '';
+      [['No', false], ['Yes', true]].forEach(([label, v]) => {
+        const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
+        if (v === cur) b.className = 'on';
+        b.onclick = () => { set(v); render(); };
+        box.append(b);
+      });
+    }
+    return render;
+  }
+  const renderB0 = yesNo('cbSeg', () => st.trip && st.trip.breaks, v => { if (st.trip) { st.trip.breaks = v; save(); } });
+
   function renderComments() {
     renderA0();
+    renderB0();
     renderC1();
     const p = st.trip;
     if (p && document.activeElement !== $('c2')) $('c2').value = p.c2 || '';
@@ -992,20 +1011,22 @@ details.clist[open] .chev{transform:rotate(90deg)}
   $('c2').oninput = () => { if (st.trip) { st.trip.c2 = $('c2').value.slice(0, 80); save(); } };
 
   // ---------- journeys: edit a logged one ----------
-  let editing = null, editC1 = '', editA = '';
+  let editing = null, editC1 = '', editA = '', editB = false;
   const renderE1 = picker('e1', () => editC1, v => { editC1 = v; });
   const renderEA = assistSeg('e0Seg', () => editA, v => { editA = v; });
+  const renderEB = yesNo('ebSeg', () => editB, v => { editB = v; });
   function editTrip(id) {
     const t = st.trips.find(x => x.id == id); if (!t) return;
     editing = t.id; editC1 = typeof t.comment === 'string' ? t.comment : '';
     editA = typeof t.assist === 'string' ? t.assist : '';
+    editB = !!t.breaks;
     $('teInfo').textContent = `Began ${when(t.time)}, ended ${when(t.endTime)}.`;
     $('teKind').value = t.kind === 'hw' || t.kind === 'wh' ? t.kind : 'new';
     $('teName').value = t.name || ''; $('teNameRow').hidden = $('teKind').value !== 'new';
     $('teStart').value = t.startBatt; $('teEnd').value = t.endBatt;
     $('teKm').value = hasT(t.km) ? t.km : ''; $('teTemp').value = hasT(t.tempC) ? t.tempC : '';
     $('te2').value = t.note || ''; $('e1Box').open = false;
-    renderEA(); renderE1(); open('tripEdit');
+    renderEA(); renderEB(); renderE1(); open('tripEdit');
   }
   $('teKind').onchange = () => { $('teNameRow').hidden = $('teKind').value !== 'new'; };
   $('teSave').onclick = () => {
@@ -1022,7 +1043,7 @@ details.clist[open] .chev{transform:rotate(90deg)}
     t.kind = $('teKind').value; t.name = t.kind === 'new' ? $('teName').value.trim().slice(0, 40) : '';
     t.startBatt = s0; t.endBatt = e; t.km = km === null ? null : Math.round(km * 10) / 10;
     t.tempC = tc === null ? null : Math.round(tc * 10) / 10;
-    t.assist = editA; t.comment = editC1; t.note = $('te2').value.trim().slice(0, 80);
+    t.assist = editA; t.breaks = editB; t.comment = editC1; t.note = $('te2').value.trim().slice(0, 80);
     save(); $('tripEdit').style.display = 'none'; renderAll();
     toast('Journey updated', () => { Object.assign(t, old); save(); renderAll(); });
   };
@@ -1104,12 +1125,12 @@ details.clist[open] .chev{transform:rotate(90deg)}
   $('exportTrips').onclick = () => {
     const o = v => hasT(v) ? v : '';
     const rows = [['start_time', 'end_time', 'trip', 'start_pct', 'end_pct', 'km', 'outdoor_temp_c', 'start_lat', 'start_lon', 'end_lat', 'end_lon',
-      'wind_source', 'wind_avg_kmh', 'wind_from_deg', 'trip_bearing_deg', 'headwind_kmh', 'crosswind_kmh', 'wind_readings', 'stations_used', 'stations_ignored', 'assist', 'comment', 'extra_comment']];
+      'wind_source', 'wind_avg_kmh', 'wind_from_deg', 'trip_bearing_deg', 'headwind_kmh', 'crosswind_kmh', 'wind_readings', 'stations_used', 'stations_ignored', 'assist', 'breaks', 'comment', 'extra_comment']];
     const q = s => '"' + String(s || '').replace(/"/g, '""') + '"';
     st.trips.forEach(t => { const w = t.wind || {};
       rows.push([new Date(t.time).toISOString(), new Date(t.endTime).toISOString(), '"' + tripLabel(t).replace(/"/g, '""') + '"',
         t.startBatt, t.endBatt, o(t.km), o(t.tempC), o(t.sLat), o(t.sLon), o(t.eLat), o(t.eLon),
-        w.src || '', o(w.speed), o(w.dir), o(w.bearing), o(w.head), o(w.cross), o(w.n), (w.stations || []).join(' '), (w.ignored || []).join(' '), t.assist || '', q(t.comment), q(t.note)]); });
+        w.src || '', o(w.speed), o(w.dir), o(w.bearing), o(w.head), o(w.cross), o(w.n), (w.stations || []).join(' '), (w.ignored || []).join(' '), t.assist || '', t.breaks ? 'yes' : 'no', q(t.comment), q(t.note)]); });
     const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
