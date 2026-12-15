@@ -5,7 +5,7 @@
 // tools/bump_version.py updates the number below and version.json before each commit.
 (function () {
   "use strict";
-  const LOADED = {"version": "1.42.1", "built": "2026-12-14 19:57", "summary": "Good Music add-on readied for Mozilla signing, signed install steps added"};
+  const LOADED = {"version": "1.43.0", "built": "2026-12-15 18:41", "summary": "New E-bike Charge Timer app that learns charge minutes from readings"};
   const base = new URL(".", document.currentScript.src).href;
   function when(b) {
     const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)$/.exec(b || ""); if (!m) return b || "";
