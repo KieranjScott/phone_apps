@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!-- Security: this page may connect only to this site and to the Open-Meteo weather service (outdoor temperature at the start of a charge). -->
+<!-- Security: this page may connect only to this site and to the Open-Meteo weather service (outdoor temperature at the start of a charge, for a location rounded to about 1 km). -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.open-meteo.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>E-bike Charge Timer</title>
@@ -150,11 +150,15 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
   <label style="display:flex;align-items:center;gap:10px;color:var(--ink)">
     <input type="checkbox" id="setAutoTemp" style="width:22px;height:22px"> Fetch it automatically when a charge starts
   </label>
+  <label style="display:flex;align-items:center;gap:10px;color:var(--ink);margin-top:8px">
+    <input type="checkbox" id="setGps" style="width:22px;height:22px"> Use the phone's location, rounded to about 1 km
+  </label>
+  <div class="note" style="margin-top:2px">If location is off or not allowed, it uses the fixed location below.</div>
   <div class="row" style="margin-top:8px">
     <label>Latitude<input type="number" id="setLat" inputmode="decimal" step="0.01"></label>
     <label>Longitude<input type="number" id="setLon" inputmode="decimal" step="0.01"></label>
   </div>
-  <div class="note">Defaults to Christchurch. Only these two fixed numbers are sent to the Open-Meteo weather service (no phone location, no account). The temperature is recorded for later analysis and isn't used in the predictions yet.</div>
+  <div class="note">Fixed location defaults to Christchurch. Only a latitude and longitude are sent to the Open-Meteo weather service: your phone's location rounded to about 1 km, or the fixed one. No exact location, account or key. The temperature (and the rounded location) is recorded for later analysis and isn't used in the predictions yet.</div>
   <h3 style="margin-top:18px">Data</h3>
   <button class="btn secondary" id="exportCsv">Export log (CSV)</button>
   <button class="btn secondary" id="importBtn">Import log (CSV)</button>
@@ -175,7 +179,7 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
   </ol>
   <p>The app learns a separate charge time for every single 1% step (63→64%, 64→65% and so on), so it can pick up the slowdown as the battery gets fuller. The answer is rounded to the nearest minute.</p>
   <p>Each logged charge only tells it the total time across a range, so steps with little or no data borrow from their neighbours and your overall average. The more charges you log, especially starting from different percentages, the more each step stands on its own data.</p>
-  <p>When you tap start, the app also records the outdoor temperature (from a weather service, for your location in Settings). It's stored with each charge so it can be analysed once there's plenty of data; it doesn't change the predicted time yet. Tap a temperature in the charge log to type or correct it.</p>
+  <p>When you tap start, the app also records the outdoor temperature (from a weather service, for your phone's location rounded to about 1 km, or the fixed location in Settings). It's stored with each charge so it can be analysed once there's plenty of data; it doesn't change the predicted time yet. Tap a temperature in the charge log to type or correct it.</p>
   <p>Read the battery before you ride. A charge that reaches 100% isn't used for learning, because the charger may have stopped early.</p>
 </div></div>
 
@@ -203,7 +207,7 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
 
   // ---------- storage ----------
   const defaults = { target: 90, guess: 3, sessions: [], pending: null, nextId: 1,
-    autoTemp: true, lat: -43.53, lon: 172.64 };   // Christchurch
+    autoTemp: true, useGps: true, lat: -43.53, lon: 172.64 };   // fixed fallback: Christchurch
   let st;
   try { st = Object.assign({}, defaults, JSON.parse(localStorage.getItem(KEY) || '{}')); }
   catch { st = Object.assign({}, defaults); }
@@ -268,9 +272,19 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
   // ---------- outdoor temperature ----------
   // Asks the Open-Meteo weather service for the current temperature at the fixed location in Settings.
   // No key or account; only latitude and longitude are sent. Returns null if it can't get one (e.g. no signal).
-  async function fetchTemp() {
+  // Phone location, rounded to 0.01° (about 1 km) before it's used or stored, so home and work can be told apart
+  // without the exact spot ever leaving the phone. Returns null if location is off, refused or too slow.
+  function roundedPos() {
+    return new Promise(res => {
+      if (!st.useGps || !navigator.geolocation) return res(null);
+      navigator.geolocation.getCurrentPosition(
+        p => res({ lat: Math.round(p.coords.latitude * 100) / 100, lon: Math.round(p.coords.longitude * 100) / 100 }),
+        () => res(null), { enableHighAccuracy: false, timeout: 10000, maximumAge: 10 * 60 * 1000 });
+    });
+  }
+  async function fetchTemp(where) {
     if (!st.autoTemp) return null;
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(st.lat)}&longitude=${encodeURIComponent(st.lon)}&current=temperature_2m`;
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(where.lat)}&longitude=${encodeURIComponent(where.lon)}&current=temperature_2m`;
     const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 10000);
     try {
       const r = await fetch(url, { signal: ctl.signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
@@ -318,7 +332,10 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
     if (document.activeElement !== $('pendTemp')) $('pendTemp').value = hasT(p.tempC) ? p.tempC : '';
     $('tempNote').textContent = p.tempState === 'fetching' ? 'Getting the outdoor temperature…'
       : p.tempState === 'failed' ? "Couldn't get the temperature automatically. Type it if you know it, or leave it blank."
-      : hasT(p.tempC) ? 'Outdoor temperature fetched when the charge started.' : '';
+      : (hasT(p.tempC) && p.tempState === 'done') ? (p.where === 'phone'
+          ? `Outdoor temperature at your location (rounded to about 1 km: ${p.lat}, ${p.lon}) when the charge started.`
+          : "Outdoor temperature at the fixed location in Settings (phone location wasn't available).")
+      : '';
   }
 
   function renderLearned() {
@@ -377,11 +394,16 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
     if (!currentPlan || st.pending) return;
     const plan = currentPlan;
     const time = Date.now();
-    st.pending = Object.assign({ time, tempC: null, tempState: st.autoTemp ? 'fetching' : '' }, plan);
+    st.pending = Object.assign({ time, tempC: null, tempState: st.autoTemp ? 'fetching' : '', lat: null, lon: null, where: '' }, plan);
     save(); $('startPct').value = ''; renderAll();
     toast(`Logged: ${fmt(plan.minutes)} from ${plan.start}%`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
-    if (st.autoTemp) fetchTemp().then(t => {
+    if (st.autoTemp) roundedPos().then(pos => {
+      const p = st.pending; if (!p || p.time !== time) return null;
+      if (pos) { p.lat = pos.lat; p.lon = pos.lon; p.where = 'phone'; } else p.where = 'fixed';
+      save();
+      return fetchTemp(pos || { lat: st.lat, lon: st.lon });
+    }).then(t => {
       const p = st.pending; if (!p || p.time !== time) return;   // charge was saved or discarded meanwhile
       if (!hasT(p.tempC)) p.tempC = t;                            // don't overwrite a typed value
       p.tempState = hasT(t) ? 'done' : 'failed';
@@ -398,7 +420,8 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
     if (!p || isNaN(e) || e < 0 || e > 100) { toast('Type the battery percentage'); return; }
     if (e <= p.start) { toast(`That's not above the ${p.start}% it started at`); return; }
     const tempC = readT($('pendTemp'));
-    st.sessions.push({ id: st.nextId++, time: p.time, start: p.start, target: p.target, minutes: p.minutes, end: e, tempC });
+    st.sessions.push({ id: st.nextId++, time: p.time, start: p.start, target: p.target, minutes: p.minutes, end: e, tempC,
+      lat: hasT(p.lat) ? p.lat : null, lon: hasT(p.lon) ? p.lon : null });
     st.pending = null; save(); $('endPct').value = ''; renderAll();
     $('startPct').value = e; renderCalc();
     toast(`Saved: ${p.start}% → ${e}% in ${fmt(p.minutes)}`);
@@ -453,10 +476,11 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
   $('openHelp').onclick = () => open('help');
   $('openSettings').onclick = () => {
     $('setTarget').value = st.target; $('setGuess').value = st.guess;
-    $('setAutoTemp').checked = !!st.autoTemp; $('setLat').value = st.lat; $('setLon').value = st.lon;
+    $('setAutoTemp').checked = !!st.autoTemp; $('setGps').checked = !!st.useGps; $('setLat').value = st.lat; $('setLon').value = st.lon;
     open('settings');
   };
   $('setAutoTemp').onchange = () => { st.autoTemp = $('setAutoTemp').checked; save(); };
+  $('setGps').onchange = () => { st.useGps = $('setGps').checked; save(); };
   $('setLat').onchange = () => { const v = parseFloat($('setLat').value); if (v >= -90 && v <= 90) { st.lat = v; save(); } };
   $('setLon').onchange = () => { const v = parseFloat($('setLon').value); if (v >= -180 && v <= 180) { st.lon = v; save(); } };
   $('setTarget').onchange = () => {
@@ -470,8 +494,9 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
 
   // ---------- CSV export / import ----------
   $('exportCsv').onclick = () => {
-    const rows = [['date_time', 'start_pct', 'target_pct', 'minutes', 'end_pct', 'outdoor_temp_c']];
-    st.sessions.forEach(s => rows.push([new Date(s.time).toISOString(), s.start, s.target, s.minutes, s.end, hasT(s.tempC) ? s.tempC : '']));
+    const rows = [['date_time', 'start_pct', 'target_pct', 'minutes', 'end_pct', 'outdoor_temp_c', 'lat_rounded', 'lon_rounded']];
+    const o = v => hasT(v) ? v : '';
+    st.sessions.forEach(s => rows.push([new Date(s.time).toISOString(), s.start, s.target, s.minutes, s.end, o(s.tempC), o(s.lat), o(s.lon)]));
     const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -486,9 +511,9 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
     let added = 0;
     const seen = new Set(st.sessions.map(s => `${s.time}|${s.start}|${s.minutes}|${s.end}`));
     lines.forEach(l => {
-      const [dt, s, t, m, e, tc] = l.split(',');
-      const tv = parseFloat(tc);
-      const rec = { time: Date.parse(dt) || Date.now(), start: +s, target: +t || +e, minutes: +m, end: +e, tempC: isNaN(tv) ? null : tv };
+      const [dt, s, t, m, e, tc, la, lo] = l.split(',');
+      const num = x => { const v = parseFloat(x); return isNaN(v) ? null : v; };
+      const rec = { time: Date.parse(dt) || Date.now(), start: +s, target: +t || +e, minutes: +m, end: +e, tempC: num(tc), lat: num(la), lon: num(lo) };
       if ([rec.start, rec.minutes, rec.end].some(isNaN)) return;
       const k = `${rec.time}|${rec.start}|${rec.minutes}|${rec.end}`;
       if (seen.has(k)) return;

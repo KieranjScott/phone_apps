@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
-  "summary": "Own version number; records outdoor temperature at the start of each charge",
-  "built": "2026-12-15 21:02"
+  "version": "1.1.0",
+  "summary": "Temperature now uses your phone location, rounded to about 1 km",
+  "built": "2026-12-15 21:16"
 }

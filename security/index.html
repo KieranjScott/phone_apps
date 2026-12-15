@@ -149,7 +149,7 @@
   <h2>6. Network connections</h2>
   <ul>
     <li>The only connections are to the app's own site (<code>kieranjscott.github.io</code>), to load its pages and files, and to check <code>version.json</code> for updates.</li>
-    <li><b>One exception, the E-bike Charge Timer page only</b> (<code>ebike_charge_timer/</code>, a personal app with its own version number): when a charge starts it asks the Open-Meteo weather service (<code>api.open-meteo.com</code>) for the current outdoor temperature. It sends only two fixed numbers (latitude and longitude set in that page's Settings, default Christchurch), with no cookies, account, key or referrer, and no phone location. The reply is treated strictly as data: it is parsed as JSON (which cannot run code), only one value is kept and only if it is a plain number between −40 and 60 °C, and nothing from the reply is placed into the page as HTML. That page's policy allows <code>connect-src 'self' https://api.open-meteo.com</code>, data requests only; scripts are still allowed from this site alone. It can be switched off in that page's Settings. No other page can connect outside the site.</li>
+    <li><b>One exception, the E-bike Charge Timer page only</b> (<code>ebike_charge_timer/</code>, a personal app with its own version number): when a charge starts it asks the Open-Meteo weather service (<code>api.open-meteo.com</code>) for the current outdoor temperature. It sends only a latitude and longitude: the phone's location rounded to 0.01° (about 1 km) if location is allowed, otherwise a fixed point set in that page's Settings (default Christchurch). No exact location, cookies, account, key or referrer are sent. The rounded location is also stored with the charge on the phone. The reply is treated strictly as data: it is parsed as JSON (which cannot run code), only one value is kept and only if it is a plain number between −40 and 60 °C, and nothing from the reply is placed into the page as HTML. That page's policy allows <code>connect-src 'self' https://api.open-meteo.com</code>, data requests only; scripts are still allowed from this site alone. It can be switched off in that page's Settings. No other page can connect outside the site.</li>
     <li>No photo, reading or file is ever uploaded. Recognition runs on the phone.</li>
     <li>Every page carries this <b>Content Security Policy</b>, which Chrome enforces:</li>
   </ul>
@@ -163,12 +163,13 @@
     <li><b>What was approved:</b> the E-bike Charge Timer page fetching the current outdoor temperature from <code>api.open-meteo.com</code> automatically when a charge starts.</li>
     <li><b>Purpose:</b> to record the outdoor temperature during e-bike battery charging, so it can later be analysed for any effect on charge time.</li>
     <li><b>Condition of approval:</b> only data may come in, never code or instructions. The reply is read strictly as data, a single number is kept only if it is a plain temperature between −40 and 60 °C, everything else is discarded, and nothing from the reply is run or placed into the page as HTML.</li>
+    <li><b>Location (added 15 December 2026, approved by Kieran Scott):</b> the phone's location may be used, rounded to about 1 km, so the weather matches where the charge happens (mostly home in New Brighton or work), without sending the exact spot.</li>
     <li><b>Scope:</b> that one page and that one address only. It doesn't change the rule for any other page, and it doesn't approve any outside code or library.</li>
   </ul>
   <h3>Advance approval: wind data for e-bike journeys (not built yet)</h3>
   <ul>
     <li><b>Approved by:</b> Kieran Scott (owner), 15 December 2026, by voice, ahead of the feature being built.</li>
-    <li><b>What was approved:</b> when journey logging is added to the E-bike Charge Timer, it may fetch wind direction (and the related wind data) for the time of a trip, so the wind direction over the trip can be averaged.</li>
+    <li><b>What was approved:</b> when journey logging is added to the E-bike Charge Timer, it may fetch wind direction (and the related wind data) for the time of a trip, so the wind direction over the trip can be averaged. Trip start and end locations sent to the weather service are rounded to about 1 km.</li>
     <li><b>Purpose:</b> to see how headwinds and tailwinds affect the battery used on a ride.</li>
     <li><b>Condition:</b> the same as above. Only data may come in, never code or instructions; only plain numbers within sensible ranges are kept; nothing from the reply is run or placed into the page as HTML. It is limited to the E-bike Charge Timer and the Open-Meteo weather service.</li>
   </ul>
