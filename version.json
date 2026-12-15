@@ -1,5 +1,5 @@
 {
-  "version": "1.43.1",
+  "version": "1.43.2",
   "built": "2026-12-15 21:12",
-  "summary": "Charge timer gets its own version; security notes cover its weather lookup"
+  "summary": "Security notes record Kieran's approval of the charge timer weather lookup"
 }
