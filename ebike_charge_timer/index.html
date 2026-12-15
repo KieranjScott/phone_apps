@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<!-- Security: this page may connect only to this site and to the Open-Meteo weather service (outdoor temperature at the start of a charge). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.open-meteo.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <title>E-bike Charge Timer</title>
 <style>
 :root{
@@ -79,9 +81,15 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
   <section class="card pending" id="pendingCard" hidden>
     <h2>Last charge — what does the battery read now?</h2>
     <div id="pendingInfo" class="note" style="margin-top:0"></div>
-    <label>Battery now (%)
-      <input type="number" id="endPct" inputmode="decimal" min="0" max="100" step="1" placeholder="e.g. 88">
-    </label>
+    <div class="row">
+      <label>Battery now (%)
+        <input type="number" id="endPct" inputmode="decimal" min="0" max="100" step="1" placeholder="e.g. 88">
+      </label>
+      <label>Outdoor temp at start (°C)
+        <input type="number" id="pendTemp" inputmode="decimal" step="0.1" placeholder="–">
+      </label>
+    </div>
+    <div class="note" id="tempNote"></div>
     <button class="btn" id="saveReading">Save reading</button>
     <button class="btn secondary small" id="discardPending">Discard this charge</button>
   </section>
@@ -119,6 +127,7 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
         <label>Start %<input type="number" id="addStart" inputmode="decimal" min="0" max="100"></label>
         <label>Minutes<input type="number" id="addMin" inputmode="decimal" min="1"></label>
         <label>End %<input type="number" id="addEnd" inputmode="decimal" min="0" max="100"></label>
+        <label>Temp °C<input type="number" id="addTemp" inputmode="decimal" step="0.1" placeholder="opt."></label>
       </div>
       <button class="btn secondary" id="addPast">Add to log</button>
     </details>
@@ -137,6 +146,15 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
     <input type="number" id="setGuess" inputmode="decimal" min="0.1" step="0.1">
   </label>
   <div class="note">The guess only matters for the first few charges. Once you've logged real charges, it learns from those.</div>
+  <h3 style="margin-top:18px">Outdoor temperature</h3>
+  <label style="display:flex;align-items:center;gap:10px;color:var(--ink)">
+    <input type="checkbox" id="setAutoTemp" style="width:22px;height:22px"> Fetch it automatically when a charge starts
+  </label>
+  <div class="row" style="margin-top:8px">
+    <label>Latitude<input type="number" id="setLat" inputmode="decimal" step="0.01"></label>
+    <label>Longitude<input type="number" id="setLon" inputmode="decimal" step="0.01"></label>
+  </div>
+  <div class="note">Defaults to Christchurch. Only these two fixed numbers are sent to the Open-Meteo weather service (no phone location, no account). The temperature is recorded for later analysis and isn't used in the predictions yet.</div>
   <h3 style="margin-top:18px">Data</h3>
   <button class="btn secondary" id="exportCsv">Export log (CSV)</button>
   <button class="btn secondary" id="importBtn">Import log (CSV)</button>
@@ -157,7 +175,19 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
   </ol>
   <p>The app learns a separate charge time for every single 1% step (63→64%, 64→65% and so on), so it can pick up the slowdown as the battery gets fuller. The answer is rounded to the nearest minute.</p>
   <p>Each logged charge only tells it the total time across a range, so steps with little or no data borrow from their neighbours and your overall average. The more charges you log, especially starting from different percentages, the more each step stands on its own data.</p>
+  <p>When you tap start, the app also records the outdoor temperature (from a weather service, for your location in Settings). It's stored with each charge so it can be analysed once there's plenty of data; it doesn't change the predicted time yet. Tap a temperature in the charge log to type or correct it.</p>
   <p>Read the battery before you ride. A charge that reaches 100% isn't used for learning, because the charger may have stopped early.</p>
+</div></div>
+
+<!-- Edit a logged charge's temperature -->
+<div class="sheet" id="tempSheet"><div>
+  <button class="close" data-close>Close</button>
+  <h3>Outdoor temperature at start</h3>
+  <div class="note" id="tempSheetInfo" style="margin-top:0"></div>
+  <label>Temperature (°C)
+    <input type="number" id="tempEdit" inputmode="decimal" step="0.1" placeholder="leave blank if unknown">
+  </label>
+  <button class="btn" id="tempSave">Save</button>
 </div></div>
 
 <div class="toast" id="toast"><span id="toastMsg"></span><button id="toastUndo" hidden>Undo</button></div>
@@ -172,7 +202,8 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
   const $ = id => document.getElementById(id);
 
   // ---------- storage ----------
-  const defaults = { target: 90, guess: 3, sessions: [], pending: null, nextId: 1 };
+  const defaults = { target: 90, guess: 3, sessions: [], pending: null, nextId: 1,
+    autoTemp: true, lat: -43.53, lon: 172.64 };   // Christchurch
   let st;
   try { st = Object.assign({}, defaults, JSON.parse(localStorage.getItem(KEY) || '{}')); }
   catch { st = Object.assign({}, defaults); }
@@ -230,6 +261,29 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
     return h ? `${h} h ${String(mm).padStart(2, '0')} min` : `${mm} min`;
   };
   const when = t => new Date(t).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  const hasT = v => typeof v === 'number' && isFinite(v);
+  const fmtT = v => hasT(v) ? `${v.toFixed(1)}°C` : '–';
+  const readT = el => { const v = parseFloat(el.value); return isNaN(v) ? null : Math.round(v * 10) / 10; };
+
+  // ---------- outdoor temperature ----------
+  // Asks the Open-Meteo weather service for the current temperature at the fixed location in Settings.
+  // No key or account; only latitude and longitude are sent. Returns null if it can't get one (e.g. no signal).
+  async function fetchTemp() {
+    if (!st.autoTemp) return null;
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(st.lat)}&longitude=${encodeURIComponent(st.lon)}&current=temperature_2m`;
+    const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 10000);
+    try {
+      const r = await fetch(url, { signal: ctl.signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
+      if (!r.ok) return null;
+      // Safety: the reply is only ever treated as data. JSON.parse can't run code, the page's security policy
+      // blocks scripts from anywhere but this site, and only one value is kept: it must be a plain number
+      // between -40 and 60 °C, or it's thrown away. Nothing from the reply is put into the page as HTML.
+      const text = await r.text();
+      if (text.length > 20000) return null;
+      const t = JSON.parse(text)?.current?.temperature_2m;
+      return (hasT(t) && t >= -40 && t <= 60) ? Math.round(t * 10) / 10 : null;
+    } catch { return null; } finally { clearTimeout(timer); }
+  }
 
   // ---------- render ----------
   let model = fit();
@@ -261,6 +315,10 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
     if (!p) return;
     $('pendingInfo').textContent =
       `Started ${when(p.time)} at ${p.start}%, aiming for ${p.target}%, charged for ${fmt(p.minutes)}.`;
+    if (document.activeElement !== $('pendTemp')) $('pendTemp').value = hasT(p.tempC) ? p.tempC : '';
+    $('tempNote').textContent = p.tempState === 'fetching' ? 'Getting the outdoor temperature…'
+      : p.tempState === 'failed' ? "Couldn't get the temperature automatically. Type it if you know it, or leave it blank."
+      : hasT(p.tempC) ? 'Outdoor temperature fetched when the charge started.' : '';
   }
 
   function renderLearned() {
@@ -282,15 +340,17 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
   function renderLog() {
     const box = $('log');
     if (!st.sessions.length) { box.innerHTML = '<div class="empty">No charges logged yet.</div>'; return; }
-    let h = '<table><tr><th>Date</th><th>From</th><th>To</th><th>Time</th><th></th></tr>';
+    let h = '<table><tr><th>Date</th><th>From</th><th>To</th><th>Time</th><th>Temp</th><th></th></tr>';
     [...st.sessions].sort((a, b) => b.time - a.time).forEach(s => {
       const flag = s.end >= 100 ? ' *' : '';
       h += `<tr><td>${new Date(s.time).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</td>
         <td>${s.start}%</td><td>${s.end}%${flag}</td><td>${fmt(s.minutes)}</td>
+        <td><button data-temp="${s.id}" style="background:none;border:0;padding:0;font:inherit;color:var(--blue);cursor:pointer">${fmtT(s.tempC)}</button></td>
         <td class="x"><button data-del="${s.id}" aria-label="Delete">×</button></td></tr>`;
     });
     h += '</table>';
     if (st.sessions.some(s => s.end >= 100)) h += '<div class="note">* Reached 100%, so not used for learning.</div>';
+    h += '<div class="note">Temp is the outdoor temperature when the charge started. Tap it to type or correct it.</div>';
     box.innerHTML = h;
   }
 
@@ -316,17 +376,29 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
   $('startCharge').onclick = () => {
     if (!currentPlan || st.pending) return;
     const plan = currentPlan;
-    st.pending = Object.assign({ time: Date.now() }, plan);
+    const time = Date.now();
+    st.pending = Object.assign({ time, tempC: null, tempState: st.autoTemp ? 'fetching' : '' }, plan);
     save(); $('startPct').value = ''; renderAll();
     toast(`Logged: ${fmt(plan.minutes)} from ${plan.start}%`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (st.autoTemp) fetchTemp().then(t => {
+      const p = st.pending; if (!p || p.time !== time) return;   // charge was saved or discarded meanwhile
+      if (!hasT(p.tempC)) p.tempC = t;                            // don't overwrite a typed value
+      p.tempState = hasT(t) ? 'done' : 'failed';
+      save(); renderPending();
+    });
+  };
+  $('pendTemp').onchange = () => {
+    if (!st.pending) return;
+    st.pending.tempC = readT($('pendTemp')); st.pending.tempState = 'typed'; save(); renderPending();
   };
 
   $('saveReading').onclick = () => {
     const p = st.pending, e = parseFloat($('endPct').value);
     if (!p || isNaN(e) || e < 0 || e > 100) { toast('Type the battery percentage'); return; }
     if (e <= p.start) { toast(`That's not above the ${p.start}% it started at`); return; }
-    st.sessions.push({ id: st.nextId++, time: p.time, start: p.start, target: p.target, minutes: p.minutes, end: e });
+    const tempC = readT($('pendTemp'));
+    st.sessions.push({ id: st.nextId++, time: p.time, start: p.start, target: p.target, minutes: p.minutes, end: e, tempC });
     st.pending = null; save(); $('endPct').value = ''; renderAll();
     $('startPct').value = e; renderCalc();
     toast(`Saved: ${p.start}% → ${e}% in ${fmt(p.minutes)}`);
@@ -340,10 +412,29 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
   $('addPast').onclick = () => {
     const s = parseFloat($('addStart').value), m = parseFloat($('addMin').value), e = parseFloat($('addEnd').value);
     if ([s, m, e].some(isNaN) || e <= s || m <= 0 || s < 0 || e > 100) { toast('Check the three numbers'); return; }
-    st.sessions.push({ id: st.nextId++, time: Date.now(), start: s, target: e, minutes: m, end: e });
-    save(); ['addStart', 'addMin', 'addEnd'].forEach(id => $(id).value = ''); renderAll();
+    st.sessions.push({ id: st.nextId++, time: Date.now(), start: s, target: e, minutes: m, end: e, tempC: readT($('addTemp')) });
+    save(); ['addStart', 'addMin', 'addEnd', 'addTemp'].forEach(id => $(id).value = ''); renderAll();
     toast(`Added: ${s}% → ${e}% in ${fmt(m)}`);
   };
+
+  let tempEditId = null;
+  $('log').addEventListener('click', ev => {
+    const id = ev.target.getAttribute && ev.target.getAttribute('data-temp');
+    if (!id) return;
+    const s = st.sessions.find(x => x.id == id); if (!s) return;
+    tempEditId = s.id;
+    $('tempSheetInfo').textContent = `Charge on ${when(s.time)}: ${s.start}% → ${s.end}% in ${fmt(s.minutes)}.`;
+    $('tempEdit').value = hasT(s.tempC) ? s.tempC : '';
+    $('tempSheet').style.display = 'block';
+    setTimeout(() => $('tempEdit').focus(), 50);
+  });
+  $('tempSave').onclick = () => {
+    const s = st.sessions.find(x => x.id === tempEditId); if (!s) return;
+    const old = s.tempC; s.tempC = readT($('tempEdit')); save(); renderAll();
+    $('tempSheet').style.display = 'none';
+    toast(`Temperature ${hasT(s.tempC) ? 'set to ' + fmtT(s.tempC) : 'cleared'}`, () => { s.tempC = old; save(); renderAll(); });
+  };
+  $('tempEdit').addEventListener('keydown', e => { if (e.key === 'Enter') $('tempSave').click(); });
 
   $('log').onclick = ev => {
     const id = ev.target.getAttribute && ev.target.getAttribute('data-del');
@@ -360,7 +451,14 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
     if (e.target === sh || e.target.hasAttribute('data-close')) sh.style.display = 'none';
   }));
   $('openHelp').onclick = () => open('help');
-  $('openSettings').onclick = () => { $('setTarget').value = st.target; $('setGuess').value = st.guess; open('settings'); };
+  $('openSettings').onclick = () => {
+    $('setTarget').value = st.target; $('setGuess').value = st.guess;
+    $('setAutoTemp').checked = !!st.autoTemp; $('setLat').value = st.lat; $('setLon').value = st.lon;
+    open('settings');
+  };
+  $('setAutoTemp').onchange = () => { st.autoTemp = $('setAutoTemp').checked; save(); };
+  $('setLat').onchange = () => { const v = parseFloat($('setLat').value); if (v >= -90 && v <= 90) { st.lat = v; save(); } };
+  $('setLon').onchange = () => { const v = parseFloat($('setLon').value); if (v >= -180 && v <= 180) { st.lon = v; save(); } };
   $('setTarget').onchange = () => {
     const v = parseFloat($('setTarget').value);
     if (v > 0 && v <= 100) { st.target = v; save(); $('targetPct').value = v; renderCalc(); }
@@ -372,8 +470,8 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
 
   // ---------- CSV export / import ----------
   $('exportCsv').onclick = () => {
-    const rows = [['date_time', 'start_pct', 'target_pct', 'minutes', 'end_pct']];
-    st.sessions.forEach(s => rows.push([new Date(s.time).toISOString(), s.start, s.target, s.minutes, s.end]));
+    const rows = [['date_time', 'start_pct', 'target_pct', 'minutes', 'end_pct', 'outdoor_temp_c']];
+    st.sessions.forEach(s => rows.push([new Date(s.time).toISOString(), s.start, s.target, s.minutes, s.end, hasT(s.tempC) ? s.tempC : '']));
     const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -388,8 +486,9 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
     let added = 0;
     const seen = new Set(st.sessions.map(s => `${s.time}|${s.start}|${s.minutes}|${s.end}`));
     lines.forEach(l => {
-      const [dt, s, t, m, e] = l.split(',');
-      const rec = { time: Date.parse(dt) || Date.now(), start: +s, target: +t || +e, minutes: +m, end: +e };
+      const [dt, s, t, m, e, tc] = l.split(',');
+      const tv = parseFloat(tc);
+      const rec = { time: Date.parse(dt) || Date.now(), start: +s, target: +t || +e, minutes: +m, end: +e, tempC: isNaN(tv) ? null : tv };
       if ([rec.start, rec.minutes, rec.end].some(isNaN)) return;
       const k = `${rec.time}|${rec.start}|${rec.minutes}|${rec.end}`;
       if (seen.has(k)) return;
@@ -402,6 +501,7 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
   renderAll();
 })();
 </script>
+<script src="app_version.js"></script>
 <script src="../version.js"></script>
 </body>
 </html>

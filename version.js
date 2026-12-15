@@ -5,8 +5,12 @@
 // tools/bump_version.py updates the number below and version.json before each commit.
 (function () {
   "use strict";
-  const LOADED = {"version": "1.43.0", "built": "2026-12-15 18:41", "summary": "New E-bike Charge Timer app that learns charge minutes from readings"};
-  const base = new URL(".", document.currentScript.src).href;
+  const LOADED = {"version": "1.43.1", "built": "2026-12-15 21:12", "summary": "Charge timer gets its own version; security notes cover its weather lookup"};
+  // An app with its own version number (e.g. ebike_charge_timer/app_version.js, loaded just before this file)
+  // shows and checks its own version and version.json instead of the site's.
+  const APP = window.APP_VERSION || null;
+  const CUR = APP ? APP.loaded : LOADED;
+  const base = APP ? APP.base : new URL(".", document.currentScript.src).href;
   function when(b) {
     const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)$/.exec(b || ""); if (!m) return b || "";
     const mon = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][+m[2] - 1];
@@ -26,7 +30,7 @@
       const v = document.createElement("span");
       v.id = "appVersion"; v.title = "Tap to see what changed";
       v.style.cssText = "font-size:0.6rem;line-height:1.2;color:var(--muted,#6b7280);cursor:pointer;white-space:nowrap;";
-      v.textContent = `V${LOADED.version} ${clock(LOADED.built)}`;
+      v.textContent = `V${CUR.version} ${clock(CUR.built)}`;
       v.addEventListener("click", (e) => { if (e.target.tagName !== "A") showSummary(); });
       wrap.append(v);
       return;
@@ -34,7 +38,7 @@
     const f = document.createElement("p");
     f.id = "appVersion";
     f.style.cssText = "margin:24px 0 8px;text-align:center;font-size:0.8rem;color:var(--muted,#6b7280);cursor:pointer;";
-    f.textContent = `Version ${LOADED.version} · ${when(LOADED.built)}`;
+    f.textContent = `Version ${CUR.version} · ${when(CUR.built)}`;
     f.title = "Tap to see what changed";
     // Tap the version line to see a short note of what the latest change was, for about 3 seconds.
     f.addEventListener("click", (e) => { if (e.target.tagName !== "A") showSummary(); });
@@ -50,7 +54,7 @@
         "box-shadow:0 4px 16px rgba(0,0,0,.35);text-align:center;transition:opacity .3s;";
       document.body.append(toast);
     }
-    toast.textContent = `${LOADED.version}: ${LOADED.summary || "No summary for this version."}`;
+    toast.textContent = `${CUR.version}: ${CUR.summary || "No summary for this version."}`;
     toast.style.opacity = "1";
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { toast.style.opacity = "0"; }, 3000);
@@ -80,7 +84,7 @@
     } else if (f && !f.dataset.update) {
       f.dataset.update = "1";
       f.innerHTML = "";
-      f.append(`Version ${LOADED.version} · ${when(LOADED.built)} · `);
+      f.append(`Version ${CUR.version} · ${when(CUR.built)} · `);
       const a = document.createElement("a"); a.href = "#"; a.textContent = `Update to ${v.version}`;
       a.style.cssText = "color:#1d4ed8;font-weight:600;";
       a.onclick = (e) => { e.preventDefault(); location.reload(); };
@@ -100,7 +104,7 @@
       const r = await fetch(base + "version.json", { cache: "no-store" });
       if (!r.ok) return;
       const v = await r.json();
-      if (newer(v.version, LOADED.version)) offer(v);
+      if (newer(v.version, CUR.version)) offer(v);
     } catch (e) {}
   }
   if (document.body) footer(); else addEventListener("DOMContentLoaded", footer);

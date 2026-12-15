@@ -149,6 +149,7 @@
   <h2>6. Network connections</h2>
   <ul>
     <li>The only connections are to the app's own site (<code>kieranjscott.github.io</code>), to load its pages and files, and to check <code>version.json</code> for updates.</li>
+    <li><b>One exception, the E-bike Charge Timer page only</b> (<code>ebike_charge_timer/</code>, a personal app with its own version number): when a charge starts it asks the Open-Meteo weather service (<code>api.open-meteo.com</code>) for the current outdoor temperature. It sends only two fixed numbers (latitude and longitude set in that page's Settings, default Christchurch), with no cookies, account, key or referrer, and no phone location. The reply is treated strictly as data: it is parsed as JSON (which cannot run code), only one value is kept and only if it is a plain number between −40 and 60 °C, and nothing from the reply is placed into the page as HTML. That page's policy allows <code>connect-src 'self' https://api.open-meteo.com</code>, data requests only; scripts are still allowed from this site alone. It can be switched off in that page's Settings. No other page can connect outside the site.</li>
     <li>No photo, reading or file is ever uploaded. Recognition runs on the phone.</li>
     <li>Every page carries this <b>Content Security Policy</b>, which Chrome enforces:</li>
   </ul>
@@ -219,7 +220,7 @@
     <li><b>Read the code</b> at <code>github.com/KieranjScott/phone_apps</code>. Pages are single files with their script inside.</li>
     <li><b>Check the policy</b>: view any page's source and find the <code>Content-Security-Policy</code> line near the top.</li>
     <li><b>Watch the network</b>: open a page in desktop Chrome with DevTools, Network tab; every request goes to the same <code>github.io</code> site.</li>
-    <li><b>Search for outside addresses</b>: in the repository, search for <code>http</code>; as of version 1.21 there are no outside web addresses in any code file, the app's own or the third-party engine (only the licence text mentions the Apache website).</li>
+    <li><b>Search for outside addresses</b>: in the repository, search for <code>http</code>; as of version 1.21 there are no outside web addresses in any code file, the app's own or the third-party engine (only the licence text mentions the Apache website). The one exception since then is the Open-Meteo weather address in <code>ebike_charge_timer/index.html</code>, described in section 6.</li>
     <li><b>Compare third-party files</b> with the official <code>tesseract.js-core@5.1.1</code> package on npm using these SHA-256 hashes (as of version 1.21):</li>
   </ol>
   <div class="tbl"><table>
