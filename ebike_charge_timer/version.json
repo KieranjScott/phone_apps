@@ -1,5 +1,5 @@
 {
-  "version": "1.4.0",
-  "summary": "Graphs button with charging graph: fitted curve and each charge's line",
-  "built": "2026-12-15 21:59"
+  "version": "1.5.0",
+  "summary": "Wind: skips offline stations, ignores one out of line with the others",
+  "built": "2026-12-15 22:14"
 }

@@ -248,7 +248,7 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
     <li>You can close the app while you ride. When you arrive, open it and tap <b>End journey</b>.</li>
     <li>Type the battery % and the distance from the bike's speedometer, then <b>Save journey</b>. These can wait until later; the journey stays saved on the phone.</li>
   </ol>
-  <p>The wind is averaged over the whole ride, from the time you began to the time you ended. With a Weather Underground key (Settings), it uses up to three real weather stations nearest the middle of your trip, which report every few minutes. Without one, it uses Open-Meteo's hourly figures, blended across the ride.</p>
+  <p>The wind is averaged over the whole ride, from the time you began to the time you ended. With a Weather Underground key (Settings), it uses up to three real weather stations nearest the middle of your trip, which report every few minutes. If one of the three is well out of line with the other two (say a sheltered station reading nearly calm), it's ignored. Without one, it uses Open-Meteo's hourly figures, blended across the ride.</p>
   <p>The app works out the straight-line direction from start to finish and splits the wind into a <b>headwind</b> (or tailwind) part and a <b>crosswind</b> part. The journey log shows the average wind speed and the head or tail part.</p>
 </div></div>
 
@@ -437,22 +437,34 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
   const compass = d => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(d / 45) % 8];
 
   // Weather Underground: up to three stations nearest the middle of the trip, every observation inside the ride.
+  // Weather Underground: the stations nearest the middle of the trip (up to three that have readings during the ride;
+  // it looks at up to five, in case some are offline). With three, a station whose average wind is well out of line
+  // with the other two (e.g. a sheltered one reading nearly calm) is ignored, so one bad station can't skew the result.
   async function wuSamples(mid, t0, t1) {
     const key = encodeURIComponent(st.wuKey.trim());
     const near = await getJson(`https://api.weather.com/v3/location/near?geocode=${mid.lat.toFixed(2)},${mid.lon.toFixed(2)}&product=pws&format=json&apiKey=${key}`, 100000);
-    const ids = (near?.location?.stationId || []).filter(s => typeof s === 'string' && /^[A-Za-z0-9]{3,24}$/.test(s)).slice(0, 3);
-    const samples = [], used = [];
+    const ids = (near?.location?.stationId || []).filter(s => typeof s === 'string' && /^[A-Za-z0-9]{3,24}$/.test(s)).slice(0, 5);
+    const per = [];
     for (const id of ids) {
+      if (per.length >= 3) break;
       const d = await getJson(`https://api.weather.com/v2/pws/observations/all/1day?stationId=${id}&format=json&units=m&numericPrecision=decimal&apiKey=${key}`, 2000000);
-      let n = 0;
+      const ss = [];
       (Array.isArray(d?.observations) ? d.observations : []).forEach(o => {
         const t = num(o?.epoch, 1e9, 1e10) ? o.epoch * 1000 : NaN;
         const spd = num(o?.metric?.windspeedAvg, 0, 200), dir = num(o?.winddirAvg, 0, 360);
-        if (t >= t0 - 5 * 60000 && t <= t1 + 5 * 60000 && spd !== null && dir !== null) { samples.push({ spd, dir }); n++; }
+        if (t >= t0 - 5 * 60000 && t <= t1 + 5 * 60000 && spd !== null && dir !== null) ss.push({ spd, dir });
       });
-      if (n) used.push(id);
+      if (ss.length) per.push({ id, ss, avg: ss.reduce((a, x) => a + x.spd, 0) / ss.length });
     }
-    return samples.length ? { samples, src: 'Weather Underground', stations: used } : null;
+    let keep = per, ignored = [];
+    if (per.length >= 3) {
+      const med = [...per].sort((a, b) => a.avg - b.avg)[1].avg;
+      const tol = Math.max(5, med * 0.5);                       // km/h: out of line if more than this from the middle one
+      keep = per.filter(x => Math.abs(x.avg - med) <= tol);
+      ignored = per.filter(x => Math.abs(x.avg - med) > tol).map(x => x.id);
+    }
+    const samples = keep.flatMap(x => x.ss);
+    return samples.length ? { samples, src: 'Weather Underground', stations: keep.map(x => x.id), ignored } : null;
   }
 
   // Open-Meteo: hourly wind, blended into 5-minute steps across the ride.
@@ -499,7 +511,7 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
       if (brg !== null) { head += s.spd * Math.cos((s.dir - brg) * R); cross += s.spd * Math.sin((s.dir - brg) * R); }
     });
     const r1 = x => Math.round(x * 10) / 10;
-    return { src: got.src, stations: got.stations, n, speed: r1(spd / n), dir: Math.round((Math.atan2(u, v) / R + 360) % 360),
+    return { src: got.src, stations: got.stations, ignored: got.ignored || [], n, speed: r1(spd / n), dir: Math.round((Math.atan2(u, v) / R + 360) % 360),
       bearing: brg === null ? null : Math.round(brg), head: brg === null ? null : r1(head / n), cross: brg === null ? null : r1(cross / n) };
   }
   // head > 0 means wind in your face, < 0 behind you. cross > 0 means wind from your right.
@@ -620,7 +632,7 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
       const w = p.wind;
       $('windNote').textContent = p.windState === 'fetching' ? 'Working out the wind over your ride…'
         : p.windState === 'failed' ? "Couldn't get the wind (no signal?). Try again, or save without it."
-        : w ? `Wind over the ride: ${windText(w)} (${w.src}${w.stations.length ? ', ' + w.stations.length + ' station' + (w.stations.length > 1 ? 's' : '') : ''}, ${w.n} readings).`
+        : w ? `Wind over the ride: ${windText(w)} (${w.src}${w.stations.length ? ', ' + w.stations.length + ' station' + (w.stations.length > 1 ? 's' : '') : ''}${w.ignored && w.ignored.length ? ', ' + w.ignored.length + ' out-of-line station ignored' : ''}, ${w.n} readings).`
           + (hasT(w.head) ? '' : ' Direction of travel unknown, so no head/tail split.') : '';
       $('retryWind').hidden = p.windState !== 'failed';
     }
@@ -897,11 +909,11 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
   $('exportTrips').onclick = () => {
     const o = v => hasT(v) ? v : '';
     const rows = [['start_time', 'end_time', 'trip', 'start_pct', 'end_pct', 'km', 'outdoor_temp_c', 'start_lat', 'start_lon', 'end_lat', 'end_lon',
-      'wind_source', 'wind_avg_kmh', 'wind_from_deg', 'trip_bearing_deg', 'headwind_kmh', 'crosswind_from_right_kmh', 'wind_readings']];
+      'wind_source', 'wind_avg_kmh', 'wind_from_deg', 'trip_bearing_deg', 'headwind_kmh', 'crosswind_from_right_kmh', 'wind_readings', 'stations_used', 'stations_ignored']];
     st.trips.forEach(t => { const w = t.wind || {};
       rows.push([new Date(t.time).toISOString(), new Date(t.endTime).toISOString(), '"' + tripLabel(t).replace(/"/g, '""') + '"',
         t.startBatt, t.endBatt, o(t.km), o(t.tempC), o(t.sLat), o(t.sLon), o(t.eLat), o(t.eLon),
-        w.src || '', o(w.speed), o(w.dir), o(w.bearing), o(w.head), o(w.cross), o(w.n)]); });
+        w.src || '', o(w.speed), o(w.dir), o(w.bearing), o(w.head), o(w.cross), o(w.n), (w.stations || []).join(' '), (w.ignored || []).join(' ')]); });
     const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
