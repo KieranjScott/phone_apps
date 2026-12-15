@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
-  "summary": "Temperature now uses your phone location, rounded to about 1 km",
-  "built": "2026-12-15 21:16"
+  "version": "1.2.0",
+  "summary": "Unfinished charge kept on phone; resume after closing app or restarting",
+  "built": "2026-12-15 21:41"
 }

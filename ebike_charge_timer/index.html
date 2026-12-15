@@ -175,8 +175,10 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
     <li>The app shows how long to charge.</li>
     <li>In the Ikuü app, set the plug's countdown to that time and switch it on.</li>
     <li>Tap <b>start</b> here so the charge is logged.</li>
-    <li>Next time you're in the garage, open the app and type what the battery reads. That's one more data point.</li>
+    <li>Close the app if you like. The unfinished charge is saved on the phone and survives closing Chrome or restarting the phone.</li>
+    <li>Next time you open the app (e.g. before riding to work), the unfinished charge is waiting at the top: type what the battery reads. That's one more data point.</li>
   </ol>
+  <p>If you've forgotten the details or didn't read the battery, tap <b>Discard this charge</b> (there's an Undo for a few seconds). Only clearing Chrome's site data or using an incognito tab would lose an unfinished charge.</p>
   <p>The app learns a separate charge time for every single 1% step (63→64%, 64→65% and so on), so it can pick up the slowdown as the battery gets fuller. The answer is rounded to the nearest minute.</p>
   <p>Each logged charge only tells it the total time across a range, so steps with little or no data borrow from their neighbours and your overall average. The more charges you log, especially starting from different percentages, the more each step stands on its own data.</p>
   <p>When you tap start, the app also records the outdoor temperature (from a weather service, for your phone's location rounded to about 1 km, or the fixed location in Settings). It's stored with each charge so it can be analysed once there's plenty of data; it doesn't change the predicted time yet. Tap a temperature in the charge log to type or correct it.</p>
@@ -298,6 +300,30 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
       return (hasT(t) && t >= -40 && t <= 60) ? Math.round(t * 10) / 10 : null;
     } catch { return null; } finally { clearTimeout(timer); }
   }
+  // For a charge whose temperature lookup was cut short because the app was closed straight after starting:
+  // asks the same weather service for the hourly temperatures of the last two days and keeps the one nearest
+  // the charge's start time. Same safety rules as above: data only, one number kept, range-checked.
+  async function fetchTempAt(where, time) {
+    if (!st.autoTemp || Date.now() - time > 2 * 24 * 3600 * 1000) return null;
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(where.lat)}&longitude=${encodeURIComponent(where.lon)}&hourly=temperature_2m&past_days=2&forecast_days=1&timezone=GMT`;
+    const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 10000);
+    try {
+      const r = await fetch(url, { signal: ctl.signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
+      if (!r.ok) return null;
+      const text = await r.text();
+      if (text.length > 60000) return null;
+      const h = JSON.parse(text)?.hourly;
+      if (!h || !Array.isArray(h.time) || !Array.isArray(h.temperature_2m)) return null;
+      let best = null, bestGap = Infinity;
+      h.time.forEach((ts, i) => {
+        const at = Date.parse(String(ts) + 'Z'), t = h.temperature_2m[i];
+        if (!isFinite(at) || !hasT(t)) return;
+        const gap = Math.abs(at - time);
+        if (gap < bestGap) { bestGap = gap; best = t; }
+      });
+      return (bestGap <= 90 * 60 * 1000 && hasT(best) && best >= -40 && best <= 60) ? Math.round(best * 10) / 10 : null;
+    } catch { return null; } finally { clearTimeout(timer); }
+  }
 
   // ---------- render ----------
   let model = fit();
@@ -327,8 +353,11 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
     const p = st.pending;
     $('pendingCard').hidden = !p;
     if (!p) return;
+    const ago = Math.round((Date.now() - p.time) / 60000);
+    const agoTxt = ago < 1 ? 'just now' : ago < 60 ? `${ago} min ago` : `${Math.floor(ago / 60)} h ${String(ago % 60).padStart(2, '0')} min ago`;
     $('pendingInfo').textContent =
-      `Started ${when(p.time)} at ${p.start}%, aiming for ${p.target}%, charged for ${fmt(p.minutes)}.`;
+      `Started ${when(p.time)} (${agoTxt}) at ${p.start}%, aiming for ${p.target}%, charged for ${fmt(p.minutes)}. ` +
+      `This is kept on the phone, so you can close the app and finish it later — even after a restart.`;
     if (document.activeElement !== $('pendTemp')) $('pendTemp').value = hasT(p.tempC) ? p.tempC : '';
     $('tempNote').textContent = p.tempState === 'fetching' ? 'Getting the outdoor temperature…'
       : p.tempState === 'failed' ? "Couldn't get the temperature automatically. Type it if you know it, or leave it blank."
@@ -523,7 +552,26 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
     toast(`Imported ${added} charge${added === 1 ? '' : 's'}`);
   };
 
+  // An unfinished charge whose temperature lookup was interrupted (app closed straight after tapping start):
+  // finish the lookup now, for the charge's start time.
+  function resumePendingTemp() {
+    const p = st.pending;
+    if (!p || p.tempState !== 'fetching') return;
+    const time = p.time;
+    const where = (hasT(p.lat) && hasT(p.lon)) ? { lat: p.lat, lon: p.lon } : { lat: st.lat, lon: st.lon };
+    if (!p.where) { p.where = 'fixed'; save(); }
+    fetchTempAt(where, time).then(t => {
+      const q = st.pending; if (!q || q.time !== time) return;
+      if (!hasT(q.tempC)) q.tempC = t;
+      q.tempState = hasT(t) ? 'done' : 'failed';
+      save(); renderPending();
+    });
+  }
+
   renderAll();
+  resumePendingTemp();
+  // Coming back to the app after it was in the background: refresh the "… ago" time on the unfinished charge.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && st.pending) renderPending(); });
 })();
 </script>
 <script src="app_version.js"></script>
