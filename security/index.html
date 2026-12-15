@@ -156,6 +156,15 @@
   <pre>default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self'; worker-src 'self'; font-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'</pre>
   <p>In plain terms: scripts, images, styles, connections and background workers may only come from this site; plug-ins, embedded frames and form submissions are blocked. <code>'unsafe-inline'</code> is needed because each page keeps its script inside the page; it allows that page's own script, not scripts from elsewhere.</p>
   <p class="muted">Limit: GitHub Pages can't send security headers, so the policy is set inside each page. That covers the pages but not the text-recognition background worker, which loads only files from its own folder on this site (see <code>vendor/tesseract/ocr-worker.js</code>, about 80 lines).</p>
+  <h3>Approval record: Open-Meteo weather connection</h3>
+  <ul>
+    <li><b>Approved by:</b> Kieran Scott (owner), for his own use.</li>
+    <li><b>Date:</b> 15 December 2026, by voice during the coding session, after being asked directly.</li>
+    <li><b>What was approved:</b> the E-bike Charge Timer page fetching the current outdoor temperature from <code>api.open-meteo.com</code> automatically when a charge starts.</li>
+    <li><b>Purpose:</b> to record the outdoor temperature during e-bike battery charging, so it can later be analysed for any effect on charge time.</li>
+    <li><b>Condition of approval:</b> only data may come in, never code or instructions. The reply is read strictly as data, a single number is kept only if it is a plain temperature between −40 and 60 °C, everything else is discarded, and nothing from the reply is run or placed into the page as HTML.</li>
+    <li><b>Scope:</b> that one page and that one address only. It doesn't change the rule for any other page, and it doesn't approve any outside code or library.</li>
+  </ul>
   <a class="top" href="#">Back to top</a>
 </section>
 
