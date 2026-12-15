@@ -7,6 +7,9 @@
 
   // The only settings that exist, with their types and defaults. Anything else in an imported file is ignored.
   const SCHEMA = {
+    home: {
+      favourites: { type: "favs", def: ["sensus_hri_register", "ebike_charge_timer"], label: "Home: favourites" }
+    },
     serialChecker: {
       serialColumn: { type: "string", def: "Serial Number", label: "Check Against List: serial number column" },
       statusColumn: { type: "string", def: "Status", label: "Check Against List: results column" },
@@ -64,6 +67,13 @@
             if (typeof item !== "string") continue;
             const t = item.trim().slice(0, 100);
             if (t && !seen.has(t) && list.length < 200) { seen.add(t); list.push(t); }
+          }
+          v = list;
+        } else if (spec.type === "favs") {
+          // Tool folder names only (letters, digits, underscores), no repeats, at most 20.
+          const list = [];
+          for (const item of Array.isArray(v) ? v : spec.def) {
+            if (typeof item === "string" && /^[a-z0-9_]{1,40}$/.test(item) && !list.includes(item) && list.length < 20) list.push(item);
           }
           v = list;
         } else if (spec.type === "removals") {

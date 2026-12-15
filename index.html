@@ -45,8 +45,26 @@
   dialog#help form { display:flex; justify-content:flex-end; }
   button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
   .hidden { display:none !important; }
-  h2.proj { font-size:0.85rem; text-transform:uppercase; letter-spacing:0.05em; color:var(--muted); margin:26px 4px 0; font-weight:700; }
-  h2.proj + a.app { margin-top:8px; }
+  a.proj { display:flex; gap:16px; align-items:center; background:var(--card); border:1px solid var(--line); border-radius:18px; padding:22px 18px; margin:14px 0; color:var(--text); text-decoration:none; min-height:110px; }
+  a.proj .ico { flex:0 0 64px; height:64px; border-radius:14px; display:flex; align-items:center; justify-content:center; font-size:2rem; color:#fff; }
+  a.proj b { display:block; color:var(--accent); font-size:1.3rem; }
+  a.proj span.d { color:var(--muted); font-size:0.92rem; }
+  .projback { display:inline-flex; align-items:center; min-height:44px; color:var(--accent); text-decoration:none; font-weight:600; }
+  .projtitle { font-size:1.2rem; margin:4px 0 4px; }
+  h2.sect { font-size:0.85rem; text-transform:uppercase; letter-spacing:0.05em; color:var(--muted); margin:22px 4px 8px; font-weight:700; }
+  .favs { display:flex; gap:10px; }
+  a.fav { flex:1 1 0; display:flex; flex-direction:column; align-items:center; gap:8px; text-align:center; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px 8px; color:var(--accent); text-decoration:none; font-weight:600; font-size:0.95rem; }
+  a.fav .ico { width:48px; height:48px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:1.5rem; color:#fff; }
+  .secthead { display:flex; align-items:center; justify-content:space-between; }
+  .secthead button { min-height:40px; border:0; background:none; color:var(--accent); padding:0 4px; font-weight:600; }
+  .favs { flex-wrap:wrap; }
+  a.fav, div.fav { min-width:calc(50% - 5px); position:relative; }
+  div.fav { flex:1 1 0; display:flex; flex-direction:column; align-items:center; gap:8px; text-align:center; background:var(--card); border:1px dashed var(--line); border-radius:16px; padding:14px 8px; color:var(--accent); font-weight:600; font-size:0.95rem; cursor:pointer; }
+  .favx { position:absolute; top:4px; right:4px; width:36px; height:36px; min-height:36px; padding:0; border-radius:18px; border:0; background:#c0392b; color:#fff; font-size:1.2rem; line-height:1; }
+  .favpick { display:flex; flex-direction:column; gap:6px; margin-top:8px; }
+  .favpick button { justify-content:flex-start; gap:10px; font-weight:500; }
+  .favpick .ico { width:32px; height:32px; border-radius:8px; display:inline-flex; align-items:center; justify-content:center; color:#fff; flex:none; }
+  a.small { display:block; text-align:center; color:var(--muted); font-size:0.88rem; margin:28px 0 8px; }
   dl { margin:10px 0 0; font-size:0.9rem; }
   dt { color:var(--muted); margin-top:6px; }
   dd { margin:0; font-weight:600; }
@@ -94,12 +112,12 @@
 </head>
 <body>
 <div class="hometop"><h1>Phone Apps</h1><div class="topbtns"><button type="button" class="gearbtn" id="setBtn" aria-haspopup="dialog" aria-label="Settings" title="Settings">⚙</button><button type="button" class="helpbtn" id="helpBtn" aria-haspopup="dialog">Help</button></div></div>
-<p>Pick a project, then a tool.</p>
+<p id="homeSub">Pick a favourite, or a group of apps.</p>
 <dialog id="help" aria-labelledby="helpTitle">
   <h2 id="helpTitle">Help</h2>
   <ul>
     <li><a href="security/">Security self-assessment by Claude.ai</a>: how these apps work, where the code comes from and what they can and can't do, written for an IT person to read.</li>
-    <li>Tap a tool to open it. Each tool has its own <b>Help</b> at the top right.</li>
+    <li>Tap a favourite to go straight to that tool, or a group under All apps to see its tools. Tap <b>Edit</b> beside Favourites to add or remove favourites. The Home link in each tool brings you back to its project. Each tool has its own <b>Help</b> at the top right.</li>
     <li><b>⚙ Settings</b> (top right): see and change every setting in one place, and export settings and templates as a backup or to copy them to another phone, then import them back.</li>
     <li>The version number at the bottom of each page shows which version you have; tap it to see what changed last.</li>
   </ul>
@@ -131,7 +149,25 @@
   </section>
  </div>
 </dialog>
-<h2 class="proj">Serial number reader</h2>
+<div id="projects">
+<div class="secthead"><h2 class="sect">★ Favourites</h2><button type="button" id="favEdit">Edit</button></div>
+<div class="favs" id="favs"></div>
+<div class="favpick hidden" id="favPick"></div>
+<h2 class="sect">All apps</h2>
+<a class="proj" href="#serial">
+  <div class="ico" style="background:#1d4ed8">▥</div>
+  <div><b>Serial number reader</b><span class="d">Check serials against a list, read nameplates, barcodes and QR codes, Sensus HRI units, templates.</span></div>
+</a>
+<a class="proj" href="ebike_charge_timer/">
+  <div class="ico" style="background:#15803d">⚡</div>
+  <div><b>E-bike</b><span class="d">Charge timer, journey log with wind, and graphs.</span></div>
+</a>
+<a class="small" href="security/">Security self-assessment by Claude.ai</a>
+</div>
+
+<div id="proj-serial" class="hidden">
+<a class="projback" href="#">‹ All apps</a>
+<h2 class="projtitle">Serial number reader</h2>
 <a class="app" href="serial_checker/">
   <div class="ico" style="background:#1d4ed8">▥</div>
   <div><b>Check Against List</b><span class="d">Scan a QR code or barcode and check it against your CSV list.</span></div>
@@ -148,16 +184,72 @@
   <div class="ico" style="background:#7c3aed">⬚</div>
   <div><b>Create or Edit Template</b><span class="d">Make a template from a photo of a device, or open a saved one to improve it.</span></div>
 </a>
-<h2 class="proj">E-bike</h2>
-<a class="app" href="ebike_charge_timer/">
-  <div class="ico" style="background:#15803d">⚡</div>
-  <div><b>E-bike Charge Timer</b><span class="d">Charge timer that learns from your readings, journey log with wind, and graphs.</span></div>
-</a>
-<h2 class="proj">About these apps</h2>
-<a class="app" href="security/">
-  <div class="ico" style="background:#475569">⛨</div>
-  <div><b>Security self-assessment by Claude.ai</b><span class="d">How these apps work, where the code comes from, what they can and can't do.</span></div>
-</a>
+</div>
+
+<script>
+  // Project buttons: the Serial number reader list is shown when the address ends in #serial, so Chrome's back button and each tool's Home link work.
+  window.addEventListener('DOMContentLoaded', function () {
+    function route() {
+      const h = location.hash.replace('#', '');
+      const p = h === 'serial' ? h : '';
+      document.getElementById('projects').classList.toggle('hidden', !!p);
+      document.getElementById('proj-serial').classList.toggle('hidden', p !== 'serial');
+      document.getElementById('homeSub').textContent = p ? 'Pick a tool.' : 'Pick a favourite, or a group of apps.';
+      window.scrollTo(0, 0);
+    }
+    window.addEventListener('hashchange', route);
+    route();
+
+    // Favourites: shortcuts straight to a tool. Kept with the shared settings, so they export and import with them.
+    const TOOLS = {
+      serial_checker: { name: 'Check Against List', ico: '▥', col: '#1d4ed8' },
+      sensus_hri: { name: 'Serial No./Barcode/QR Code Reader', ico: '⌖', col: '#0f766e' },
+      sensus_hri_register: { name: 'Sensus HRI SNo. Reader', ico: '▣', col: '#b45309' },
+      template_maker: { name: 'Create or Edit Template', ico: '⬚', col: '#7c3aed' },
+      ebike_charge_timer: { name: 'E-bike Charge Timer', ico: '⚡', col: '#15803d' }
+    };
+    const S = window.PhoneSettings;
+    let editing = false, picking = false;
+    const getFavs = () => (S.get('home').favourites || []).filter(id => TOOLS[id]);
+    const setFavs = list => S.set('home', { favourites: list });
+    function mk(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+    function icon(t) { const i = mk('span', 'ico', t.ico); i.style.background = t.col; return i; }
+    function renderFavs() {
+      const box = document.getElementById('favs'), pick = document.getElementById('favPick');
+      box.innerHTML = ''; pick.innerHTML = '';
+      const favs = getFavs();
+      favs.forEach(id => {
+        const t = TOOLS[id];
+        const a = mk('a', 'fav'); a.href = id + '/';
+        a.append(icon(t), document.createTextNode(t.name));
+        if (editing) {
+          a.addEventListener('click', e => e.preventDefault());
+          const x = mk('button', 'favx', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Remove ' + t.name);
+          x.onclick = e => { e.preventDefault(); setFavs(getFavs().filter(f => f !== id)); renderFavs(); };
+          a.append(x);
+        }
+        box.append(a);
+      });
+      const left = Object.keys(TOOLS).filter(id => !favs.includes(id));
+      if (editing && left.length) {
+        const add = mk('div', 'fav', '+ Add a favourite');
+        add.onclick = () => { picking = !picking; renderFavs(); };
+        box.append(add);
+      }
+      if (!favs.length && !editing) box.append(mk('p', '', 'No favourites. Tap Edit to add some.'));
+      pick.classList.toggle('hidden', !(editing && picking && left.length));
+      left.forEach(id => {
+        const t = TOOLS[id], b = mk('button'); b.type = 'button';
+        b.append(icon(t), document.createTextNode(t.name));
+        b.onclick = () => { setFavs(getFavs().concat(id)); picking = false; renderFavs(); };
+        pick.append(b);
+      });
+      document.getElementById('favEdit').textContent = editing ? 'Done' : 'Edit';
+    }
+    document.getElementById('favEdit').onclick = () => { editing = !editing; picking = false; renderFavs(); };
+    renderFavs();
+  });
+</script>
 
 <script src="settings.js"></script>
 <script src="files.js"></script>
@@ -214,6 +306,7 @@
       const save = (app, k, v) => { S.set(app, { [k]: v }); renderSettings(); };
       const groups = new Map();
       for (const [app, keys] of Object.entries(S.schema)) for (const [k, spec] of Object.entries(keys)) {
+        if (spec.type === "favs") continue;   // edited on the home page itself
         const [g, text] = splitLabel(spec.label), v = all[app][k];
         if (!groups.has(g)) groups.set(g, el("section", { className: "card" }, el("h2", { textContent: g })));
         const sec = groups.get(g), lbl = el("span", { className: "lbl", textContent: text });
