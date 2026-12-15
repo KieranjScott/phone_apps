@@ -303,6 +303,39 @@ details.clist[open] .chev{transform:rotate(90deg)}
   <button class="btn" id="tempSave">Save</button>
 </div></div>
 
+<!-- Edit a logged journey -->
+<div class="sheet" id="tripEdit"><div>
+  <button class="close" data-close>Close</button>
+  <h3>Edit journey</h3>
+  <div class="note" id="teInfo" style="margin-top:0"></div>
+  <label style="margin-top:10px">Trip
+    <select id="teKind" style="width:100%;margin-top:4px;padding:12px;font-size:17px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)">
+      <option value="hw">Home → Work</option><option value="wh">Work → Home</option><option value="new">Other trip</option>
+    </select>
+  </label>
+  <label style="margin-top:10px" id="teNameRow">Trip name
+    <input type="text" id="teName" maxlength="40" style="font-size:17px">
+  </label>
+  <div class="row" style="margin-top:10px">
+    <label>Battery at start (%)<input type="number" id="teStart" inputmode="decimal" min="0" max="100" step="1"></label>
+    <label>Battery at end (%)<input type="number" id="teEnd" inputmode="decimal" min="0" max="100" step="1"></label>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <label>Distance (km)<input type="number" id="teKm" inputmode="decimal" min="0" step="0.1" placeholder="–"></label>
+    <label>Temp at start (°C)<input type="number" id="teTemp" inputmode="decimal" step="0.1" placeholder="–"></label>
+  </div>
+  <details class="clist" id="e1Box">
+    <summary><span class="clab">Comment</span><span class="cval" id="e1Val"></span><span class="chev" aria-hidden="true">›</span></summary>
+    <div id="e1List"></div>
+    <div class="crow"><input type="text" id="e1New" maxlength="40" placeholder="Add a new comment"><button type="button" id="e1Add">Add</button></div>
+  </details>
+  <label style="margin-top:10px">Extra comment (optional)
+    <input type="text" id="te2" maxlength="80" placeholder="Up to 80 characters" style="font-size:17px">
+  </label>
+  <div class="note">Times, places and wind can't be changed here; they come from when you rode.</div>
+  <button class="btn" id="teSave">Save changes</button>
+</div></div>
+
 <div class="toast" id="toast"><span id="toastMsg"></span><button id="toastUndo" hidden>Undo</button></div>
 
 <script>
@@ -695,11 +728,11 @@ details.clist[open] .chev{transform:rotate(90deg)}
       const perKm = hasT(t.km) && t.km > 0 ? (used / t.km).toFixed(2) : '–';
       const w = t.wind;
       const wTxt = w ? `${w.speed}${hasT(w.head) ? (w.head >= 0 ? ' · head ' + w.head : ' · tail ' + (-w.head)) : ''}` : '–';
-      h += `<tr><td>${new Date(t.time).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</td>
+      h += `<tr data-edittrip="${t.id}" style="cursor:pointer"><td>${new Date(t.time).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</td>
         <td>${esc(tripLabel(t))}${t.comment || t.note ? `<div class="note" style="margin-top:2px">${esc([t.comment, t.note].filter(Boolean).join(' · '))}</div>` : ''}</td><td>${hasT(t.km) ? t.km : '–'}</td><td>${t.startBatt}→${t.endBatt}%</td><td>${perKm}</td>
         <td>${wTxt}</td><td>${fmtT(t.tempC)}</td><td class="x"><button data-deltrip="${t.id}" aria-label="Delete">×</button></td></tr>`;
     });
-    box.innerHTML = h + '</table></div><div class="note">Wind is averaged over the ride. "head" is the part blowing in your face, "tail" the part behind you. Temp is at the start.</div>';
+    box.innerHTML = h + '</table></div><div class="note">Wind is averaged over the ride. "head" is the part blowing in your face, "tail" the part behind you. Temp is at the start. Tap a journey to change or correct it.</div>';
   }
   function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
@@ -876,7 +909,7 @@ details.clist[open] .chev{transform:rotate(90deg)}
 
   $('tripLog').onclick = ev => {
     const id = ev.target.getAttribute && ev.target.getAttribute('data-deltrip');
-    if (!id) return;
+    if (!id) { const tr = ev.target.closest && ev.target.closest('[data-edittrip]'); if (tr) editTrip(tr.getAttribute('data-edittrip')); return; }
     const idx = st.trips.findIndex(t => t.id == id); if (idx < 0) return;
     const [gone] = st.trips.splice(idx, 1); save(); renderAll();
     toast('Journey deleted', () => { st.trips.push(gone); save(); renderAll(); });
@@ -887,36 +920,79 @@ details.clist[open] .chev{transform:rotate(90deg)}
   // was used last. Comment 2 is free text, up to 80 characters. Both are optional.
   const cTxt = v => v === '' ? '(blank)' : v;
   function curC1() { const p = st.trip; return p && typeof p.c1 === 'string' ? p.c1 : st.commentLast; }
+  // One pick list, used in two places: 'c1' on the journey card and 'e1' in the edit-a-journey sheet.
+  // get() gives the current choice, set(v) stores a new one.
+  function picker(px, get, set) {
+    function render() {
+      const cur = get();
+      $(px + 'Val').textContent = cTxt(cur);
+      const box = $(px + 'List'); box.innerHTML = '';
+      st.commentList.forEach((v, i) => {
+        const row = document.createElement('div'); row.className = 'citem';
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'cpick' + (v === cur ? ' on' : '');
+        b.textContent = (v === cur ? '✓ ' : '') + cTxt(v);
+        b.onclick = () => { set(v); $(px + 'Box').open = false; render(); };
+        const d = document.createElement('button'); d.type = 'button'; d.className = 'cdel'; d.textContent = '×'; d.setAttribute('aria-label', 'Remove');
+        d.onclick = () => {
+          const [gone] = st.commentList.splice(i, 1); save(); render();
+          toast('Comment removed', () => { st.commentList.splice(Math.min(i, st.commentList.length), 0, gone); save(); render(); });
+        };
+        row.append(b, d); box.append(row);
+      });
+    }
+    function add() {
+      const v = $(px + 'New').value.trim().slice(0, 40);
+      if (!v) { $(px + 'New').focus(); return; }
+      if (!st.commentList.some(x => x.toLowerCase() === v.toLowerCase())) st.commentList.push(v);
+      set(st.commentList.find(x => x.toLowerCase() === v.toLowerCase()));
+      $(px + 'New').value = ''; save(); $(px + 'Box').open = false; render();
+    }
+    $(px + 'Add').onclick = add;
+    $(px + 'New').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); add(); } };
+    return render;
+  }
+  const renderC1 = picker('c1', curC1, v => { if (st.trip) { st.trip.c1 = v; save(); } });
   function renderComments() {
-    const cur = curC1();
-    $('c1Val').textContent = cTxt(cur);
-    const box = $('c1List'); box.innerHTML = '';
-    st.commentList.forEach((v, i) => {
-      const row = document.createElement('div'); row.className = 'citem';
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'cpick' + (v === cur ? ' on' : '');
-      b.textContent = (v === cur ? '✓ ' : '') + cTxt(v);
-      b.onclick = () => { if (st.trip) st.trip.c1 = v; save(); $('c1Box').open = false; renderComments(); };
-      const d = document.createElement('button'); d.type = 'button'; d.className = 'cdel'; d.textContent = '×'; d.setAttribute('aria-label', 'Remove');
-      d.onclick = () => {
-        const [gone] = st.commentList.splice(i, 1); save(); renderComments();
-        toast('Comment removed', () => { st.commentList.splice(Math.min(i, st.commentList.length), 0, gone); save(); renderComments(); });
-      };
-      row.append(b, d); box.append(row);
-    });
+    renderC1();
     const p = st.trip;
     if (p && document.activeElement !== $('c2')) $('c2').value = p.c2 || '';
   }
-  function addComment() {
-    const v = $('c1New').value.trim().slice(0, 40);
-    if (!v) { $('c1New').focus(); return; }
-    if (!st.commentList.some(x => x.toLowerCase() === v.toLowerCase())) st.commentList.push(v);
-    if (st.trip) st.trip.c1 = st.commentList.find(x => x.toLowerCase() === v.toLowerCase());
-    $('c1New').value = ''; save(); $('c1Box').open = false; renderComments();
-  }
-  $('c1Add').onclick = addComment;
-  $('c1New').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addComment(); } };
   // Keep the free text with the journey as it's typed, so closing the app doesn't lose it.
   $('c2').oninput = () => { if (st.trip) { st.trip.c2 = $('c2').value.slice(0, 80); save(); } };
+
+  // ---------- journeys: edit a logged one ----------
+  let editing = null, editC1 = '';
+  const renderE1 = picker('e1', () => editC1, v => { editC1 = v; });
+  function editTrip(id) {
+    const t = st.trips.find(x => x.id == id); if (!t) return;
+    editing = t.id; editC1 = typeof t.comment === 'string' ? t.comment : '';
+    $('teInfo').textContent = `Began ${when(t.time)}, ended ${when(t.endTime)}.`;
+    $('teKind').value = t.kind === 'hw' || t.kind === 'wh' ? t.kind : 'new';
+    $('teName').value = t.name || ''; $('teNameRow').hidden = $('teKind').value !== 'new';
+    $('teStart').value = t.startBatt; $('teEnd').value = t.endBatt;
+    $('teKm').value = hasT(t.km) ? t.km : ''; $('teTemp').value = hasT(t.tempC) ? t.tempC : '';
+    $('te2').value = t.note || ''; $('e1Box').open = false;
+    renderE1(); open('tripEdit');
+  }
+  $('teKind').onchange = () => { $('teNameRow').hidden = $('teKind').value !== 'new'; };
+  $('teSave').onclick = () => {
+    const t = st.trips.find(x => x.id == editing); if (!t) return;
+    const s0 = parseFloat($('teStart').value), e = parseFloat($('teEnd').value);
+    const km = $('teKm').value === '' ? null : parseFloat($('teKm').value);
+    const tc = $('teTemp').value === '' ? null : parseFloat($('teTemp').value);
+    if (isNaN(s0) || s0 < 0 || s0 > 100) { toast('Check the start battery %'); return; }
+    if (isNaN(e) || e < 0 || e > 100) { toast('Check the end battery %'); return; }
+    if (e > s0) { toast('End battery is above the start'); return; }
+    if (km !== null && (isNaN(km) || km < 0)) { toast('Check the distance'); return; }
+    if (tc !== null && isNaN(tc)) { toast('Check the temperature'); return; }
+    const old = JSON.parse(JSON.stringify(t));
+    t.kind = $('teKind').value; t.name = t.kind === 'new' ? $('teName').value.trim().slice(0, 40) : '';
+    t.startBatt = s0; t.endBatt = e; t.km = km === null ? null : Math.round(km * 10) / 10;
+    t.tempC = tc === null ? null : Math.round(tc * 10) / 10;
+    t.comment = editC1; t.note = $('te2').value.trim().slice(0, 80);
+    save(); $('tripEdit').style.display = 'none'; renderAll();
+    toast('Journey updated', () => { Object.assign(t, old); save(); renderAll(); });
+  };
 
   // ---------- graphs ----------
   // Drawn by hand as SVG, no outside library. Text in the SVG is numbers only.
