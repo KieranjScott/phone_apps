@@ -219,7 +219,7 @@ details.clist[open] .chev{transform:rotate(90deg)}
 <div class="sheet" id="settings"><div>
   <button class="close" data-close>Close</button>
   <h3>Settings</h3>
-  <label>Default target (%)
+  <label>Target (%) — also remembers the last one you typed
     <input type="number" id="setTarget" inputmode="decimal" min="1" max="100">
   </label>
   <label style="margin-top:10px">Starting guess: minutes per 1% (used until there's data)
@@ -262,7 +262,7 @@ details.clist[open] .chev{transform:rotate(90deg)}
   <button class="close" data-close>Close</button>
   <h3>How it works</h3>
   <ol>
-    <li>Type the battery percentage now. The target defaults to 90%.</li>
+    <li>Type the battery percentage now. The target starts at 90% and then remembers whatever you typed last time.</li>
     <li>The app shows how long to charge.</li>
     <li>In the Ikuü app, set the plug's countdown to that time and switch it on.</li>
     <li>Tap <b>start</b> here so the charge is logged.</li>
@@ -766,7 +766,12 @@ details.clist[open] .chev{transform:rotate(90deg)}
   // ---------- actions ----------
   $('targetPct').value = st.target;
   $('startPct').oninput = renderCalc;
-  $('targetPct').oninput = renderCalc;
+  $('targetPct').oninput = () => {
+    // Remember the last target typed so it's there next time the app opens
+    const v = parseFloat($('targetPct').value);
+    if (v > 0 && v <= 100 && v !== st.target) { st.target = v; save(); }
+    renderCalc();
+  };
 
   $('startCharge').onclick = () => {
     if (!currentPlan || st.pending) return;

@@ -1,5 +1,5 @@
 {
-  "version": "1.10.0",
-  "summary": "Added a Breaks yes/no toggle to journeys",
-  "built": "2026-12-16 07:50"
+  "version": "1.11.0",
+  "summary": "Target percentage now remembers whatever you typed last time",
+  "built": "2026-12-16 08:18"
 }
