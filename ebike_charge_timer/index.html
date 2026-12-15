@@ -441,7 +441,7 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
   // nearest that spot and uses the first three that have readings during the ride. Within a spot, a station whose
   // average wind is well out of line with the middle one (more than 5 km/h or half its speed off, whichever is bigger)
   // is ignored; if that would throw out more than one, the readings are too mixed to judge, so all three are kept.
-  // Each spot then counts equally in the ride's average, however many readings it has.
+  // Each spot then counts equally in the ride's average, and each station equally within its spot, however often it reports.
   async function wuSamples(spots, t0, t1) {
     const key = encodeURIComponent(st.wuKey.trim());
     const cache = {};
@@ -476,8 +476,8 @@ td.x button{background:none;border:0;color:var(--red);font-size:18px;cursor:poin
         const ok = per.filter(x => Math.abs(x.avg - med) <= tol);
         if (ok.length >= per.length - 1) { keep = ok; per.filter(x => !ok.includes(x)).forEach(x => ignored.push(x.id)); }
       }
-      const all = keep.flatMap(x => x.ss);
-      all.forEach(x => samples.push({ spd: x.spd, dir: x.dir, w: 1 / all.length }));
+      // Each station counts equally within the spot, whether it reports every 5, 10 or 15 minutes.
+      keep.forEach(x => x.ss.forEach(o => samples.push({ spd: o.spd, dir: o.dir, w: 1 / (keep.length * x.ss.length) })));
       keep.forEach(x => { if (!used.includes(x.id)) used.push(x.id); });
       spotsWithData++;
     }
