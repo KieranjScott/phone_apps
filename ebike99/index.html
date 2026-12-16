@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Security: this page connects only to this site. A shared ride file is read on the phone and never sent anywhere. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0e7490">
+<title>E-bike 99</title>
+<style>
+:root{ --bg:#f4f5f7; --card:#fff; --ink:#1b1f24; --muted:#636b74; --line:#d9dde2; --teal:#0e7490; --blue:#1a62c9; --amber:#b86e00; --amber-soft:#fff3dd; --red:#c0392b; }
+@media (prefers-color-scheme: dark){ :root{ --bg:#121417; --card:#1c1f24; --ink:#eceef1; --muted:#9aa2ab; --line:#30353c; --teal:#22a5c9; --blue:#5b9bff; --amber:#f0a73a; --amber-soft:#33270f; --red:#ff6b5b; } }
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:10px 14px;background:var(--card);border-bottom:1px solid var(--line)}
+header a,header button{color:var(--blue);text-decoration:none;background:none;border:0;font:inherit;padding:6px;cursor:pointer}
+header h1{margin:0;font-size:18px;font-weight:650;text-align:center}
+.right{display:flex;justify-content:flex-end}
+main{max-width:560px;margin:0 auto;padding:12px 14px 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.card h2{margin:0 0 10px;font-size:15px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.warn{background:var(--amber-soft);border-color:var(--amber)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:var(--bg);border-radius:10px;padding:10px}
+.stat b{display:block;font-size:26px;font-variant-numeric:tabular-nums}
+.stat span{font-size:13px;color:var(--muted)}
+.meta{font-size:14px;color:var(--muted);margin:0 0 10px;word-break:break-all}
+.btn{display:block;width:100%;padding:14px;margin-top:4px;font-size:17px;font-weight:600;border-radius:12px;border:2px solid var(--teal);background:transparent;color:var(--teal);cursor:pointer;text-align:center}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+td{padding:8px 4px;border-bottom:1px solid var(--line)}
+tr{cursor:pointer}
+.empty{color:var(--muted);font-size:14px}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;z-index:10}
+.sheet>div{position:absolute;left:0;right:0;bottom:0;max-height:88vh;overflow:auto;background:var(--card);border-radius:16px 16px 0 0;padding:16px 16px 28px}
+.close{float:right;background:none;border:0;color:var(--blue);font:inherit;cursor:pointer}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <div><a href="../">‹ Home</a></div>
+  <h1>E-bike 99</h1>
+  <div class="right"><button id="openHelp">Help</button></div>
+</header>
+<main>
+  <div class="card warn" id="installCard" hidden>
+    <h2>Install first</h2>
+    <p style="margin:0">To appear in the share menu, E-bike 99 needs installing: in Chrome tap <b>⋮</b> then <b>Add to home screen</b> (or <b>Install app</b>). Then open it from its new icon.</p>
+  </div>
+
+  <div class="card" id="rideCard" hidden>
+    <h2>Ride</h2>
+    <p class="meta" id="rideMeta"></p>
+    <div class="grid">
+      <div class="stat"><b id="sDist">–</b><span>Distance (km)</span></div>
+      <div class="stat"><b id="sTime">–</b><span>Total time</span></div>
+      <div class="stat"><b id="sAvg">–</b><span>Average speed (km/h)</span></div>
+      <div class="stat"><b id="sMove">–</b><span>Moving time</span></div>
+      <div class="stat"><b id="sMavg">–</b><span>Moving average (km/h)</span></div>
+      <div class="stat"><b id="sMax">–</b><span>Top speed (km/h)</span></div>
+    </div>
+  </div>
+
+  <div class="card" id="msgCard" hidden><p style="margin:0" id="msg"></p></div>
+
+  <div class="card">
+    <h2>No ride yet?</h2>
+    <p class="empty" style="margin-top:0">Share a GPX file from GPS Logger or OpenTracks to <b>E-bike 99</b>, or open one here.</p>
+    <label class="btn">Open a GPX file<input type="file" id="pick" accept=".gpx,application/gpx+xml,application/xml,text/xml,*/*" hidden></label>
+  </div>
+
+  <div class="card">
+    <h2>Received rides</h2>
+    <table><tbody id="hist"></tbody></table>
+    <p class="empty" id="histEmpty">None yet. Tap a ride to see it again.</p>
+  </div>
+</main>
+
+<div class="sheet" id="help"><div>
+  <button class="close" id="closeHelp">Close</button>
+  <h3>E-bike 99 (test)</h3>
+  <p>This checks that a ride recorded in another app can get into a web app easily.</p>
+  <ol>
+    <li>Install E-bike 99 from Chrome (⋮ then Add to home screen), in the same phone profile as your GPS app.</li>
+    <li>Record a ride in GPS Logger (or OpenTracks) and stop it.</li>
+    <li>In the GPS app, share or export the track as <b>GPX</b> and pick <b>E-bike 99</b> from the share list.</li>
+    <li>E-bike 99 opens and shows distance, time and speed.</li>
+  </ol>
+  <p>Moving time counts only the stretches where you were going faster than 2 km/h. Top speed is taken over at least 10 seconds, so a GPS jump doesn't count.</p>
+  <p>The file stays on this phone. Nothing is sent anywhere.</p>
+</div></div>
+
+<script>
+(function () {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const HKEY = "ebike99.history";
+
+  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js", { scope: "./" }).catch(() => {});
+  const installed = matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: minimal-ui)").matches;
+  $("installCard").hidden = installed;
+
+  $("openHelp").onclick = () => $("help").style.display = "block";
+  $("closeHelp").onclick = () => $("help").style.display = "none";
+  $("help").onclick = e => { if (e.target.id === "help") $("help").style.display = "none"; };
+
+  function say(t) { $("msg").textContent = t; $("msgCard").hidden = !t; }
+
+  // Distance between two points on the earth, in metres.
+  function metres(a, b) {
+    const R = 6371000, r = Math.PI / 180;
+    const dLat = (b.lat - a.lat) * r, dLon = (b.lon - a.lon) * r;
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+
+  // Reads a GPX file: track segments of points with time. Only numbers are taken from it; nothing is shown as HTML.
+  function parseGpx(text) {
+    const doc = new DOMParser().parseFromString(text, "application/xml");
+    if (doc.getElementsByTagName("parsererror").length) throw new Error("That file isn't valid GPX.");
+    let segs = [...doc.getElementsByTagNameNS("*", "trkseg")];
+    if (!segs.length) segs = [...doc.getElementsByTagNameNS("*", "trk"), ...doc.getElementsByTagNameNS("*", "rte")];
+    const out = segs.map(s => [...s.getElementsByTagNameNS("*", "trkpt"), ...s.getElementsByTagNameNS("*", "rtept")].map(p => {
+      const t = p.getElementsByTagNameNS("*", "time")[0];
+      return { lat: parseFloat(p.getAttribute("lat")), lon: parseFloat(p.getAttribute("lon")), t: t ? Date.parse(t.textContent.trim()) : NaN };
+    }).filter(p => isFinite(p.lat) && isFinite(p.lon))).filter(s => s.length);
+    if (!out.length) throw new Error("No track points found in that file.");
+    return out;
+  }
+
+  function stats(segs) {
+    let dist = 0, moving = 0, max = 0, first = NaN, last = NaN;
+    for (const s of segs) {
+      for (let i = 1; i < s.length; i++) {
+        const d = metres(s[i - 1], s[i]), dt = (s[i].t - s[i - 1].t) / 1000;
+        dist += d;
+        if (dt > 0 && d / dt * 3.6 > 2) moving += dt;
+      }
+      // Top speed over windows of at least 10 seconds.
+      let j = 0, run = 0; const cum = [0];
+      for (let i = 1; i < s.length; i++) cum.push(cum[i - 1] + metres(s[i - 1], s[i]));
+      for (let i = 0; i < s.length; i++) {
+        while (j < i && (s[i].t - s[j + 1].t) / 1000 >= 10) j++;
+        const dt = (s[i].t - s[j].t) / 1000;
+        if (dt >= 10) max = Math.max(max, (cum[i] - cum[j]) / dt * 3.6);
+      }
+      for (const p of s) if (isFinite(p.t)) { if (!(first <= p.t)) first = p.t; if (!(last >= p.t)) last = p.t; }
+    }
+    const total = isFinite(first) && isFinite(last) ? (last - first) / 1000 : NaN;
+    return { km: dist / 1000, total, moving, max, start: first, points: segs.reduce((n, s) => n + s.length, 0) };
+  }
+
+  const hms = s => { if (!isFinite(s)) return "–"; s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+    return h ? `${h}:${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")}` : `${m}:${String(x).padStart(2, "0")}`; };
+  const f1 = v => isFinite(v) && v > 0 ? v.toFixed(1) : "–";
+  const when = ms => isFinite(ms) ? new Date(ms).toLocaleString("en-NZ", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "no times in file";
+
+  function show(r) {
+    $("rideCard").hidden = false;
+    $("rideMeta").textContent = `${when(r.start)} · ${r.points} points · ${r.name}`;
+    $("sDist").textContent = r.km.toFixed(2);
+    $("sTime").textContent = hms(r.total);
+    $("sAvg").textContent = f1(r.km / (r.total / 3600));
+    $("sMove").textContent = hms(r.moving);
+    $("sMavg").textContent = f1(r.km / (r.moving / 3600));
+    $("sMax").textContent = f1(r.max);
+    $("rideCard").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function loadHist() { try { return JSON.parse(localStorage.getItem(HKEY)) || []; } catch (e) { return []; } }
+  function saveHist(h) { try { localStorage.setItem(HKEY, JSON.stringify(h.slice(0, 20))); } catch (e) {} }
+  function drawHist() {
+    const h = loadHist(), tb = $("hist"); tb.textContent = "";
+    $("histEmpty").hidden = h.length > 0;
+    h.forEach(r => {
+      const tr = document.createElement("tr");
+      const a = document.createElement("td"); a.textContent = when(r.start);
+      const b = document.createElement("td"); b.textContent = `${r.km.toFixed(2)} km`; b.style.textAlign = "right";
+      tr.append(a, b); tr.onclick = () => show(r); tb.append(tr);
+    });
+  }
+
+  function handle(text, name) {
+    say("");
+    try {
+      const r = Object.assign(stats(parseGpx(text)), { name: name || "ride" });
+      show(r);
+      const h = loadHist().filter(x => !(x.start === r.start && x.name === r.name));
+      h.unshift(r); saveHist(h); drawHist();
+    } catch (e) { $("rideCard").hidden = true; say(`Couldn't read "${name}": ${e.message}`); }
+  }
+
+  $("pick").onchange = async e => { const f = e.target.files[0]; if (f) handle(await f.text(), f.name); e.target.value = ""; };
+
+  // A ride shared from another app: the service worker left it in this app's cache.
+  async function takeShared() {
+    if (!new URLSearchParams(location.search).has("shared")) return;
+    history.replaceState(null, "", "./");
+    try {
+      const cache = await caches.open("ebike99-shared");
+      const res = await cache.match("./shared-file");
+      if (!res) { say("The share arrived but no file came with it. In the GPS app, try export or share as GPX."); return; }
+      const name = decodeURIComponent(res.headers.get("X-File-Name") || "shared file");
+      const text = await res.text();
+      await cache.delete("./shared-file");
+      handle(text, name);
+    } catch (e) { say("Couldn't open the shared file: " + e.message); }
+  }
+
+  drawHist();
+  takeShared();
+})();
+</script>
+<script src="app_version.js"></script>
+<script src="../version.js"></script>
+</body>
+</html>

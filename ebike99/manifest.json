@@ -1,0 +1,30 @@
+{
+  "id": "./",
+  "name": "E-bike 99",
+  "short_name": "E-bike 99",
+  "description": "Test app: receives a GPX ride shared from a GPS tracking app and shows distance, time and speed.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f5f7",
+  "theme_color": "#0e7490",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ],
+  "share_target": {
+    "action": "./share",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "files": [
+        {
+          "name": "file",
+          "accept": [".gpx", "application/gpx+xml", "application/xml", "text/xml", "application/octet-stream", "*/*"]
+        }
+      ]
+    }
+  }
+}
