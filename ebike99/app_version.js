@@ -1,4 +1,4 @@
 // E-bike 99 has its own version number, separate from the rest of phone_apps.
 // ../version.js shows this version and checks this folder's version.json for updates.
 // Bump it with: python3 tools/bump_version.py --app ebike99 patch|minor|major "summary"
-window.APP_VERSION = { loaded: {"version": "0.2.0", "built": "2026-12-16 19:30", "summary": "First test: receive a shared GPX ride and show its stats"}, base: new URL(".", document.currentScript.src).href };
+window.APP_VERSION = { loaded: {"version": "0.2.1", "built": "2026-12-16 19:41", "summary": "Shared rides now arrive through the Phone Apps share option"}, base: new URL(".", document.currentScript.src).href };
