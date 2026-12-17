@@ -57,6 +57,11 @@
   .status.ok { border-color:var(--ok); color:var(--ok); }
   .status.bad { border-color:var(--bad); color:var(--bad); }
   progress { width:100%; height:14px; }
+  .livebar { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:8px 0; }
+  .livebar .lamp { font-size:0.85rem; }
+  .shutter { width:68px; height:68px; min-height:68px; border-radius:34px; padding:0; border:4px solid var(--line); background:#dc2626; }
+  .shutter.rec { border-radius:14px; background:#991b1b; }
+  .livet { min-width:44px; text-align:right; font-variant-numeric:tabular-nums; font-weight:600; }
   .verdict { font-size:1.15rem; font-weight:700; padding:12px; border-radius:12px; border:2px solid var(--line); margin:10px 0; }
   .verdict.ok { border-color:var(--ok); color:var(--ok); }
   .verdict.bad { border-color:var(--bad); color:var(--bad); }
@@ -112,10 +117,18 @@
     <select id="tplPick" aria-label="Template"></select>
   </div>
   <div class="row">
-    <label class="btn primary">● Record video<input type="file" accept="video/*" capture="environment" id="tplRec"></label>
+    <button type="button" class="primary" id="tplLive">● Record here</button>
+    <label class="btn">Phone camera<input type="file" accept="video/*" capture="environment" id="tplRec"></label>
     <label class="btn">Use a video<input type="file" accept="video/*" id="tplFile"></label>
   </div>
   <div class="viewer"><div class="vwrap" id="tplWrap"><div class="empty" id="tplEmpty">Record a video of up to about 60 seconds with the device in your frame, while its LEDs flash (for example during an activation). Then tap <b>Find LEDs</b>.</div><video id="tplVid" playsinline muted preload="auto" class="hidden"></video><canvas id="tplOv" class="hidden"></canvas></div></div>
+  <div class="livebar hidden" id="tplLiveBar">
+    <button type="button" class="nf" data-live="cancel">Close</button>
+    <span class="lamp"><i data-lamp="cell"></i>Cell</span>
+    <button type="button" class="shutter nf" data-live="rec" aria-label="Start recording"></button>
+    <span class="lamp"><i data-lamp="stat"></i>Status</span>
+    <span class="nf livet" data-live="time">0:00</span>
+  </div>
   <input type="range" id="tplScrub" min="0" max="1000" value="0" aria-label="Move through the video" class="hidden">
   <div class="row">
     <button id="findBtn" class="primary" disabled>Find LEDs</button>
@@ -154,11 +167,19 @@
 <section id="vRead" class="hidden">
   <div class="row"><select id="readPick" aria-label="Template"></select></div>
   <div class="row">
-    <label class="btn primary">● Record video<input type="file" accept="video/*" capture="environment" id="readRec"></label>
+    <button type="button" class="primary" id="readLive">● Record here</button>
+    <label class="btn">Phone camera<input type="file" accept="video/*" capture="environment" id="readRec"></label>
     <label class="btn">Use a video<input type="file" accept="video/*" id="readFile"></label>
   </div>
   <p class="muted" style="margin:4px 0 8px">Start recording, then use the magnet. Keep recording until about 2 minutes after the cellular light goes off.</p>
   <div class="viewer"><div class="vwrap" id="readWrap"><div class="empty" id="readEmpty">No video yet.</div><video id="readVid" playsinline muted preload="auto" class="hidden"></video><canvas id="readOv" class="hidden"></canvas></div></div>
+  <div class="livebar hidden" id="readLiveBar">
+    <button type="button" class="nf" data-live="cancel">Close</button>
+    <span class="lamp"><i data-lamp="cell"></i>Cell</span>
+    <button type="button" class="shutter nf" data-live="rec" aria-label="Start recording"></button>
+    <span class="lamp"><i data-lamp="stat"></i>Status</span>
+    <span class="nf livet" data-live="time">0:00</span>
+  </div>
   <div class="row">
     <select id="speedPick" class="nf" style="width:auto" aria-label="Reading speed">
       <option value="1">Read at 1× (most accurate)</option>
@@ -184,6 +205,7 @@
 <dialog id="help">
   <h2>Help</h2>
   <ul>
+    <li><b>● Record here</b> records inside the app, with your template's two circles over the live picture and dots that light when each LED is seen on, so you can line the device up first. <b>Phone camera</b> uses the phone's own camera app instead (no circles).</li>
     <li><b>Templates</b>: put the phone in your 3D-printed frame and record a short video (up to about 60 seconds) while the LEDs flash. Tap <b>Find LEDs</b>: the app watches for the spots where yellow light goes on and off, and marks the left one as <b style="color:var(--cell)">Cellular</b> and the right one as <b style="color:var(--stat)">Status</b> (or matches them to the template you picked).</li>
     <li>Check the circles. Drag one, or pick it with the Cellular/Status buttons and tap or nudge it into place. ⇄ swaps them. Use the slider to find a frame where the LEDs are lit.</li>
     <li><b>▶ Test</b> plays the video and lights the two dots under it whenever the app sees each LED on.</li>
@@ -223,6 +245,7 @@
 </dialog>
 
 <script src="../files.js"></script>
+<script src="../camera.js"></script>
 <script>
 (function () {
   "use strict";
@@ -301,8 +324,12 @@
     v.vid.src = v.url;
     v.vid.onloadedmetadata = () => {
       v.empty.classList.add("hidden"); v.vid.classList.remove("hidden"); v.ov.classList.remove("hidden");
-      v.vid.currentTime = Math.min(0.1, v.vid.duration || 0);
-      after && after();
+      const ready = () => { v.vid.currentTime = Math.min(0.1, v.vid.duration || 0); after && after(); };
+      if (isFinite(v.vid.duration)) ready();
+      else {   // videos recorded in Chrome don't say how long they are until you jump to the end
+        v.vid.addEventListener("durationchange", function f() { if (!isFinite(v.vid.duration)) return; v.vid.removeEventListener("durationchange", f); ready(); });
+        v.vid.currentTime = 1e9;
+      }
     };
     v.vid.onerror = () => { v.empty.textContent = "Chrome couldn't open that video. Try recording again."; v.empty.classList.remove("hidden"); };
     v.vid.onseeked = () => drawOv(v);
@@ -337,7 +364,7 @@
       vid.play().catch(finish);
     });
   }
-  function stopAll() { [tpl, rd].forEach(v => { v.running = false; try { v.vid.pause(); } catch (e) {} }); }
+  function stopAll() { [tpl, rd].forEach(v => { v.running = false; try { v.vid.pause(); } catch (e) {} closeLive(v); }); }
 
   // Brightness of one LED in the current frame: the average yellow level (red+green) of the brightest quarter of the circle.
   const probe = document.createElement("canvas"); probe.width = probe.height = 16;
@@ -361,7 +388,7 @@
   // ---------- Overlay: the two LED circles ----------
   let sel = "cell";
   function drawOv(v) {
-    const vid = v.vid, c = v.ov;
+    const vid = v.live || v.vid, c = v.ov;
     if (!vid.videoWidth) return;
     const w = vid.clientWidth, h = vid.clientHeight, dpr = window.devicePixelRatio || 1;
     c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
@@ -386,7 +413,7 @@
     const c = tpl.ov; let drag = null;
     const norm = e => { const b = c.getBoundingClientRect(); return { x: (e.clientX - b.left) / b.width, y: (e.clientY - b.top) / b.height, b }; };
     c.addEventListener("pointerdown", e => {
-      if (!tpl.vid.videoWidth) return;
+      if (!(tpl.live || tpl.vid).videoWidth) return;
       ensurePos(tpl);
       const p = norm(e), asp = p.b.height / p.b.width; let best = null, bd = 0.1;
       ["cell", "stat"].forEach(k => { const q = tpl.pos[k]; const d = Math.hypot(q.x - p.x, (q.y - p.y) * asp); if (d < bd) { bd = d; best = k; } });
@@ -411,9 +438,9 @@
   function setSel(k) { sel = k; document.querySelectorAll("#ledSeg button").forEach(b => b.classList.toggle("on", b.dataset.led === k)); drawOv(tpl); }
   document.querySelectorAll("#ledSeg button").forEach(b => b.addEventListener("click", () => setSel(b.dataset.led)));
   document.querySelectorAll("[data-nudge]").forEach(b => b.addEventListener("click", () => {
-    if (!tpl.vid.videoWidth) return; ensurePos(tpl);
+    if (!(tpl.live || tpl.vid).videoWidth) return; ensurePos(tpl);
     const [dx, dy] = b.dataset.nudge.split(",").map(Number), p = tpl.pos[sel];
-    p.x = clamp01(p.x + dx / tpl.vid.clientWidth); p.y = clamp01(p.y + dy / tpl.vid.clientHeight); drawOv(tpl);
+    const ev = tpl.live || tpl.vid; p.x = clamp01(p.x + dx / ev.clientWidth); p.y = clamp01(p.y + dy / ev.clientHeight); drawOv(tpl);
   }));
   $("swapBtn").addEventListener("click", () => { if (!tpl.pos) return; tpl.pos = { cell: tpl.pos.stat, stat: tpl.pos.cell }; drawOv(tpl); say("tpl", "Swapped: check which is which."); });
   $("sizeUp").addEventListener("click", () => { ensurePos(tpl); tpl.pos[sel].r = Math.min(0.2, tpl.pos[sel].r * 1.15); drawOv(tpl); });
@@ -531,7 +558,7 @@
   function setBusy(on, which) {
     const prog = which === "find" ? $("findProg") : $("readProg");
     prog.classList.toggle("hidden", !on); prog.value = 0;
-    ["findBtn", "testBtn", "readBtn", "tplRec", "tplFile", "readRec", "readFile"].forEach(id => { $(id).disabled = on; });
+    ["findBtn", "testBtn", "readBtn", "tplRec", "tplFile", "readRec", "readFile", "tplLive", "readLive"].forEach(id => { $(id).disabled = on; });
     if (!on) fillPicks();
   }
 
@@ -829,6 +856,83 @@
       st.textContent = `Imported settings and ${Object.keys(d.templates || {}).length} template(s).`; st.className = "status ok";
     } catch (e) { st.textContent = "Not imported: " + (e && e.message || e); st.className = "status bad"; }
   });
+
+  // ---------- Record here: the browser's own camera, with the template's LED circles over the live picture ----------
+  function liveUI(v) { return $((v === tpl ? "tpl" : "read") + "LiveBar"); }
+  async function openLive(v) {
+    if (v.live) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { say(v === tpl ? "tpl" : "read", "This browser can't record here. Use Phone camera instead.", "bad"); return; }
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
+    } catch (e) { say(v === tpl ? "tpl" : "read", "Couldn't start the camera: " + (e && e.message || e), "bad"); return; }
+    const lv = document.createElement("video");
+    lv.muted = true; lv.playsInline = true; lv.autoplay = true; lv.srcObject = stream;
+    lv.style.cssText = "display:block;max-width:100%;max-height:58vh";
+    v.vid.pause(); v.vid.classList.add("hidden"); v.empty.classList.add("hidden");
+    v.vid.parentNode.insertBefore(lv, v.ov);
+    v.live = lv; v.stream = stream; v.rec = null; v.lo = { cell: 999, stat: 999 }; v.hi = { cell: 0, stat: 0 };
+    await new Promise(r => { if (lv.videoWidth) r(); else lv.onloadedmetadata = r; });
+    await lv.play().catch(() => {});
+    v.ov.classList.remove("hidden");
+    // Use the picked template's circles (Templates page: the current circles if there are any).
+    if (v === tpl) { if (!tpl.pos) { const t = store.templates[$("tplPick").value]; tpl.pos = t ? clonePos(t) : null; } }
+    else { const t = store.templates[$("readPick").value]; rd.pos = t ? clonePos(t) : null; }
+    drawOv(v);
+    const fps = (stream.getVideoTracks()[0].getSettings() || {}).frameRate;
+    say(v === tpl ? "tpl" : "read", (v.pos ? "Line the LEDs up inside the circles, " : "No template picked, so no circles. ") + "then tap the red button to record." + (fps ? ` Camera: ${Math.round(fps)} frames a second.` : ""));
+    liveUI(v).classList.remove("hidden");
+    if (window.PhoneCamera && v === rd && !v.focusSet && (v.focusSet = true)) PhoneCamera.tapToFocus(v.ov, () => v.stream ? v.stream.getVideoTracks()[0] : null, (x, y) => { const b = v.ov.getBoundingClientRect(); return { x: (x - b.left) / b.width, y: (y - b.top) / b.height }; }, v.ov.parentNode);
+    // Light the two dots whenever each LED looks on, so you can see the circles are in the right place.
+    const lamps = liveUI(v).querySelectorAll("[data-lamp]");
+    const tick = () => {
+      if (v.live !== lv) return;
+      if (v.pos && lv.videoWidth) lamps.forEach(el => {
+        const k = el.dataset.lamp, val = ledLevel(lv, v.pos[k]);
+        v.lo[k] = Math.min(v.lo[k], val); v.hi[k] = Math.max(v.hi[k], val);
+        el.style.background = v.hi[k] - v.lo[k] > 25 && val > (v.lo[k] + v.hi[k]) / 2 ? "#facc15" : "#333";
+      });
+      if (v.rec) liveUI(v).querySelector('[data-live="time"]').textContent = clk((performance.now() - v.recStart) / 1000).replace(/\.\d$/, "");
+      if ("requestVideoFrameCallback" in lv) lv.requestVideoFrameCallback(tick); else requestAnimationFrame(tick);
+    };
+    tick();
+  }
+  function closeLive(v) {
+    if (!v.live) return;
+    if (v.rec && v.rec.state !== "inactive") { v.discard = true; v.rec.stop(); }
+    v.stream.getTracks().forEach(t => t.stop());
+    v.live.remove(); v.live = null; v.stream = null;
+    liveUI(v).classList.add("hidden");
+    const btn = liveUI(v).querySelector('[data-live="rec"]'); btn.classList.remove("rec");
+    if (v.vid.src) v.vid.classList.remove("hidden"); else { v.empty.classList.remove("hidden"); v.ov.classList.add("hidden"); }
+    drawOv(v);
+  }
+  function toggleRec(v) {
+    const btn = liveUI(v).querySelector('[data-live="rec"]');
+    if (v.rec) { v.rec.stop(); return; }
+    const types = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm", "video/mp4"];
+    const type = types.find(t => MediaRecorder.isTypeSupported(t)) || "";
+    const chunks = [];
+    const r = new MediaRecorder(v.stream, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 6000000 });
+    r.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    r.onstop = () => {
+      v.rec = null; btn.classList.remove("rec"); btn.setAttribute("aria-label", "Start recording");
+      if (v.discard) { v.discard = false; return; }
+      const blob = new Blob(chunks, { type: r.mimeType || "video/webm" });
+      closeLive(v);
+      loadVideo(v, blob, v === tpl ? onTplVideo : onReadVideo);
+    };
+    r.start(1000);
+    v.rec = r; v.recStart = performance.now(); v.discard = false;
+    btn.classList.add("rec"); btn.setAttribute("aria-label", "Stop recording");
+    say(v === tpl ? "tpl" : "read", v === tpl ? "Recording. Tap the square to stop (up to about 60 seconds is plenty)." : "Recording. Use the magnet now. Tap the square to stop about 2 minutes after the cellular light goes off.");
+  }
+  [tpl, rd].forEach(v => {
+    $((v === tpl ? "tpl" : "read") + "Live").addEventListener("click", () => openLive(v));
+    liveUI(v).querySelector('[data-live="cancel"]').addEventListener("click", () => closeLive(v));
+    liveUI(v).querySelector('[data-live="rec"]').addEventListener("click", () => toggleRec(v));
+  });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) [tpl, rd].forEach(v => { if (v.live && !v.rec) closeLive(v); }); });
 
   route();
 })();

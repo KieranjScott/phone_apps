@@ -1,5 +1,5 @@
 {
-  "version": "1.49.0",
-  "built": "2026-12-17 22:00",
-  "summary": "New Captis Pulse Lite LED Reader: templates, LED finding and pattern reading"
+  "version": "1.50.0",
+  "built": "2026-12-17 22:50",
+  "summary": "Captis LED Reader: record in app with template circles over live picture"
 }
