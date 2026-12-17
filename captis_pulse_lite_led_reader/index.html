@@ -1,0 +1,838 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Security: Chrome blocks this page from loading or connecting to anything outside this site. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self'; worker-src 'self'; font-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Captis Pulse Lite LED Reader</title>
+<meta name="theme-color" content="#1d4ed8">
+<link rel="manifest" href="../manifest.json">
+<link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+<style>
+  :root { --bg:#f4f5f7; --card:#fff; --text:#15181d; --muted:#5d6470; --line:#d9dce1; --accent:#1d4ed8; --cell:#0891b2; --stat:#db2777; --ok:#15803d; --bad:#b91c1c; --warn:#b45309; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111317; --card:#1b1e24; --text:#eceef2; --muted:#9aa1ad; --line:#2e333b; --accent:#5b8cff; --cell:#22d3ee; --stat:#f472b6; --ok:#4ade80; --bad:#f87171; --warn:#fbbf24; } }
+  * { box-sizing:border-box; }
+  body { margin:0 auto; max-width:560px; padding:10px 12px 16px; background:var(--bg); color:var(--text); font:16px/1.4 system-ui, sans-serif; }
+  .topbar { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; }
+  .topbar h1 { flex:1; min-width:0; margin:0; text-align:center; font-size:min(1.1rem, 4.2vw); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .topbar a.back, .topbar .topbtns { flex:none; white-space:nowrap; }
+  .topbar a.back { color:var(--accent); text-decoration:none; font-weight:600; min-height:44px; display:inline-flex; align-items:center; }
+  .topbar .topbtns { display:flex; align-items:center; }
+  .topbar .gear { min-width:40px; min-height:44px; border:0; background:none; color:var(--accent); font-size:1.4rem; line-height:1; padding:0; }
+  .topbar .help { min-height:44px; padding:0 4px 0 10px; border:0; background:none; color:var(--accent); font:inherit; font-weight:600; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; margin:10px 0; }
+  .card h2 { font-size:1rem; margin:0 0 6px; }
+  a.big, button.big { display:flex; width:100%; gap:14px; align-items:center; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px 16px; margin:12px 0; color:var(--text); text-decoration:none; min-height:88px; text-align:left; font:inherit; }
+  .big .ico { flex:0 0 52px; height:52px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:1.6rem; color:#fff; }
+  .big b { display:block; color:var(--accent); font-size:1.15rem; }
+  .big span.d { color:var(--muted); font-size:0.92rem; }
+  button, .btn { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:0 12px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--text); font:inherit; font-weight:600; cursor:pointer; }
+  .btn input { display:none; }
+  button.primary, .btn.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button:disabled { opacity:0.45; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; margin:8px 0; }
+  .row > * { flex:1 1 0; }
+  .row > .nf { flex:none; }
+  select, input[type=text], input[type=number] { min-height:44px; font:inherit; padding:0 10px; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--text); width:100%; }
+  .muted { color:var(--muted); font-size:0.9rem; }
+  .hidden { display:none !important; }
+  .viewer { position:relative; display:flex; justify-content:center; background:#000; border-radius:12px; overflow:hidden; min-height:120px; }
+  .vwrap { position:relative; display:inline-block; line-height:0; }
+  .vwrap video { display:block; max-width:100%; max-height:58vh; }
+  .vwrap canvas { position:absolute; inset:0; width:100%; height:100%; touch-action:none; }
+  .empty { color:#bbb; font-size:0.95rem; padding:40px 16px; line-height:1.4; text-align:center; }
+  input[type=range] { width:100%; }
+  .seg { display:flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  .seg button { flex:1; border:0; border-radius:0; min-height:44px; }
+  .seg button.on.c { background:var(--cell); color:#fff; }
+  .seg button.on.s { background:var(--stat); color:#fff; }
+  .pad { display:grid; grid-template-columns:repeat(3, 52px); gap:4px; justify-content:center; }
+  .pad button { min-height:48px; padding:0; font-size:1.2rem; }
+  .ctlrow { display:flex; gap:12px; align-items:center; justify-content:space-between; margin:8px 0; }
+  .lamps { display:flex; gap:16px; justify-content:center; margin:8px 0; }
+  .lamp { display:flex; align-items:center; gap:8px; font-weight:600; }
+  .lamp i { width:26px; height:26px; border-radius:13px; border:2px solid var(--line); background:#333; display:inline-block; }
+  .status { padding:8px 10px; border-radius:8px; font-size:0.92rem; margin:8px 0; background:var(--card); border:1px solid var(--line); }
+  .status.ok { border-color:var(--ok); color:var(--ok); }
+  .status.bad { border-color:var(--bad); color:var(--bad); }
+  progress { width:100%; height:14px; }
+  .verdict { font-size:1.15rem; font-weight:700; padding:12px; border-radius:12px; border:2px solid var(--line); margin:10px 0; }
+  .verdict.ok { border-color:var(--ok); color:var(--ok); }
+  .verdict.bad { border-color:var(--bad); color:var(--bad); }
+  .verdict.warn { border-color:var(--warn); color:var(--warn); }
+  .verdict small { display:block; font-weight:400; font-size:0.9rem; color:var(--text); margin-top:4px; }
+  table { width:100%; border-collapse:collapse; font-size:0.86rem; }
+  th, td { text-align:left; padding:5px 4px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; }
+  td.c { color:var(--cell); font-weight:600; } td.s { color:var(--stat); font-weight:600; }
+  .tablewrap { overflow-x:auto; }
+  canvas#trace { width:100%; height:150px; display:block; background:var(--card); border:1px solid var(--line); border-radius:10px; }
+  ul.notes { margin:6px 0 0; padding-left:20px; font-size:0.9rem; font-weight:400; color:var(--text); }
+  dialog { max-width:540px; width:calc(100% - 24px); border:1px solid var(--line); border-radius:16px; padding:14px 16px; background:var(--card); color:var(--text); }
+  dialog::backdrop { background:rgba(0,0,0,0.5); }
+  dialog h2 { margin:0 0 8px; font-size:1.15rem; }
+  dialog li { margin:6px 0; }
+  dialog#settings { margin:0; width:100%; max-width:100%; height:100%; max-height:100%; border:0; border-radius:0; padding:0; background:var(--bg); }
+  .sbody { max-width:560px; margin:0 auto; padding:10px 12px 40px; }
+  .stop { display:flex; align-items:center; gap:8px; position:sticky; top:0; background:var(--bg); padding:6px 0; z-index:1; }
+  .stop h1 { flex:1; text-align:center; margin:0; font-size:1.2rem; }
+  .stop button { border:0; background:none; color:var(--accent); padding:0 8px 0 0; }
+  .stop .spacer { width:64px; }
+  .fgrid { display:grid; grid-template-columns:1fr 92px; gap:6px 10px; align-items:center; font-size:0.9rem; }
+  .fgrid input { min-height:40px; padding:0 6px; }
+  .pat { border:1px solid var(--line); border-radius:10px; padding:8px; margin:8px 0; }
+  .pat .pgrid { display:grid; grid-template-columns:90px 1fr; gap:6px 8px; align-items:center; font-size:0.88rem; }
+  .pat input, .pat select { min-height:40px; }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <a class="back" href="../" id="homeLink">‹ Home</a>
+  <h1 id="pageTitle">Captis Pulse Lite LED Reader</h1>
+  <span class="topbtns"><button type="button" class="gear" id="setBtn" aria-label="Settings" title="Settings">⚙</button><button type="button" class="help" id="helpBtn">Help</button></span>
+</div>
+
+<!-- Start screen -->
+<section id="vHome">
+  <button class="big" type="button" data-go="tpl">
+    <div class="ico" style="background:#7c3aed">⌖</div>
+    <div><b>Templates</b><span class="d">Take a short video, let the app find the two LEDs, check and nudge them, then save a template for this phone.</span></div>
+  </button>
+  <button class="big" type="button" data-go="read">
+    <div class="ico" style="background:#b45309">◉</div>
+    <div><b>Read activation</b><span class="d">Video a magnet activation, then read the light patterns and get the app's best guess at the device's condition.</span></div>
+  </button>
+  <p class="muted">Proof of concept. Videos are read on this phone and never leave it.</p>
+</section>
+
+<!-- Templates -->
+<section id="vTpl" class="hidden">
+  <div class="row">
+    <select id="tplPick" aria-label="Template"></select>
+  </div>
+  <div class="row">
+    <label class="btn primary">● Record video<input type="file" accept="video/*" capture="environment" id="tplRec"></label>
+    <label class="btn">Use a video<input type="file" accept="video/*" id="tplFile"></label>
+  </div>
+  <div class="viewer"><div class="vwrap" id="tplWrap"><div class="empty" id="tplEmpty">Record a video of up to about 60 seconds with the device in your frame, while its LEDs flash (for example during an activation). Then tap <b>Find LEDs</b>.</div><video id="tplVid" playsinline muted preload="auto" class="hidden"></video><canvas id="tplOv" class="hidden"></canvas></div></div>
+  <input type="range" id="tplScrub" min="0" max="1000" value="0" aria-label="Move through the video" class="hidden">
+  <div class="row">
+    <button id="findBtn" class="primary" disabled>Find LEDs</button>
+    <button id="testBtn" disabled>▶ Test</button>
+  </div>
+  <progress id="findProg" max="1" value="0" class="hidden"></progress>
+  <div class="lamps hidden" id="tplLamps"><span class="lamp"><i id="lampC"></i>Cellular</span><span class="lamp"><i id="lampS"></i>Status</span></div>
+  <div id="tplStatus" class="status hidden"></div>
+  <div class="card">
+    <div class="seg" id="ledSeg"><button type="button" class="c on" data-led="cell">Cellular LED</button><button type="button" class="s" data-led="stat">Status LED</button></div>
+    <div class="ctlrow">
+      <div class="pad">
+        <span></span><button type="button" data-nudge="0,-1" aria-label="Up">↑</button><span></span>
+        <button type="button" data-nudge="-1,0" aria-label="Left">←</button><button type="button" id="swapBtn" title="Swap cellular and status" aria-label="Swap">⇄</button><button type="button" data-nudge="1,0" aria-label="Right">→</button>
+        <span></span><button type="button" data-nudge="0,1" aria-label="Down">↓</button><span></span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;align-items:stretch">
+        <span class="muted" style="text-align:center">Circle size</span>
+        <div style="display:flex;gap:6px"><button type="button" id="sizeDn" aria-label="Smaller">−</button><button type="button" id="sizeUp" aria-label="Bigger">+</button></div>
+      </div>
+    </div>
+    <p class="muted" style="margin:0">Drag a circle, or tap the picture to move the selected one there. Arrows nudge it by a pixel. ⇄ swaps which is which.</p>
+  </div>
+  <div class="card">
+    <h2>Save template</h2>
+    <div class="row"><input type="text" id="tplName" placeholder="Template name, e.g. Pixel 7 frame" maxlength="60"></div>
+    <div class="row">
+      <button id="saveBtn" class="primary">Save</button>
+      <button id="saveNewBtn">Save as new</button>
+      <button id="delBtn" class="nf" aria-label="Delete template">🗑</button>
+    </div>
+  </div>
+</section>
+
+<!-- Read activation -->
+<section id="vRead" class="hidden">
+  <div class="row"><select id="readPick" aria-label="Template"></select></div>
+  <div class="row">
+    <label class="btn primary">● Record video<input type="file" accept="video/*" capture="environment" id="readRec"></label>
+    <label class="btn">Use a video<input type="file" accept="video/*" id="readFile"></label>
+  </div>
+  <p class="muted" style="margin:4px 0 8px">Start recording, then use the magnet. Keep recording until about 2 minutes after the cellular light goes off.</p>
+  <div class="viewer"><div class="vwrap" id="readWrap"><div class="empty" id="readEmpty">No video yet.</div><video id="readVid" playsinline muted preload="auto" class="hidden"></video><canvas id="readOv" class="hidden"></canvas></div></div>
+  <div class="row">
+    <select id="speedPick" class="nf" style="width:auto" aria-label="Reading speed">
+      <option value="1">Read at 1× (most accurate)</option>
+      <option value="2">Read at 2×</option>
+      <option value="4">Read at 4× (quick look)</option>
+    </select>
+    <button id="readBtn" class="primary" disabled>Read lights</button>
+  </div>
+  <progress id="readProg" max="1" value="0" class="hidden"></progress>
+  <div id="readStatus" class="status hidden"></div>
+  <div id="results" class="hidden">
+    <div id="verdict" class="verdict"></div>
+    <canvas id="trace"></canvas>
+    <p class="muted" style="margin:4px 0 0"><span style="color:var(--cell)">■ Cellular</span> &nbsp; <span style="color:var(--stat)">■ Status</span> &nbsp; dashed line = on/off level</p>
+    <div class="card">
+      <h2>Light patterns seen</h2>
+      <div class="tablewrap"><table id="burstTable"></table></div>
+    </div>
+    <details class="card"><summary>Every pulse</summary><div class="tablewrap"><table id="pulseTable"></table></div></details>
+  </div>
+</section>
+
+<dialog id="help">
+  <h2>Help</h2>
+  <ul>
+    <li><b>Templates</b>: put the phone in your 3D-printed frame and record a short video (up to about 60 seconds) while the LEDs flash. Tap <b>Find LEDs</b>: the app watches for the spots where yellow light goes on and off, and marks the left one as <b style="color:var(--cell)">Cellular</b> and the right one as <b style="color:var(--stat)">Status</b> (or matches them to the template you picked).</li>
+    <li>Check the circles. Drag one, or pick it with the Cellular/Status buttons and tap or nudge it into place. ⇄ swaps them. Use the slider to find a frame where the LEDs are lit.</li>
+    <li><b>▶ Test</b> plays the video and lights the two dots under it whenever the app sees each LED on.</li>
+    <li><b>Save</b> keeps changes in the selected template; <b>Save as new</b> makes another one (for example one per phone).</li>
+    <li><b>Read activation</b>: pick your template, record the activation, then tap <b>Read lights</b>. You get a graph of both LEDs, a table of the patterns seen, and the app's best guess at the device's condition.</li>
+    <li><b>⚙ Settings</b>: the light patterns, their names and meanings, pulse lengths and frequencies, and the timing limits. Export and import them (with your templates) as a file.</li>
+    <li><a href="../security/">Security self-assessment by Claude.ai</a></li>
+  </ul>
+  <form method="dialog" style="display:flex;justify-content:flex-end"><button class="primary">Close</button></form>
+</dialog>
+
+<dialog id="settings">
+ <div class="sbody">
+  <div class="stop"><button type="button" id="setClose">‹ Back</button><h1>Settings</h1><span class="spacer"></span></div>
+  <p class="muted">Changes save straight away.</p>
+  <section class="card">
+    <h2>Pulse lengths and frequencies</h2>
+    <div class="fgrid" id="timeGrid"></div>
+  </section>
+  <section class="card">
+    <h2>Timing limits</h2>
+    <div class="fgrid" id="limitGrid"></div>
+  </section>
+  <section class="card">
+    <h2>Light patterns</h2>
+    <p class="muted" style="margin:0 0 6px">Pattern code: <b>R</b> rapid, <b>S</b> short, <b>L</b> long, then how many, e.g. <b>L2 S8</b>. <b>R*</b> = any burst of rapid flashes. <b>SOLID</b> = on steadily.</p>
+    <div id="patList"></div>
+    <div class="row"><button id="patAdd">+ Add a pattern</button><button id="patReset">Reset to defaults</button></div>
+  </section>
+  <section class="card">
+    <h2>Files</h2>
+    <p class="muted" style="margin:0 0 6px">Settings and templates for this app, in one file.</p>
+    <div class="row"><button id="expBtn">Export</button><button id="impBtn">Import</button></div>
+    <div id="fileStatus" class="status hidden"></div>
+  </section>
+ </div>
+</dialog>
+
+<script src="../files.js"></script>
+<script>
+(function () {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const KEY = "captis_pulse_lite_led_reader";
+
+  // ---------- Settings and templates (kept on this phone) ----------
+  const DEFAULT_PATTERNS = [
+    { name: "Magnet activation", led: "stat", code: "R*", kind: "activation", desc: "8 rapid status pulses (counted if the camera can see them, otherwise any burst of rapid flashing)", meaning: "Activation has started" },
+    { name: "Cellular connection", led: "cell", code: "SOLID", kind: "connection", desc: "Solid cellular", meaning: "Connected to the LTE network / cell tower and sending data" },
+    { name: "No cellular registration", led: "stat", code: "L2 S8", kind: "fault", desc: "Solid cellular, then 2 long + 8 short status pulses", meaning: "Reached the cell tower, but the back end (data service) isn't registered with the cellular network, so data couldn't be relayed" },
+    { name: "Failed to boot", led: "stat", code: "L2 S1", kind: "fault", desc: "No cellular, then 2 long + 1 short status pulses", meaning: "The device failed to boot up" },
+    { name: "Low battery", led: "stat", code: "L2 S2", kind: "fault", desc: "No cellular, then 2 long + 2 short status pulses", meaning: "Low battery" }
+  ];
+  const TIME_FIELDS = [
+    ["rapidMax", "Rapid pulse: shorter than (s)", 0.15],
+    ["rapidHz", "Rapid pulse frequency (Hz)", 6],
+    ["activationCount", "Activation: number of rapid pulses", 8],
+    ["shortMax", "Short pulse: up to (s)", 0.4],
+    ["shortHz", "Short pulse frequency (Hz)", 1],
+    ["longMax", "Long pulse: up to (s)", 1.0],
+    ["longHz", "Long pulse frequency (Hz)", 1],
+    ["solidMin", "Solid: on for at least (s)", 3],
+    ["burstGap", "Gap that ends a pattern (s)", 1.6]
+  ];
+  const LIMIT_FIELDS = [
+    ["cellOnMin", "Activation → cellular on: earliest (s)", 15],
+    ["cellOnMax", "Activation → cellular on: latest (s)", 120],
+    ["cellSolidMin", "Cellular solid: shortest (s)", 10],
+    ["cellSolidMax", "Cellular solid: longest (s)", 480],
+    ["passWait", "Pass: quiet time after cellular goes off (s)", 120]
+  ];
+  function defaults() {
+    const s = {};
+    [...TIME_FIELDS, ...LIMIT_FIELDS].forEach(([k, , v]) => s[k] = v);
+    s.patterns = DEFAULT_PATTERNS.map(p => ({ ...p }));
+    return s;
+  }
+  function load() {
+    let d = {};
+    try { d = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { d = {}; }
+    const s = Object.assign(defaults(), d.settings || {});
+    if (!Array.isArray(s.patterns) || !s.patterns.length) s.patterns = defaults().patterns;
+    return { templates: d.templates && typeof d.templates === "object" ? d.templates : {}, last: d.last || "", settings: s };
+  }
+  const store = load();
+  function persist() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* storage full or blocked */ } }
+  const S = () => store.settings;
+
+  // ---------- Views ----------
+  const VIEWS = { home: "vHome", tpl: "vTpl", read: "vRead" };
+  const TITLES = { home: "Captis Pulse Lite LED Reader", tpl: "Templates", read: "Read activation" };
+  function route() {
+    const v = VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : "home";
+    Object.entries(VIEWS).forEach(([k, id]) => $(id).classList.toggle("hidden", k !== v));
+    $("pageTitle").textContent = TITLES[v];
+    $("homeLink").href = v === "home" ? "../" : "#";
+    stopAll();
+    fillPicks();
+    if (v === "tpl") drawOv(tpl);
+    if (v === "read") drawOv(rd);
+  }
+  document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => { location.hash = b.dataset.go; }));
+  window.addEventListener("hashchange", route);
+  $("helpBtn").addEventListener("click", () => $("help").showModal());
+
+  // ---------- Video helpers ----------
+  function makeViewer(pre) {
+    return { vid: $(pre + "Vid"), ov: $(pre + "Ov"), empty: $(pre + "Empty"), url: null, pos: null, running: false };
+  }
+  const tpl = makeViewer("tpl"), rd = makeViewer("read");
+  function loadVideo(v, file, after) {
+    if (!file) return;
+    if (v.url) URL.revokeObjectURL(v.url);
+    v.url = URL.createObjectURL(file);
+    v.vid.src = v.url;
+    v.vid.onloadedmetadata = () => {
+      v.empty.classList.add("hidden"); v.vid.classList.remove("hidden"); v.ov.classList.remove("hidden");
+      v.vid.currentTime = Math.min(0.1, v.vid.duration || 0);
+      after && after();
+    };
+    v.vid.onerror = () => { v.empty.textContent = "Chrome couldn't open that video. Try recording again."; v.empty.classList.remove("hidden"); };
+    v.vid.onseeked = () => drawOv(v);
+  }
+  function waitEvent(el, ev) { return new Promise(r => el.addEventListener(ev, r, { once: true })); }
+  async function seek(vid, t) { if (Math.abs(vid.currentTime - t) < 0.001) return; vid.currentTime = t; await waitEvent(vid, "seeked"); }
+
+  // Play the video once from the start, calling onFrame(time) for each frame Chrome shows. Resolves at the end (or stop).
+  async function runThrough(v, rate, maxT, onFrame, onProg) {
+    const vid = v.vid;
+    v.running = true;
+    vid.pause();
+    await seek(vid, 0);
+    vid.playbackRate = rate; vid.muted = true;
+    const end = Math.min(vid.duration || 0, maxT || Infinity);
+    return new Promise(resolve => {
+      let done = false, lastT = -1;
+      const finish = () => { if (done) return; done = true; v.running = false; vid.pause(); vid.playbackRate = 1; resolve(); };
+      const step = (t) => {
+        if (done) return;
+        if (!v.running || t >= end - 0.001 || vid.ended) { if (t > lastT && t <= end) onFrame(t); finish(); return; }
+        if (t > lastT) { lastT = t; onFrame(t); onProg && onProg(t / end); }
+      };
+      vid.addEventListener("ended", finish, { once: true });
+      if ("requestVideoFrameCallback" in vid) {
+        const cb = (now, meta) => { step(meta.mediaTime); if (!done) vid.requestVideoFrameCallback(cb); };
+        vid.requestVideoFrameCallback(cb);
+      } else {
+        const raf = () => { step(vid.currentTime); if (!done) requestAnimationFrame(raf); };
+        requestAnimationFrame(raf);
+      }
+      vid.play().catch(finish);
+    });
+  }
+  function stopAll() { [tpl, rd].forEach(v => { v.running = false; try { v.vid.pause(); } catch (e) {} }); }
+
+  // Brightness of one LED in the current frame: the average yellow level (red+green) of the brightest quarter of the circle.
+  const probe = document.createElement("canvas"); probe.width = probe.height = 16;
+  const pctx = probe.getContext("2d", { willReadFrequently: true });
+  function ledLevel(vid, p) {
+    const W = vid.videoWidth, H = vid.videoHeight, r = Math.max(2, p.r * W);
+    const sx = p.x * W - r, sy = p.y * H - r;
+    pctx.clearRect(0, 0, 16, 16);
+    pctx.drawImage(vid, sx, sy, 2 * r, 2 * r, 0, 0, 16, 16);
+    const d = pctx.getImageData(0, 0, 16, 16).data, vals = [];
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      if ((x - 7.5) ** 2 + (y - 7.5) ** 2 > 64) continue;
+      const i = (y * 16 + x) * 4; vals.push((d[i] + d[i + 1]) / 2);
+    }
+    vals.sort((a, b) => b - a);
+    const n = Math.max(1, Math.floor(vals.length / 4)); let s = 0;
+    for (let i = 0; i < n; i++) s += vals[i];
+    return s / n;
+  }
+
+  // ---------- Overlay: the two LED circles ----------
+  let sel = "cell";
+  function drawOv(v) {
+    const vid = v.vid, c = v.ov;
+    if (!vid.videoWidth) return;
+    const w = vid.clientWidth, h = vid.clientHeight, dpr = window.devicePixelRatio || 1;
+    c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+    const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+    if (!v.pos) return;
+    const css = getComputedStyle(document.documentElement);
+    [["cell", "Cellular", css.getPropertyValue("--cell")], ["stat", "Status", css.getPropertyValue("--stat")]].forEach(([k, label, col]) => {
+      const p = v.pos[k]; if (!p) return;
+      const x = p.x * w, y = p.y * h, r = Math.max(5, p.r * w);
+      const on = v === tpl && sel === k;
+      g.lineWidth = on ? 3 : 2; g.strokeStyle = "#000"; g.beginPath(); g.arc(x, y, r + 1.5, 0, 7); g.stroke();
+      g.strokeStyle = col.trim() || "#fff"; g.lineWidth = on ? 3 : 1.6; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
+      g.font = "600 13px system-ui"; g.textAlign = "center";
+      g.fillStyle = "#000"; g.fillText(label, x + 1, y - r - 5);
+      g.fillStyle = col.trim() || "#fff"; g.fillText(label, x, y - r - 6);
+    });
+  }
+  window.addEventListener("resize", () => { drawOv(tpl); drawOv(rd); });
+
+  // Dragging and tapping on the template overlay.
+  (function () {
+    const c = tpl.ov; let drag = null;
+    const norm = e => { const b = c.getBoundingClientRect(); return { x: (e.clientX - b.left) / b.width, y: (e.clientY - b.top) / b.height, b }; };
+    c.addEventListener("pointerdown", e => {
+      if (!tpl.vid.videoWidth) return;
+      ensurePos(tpl);
+      const p = norm(e), asp = p.b.height / p.b.width; let best = null, bd = 0.1;
+      ["cell", "stat"].forEach(k => { const q = tpl.pos[k]; const d = Math.hypot(q.x - p.x, (q.y - p.y) * asp); if (d < bd) { bd = d; best = k; } });
+      if (best) { setSel(best); drag = { k: best, sx: p.x, sy: p.y, ox: tpl.pos[best].x, oy: tpl.pos[best].y }; c.setPointerCapture(e.pointerId); }
+      else { tpl.pos[sel].x = p.x; tpl.pos[sel].y = p.y; drawOv(tpl); }
+      e.preventDefault();
+    });
+    c.addEventListener("pointermove", e => {
+      if (!drag) return; const p = norm(e);
+      tpl.pos[drag.k].x = clamp01(drag.ox + p.x - drag.sx); tpl.pos[drag.k].y = clamp01(drag.oy + p.y - drag.sy); drawOv(tpl);
+    });
+    const up = () => { drag = null; };
+    c.addEventListener("pointerup", up); c.addEventListener("pointercancel", up);
+  })();
+  const clamp01 = x => Math.min(1, Math.max(0, x));
+  function ensurePos(v) {
+    if (v.pos) return;
+    const t = store.templates[pickedName(v)];
+    v.pos = t ? clonePos(t) : { cell: { x: 0.4, y: 0.5, r: 0.02 }, stat: { x: 0.6, y: 0.5, r: 0.02 } };
+  }
+  const clonePos = t => ({ cell: { ...t.cell }, stat: { ...t.stat } });
+  function setSel(k) { sel = k; document.querySelectorAll("#ledSeg button").forEach(b => b.classList.toggle("on", b.dataset.led === k)); drawOv(tpl); }
+  document.querySelectorAll("#ledSeg button").forEach(b => b.addEventListener("click", () => setSel(b.dataset.led)));
+  document.querySelectorAll("[data-nudge]").forEach(b => b.addEventListener("click", () => {
+    if (!tpl.vid.videoWidth) return; ensurePos(tpl);
+    const [dx, dy] = b.dataset.nudge.split(",").map(Number), p = tpl.pos[sel];
+    p.x = clamp01(p.x + dx / tpl.vid.clientWidth); p.y = clamp01(p.y + dy / tpl.vid.clientHeight); drawOv(tpl);
+  }));
+  $("swapBtn").addEventListener("click", () => { if (!tpl.pos) return; tpl.pos = { cell: tpl.pos.stat, stat: tpl.pos.cell }; drawOv(tpl); say("tpl", "Swapped: check which is which."); });
+  $("sizeUp").addEventListener("click", () => { ensurePos(tpl); tpl.pos[sel].r = Math.min(0.2, tpl.pos[sel].r * 1.15); drawOv(tpl); });
+  $("sizeDn").addEventListener("click", () => { ensurePos(tpl); tpl.pos[sel].r = Math.max(0.004, tpl.pos[sel].r / 1.15); drawOv(tpl); });
+
+  function say(view, text, kind) {
+    const el = $(view + "Status"); el.textContent = text; el.className = "status" + (kind ? " " + kind : ""); el.classList.toggle("hidden", !text);
+  }
+
+  // ---------- Template pickers ----------
+  function pickedName(v) { return (v === tpl ? $("tplPick") : $("readPick")).value; }
+  function fillPicks() {
+    const names = Object.keys(store.templates).sort((a, b) => a.localeCompare(b));
+    [["tplPick", true], ["readPick", false]].forEach(([id, isTpl]) => {
+      const s = $(id), keep = s.value || store.last; s.innerHTML = "";
+      if (isTpl) s.add(new Option("New template", ""));
+      else if (!names.length) s.add(new Option("No templates yet: make one under Templates", ""));
+      names.forEach(n => s.add(new Option(n, n)));
+      if (names.includes(keep)) s.value = keep;
+      else if (!isTpl && names.length) s.value = names[0];
+    });
+    $("tplName").value = $("tplPick").value;
+    $("delBtn").disabled = !$("tplPick").value;
+    $("readBtn").disabled = !(rd.vid.videoWidth && $("readPick").value);
+  }
+  $("tplPick").addEventListener("change", () => {
+    const t = store.templates[$("tplPick").value];
+    store.last = $("tplPick").value; persist();
+    $("tplName").value = $("tplPick").value; $("delBtn").disabled = !t;
+    if (t) tpl.pos = clonePos(t);
+    drawOv(tpl);
+  });
+  $("readPick").addEventListener("change", () => {
+    store.last = $("readPick").value; persist();
+    const t = store.templates[$("readPick").value]; rd.pos = t ? clonePos(t) : null; drawOv(rd); fillPicks();
+  });
+
+  // ---------- Templates: load video, find LEDs, test, save ----------
+  function onTplVideo() {
+    const t = store.templates[$("tplPick").value];
+    tpl.pos = t ? clonePos(t) : null;
+    $("findBtn").disabled = false; $("testBtn").disabled = false;
+    $("tplScrub").classList.remove("hidden"); $("tplScrub").value = 0;
+    say("tpl", (tpl.vid.duration > 65 ? "Long video: Find LEDs only looks at the first 60 seconds. " : "") + "Tap Find LEDs.");
+    drawOv(tpl);
+  }
+  $("tplRec").addEventListener("change", e => { loadVideo(tpl, e.target.files[0], onTplVideo); e.target.value = ""; });
+  $("tplFile").addEventListener("change", e => { loadVideo(tpl, e.target.files[0], onTplVideo); e.target.value = ""; });
+  $("tplScrub").addEventListener("input", e => { if (tpl.vid.duration && !tpl.running) tpl.vid.currentTime = tpl.vid.duration * e.target.value / 1000; });
+
+  // Find LEDs: play through the video (2× speed, first 60 s) on a small copy, add up how much each spot's yellow light changes
+  // between frames, and take the two strongest, separate spots.
+  $("findBtn").addEventListener("click", async () => {
+    const vid = tpl.vid; if (!vid.videoWidth) return;
+    const W = 240, H = Math.max(1, Math.round(W * vid.videoHeight / vid.videoWidth));
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    const g = cv.getContext("2d", { willReadFrequently: true });
+    const change = new Float32Array(W * H), prev = new Float32Array(W * H), maxY = new Float32Array(W * H), minY = new Float32Array(W * H).fill(255);
+    let first = true, frames = 0, brightT = 0, brightV = -1;
+    setBusy(true, "find");
+    say("tpl", "Looking for the LEDs…");
+    await runThrough(tpl, 2, 60, () => {
+      g.drawImage(vid, 0, 0, W, H);
+      const d = g.getImageData(0, 0, W, H).data; let tot = 0;
+      for (let i = 0, j = 0; i < W * H; i++, j += 4) {
+        const yel = Math.max(0, (d[j] + d[j + 1]) / 2 - d[j + 2] * 0.5);   // yellow: red and green high, blue lower
+        if (!first) { const dd = Math.abs(yel - prev[i]); change[i] += dd; tot += dd; }
+        prev[i] = yel; if (yel > maxY[i]) maxY[i] = yel; if (yel < minY[i]) minY[i] = yel;
+      }
+      if (!first && tot > brightV) { brightV = tot; brightT = vid.currentTime; }
+      first = false; frames++;
+    }, f => { $("findProg").value = f; });
+    setBusy(false, "find");
+    if (frames < 5) { say("tpl", "Couldn't read the video's frames. Try another video.", "bad"); return; }
+    // Spots that really switch on and off (big range between dark and lit), not just shimmer.
+    for (let i = 0; i < W * H; i++) if (maxY[i] - minY[i] < 40) change[i] *= 0.15;
+    const blur = boxBlur(change, W, H, 2);
+    const peaks = [];
+    const sup = Math.round(W * 0.06);
+    for (let n = 0; n < 2; n++) {
+      let bi = -1, bv = 0;
+      for (let i = 0; i < blur.length; i++) if (blur[i] > bv) { bv = blur[i]; bi = i; }
+      if (bi < 0 || (peaks.length && bv < peaks[0].v * 0.12)) break;
+      const px = bi % W, py = Math.floor(bi / W);
+      // Size: how far the strong area spreads from the peak.
+      let rad = 1; while (rad < W * 0.1 && blur[py * W + Math.min(W - 1, px + rad)] > bv * 0.35) rad++;
+      peaks.push({ x: (px + 0.5) / W, y: (py + 0.5) / H, r: Math.max(0.008, (rad + 1.5) / W), v: bv });
+      for (let y = Math.max(0, py - sup); y < Math.min(H, py + sup); y++) for (let x = Math.max(0, px - sup); x < Math.min(W, px + sup); x++) blur[y * W + x] = 0;
+    }
+    if (!peaks.length) { say("tpl", "No flashing yellow light found. Check the LEDs flash during the video, then place the circles by hand.", "bad"); return; }
+    const old = store.templates[$("tplPick").value];
+    let a = peaks[0], b = peaks[1];
+    if (!b) {   // only one found: keep the other where the template (or a default) has it
+      ensurePos(tpl);
+      const k = old ? (dist(a, old.cell) < dist(a, old.stat) ? "cell" : "stat") : (a.x < 0.5 ? "cell" : "stat");
+      tpl.pos[k] = { x: a.x, y: a.y, r: a.r };
+      say("tpl", `Found one flashing LED, marked as ${k === "cell" ? "Cellular" : "Status"}. Place the other one by hand, or use a video where both LEDs light up.`, "bad");
+    } else {
+      let cell = a.x <= b.x ? a : b, stat = cell === a ? b : a;    // left = cellular, right = status
+      if (old && dist(a, old.cell) + dist(b, old.stat) > dist(a, old.stat) + dist(b, old.cell)) { cell = b; stat = a; }
+      else if (old) { cell = a; stat = b; }
+      tpl.pos = { cell: { x: cell.x, y: cell.y, r: cell.r }, stat: { x: stat.x, y: stat.y, r: stat.r } };
+      say("tpl", "Found both LEDs" + (old ? " (matched to your template)" : " (left = cellular, right = status)") + ". Check they're right, nudge if needed, then Test or Save.", "ok");
+    }
+    await seek(vid, brightT); $("tplScrub").value = Math.round(1000 * brightT / vid.duration);
+    drawOv(tpl);
+  });
+  const dist = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+  function boxBlur(a, W, H, r) {
+    const t = new Float32Array(a.length), o = new Float32Array(a.length);
+    for (let y = 0; y < H; y++) { let s = 0; for (let x = -r; x < W + r; x++) { if (x + r < W && x + r >= 0) s += a[y * W + x + r]; if (x - r - 1 >= 0 && x - r - 1 < W) s -= a[y * W + x - r - 1]; if (x >= 0 && x < W) t[y * W + x] = s; } }
+    for (let x = 0; x < W; x++) { let s = 0; for (let y = -r; y < H + r; y++) { if (y + r < H && y + r >= 0) s += t[(y + r) * W + x]; if (y - r - 1 >= 0 && y - r - 1 < H) s -= t[(y - r - 1) * W + x]; if (y >= 0 && y < H) o[y * W + x] = s; } }
+    return o;
+  }
+  function setBusy(on, which) {
+    const prog = which === "find" ? $("findProg") : $("readProg");
+    prog.classList.toggle("hidden", !on); prog.value = 0;
+    ["findBtn", "testBtn", "readBtn", "tplRec", "tplFile", "readRec", "readFile"].forEach(id => { $(id).disabled = on; });
+    if (!on) fillPicks();
+  }
+
+  // Test: play the video normally and light the dots when each LED is seen on.
+  $("testBtn").addEventListener("click", async () => {
+    if (tpl.running) { tpl.running = false; return; }
+    ensurePos(tpl); drawOv(tpl);
+    const lamps = { cell: $("lampC"), stat: $("lampS") }, lo = { cell: 999, stat: 999 }, hi = { cell: 0, stat: 0 };
+    $("tplLamps").classList.remove("hidden"); $("testBtn").textContent = "■ Stop";
+    say("tpl", "Testing: the dots light up when the app sees each LED on.");
+    await runThrough(tpl, 1, 0, () => {
+      ["cell", "stat"].forEach(k => {
+        const v = ledLevel(tpl.vid, tpl.pos[k]); lo[k] = Math.min(lo[k], v); hi[k] = Math.max(hi[k], v);
+        const on = hi[k] - lo[k] > 25 && v > (lo[k] + hi[k]) / 2;
+        lamps[k].style.background = on ? "#facc15" : "#333";
+      });
+      $("tplScrub").value = Math.round(1000 * tpl.vid.currentTime / tpl.vid.duration);
+    });
+    $("testBtn").textContent = "▶ Test";
+    say("tpl", "Test finished. If a dot didn't light when its LED did, move or resize that circle.");
+  });
+
+  function saveTpl(asNew) {
+    if (!tpl.vid.videoWidth && !tpl.pos) { say("tpl", "Load a video and place the LEDs first.", "bad"); return; }
+    ensurePos(tpl);
+    let name = $("tplName").value.trim().replace(/\s+/g, " ").slice(0, 60);
+    const cur = $("tplPick").value;
+    if (!name) { say("tpl", "Give the template a name first.", "bad"); $("tplName").focus(); return; }
+    if (asNew && store.templates[name]) { say("tpl", `There's already a template called "${name}". Pick a different name.`, "bad"); return; }
+    if (!asNew && cur && cur !== name) delete store.templates[cur];   // Save with a changed name renames it
+    if (!asNew && !cur && store.templates[name]) { say("tpl", `There's already a template called "${name}". Pick it from the list to save over it.`, "bad"); return; }
+    store.templates[name] = { cell: { ...tpl.pos.cell }, stat: { ...tpl.pos.stat }, aspect: tpl.vid.videoWidth ? +(tpl.vid.videoWidth / tpl.vid.videoHeight).toFixed(4) : null, saved: new Date().toISOString() };
+    store.last = name; persist();
+    $("tplPick").value = ""; fillPicks(); $("tplPick").value = name; $("tplName").value = name; $("delBtn").disabled = false;
+    say("tpl", `Saved "${name}".`, "ok");
+  }
+  $("saveBtn").addEventListener("click", () => saveTpl(false));
+  $("saveNewBtn").addEventListener("click", () => saveTpl(true));
+  $("delBtn").addEventListener("click", () => {
+    const n = $("tplPick").value; if (!n) return;
+    const keep = store.templates[n]; delete store.templates[n]; persist(); fillPicks();
+    say("tpl", `Deleted "${n}".`);
+    const el = $("tplStatus"), u = document.createElement("button"); u.textContent = "Undo"; u.style.marginLeft = "10px"; u.style.minHeight = "36px";
+    u.onclick = () => { store.templates[n] = keep; persist(); fillPicks(); $("tplPick").value = n; $("tplName").value = n; $("delBtn").disabled = false; say("tpl", `Brought back "${n}".`, "ok"); };
+    el.append(u);
+  });
+
+  // ---------- Read activation ----------
+  function onReadVideo() {
+    const t = store.templates[$("readPick").value]; rd.pos = t ? clonePos(t) : null;
+    $("results").classList.add("hidden");
+    fillPicks(); drawOv(rd);
+    const m = rd.vid.duration ? Math.round(rd.vid.duration) : 0;
+    say("read", (t ? "" : "Pick a template first. ") + `Video is ${fmtT(m)} long. Tap Read lights.`);
+  }
+  $("readRec").addEventListener("change", e => { loadVideo(rd, e.target.files[0], onReadVideo); e.target.value = ""; });
+  $("readFile").addEventListener("change", e => { loadVideo(rd, e.target.files[0], onReadVideo); e.target.value = ""; });
+
+  $("readBtn").addEventListener("click", async () => {
+    if (rd.running) { rd.running = false; return; }
+    const t = store.templates[$("readPick").value]; if (!t || !rd.vid.videoWidth) return;
+    rd.pos = clonePos(t); drawOv(rd);
+    const asp = rd.vid.videoWidth / rd.vid.videoHeight;
+    const T = [], C = [], St = [];
+    setBusy(true, "read"); $("readBtn").disabled = false; $("readBtn").textContent = "■ Stop";
+    say("read", (t.aspect && Math.abs(t.aspect - asp) > 0.02 ? "Note: this video's shape differs from the template's video, so the circles may be off. " : "") + "Reading the lights…");
+    await runThrough(rd, +$("speedPick").value, 0, time => {
+      T.push(time); C.push(ledLevel(rd.vid, rd.pos.cell)); St.push(ledLevel(rd.vid, rd.pos.stat));
+    }, f => { $("readProg").value = f; });
+    setBusy(false, "read"); $("readBtn").textContent = "Read lights";
+    if (T.length < 10) { say("read", "Couldn't read the video's frames. Try another video.", "bad"); return; }
+    say("read", "");
+    showResults(analyse(T, C, St, rd.vid.duration || T[T.length - 1]));
+  });
+
+  // Turn the brightness of each LED over time into pulses, group pulses into patterns, and work out the condition.
+  function analyse(T, C, St, dur) {
+    const s = S();
+    const dts = T.slice(1).map((t, i) => t - T[i]).filter(x => x > 0).sort((a, b) => a - b);
+    const dt = dts.length ? dts[Math.floor(dts.length / 2)] : 1 / 30;
+    const leds = {};
+    [["cell", C], ["stat", St]].forEach(([k, V]) => {
+      const sorted = [...V].sort((a, b) => a - b), q = p => sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))];
+      const lo = q(0.05), hi = q(0.995), range = hi - lo;
+      const active = range > 25;
+      const thr = lo + range * 0.5, hys = range * 0.1;
+      const pulses = [];
+      if (active) {
+        let on = false, st = 0;
+        for (let i = 0; i < V.length; i++) {
+          if (!on && V[i] > thr + hys) { on = true; st = i; }
+          else if (on && V[i] < thr - hys) { on = false; pulses.push(mkPulse(k, T[st], T[i], false)); }
+        }
+        if (on) pulses.push(mkPulse(k, T[st], T[T.length - 1] + dt, true));
+      }
+      leds[k] = { V, lo, hi, thr, active, pulses };
+    });
+    function mkPulse(led, a, b, open) {
+      const d = b - a;
+      const type = d < s.rapidMax ? "R" : d <= s.shortMax ? "S" : d <= s.longMax ? "L" : d >= s.solidMin ? "SOLID" : "X";
+      return { led, start: a, end: b, d, type, open };
+    }
+    // Group into bursts: pulses with gaps no longer than burstGap, with solids on their own.
+    const bursts = [];
+    ["cell", "stat"].forEach(k => {
+      let cur = null;
+      leds[k].pulses.forEach(p => {
+        const solo = p.type === "SOLID";
+        if (cur && !solo && cur.code !== "SOLID" && p.start - cur.end <= s.burstGap) { cur.pulses.push(p); cur.end = p.end; }
+        else { cur = { led: k, start: p.start, end: p.end, pulses: [p] }; bursts.push(cur); if (solo) cur.code = "SOLID"; }
+        if (solo) cur = null;
+      });
+    });
+    bursts.sort((a, b) => a.start - b.start);
+    bursts.forEach(b => {
+      b.code = codeOf(b.pulses);
+      b.desc = describe(b.code);
+      const starts = b.pulses.map(p => p.start);
+      b.hz = starts.length > 1 ? (starts.length - 1) / (starts[starts.length - 1] - starts[0]) : null;
+      b.open = b.pulses.some(p => p.open);
+      b.match = s.patterns.find(p => p.led === b.led && codeMatches(p.code, b.code, s)) || null;
+    });
+    return { T, leds, bursts, dur, dt, verdict: judge(bursts, dur, s) };
+  }
+  function codeOf(pulses) {
+    const out = []; let last = null, n = 0;
+    pulses.forEach(p => { if (p.type === last) n++; else { if (last) out.push(last === "SOLID" ? "SOLID" : last + n); last = p.type; n = 1; } });
+    if (last) out.push(last === "SOLID" ? "SOLID" : last + n);
+    // Rapid flashes too quick for the camera can show up as a mix of rapid and odd bits: count the whole thing as rapid.
+    // Rapid flashes too quick for the camera (or read at 2× or 4×) show up as a mix of rapid and other bits: if the burst has any
+    // rapid pulse and flashes faster than 2 a second, count the whole thing as one group of rapid flashes.
+    const span = pulses.length > 1 ? pulses[pulses.length - 1].start - pulses[0].start : 0;
+    if (out.length > 1 && out.some(t => t[0] === "R") && (out.every(t => /^[RX]/.test(t)) || (span > 0 && (pulses.length - 1) / span > 2))) return "R" + pulses.length;
+    return out.join(" ");
+  }
+  function codeMatches(pat, got, s) {
+    const P = String(pat).toUpperCase().trim().split(/\s+/), G = got.split(" ");
+    if (P.length !== G.length) return false;
+    return P.every((t, i) => {
+      const g = G[i];
+      if (t === "SOLID" || g === "SOLID") return t === g;
+      if (t[0] !== g[0]) return false;
+      if (t.slice(1) === "*") return true;
+      const want = +t.slice(1), have = +g.slice(1);
+      return want === have || (want >= 5 && Math.abs(want - have) <= 1);   // allow one missed/extra pulse in a long run
+    });
+  }
+  const NAMES = { R: "rapid", S: "short", L: "long", X: "odd-length" };
+  function describe(code) {
+    if (code === "SOLID") return "solid";
+    return code.split(" ").map(t => `${t.slice(1)} ${NAMES[t[0]] || t[0]}`).join(", ");
+  }
+  function judge(bursts, dur, s) {
+    const notes = [];
+    const act = bursts.find(b => b.led === "stat" && /^R/.test(b.code));
+    const t0 = act ? act.start : null;
+    if (act) notes.push(`Activation flashes seen at ${fmtT(t0)} (${act.pulses.length} rapid pulses${act.pulses.length === S().activationCount ? "" : `; expected ${S().activationCount}, the camera may not catch them all`}).`);
+    else notes.push("Activation flashes not seen: timings below are from the start of the video.");
+    const base = t0 == null ? 0 : t0;
+    const solids = bursts.filter(b => b.led === "cell" && b.code === "SOLID");
+    solids.forEach((b, i) => {
+      const len = b.end - b.start;
+      notes.push(`Cellular solid ${i ? "again " : ""}at ${fmtT(b.start)} for ${fmtT(len)}${b.open ? " (still on when the video ended)" : ""}.`);
+      if (i === 0 && t0 != null) {
+        const after = b.start - base;
+        if (after < s.cellOnMin || after > s.cellOnMax) notes.push(`Cellular came on ${Math.round(after)} s after activation (expected ${s.cellOnMin}–${s.cellOnMax} s).`);
+      }
+      if (!b.open && i === 0 && (len < s.cellSolidMin || len > s.cellSolidMax)) notes.push(`That's outside the expected ${s.cellSolidMin} s – ${fmtT(s.cellSolidMax)}.`);
+    });
+    const fault = bursts.find(b => b.match && b.match.kind === "fault");
+    if (fault) return { kind: "bad", title: fault.match.name, sub: `${fault.match.meaning || ""} (seen at ${fmtT(fault.start)}: ${fault.desc}).`, notes };
+    const odd = bursts.filter(b => b.led === "stat" && b !== act && !(b.match && b.match.kind !== "fault"));
+    if (odd.length) notes.push(`Status pattern${odd.length > 1 ? "s" : ""} not in Settings: ${odd.map(b => `${b.desc} at ${fmtT(b.start)}`).join("; ")}.`);
+    if (solids.length) {
+      const last = solids[solids.length - 1];
+      if (last.open) return { kind: "warn", title: "Still connecting", sub: "The cellular light was still on when the video ended. Record for longer.", notes };
+      const quiet = dur - last.end;
+      if (quiet >= s.passWait) return { kind: odd.length ? "warn" : "ok", title: odd.length ? "Probably healthy (check the odd pattern)" : "Healthy (pass)", sub: `Cellular came on and went off, then ${fmtT(quiet)} with no fault pattern.`, notes };
+      return { kind: "warn", title: "Looks healthy so far", sub: `Cellular came on and went off, but the video ends ${fmtT(quiet)} after that; a pass needs ${fmtT(s.passWait)}.`, notes };
+    }
+    const since = dur - base;
+    if (since < s.cellOnMax) return { kind: "warn", title: "No cellular light yet", sub: `The video ends ${fmtT(since)} after ${t0 == null ? "it starts" : "activation"}; the cellular light can take up to ${fmtT(s.cellOnMax)}. Record for longer.`, notes };
+    return { kind: "bad", title: "No cellular light", sub: `The cellular light never came on within ${fmtT(s.cellOnMax)} and no known fault pattern was seen.`, notes };
+  }
+  function fmtT(t) {
+    if (t == null || !isFinite(t)) return "–";
+    if (t < 60) return (t < 10 ? t.toFixed(1) : Math.round(t)) + " s";
+    const m = Math.floor(t / 60), sec = Math.round(t - m * 60);
+    return `${m} min${sec ? " " + sec + " s" : ""}`;
+  }
+  const clk = t => { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s < 10 ? "0" : ""}${s.toFixed(1)}`; };
+
+  function showResults(r) {
+    $("results").classList.remove("hidden");
+    const v = r.verdict, el = $("verdict");
+    el.className = "verdict " + v.kind;
+    el.innerHTML = ""; el.append(document.createTextNode(v.title));
+    const sm = document.createElement("small"); sm.textContent = v.sub; el.append(sm);
+    const ul = document.createElement("ul"); ul.className = "notes";
+    v.notes.forEach(n => { const li = document.createElement("li"); li.textContent = n; ul.append(li); });
+    el.append(ul);
+    // Patterns table
+    const bt = $("burstTable"); bt.innerHTML = "";
+    addRow(bt, ["Time", "LED", "Pattern seen", "Lasts", "Freq.", "Means"], true);
+    if (!r.bursts.length) addRow(bt, ["–", "", "No flashes seen on either LED", "", "", ""]);
+    r.bursts.forEach(b => addRow(bt, [clk(b.start), b.led === "cell" ? "Cell" : "Status", b.desc + (b.open ? " (to end)" : ""), fmtT(b.end - b.start), b.hz ? b.hz.toFixed(1) + " Hz" : "", b.match ? b.match.name : "?"], false, b.led));
+    // Every pulse
+    const pt = $("pulseTable"); pt.innerHTML = "";
+    addRow(pt, ["Start", "LED", "Length", "Type"], true);
+    const all = [...r.leds.cell.pulses, ...r.leds.stat.pulses].sort((a, b) => a.start - b.start);
+    all.forEach(p => addRow(pt, [clk(p.start), p.led === "cell" ? "Cell" : "Status", p.d.toFixed(2) + " s", p.type === "SOLID" ? "solid" : NAMES[p.type]], false, p.led));
+    drawTrace(r);
+  }
+  function addRow(t, cells, head, led) {
+    const tr = document.createElement("tr");
+    cells.forEach((c, i) => { const td = document.createElement(head ? "th" : "td"); td.textContent = c; if (i === 1 && led) td.className = led === "cell" ? "c" : "s"; tr.append(td); });
+    t.append(tr);
+  }
+  function drawTrace(r) {
+    const c = $("trace"), w = c.clientWidth, h = c.clientHeight, dpr = window.devicePixelRatio || 1;
+    c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+    const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const css = getComputedStyle(document.documentElement), col = { cell: css.getPropertyValue("--cell").trim(), stat: css.getPropertyValue("--stat").trim() };
+    const T = r.T, tEnd = Math.max(r.dur, T[T.length - 1]), x = t => 4 + (w - 8) * t / tEnd;
+    const lanes = { cell: [6, h / 2 - 10], stat: [h / 2 + 2, h - 18] };
+    g.font = "11px system-ui"; g.fillStyle = css.getPropertyValue("--muted").trim();
+    const step = tEnd > 600 ? 120 : tEnd > 240 ? 60 : tEnd > 60 ? 30 : 10;
+    for (let t = 0; t <= tEnd; t += step) { g.fillText(clk(t).replace(/\.\d$/, ""), Math.min(w - 30, x(t)), h - 3); g.fillRect(x(t), h - 16, 1, 4); }
+    ["cell", "stat"].forEach(k => {
+      const L = r.leds[k], [top, bot] = lanes[k], span = Math.max(60, L.hi - L.lo), y = v => bot - (bot - top) * Math.min(1, Math.max(0, (v - L.lo) / span));
+      g.strokeStyle = col[k]; g.lineWidth = 1.2; g.beginPath();
+      L.V.forEach((v, i) => { const X = x(T[i]), Y = y(v); i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.stroke();
+      g.setLineDash([4, 4]); g.strokeStyle = css.getPropertyValue("--muted").trim(); g.beginPath(); g.moveTo(4, y(L.thr)); g.lineTo(w - 4, y(L.thr)); g.stroke(); g.setLineDash([]);
+      if (!L.active) { g.fillStyle = col[k]; g.fillText((k === "cell" ? "Cellular" : "Status") + ": never on", 8, top + 12); }
+    });
+  }
+
+  // ---------- Settings screen ----------
+  function numField(grid, [k, label]) {
+    const l = document.createElement("label"); l.textContent = label; l.htmlFor = "set_" + k;
+    const i = document.createElement("input"); i.type = "number"; i.step = "any"; i.min = "0"; i.id = "set_" + k; i.value = S()[k];
+    i.addEventListener("change", () => { const v = parseFloat(i.value); if (isFinite(v) && v >= 0) { S()[k] = v; persist(); } else i.value = S()[k]; });
+    grid.append(l, i);
+  }
+  function renderSettings() {
+    $("timeGrid").innerHTML = ""; $("limitGrid").innerHTML = "";
+    TIME_FIELDS.forEach(f => numField($("timeGrid"), f));
+    LIMIT_FIELDS.forEach(f => numField($("limitGrid"), f));
+    const box = $("patList"); box.innerHTML = "";
+    S().patterns.forEach((p, idx) => {
+      const d = document.createElement("div"); d.className = "pat";
+      const grid = document.createElement("div"); grid.className = "pgrid";
+      const add = (label, el) => { const l = document.createElement("span"); l.textContent = label; grid.append(l, el); };
+      const txt = (k, ph) => { const i = document.createElement("input"); i.type = "text"; i.value = p[k] || ""; i.placeholder = ph || ""; i.addEventListener("change", () => { p[k] = k === "code" ? i.value.toUpperCase().trim() : i.value; if (k === "code") i.value = p.code; persist(); }); return i; };
+      const sel = (k, opts) => { const s = document.createElement("select"); opts.forEach(([v, t]) => s.add(new Option(t, v))); s.value = p[k]; s.addEventListener("change", () => { p[k] = s.value; persist(); }); return s; };
+      add("Name", txt("name"));
+      add("LED", sel("led", [["stat", "Status"], ["cell", "Cellular"]]));
+      add("Code", txt("code", "e.g. L2 S8"));
+      add("Description", txt("desc", "e.g. 2 long, 8 short"));
+      add("Kind", sel("kind", [["fault", "Fault"], ["activation", "Activation"], ["connection", "Connection / normal"]]));
+      add("Meaning", txt("meaning"));
+      const del = document.createElement("button"); del.textContent = "Delete this pattern"; del.style.marginTop = "6px"; del.style.width = "100%";
+      del.addEventListener("click", () => { S().patterns.splice(idx, 1); persist(); renderSettings(); });
+      d.append(grid, del); box.append(d);
+    });
+  }
+  $("setBtn").addEventListener("click", () => { renderSettings(); $("settings").showModal(); });
+  $("setClose").addEventListener("click", () => $("settings").close());
+  $("patAdd").addEventListener("click", () => { S().patterns.push({ name: "New pattern", led: "stat", code: "", kind: "fault", desc: "", meaning: "" }); persist(); renderSettings(); });
+  $("patReset").addEventListener("click", () => {
+    const old = JSON.stringify(store.settings);
+    store.settings = defaults(); persist(); renderSettings();
+    const st = $("fileStatus"); st.textContent = "Settings reset to defaults. "; st.className = "status";
+    const u = document.createElement("button"); u.textContent = "Undo"; u.style.minHeight = "36px";
+    u.onclick = () => { store.settings = JSON.parse(old); persist(); renderSettings(); st.textContent = "Settings brought back."; };
+    st.append(u);
+  });
+  $("expBtn").addEventListener("click", async () => {
+    const st = $("fileStatus");
+    try {
+      const msg = await window.PhoneFiles.save("captis_pulse_lite_led_reader.json", JSON.stringify({ app: KEY, settings: store.settings, templates: store.templates }, null, 2), "application/json");
+      if (!msg) { st.className = "status hidden"; return; }   // cancelled
+      st.textContent = msg; st.className = "status ok";
+    } catch (e) { st.textContent = "Not exported: " + (e && e.message || e); st.className = "status bad"; }
+  });
+  $("impBtn").addEventListener("click", async () => {
+    const st = $("fileStatus");
+    try {
+      const f = await window.PhoneFiles.open(".json,application/json"); if (!f) return;
+      const d = JSON.parse(f.text);
+      if (!d || d.app !== KEY) throw new Error("that file isn't from this app");
+      if (d.settings) store.settings = Object.assign(defaults(), d.settings);
+      if (d.templates && typeof d.templates === "object") Object.assign(store.templates, d.templates);
+      persist(); renderSettings(); fillPicks();
+      st.textContent = `Imported settings and ${Object.keys(d.templates || {}).length} template(s).`; st.className = "status ok";
+    } catch (e) { st.textContent = "Not imported: " + (e && e.message || e); st.className = "status bad"; }
+  });
+
+  route();
+})();
+</script>
+<script src="../version.js"></script>
+</body>
+</html>
