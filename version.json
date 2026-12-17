@@ -1,5 +1,5 @@
 {
-  "version": "1.55.1",
-  "built": "2026-12-18 07:32",
-  "summary": "Captis LED reader: holding minus or plus no longer pops up Copy menu"
+  "version": "1.55.2",
+  "built": "2026-12-18 07:33",
+  "summary": "Captis LED reader: type sizes in boxes, no minus/plus buttons, smaller panel"
 }

@@ -68,6 +68,8 @@
   /* Holding − / + must not start Android's text selection (Copy / Select all / ⋮) */
   #shapePanel, #shapePanel *, #shapeBtn, .livebar, .livebar * { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; touch-action:manipulation; }
   #shapePanel input { -webkit-user-select:text; user-select:text; }
+  #shapePanel input::-webkit-inner-spin-button, #shapePanel input::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
+  #shapePanel input[type=number] { -moz-appearance:textfield; appearance:textfield; }
   #shapePanel .nb { width:38px; padding:0; font-size:1.1rem; }
   .lamps { display:flex; gap:16px; justify-content:center; margin:8px 0; }
   .lamp { display:flex; align-items:center; gap:8px; font-weight:600; }
@@ -159,9 +161,8 @@
   </div>
   <div class="viewer"><div class="vwrap" id="tplWrap"><div class="empty" id="tplEmpty">Record a video of up to about 60 seconds with the device in your frame, while its LEDs flash (for example during an activation). Then tap <b>Find LEDs</b>.</div><video id="tplVid" playsinline muted preload="auto" class="hidden"></video><canvas id="tplOv" class="hidden"></canvas><button type="button" id="shapeBtn" class="ovctl" aria-expanded="false">✎ Adjust</button><div id="shapePanel" class="ovctl hidden">
       <div class="r"><button type="button" class="c on" data-led="cell">Cellular</button><button type="button" class="s" data-led="stat">Status</button><span id="shapeSeg" style="display:inline-flex;gap:4px"><button type="button" class="sh on" data-shape="circle" aria-label="Circle">○</button><button type="button" class="sh" data-shape="rect" aria-label="Rectangle">▭</button></span><button type="button" id="shapeMove" class="grow" aria-label="Move this panel to the other end of the picture">⇅</button><button type="button" id="shapeClose" aria-label="Close">✕</button></div>
-      <div class="r"><span class="dim" id="rowD">Size <button type="button" data-dim="d" data-step="-1" aria-label="Smaller">−</button><input type="number" id="dimD" min="2" inputmode="numeric" aria-label="Circle size in pixels"><button type="button" data-dim="d" data-step="1" aria-label="Bigger">+</button> px</span><span class="dim hidden" id="rowW">W <button type="button" data-dim="w" data-step="-1" aria-label="Narrower">−</button><input type="number" id="dimW" min="2" inputmode="numeric" aria-label="Rectangle width in pixels"><button type="button" data-dim="w" data-step="1" aria-label="Wider">+</button></span><span class="dim hidden" id="rowH">H <button type="button" data-dim="h" data-step="-1" aria-label="Shorter">−</button><input type="number" id="dimH" min="2" inputmode="numeric" aria-label="Rectangle height in pixels"><button type="button" data-dim="h" data-step="1" aria-label="Taller">+</button></span></div>
-      <div class="r"><button type="button" class="nb" data-nudge="-1,0" aria-label="Left">←</button><button type="button" class="nb" data-nudge="0,-1" aria-label="Up">↑</button><button type="button" class="nb" data-nudge="0,1" aria-label="Down">↓</button><button type="button" class="nb" data-nudge="1,0" aria-label="Right">→</button><button type="button" id="sameBtn" class="grow">Copy to other LED</button></div>
-      <div class="sum" id="shapeSum"></div>
+      <div class="r"><button type="button" class="nb" data-nudge="-1,0" aria-label="Left">←</button><button type="button" class="nb" data-nudge="0,-1" aria-label="Up">↑</button><button type="button" class="nb" data-nudge="0,1" aria-label="Down">↓</button><button type="button" class="nb" data-nudge="1,0" aria-label="Right">→</button><span class="dim grow" id="rowD">Size <input type="number" id="dimD" min="2" inputmode="numeric" enterkeyhint="done" aria-label="Circle size in pixels"></span><span class="dim grow hidden" id="rowW">W <input type="number" id="dimW" min="2" inputmode="numeric" enterkeyhint="done" aria-label="Rectangle width in pixels"></span><span class="dim hidden" id="rowH">H <input type="number" id="dimH" min="2" inputmode="numeric" enterkeyhint="done" aria-label="Rectangle height in pixels"></span></div>
+      <div class="r"><span class="sum" id="shapeSum"></span><button type="button" id="sameBtn">Copy to other LED</button></div>
     </div></div></div>
   <div class="livebar hidden" id="tplLiveBar">
     <button type="button" class="nf" data-live="cancel">Close</button>
@@ -245,7 +246,7 @@
   <ul>
     <li><b>● Record here</b> records inside the app, with your template's two circles over the live picture and dots that light when each LED is seen on, so you can line the device up first. <b>Phone camera</b> uses the phone's own camera app instead (no circles).</li>
     <li><b>Templates</b>: put the phone in your 3D-printed frame and record a short video (up to about 60 seconds) while the LEDs flash. Tap <b>Find LEDs</b>: the app watches for the spots where yellow light goes on and off, and marks the left one as <b style="color:var(--cell)">Cellular</b> and the right one as <b style="color:var(--stat)">Status</b> (or matches them to the template you picked).</li>
-    <li>Check the circles. Drag one, or pick it with the Cellular/Status buttons and tap or nudge it into place. ⇄ swaps them. Use the slider to find a frame where the LEDs are lit. Tap a marker or its name (or <b>✎ Adjust</b> at the top right of the picture): it flashes and a panel opens over the picture with arrows to move it, and buttons to make a marker a circle (○) or a rectangle (▭) and set its size, or width (W) and height (H), in video pixels; hold − or + to keep going, or type a number. The numbers for both LEDs show along the bottom of the panel, and <b>Copy to other LED</b> makes the other one the same. ⇅ moves the panel to the other end of the picture if it covers a marker.</li>
+    <li>Check the circles. Drag one, or pick it with the Cellular/Status buttons and tap or nudge it into place. ⇄ swaps them. Use the slider to find a frame where the LEDs are lit. Tap a marker or its name (or <b>✎ Adjust</b> at the top right of the picture): it flashes and a panel opens over the picture with arrows to move it, and buttons to make a marker a circle (○) or a rectangle (▭) and set its size, or width (W) and height (H), in video pixels; tap a number and type the size you want. The numbers for both LEDs show along the bottom of the panel, and <b>Copy to other LED</b> makes the other one the same. ⇅ moves the panel to the other end of the picture if it covers a marker.</li>
     <li><b>▶ Test</b> plays the video and lights the two dots under it whenever the app sees each LED on.</li>
     <li><b>Save</b> keeps changes in the selected template; <b>Save as new</b> makes another one (for example one per phone).</li>
     <li><b>Read activation</b>: pick your template, record the activation, then tap <b>Read lights</b>. Wrong template? Pick another one (at the top, or above the results) and the same video is read again with its circles. You get a graph of both LEDs, a table of the patterns seen, and the app's best guess at the device's condition.</li>
@@ -593,19 +594,11 @@
     else delete p.shape;                                // back to a circle; the rectangle's sizes are kept for next time
     tpl.edited = true; drawOv(tpl);
   }));
-  // − and + step by one pixel; holding them down keeps stepping, faster after a moment.
-  document.querySelectorAll("button[data-dim]").forEach(b => {
-    let timer = null, n = 0;
-    const step = () => { if (!tplW()) return; ensurePos(tpl); const p = tpl.pos[sel], d = b.dataset.dim;
-      const cur = px(d === "d" ? p.r : (isRect(p) ? p[d] : p.r)); setDim(d, cur + Number(b.dataset.step)); };
-    const stop = () => { clearTimeout(timer); timer = null; };
-    const go = () => { step(); n++; timer = setTimeout(go, n < 6 ? 180 : 60); };
-    b.addEventListener("pointerdown", e => { e.preventDefault(); if (document.activeElement && document.activeElement.tagName === "INPUT") document.activeElement.blur(); stop(); n = 0; step(); timer = setTimeout(go, 450); });
-    ["pointerup", "pointerleave", "pointercancel"].forEach(t => b.addEventListener(t, stop));
-    b.addEventListener("click", e => { if (e.detail === 0) step(); });   // keyboard / screen reader
-  });
   [["dimD", "d"], ["dimW", "w"], ["dimH", "h"]].forEach(([id, d]) => {
+    // Sizes change as you type (from 2 px up); Done / Enter closes the keyboard.
+    $(id).addEventListener("input", () => { const n = parseFloat($(id).value); if (n >= 2) setDim(d, n); });
     $(id).addEventListener("change", () => { const n = parseFloat($(id).value); if (n > 0) setDim(d, n); else showShape(); });
+    $(id).addEventListener("keydown", e => { if (e.key === "Enter") $(id).blur(); });
     $(id).addEventListener("blur", showShape);
   });
   $("sameBtn").addEventListener("click", () => {
