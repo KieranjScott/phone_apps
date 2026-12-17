@@ -1,5 +1,5 @@
 {
-  "version": "1.51.0",
-  "built": "2026-12-17 22:51",
-  "summary": "Captis LED Reader: switch template after reading to re-read the same video"
+  "version": "1.52.0",
+  "built": "2026-12-17 23:05",
+  "summary": "Captis LED Reader: circles follow video orientation, rotate button, name box fix"
 }

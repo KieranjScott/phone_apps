@@ -143,14 +143,14 @@
       <div class="pad">
         <span></span><button type="button" data-nudge="0,-1" aria-label="Up">↑</button><span></span>
         <button type="button" data-nudge="-1,0" aria-label="Left">←</button><button type="button" id="swapBtn" title="Swap cellular and status" aria-label="Swap">⇄</button><button type="button" data-nudge="1,0" aria-label="Right">→</button>
-        <span></span><button type="button" data-nudge="0,1" aria-label="Down">↓</button><span></span>
+        <span></span><button type="button" data-nudge="0,1" aria-label="Down">↓</button><button type="button" id="tplRot" aria-label="Turn circles a quarter turn">↻</button>
       </div>
       <div style="display:flex;flex-direction:column;gap:6px;align-items:stretch">
         <span class="muted" style="text-align:center">Circle size</span>
         <div style="display:flex;gap:6px"><button type="button" id="sizeDn" aria-label="Smaller">−</button><button type="button" id="sizeUp" aria-label="Bigger">+</button></div>
       </div>
     </div>
-    <p class="muted" style="margin:0">Drag a circle, or tap the picture to move the selected one there. Arrows nudge it by a pixel. ⇄ swaps which is which.</p>
+    <p class="muted" style="margin:0">Drag a circle, or tap the picture to move the selected one there. Arrows nudge it by a pixel. ⇄ swaps which is which. ↻ turns both circles a quarter turn.</p>
   </div>
   <div class="card">
     <h2>Save template</h2>
@@ -165,7 +165,7 @@
 
 <!-- Read activation -->
 <section id="vRead" class="hidden">
-  <div class="row"><select id="readPick" aria-label="Template"></select></div>
+  <div class="row"><select id="readPick" aria-label="Template" style="flex:1"></select><button type="button" id="readRot" class="nf" aria-label="Turn circles a quarter turn" style="font-size:1.3rem;min-width:48px">↻</button></div>
   <div class="row">
     <button type="button" class="primary" id="readLive">● Record here</button>
     <label class="btn">Phone camera<input type="file" accept="video/*" capture="environment" id="readRec"></label>
@@ -212,6 +212,7 @@
     <li><b>▶ Test</b> plays the video and lights the two dots under it whenever the app sees each LED on.</li>
     <li><b>Save</b> keeps changes in the selected template; <b>Save as new</b> makes another one (for example one per phone).</li>
     <li><b>Read activation</b>: pick your template, record the activation, then tap <b>Read lights</b>. Wrong template? Pick another one (at the top, or above the results) and the same video is read again with its circles. You get a graph of both LEDs, a table of the patterns seen, and the app's best guess at the device's condition.</li>
+    <li><b>Which way up</b>: each template remembers whether its video was upright or sideways. If a reading's video (or the live camera) is turned a quarter turn from the template's, the circles are turned to match, and Read lights keeps whichever way round shows the LEDs flashing. If the circles still look wrong, tap <b>↻</b> to turn them.</li>
     <li><b>⚙ Settings</b>: the light patterns, their names and meanings, pulse lengths and frequencies, and the timing limits. Export and import them (with your templates) as a file.</li>
     <li><a href="../security/">Security self-assessment by Claude.ai</a></li>
   </ul>
@@ -418,6 +419,7 @@
       ensurePos(tpl);
       const p = norm(e), asp = p.b.height / p.b.width; let best = null, bd = 0.1;
       ["cell", "stat"].forEach(k => { const q = tpl.pos[k]; const d = Math.hypot(q.x - p.x, (q.y - p.y) * asp); if (d < bd) { bd = d; best = k; } });
+      tpl.edited = true;
       if (best) { setSel(best); drag = { k: best, sx: p.x, sy: p.y, ox: tpl.pos[best].x, oy: tpl.pos[best].y }; c.setPointerCapture(e.pointerId); }
       else { tpl.pos[sel].x = p.x; tpl.pos[sel].y = p.y; drawOv(tpl); }
       e.preventDefault();
@@ -433,25 +435,72 @@
   function ensurePos(v) {
     if (v.pos) return;
     const t = store.templates[pickedName(v)];
-    v.pos = t ? clonePos(t) : { cell: { x: 0.4, y: 0.5, r: 0.02 }, stat: { x: 0.6, y: 0.5, r: 0.02 } };
+    if (t) fitView(v, t); else v.pos = { cell: { x: 0.4, y: 0.5, r: 0.02 }, stat: { x: 0.6, y: 0.5, r: 0.02 } };
   }
   const clonePos = t => ({ cell: { ...t.cell }, stat: { ...t.stat } });
+
+  // ---------- Orientation: a template made in portrait used on a landscape video (or the other way round) ----------
+  // Positions are fractions across and down the picture, so a video turned a quarter turn puts them in the wrong place.
+  // turnPos turns a template's circles clockwise by q quarter turns, from a picture of shape asp (width / height).
+  function turnPos(t, q, asp) {
+    let p = clonePos(t), a = asp || 1;
+    for (let i = 0; i < ((q % 4) + 4) % 4; i++) {
+      ["cell", "stat"].forEach(k => { const o = p[k]; p[k] = { x: 1 - o.y, y: o.x, r: o.r * a }; });
+      a = 1 / a;
+    }
+    return p;
+  }
+  const vidOf = v => v.live || v.vid;
+  const vidAsp = v => { const e = vidOf(v); return e.videoWidth ? e.videoWidth / e.videoHeight : 0; };
+  // The turns worth trying: same shape as the template → 0 or a half turn; other shape → a quarter turn either way.
+  function turnChoices(t, va) {
+    if (!va) return [0];
+    if (!t.aspect) return [0, 1, 2, 3];
+    return (t.aspect >= 1) === (va >= 1) ? [0, 2] : [1, 3];
+  }
+  function fromAsp(t, q, va) { return t.aspect || (q % 2 ? 1 / va : va); }
+  // Put template t's circles on viewer v, turned to suit v's video (first choice; Read lights may pick the other).
+  function fitView(v, t) {
+    v.tplRef = t || null; v.manual = false; v.edited = false;
+    if (!t) { v.pos = null; v.q = 0; return; }
+    const va = vidAsp(v); v.q = turnChoices(t, va)[0];
+    v.pos = turnPos(t, v.q, fromAsp(t, v.q, va));
+  }
+  // ↻ button: turn the circles a quarter turn clockwise.
+  function rotateView(v) {
+    const va = vidAsp(v); if (!va || !v.pos) return;
+    if (v.tplRef && !v.edited) {
+      v.q = ((v.q || 0) + 1) % 4; v.pos = turnPos(v.tplRef, v.q, fromAsp(v.tplRef, v.q, va));
+    } else {   // circles placed by hand on this video: turn them about the picture's centre
+      const e = vidOf(v), W = e.videoWidth, H = e.videoHeight;
+      ["cell", "stat"].forEach(k => { const o = v.pos[k], px = o.x * W, py = o.y * H;
+        v.pos[k] = { x: clamp01((W / 2 - (py - H / 2)) / W), y: clamp01((H / 2 + (px - W / 2)) / H), r: o.r }; });
+    }
+    v.manual = true; drawOv(v);
+  }
+  const turnWords = q => ["", "a quarter turn clockwise", "a half turn", "a quarter turn anticlockwise"][((q % 4) + 4) % 4];
   function setSel(k) { sel = k; document.querySelectorAll("#ledSeg button").forEach(b => b.classList.toggle("on", b.dataset.led === k)); drawOv(tpl); }
   document.querySelectorAll("#ledSeg button").forEach(b => b.addEventListener("click", () => setSel(b.dataset.led)));
   document.querySelectorAll("[data-nudge]").forEach(b => b.addEventListener("click", () => {
     if (!(tpl.live || tpl.vid).videoWidth) return; ensurePos(tpl);
     const [dx, dy] = b.dataset.nudge.split(",").map(Number), p = tpl.pos[sel];
-    const ev = tpl.live || tpl.vid; p.x = clamp01(p.x + dx / ev.clientWidth); p.y = clamp01(p.y + dy / ev.clientHeight); drawOv(tpl);
+    const ev = tpl.live || tpl.vid; p.x = clamp01(p.x + dx / ev.clientWidth); p.y = clamp01(p.y + dy / ev.clientHeight); tpl.edited = true; drawOv(tpl);
   }));
-  $("swapBtn").addEventListener("click", () => { if (!tpl.pos) return; tpl.pos = { cell: tpl.pos.stat, stat: tpl.pos.cell }; drawOv(tpl); say("tpl", "Swapped: check which is which."); });
-  $("sizeUp").addEventListener("click", () => { ensurePos(tpl); tpl.pos[sel].r = Math.min(0.2, tpl.pos[sel].r * 1.15); drawOv(tpl); });
-  $("sizeDn").addEventListener("click", () => { ensurePos(tpl); tpl.pos[sel].r = Math.max(0.004, tpl.pos[sel].r / 1.15); drawOv(tpl); });
+  $("tplRot").addEventListener("click", () => { if (!vidAsp(tpl)) return; ensurePos(tpl); rotateView(tpl); say("tpl", "Circles turned a quarter turn clockwise."); });
+  $("readRot").addEventListener("click", () => {
+    if (!vidAsp(rd) || !rd.pos) return; rotateView(rd);
+    if (!rd.running) say("read", "Circles turned a quarter turn clockwise." + (rd.live ? "" : " Tap Read lights to read with them."));
+  });
+  $("swapBtn").addEventListener("click", () => { if (!tpl.pos) return; tpl.pos = { cell: tpl.pos.stat, stat: tpl.pos.cell }; tpl.edited = true; drawOv(tpl); say("tpl", "Swapped: check which is which."); });
+  $("sizeUp").addEventListener("click", () => { ensurePos(tpl); tpl.pos[sel].r = Math.min(0.2, tpl.pos[sel].r * 1.15); tpl.edited = true; drawOv(tpl); });
+  $("sizeDn").addEventListener("click", () => { ensurePos(tpl); tpl.pos[sel].r = Math.max(0.004, tpl.pos[sel].r / 1.15); tpl.edited = true; drawOv(tpl); });
 
   function say(view, text, kind) {
     const el = $(view + "Status"); el.textContent = text; el.className = "status" + (kind ? " " + kind : ""); el.classList.toggle("hidden", !text);
   }
 
   // ---------- Template pickers ----------
+  let lastTplPick;
   function pickedName(v) { return (v === tpl ? $("tplPick") : $("readPick")).value; }
   function fillPicks() {
     const names = Object.keys(store.templates).sort((a, b) => a.localeCompare(b));
@@ -463,7 +512,7 @@
       if (names.includes(keep)) s.value = keep;
       else if (!isTpl && names.length) s.value = names[0];
     });
-    $("tplName").value = $("tplPick").value;
+    if ($("tplPick").value !== lastTplPick) { lastTplPick = $("tplPick").value; $("tplName").value = lastTplPick; }   // keep a name being typed
     $("delBtn").disabled = !$("tplPick").value;
     $("readBtn").disabled = !(rd.vid.videoWidth && $("readPick").value);
     const rp = $("resPick"); rp.innerHTML = $("readPick").innerHTML; rp.value = $("readPick").value;
@@ -471,13 +520,13 @@
   $("tplPick").addEventListener("change", () => {
     const t = store.templates[$("tplPick").value];
     store.last = $("tplPick").value; persist();
-    $("tplName").value = $("tplPick").value; $("delBtn").disabled = !t;
-    if (t) tpl.pos = clonePos(t);
+    lastTplPick = $("tplPick").value; $("tplName").value = lastTplPick; $("delBtn").disabled = !t;
+    if (t) { fitView(tpl, t); if (tpl.q) say("tpl", `This video is turned ${turnWords(tpl.q)} from the template's, so its circles were turned to match. Not right? Tap ↻.`); }
     drawOv(tpl);
   });
   $("readPick").addEventListener("change", () => {
     store.last = $("readPick").value; persist();
-    const t = store.templates[$("readPick").value]; rd.pos = t ? clonePos(t) : null; drawOv(rd);
+    const t = store.templates[$("readPick").value]; fitView(rd, t); drawOv(rd);
     const hadResults = !$("results").classList.contains("hidden");
     fillPicks();
     // Wrong template? Switching it after a reading reads the same video again with the new circles.
@@ -491,10 +540,10 @@
   // ---------- Templates: load video, find LEDs, test, save ----------
   function onTplVideo() {
     const t = store.templates[$("tplPick").value];
-    tpl.pos = t ? clonePos(t) : null;
+    fitView(tpl, t);
     $("findBtn").disabled = false; $("testBtn").disabled = false;
     $("tplScrub").classList.remove("hidden"); $("tplScrub").value = 0;
-    say("tpl", (tpl.vid.duration > 65 ? "Long video: Find LEDs only looks at the first 60 seconds. " : "") + "Tap Find LEDs.");
+    say("tpl", (tpl.vid.duration > 65 ? "Long video: Find LEDs only looks at the first 60 seconds. " : "") + (tpl.q ? `This video is turned ${turnWords(tpl.q)} from the template's, so its circles were turned to match. ` : "") + "Tap Find LEDs.");
     drawOv(tpl);
   }
   $("tplRec").addEventListener("change", e => { loadVideo(tpl, e.target.files[0], onTplVideo); e.target.value = ""; });
@@ -541,7 +590,9 @@
       for (let y = Math.max(0, py - sup); y < Math.min(H, py + sup); y++) for (let x = Math.max(0, px - sup); x < Math.min(W, px + sup); x++) blur[y * W + x] = 0;
     }
     if (!peaks.length) { say("tpl", "No flashing yellow light found. Check the LEDs flash during the video, then place the circles by hand.", "bad"); return; }
-    const old = store.templates[$("tplPick").value];
+    const oldT = store.templates[$("tplPick").value];
+    const old = oldT ? (tpl.tplRef === oldT && !tpl.edited ? clonePos(tpl.pos) : turnPos(oldT, tpl.q || 0, fromAsp(oldT, tpl.q || 0, vidAsp(tpl)))) : null;
+    tpl.edited = true;
     let a = peaks[0], b = peaks[1];
     if (!b) {   // only one found: keep the other where the template (or a default) has it
       ensurePos(tpl);
@@ -600,8 +651,9 @@
     if (asNew && store.templates[name]) { say("tpl", `There's already a template called "${name}". Pick a different name.`, "bad"); return; }
     if (!asNew && cur && cur !== name) delete store.templates[cur];   // Save with a changed name renames it
     if (!asNew && !cur && store.templates[name]) { say("tpl", `There's already a template called "${name}". Pick it from the list to save over it.`, "bad"); return; }
-    store.templates[name] = { cell: { ...tpl.pos.cell }, stat: { ...tpl.pos.stat }, aspect: tpl.vid.videoWidth ? +(tpl.vid.videoWidth / tpl.vid.videoHeight).toFixed(4) : null, saved: new Date().toISOString() };
+    store.templates[name] = { cell: { ...tpl.pos.cell }, stat: { ...tpl.pos.stat }, aspect: vidAsp(tpl) ? +vidAsp(tpl).toFixed(4) : null, saved: new Date().toISOString() };
     store.last = name; persist();
+    tpl.tplRef = store.templates[name]; tpl.q = 0; tpl.edited = false;
     $("tplPick").value = ""; fillPicks(); $("tplPick").value = name; $("tplName").value = name; $("delBtn").disabled = false;
     say("tpl", `Saved "${name}".`, "ok");
   }
@@ -618,7 +670,7 @@
 
   // ---------- Read activation ----------
   function onReadVideo() {
-    const t = store.templates[$("readPick").value]; rd.pos = t ? clonePos(t) : null;
+    const t = store.templates[$("readPick").value]; fitView(rd, t);
     $("results").classList.add("hidden");
     fillPicks(); drawOv(rd);
     const m = rd.vid.duration ? Math.round(rd.vid.duration) : 0;
@@ -630,19 +682,41 @@
   $("readBtn").addEventListener("click", async () => {
     if (rd.running) { rd.running = false; return; }
     const t = store.templates[$("readPick").value]; if (!t || !rd.vid.videoWidth) return;
-    rd.pos = clonePos(t); drawOv(rd);
-    const asp = rd.vid.videoWidth / rd.vid.videoHeight;
-    const T = [], C = [], St = [];
+    const va = vidAsp(rd);
+    // Which way round is this video? Unless the circles were turned by hand, try each likely turn of the template
+    // and keep the one where the LEDs are seen flashing.
+    if (rd.tplRef !== t) fitView(rd, t);
+    const cands = rd.manual ? [{ q: rd.q || 0, pos: clonePos(rd.pos) }]
+      : turnChoices(t, va).map(q => ({ q, pos: turnPos(t, q, fromAsp(t, q, va)) }));
+    cands.forEach(c => { c.C = []; c.S = []; });
+    drawOv(rd);
+    const T = [];
     setBusy(true, "read"); $("readBtn").disabled = false; $("readBtn").textContent = "■ Stop";
-    say("read", (t.aspect && Math.abs(t.aspect - asp) > 0.02 ? "Note: this video's shape differs from the template's video, so the circles may be off. " : "") + "Reading the lights…");
+    say("read", "Reading the lights…");
     await runThrough(rd, +$("speedPick").value, 0, time => {
-      T.push(time); C.push(ledLevel(rd.vid, rd.pos.cell)); St.push(ledLevel(rd.vid, rd.pos.stat));
+      T.push(time); cands.forEach(c => { c.C.push(ledLevel(rd.vid, c.pos.cell)); c.S.push(ledLevel(rd.vid, c.pos.stat)); });
     }, f => { $("readProg").value = f; });
     setBusy(false, "read"); $("readBtn").textContent = "Read lights";
     if (T.length < 10) { say("read", "Couldn't read the video's frames. Try another video.", "bad"); return; }
-    say("read", "");
-    showResults(analyse(T, C, St, rd.vid.duration || T[T.length - 1]));
+    const best = pickTurn(cands, T);
+    rd.q = best.q; rd.pos = best.pos; drawOv(rd);
+    say("read", !rd.manual && best.q ? `This video is turned ${turnWords(best.q)} from the template's video, so the circles were turned to match. If they look wrong, tap ↻ and Read lights again.` : "");
+    showResults(analyse(T, best.C, best.S, rd.vid.duration || T[T.length - 1]));
   });
+
+  // Score each turn: how strongly its two circles flash. If two turns are close (the LEDs land on each other's spots),
+  // prefer the one where the Status LED lights first, since activation starts with the rapid status pulses.
+  function pickTurn(cands, T) {
+    const info = V => {
+      const so = [...V].sort((a, b) => a - b), lo = so[Math.floor(0.05 * so.length)], hi = so[Math.floor(0.95 * (so.length - 1))], rng = hi - lo;
+      let first = Infinity; if (rng > 25) for (let i = 0; i < V.length; i++) if (V[i] > lo + rng / 2) { first = T[i]; break; }
+      return { rng, first };
+    };
+    cands.forEach(c => { const a = info(c.C), b = info(c.S); c.score = a.rng + b.rng; c.statFirst = b.first < a.first; });
+    const top = Math.max(...cands.map(c => c.score));
+    const close = cands.filter(c => c.score >= top * 0.75);
+    return close.find(c => c.statFirst) || close.find(c => c.score === top) || cands[0];
+  }
 
   // Turn the brightness of each LED over time into pulses, group pulses into patterns, and work out the condition.
   function analyse(T, C, St, dur) {
@@ -886,11 +960,11 @@
     await lv.play().catch(() => {});
     v.ov.classList.remove("hidden");
     // Use the picked template's circles (Templates page: the current circles if there are any).
-    if (v === tpl) { if (!tpl.pos) { const t = store.templates[$("tplPick").value]; tpl.pos = t ? clonePos(t) : null; } }
-    else { const t = store.templates[$("readPick").value]; rd.pos = t ? clonePos(t) : null; }
+    if (v === tpl) { if (!tpl.pos || (tpl.tplRef && !tpl.edited)) { const t = store.templates[$("tplPick").value]; fitView(tpl, t); } }
+    else { const t = store.templates[$("readPick").value]; fitView(rd, t); }
     drawOv(v);
     const fps = (stream.getVideoTracks()[0].getSettings() || {}).frameRate;
-    say(v === tpl ? "tpl" : "read", (v.pos ? "Line the LEDs up inside the circles, " : "No template picked, so no circles. ") + "then tap the red button to record." + (fps ? ` Camera: ${Math.round(fps)} frames a second.` : ""));
+    say(v === tpl ? "tpl" : "read", (v.pos ? (v.q ? `The camera is turned ${turnWords(v.q)} from the template's video, so the circles were turned to match (↻ turns them again). ` : "") + "Line the LEDs up inside the circles, " : "No template picked, so no circles. ") + "then tap the red button to record." + (fps ? ` Camera: ${Math.round(fps)} frames a second.` : ""));
     liveUI(v).classList.remove("hidden");
     if (window.PhoneCamera && v === rd && !v.focusSet && (v.focusSet = true)) PhoneCamera.tapToFocus(v.ov, () => v.stream ? v.stream.getVideoTracks()[0] : null, (x, y) => { const b = v.ov.getBoundingClientRect(); return { x: (x - b.left) / b.width, y: (y - b.top) / b.height }; }, v.ov.parentNode);
     // Light the two dots whenever each LED looks on, so you can see the circles are in the right place.
@@ -915,6 +989,7 @@
     liveUI(v).classList.add("hidden");
     const btn = liveUI(v).querySelector('[data-live="rec"]'); btn.classList.remove("rec");
     if (v.vid.src) v.vid.classList.remove("hidden"); else { v.empty.classList.remove("hidden"); v.ov.classList.add("hidden"); }
+    if (v.tplRef && !v.manual && !v.edited) fitView(v, v.tplRef);
     drawOv(v);
   }
   function toggleRec(v) {
