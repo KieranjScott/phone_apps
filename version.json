@@ -1,5 +1,5 @@
 {
-  "version": "1.55.0",
-  "built": "2026-12-18 07:29",
-  "summary": "Captis LED reader: tap a marker to adjust it; clearer Record and Stop button"
+  "version": "1.55.1",
+  "built": "2026-12-18 07:32",
+  "summary": "Captis LED reader: holding minus or plus no longer pops up Copy menu"
 }

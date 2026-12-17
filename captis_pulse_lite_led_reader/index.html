@@ -65,6 +65,9 @@
   #shapePanel input { width:54px; min-height:38px; padding:0 2px; text-align:center; font-weight:700; background:rgba(255,255,255,0.92); color:#000; }
   #shapePanel .sum { flex:1; min-width:0; font-size:0.8rem; opacity:0.85; }
   #shapePanel .grow { margin-left:auto; }
+  /* Holding − / + must not start Android's text selection (Copy / Select all / ⋮) */
+  #shapePanel, #shapePanel *, #shapeBtn, .livebar, .livebar * { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; touch-action:manipulation; }
+  #shapePanel input { -webkit-user-select:text; user-select:text; }
   #shapePanel .nb { width:38px; padding:0; font-size:1.1rem; }
   .lamps { display:flex; gap:16px; justify-content:center; margin:8px 0; }
   .lamp { display:flex; align-items:center; gap:8px; font-weight:600; }
@@ -580,6 +583,9 @@
   $("shapeMove").addEventListener("click", () => $("shapePanel").classList.toggle("top"));
   // The panel sits on the picture: keep taps on it from moving or dragging a marker.
   ["pointerdown", "click"].forEach(t => [$("shapePanel"), $("shapeBtn")].forEach(el => el.addEventListener(t, e => e.stopPropagation())));
+  // No long-press menu on the panel's buttons (it would pop up while holding − or +).
+  [$("shapePanel"), $("shapeBtn")].forEach(el => el.addEventListener("contextmenu", e => { if (e.target.tagName !== "INPUT") e.preventDefault(); }));
+  $("shapePanel").addEventListener("selectstart", e => { if (e.target.tagName !== "INPUT") e.preventDefault(); });
   document.querySelectorAll("#shapeSeg button").forEach(b => b.addEventListener("click", () => {
     if (!tplW()) return; ensurePos(tpl);
     const p = tpl.pos[sel];
