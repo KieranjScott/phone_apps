@@ -50,6 +50,17 @@
   .pad { display:grid; grid-template-columns:repeat(3, 52px); gap:4px; justify-content:center; }
   .pad button { min-height:48px; padding:0; font-size:1.2rem; }
   .ctlrow { display:flex; gap:12px; align-items:center; justify-content:space-between; margin:8px 0; }
+  .seg button.on.sh { background:var(--accent); color:#fff; }
+  #shapeBox { border:1px solid var(--line); border-radius:10px; padding:0 10px; margin:8px 0; }
+  #shapeBox summary { min-height:44px; display:flex; align-items:center; gap:8px; cursor:pointer; list-style:none; font-weight:600; }
+  #shapeBox summary::-webkit-details-marker { display:none; }
+  #shapeBox summary .sum { font-weight:400; font-size:0.85rem; color:var(--muted); }
+  #shapeBox summary .chev { margin-left:auto; font-size:1.3rem; line-height:1; color:var(--muted); transition:transform 0.15s; }
+  #shapeBox[open] summary .chev { transform:rotate(90deg); }
+  #shapeBox .body { padding:0 0 10px; }
+  .dimrow { display:grid; grid-template-columns:64px 48px 1fr 48px 28px; gap:6px; align-items:center; margin:8px 0 0; }
+  .dimrow button { padding:0; font-size:1.3rem; }
+  .dimrow input { text-align:center; font-weight:700; padding:0 4px; }
   .lamps { display:flex; gap:16px; justify-content:center; margin:8px 0; }
   .lamp { display:flex; align-items:center; gap:8px; font-weight:600; }
   .lamp i { width:26px; height:26px; border-radius:13px; border:2px solid var(--line); background:#333; display:inline-block; }
@@ -145,18 +156,25 @@
   <div id="tplStatus" class="status hidden"></div>
   <div class="card">
     <div class="seg" id="ledSeg"><button type="button" class="c on" data-led="cell">Cellular LED</button><button type="button" class="s" data-led="stat">Status LED</button></div>
-    <div class="ctlrow">
+    <div class="ctlrow" style="justify-content:center">
       <div class="pad">
         <span></span><button type="button" data-nudge="0,-1" aria-label="Up">↑</button><span></span>
         <button type="button" data-nudge="-1,0" aria-label="Left">←</button><button type="button" id="swapBtn" title="Swap cellular and status" aria-label="Swap">⇄</button><button type="button" data-nudge="1,0" aria-label="Right">→</button>
-        <span></span><button type="button" data-nudge="0,1" aria-label="Down">↓</button><button type="button" id="tplRot" aria-label="Turn circles a quarter turn">↻</button>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:6px;align-items:stretch">
-        <span class="muted" style="text-align:center">Circle size</span>
-        <div style="display:flex;gap:6px"><button type="button" id="sizeDn" aria-label="Smaller">−</button><button type="button" id="sizeUp" aria-label="Bigger">+</button></div>
+        <span></span><button type="button" data-nudge="0,1" aria-label="Down">↓</button><button type="button" id="tplRot" aria-label="Turn markers a quarter turn">↻</button>
       </div>
     </div>
-    <p class="muted" style="margin:0">Drag a circle, or tap the picture to move the selected one there. Arrows nudge it by a pixel. ⇄ swaps which is which. ↻ turns both circles a quarter turn.</p>
+    <details id="shapeBox">
+      <summary><span style="white-space:nowrap">Shape &amp; size</span><span class="sum" id="shapeSum"></span><span class="chev">›</span></summary>
+      <div class="body">
+        <div class="seg" id="shapeSeg"><button type="button" class="sh on" data-shape="circle">○ Circle</button><button type="button" class="sh" data-shape="rect">▭ Rectangle</button></div>
+        <div class="dimrow" id="rowD"><span class="muted">Size</span><button type="button" data-dim="d" data-step="-1" aria-label="Smaller">−</button><input type="number" id="dimD" min="2" inputmode="numeric" aria-label="Circle size in pixels"><button type="button" data-dim="d" data-step="1" aria-label="Bigger">+</button><span class="muted">px</span></div>
+        <div class="dimrow hidden" id="rowW"><span class="muted">Width</span><button type="button" data-dim="w" data-step="-1" aria-label="Narrower">−</button><input type="number" id="dimW" min="2" inputmode="numeric" aria-label="Rectangle width in pixels"><button type="button" data-dim="w" data-step="1" aria-label="Wider">+</button><span class="muted">px</span></div>
+        <div class="dimrow hidden" id="rowH"><span class="muted">Height</span><button type="button" data-dim="h" data-step="-1" aria-label="Shorter">−</button><input type="number" id="dimH" min="2" inputmode="numeric" aria-label="Rectangle height in pixels"><button type="button" data-dim="h" data-step="1" aria-label="Taller">+</button><span class="muted">px</span></div>
+        <button type="button" id="sameBtn" style="width:100%;margin-top:10px">Make the other LED the same</button>
+        <p class="muted" style="margin:8px 0 0">Changes the LED picked above (Cellular or Status). Sizes are in video pixels: the size of a circle is across its middle. Hold − or + to keep going, or type a number.</p>
+      </div>
+    </details>
+    <p class="muted" style="margin:0">Drag a marker, or tap the picture to move the selected one there. Arrows nudge it by a pixel. ⇄ swaps which is which. ↻ turns both markers a quarter turn.</p>
   </div>
   <div class="card">
     <h2>Save template</h2>
@@ -214,7 +232,7 @@
   <ul>
     <li><b>● Record here</b> records inside the app, with your template's two circles over the live picture and dots that light when each LED is seen on, so you can line the device up first. <b>Phone camera</b> uses the phone's own camera app instead (no circles).</li>
     <li><b>Templates</b>: put the phone in your 3D-printed frame and record a short video (up to about 60 seconds) while the LEDs flash. Tap <b>Find LEDs</b>: the app watches for the spots where yellow light goes on and off, and marks the left one as <b style="color:var(--cell)">Cellular</b> and the right one as <b style="color:var(--stat)">Status</b> (or matches them to the template you picked).</li>
-    <li>Check the circles. Drag one, or pick it with the Cellular/Status buttons and tap or nudge it into place. ⇄ swaps them. Use the slider to find a frame where the LEDs are lit.</li>
+    <li>Check the circles. Drag one, or pick it with the Cellular/Status buttons and tap or nudge it into place. ⇄ swaps them. Use the slider to find a frame where the LEDs are lit. Open <b>Shape &amp; size ›</b> to make a marker a circle or a rectangle and set its size, width and height in pixels; the numbers for both LEDs show on the closed bar, and <b>Make the other LED the same</b> copies the shape and size across.</li>
     <li><b>▶ Test</b> plays the video and lights the two dots under it whenever the app sees each LED on.</li>
     <li><b>Save</b> keeps changes in the selected template; <b>Save as new</b> makes another one (for example one per phone).</li>
     <li><b>Read activation</b>: pick your template, record the activation, then tap <b>Read lights</b>. Wrong template? Pick another one (at the top, or above the results) and the same video is read again with its circles. You get a graph of both LEDs, a table of the patterns seen, and the app's best guess at the device's condition.</li>
@@ -378,14 +396,17 @@
   // Brightness of one LED in the current frame: the average yellow level (red+green) of the brightest quarter of the circle.
   const probe = document.createElement("canvas"); probe.width = probe.height = 16;
   const pctx = probe.getContext("2d", { willReadFrequently: true });
+  // A marker is a circle (radius r) or a rectangle (half-width w, half-height h); all three are fractions of the picture's width.
+  const isRect = p => p.shape === "rect";
+  const halfW = p => isRect(p) ? p.w : p.r, halfH = p => isRect(p) ? p.h : p.r;
   function ledLevel(vid, p) {
-    const W = vid.videoWidth, H = vid.videoHeight, r = Math.max(2, p.r * W);
-    const sx = p.x * W - r, sy = p.y * H - r;
+    const W = vid.videoWidth, H = vid.videoHeight, rx = Math.max(2, halfW(p) * W), ry = Math.max(2, halfH(p) * W);
+    const sx = p.x * W - rx, sy = p.y * H - ry, rect = isRect(p);
     pctx.clearRect(0, 0, 16, 16);
-    pctx.drawImage(vid, sx, sy, 2 * r, 2 * r, 0, 0, 16, 16);
+    pctx.drawImage(vid, sx, sy, 2 * rx, 2 * ry, 0, 0, 16, 16);
     const d = pctx.getImageData(0, 0, 16, 16).data, vals = [];
     for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-      if ((x - 7.5) ** 2 + (y - 7.5) ** 2 > 64) continue;
+      if (!rect && (x - 7.5) ** 2 + (y - 7.5) ** 2 > 64) continue;
       const i = (y * 16 + x) * 4; vals.push((d[i] + d[i + 1]) / 2);
     }
     vals.sort((a, b) => b - a);
@@ -406,14 +427,16 @@
     const css = getComputedStyle(document.documentElement);
     [["cell", "Cellular", css.getPropertyValue("--cell")], ["stat", "Status", css.getPropertyValue("--stat")]].forEach(([k, label, col]) => {
       const p = v.pos[k]; if (!p) return;
-      const x = p.x * w, y = p.y * h, r = Math.max(5, p.r * w);
+      const x = p.x * w, y = p.y * h, rect = isRect(p), rx = Math.max(rect ? 3 : 5, halfW(p) * w), ry = Math.max(rect ? 3 : 5, halfH(p) * w);
       const on = v === tpl && sel === k;
-      g.lineWidth = on ? 3 : 2; g.strokeStyle = "#000"; g.beginPath(); g.arc(x, y, r + 1.5, 0, 7); g.stroke();
-      g.strokeStyle = col.trim() || "#fff"; g.lineWidth = on ? 3 : 1.6; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
+      const shape = e => { g.beginPath(); if (rect) g.rect(x - rx - e, y - ry - e, 2 * (rx + e), 2 * (ry + e)); else g.arc(x, y, rx + e, 0, 7); };
+      g.lineWidth = on ? 3 : 2; g.strokeStyle = "#000"; shape(1.5); g.stroke();
+      g.strokeStyle = col.trim() || "#fff"; g.lineWidth = on ? 3 : 1.6; shape(0); g.stroke();
       g.font = "600 13px system-ui"; g.textAlign = "center";
-      g.fillStyle = "#000"; g.fillText(label, x + 1, y - r - 5);
-      g.fillStyle = col.trim() || "#fff"; g.fillText(label, x, y - r - 6);
+      g.fillStyle = "#000"; g.fillText(label, x + 1, y - ry - 5);
+      g.fillStyle = col.trim() || "#fff"; g.fillText(label, x, y - ry - 6);
     });
+    if (v === tpl) showShape();
   }
   window.addEventListener("resize", () => { drawOv(tpl); drawOv(rd); });
 
@@ -445,6 +468,8 @@
     if (t) fitView(v, t); else v.pos = { cell: { x: 0.4, y: 0.5, r: 0.02 }, stat: { x: 0.6, y: 0.5, r: 0.02 } };
   }
   const clonePos = t => ({ cell: { ...t.cell }, stat: { ...t.stat } });
+  // A marker turned a quarter turn: a rectangle's width and height swap; sizes are rescaled by a (old width / new width).
+  const turnMark = (o, x, y, a) => isRect(o) ? { ...o, x, y, r: o.r * a, w: o.h * a, h: o.w * a } : { ...o, x, y, r: o.r * a };
 
   // ---------- Orientation: a template made in portrait used on a landscape video (or the other way round) ----------
   // Positions are fractions across and down the picture, so a video turned a quarter turn puts them in the wrong place.
@@ -452,7 +477,7 @@
   function turnPos(t, q, asp) {
     let p = clonePos(t), a = asp || 1;
     for (let i = 0; i < ((q % 4) + 4) % 4; i++) {
-      ["cell", "stat"].forEach(k => { const o = p[k]; p[k] = { x: 1 - o.y, y: o.x, r: o.r * a }; });
+      ["cell", "stat"].forEach(k => { const o = p[k]; p[k] = turnMark(o, 1 - o.y, o.x, a); });
       a = 1 / a;
     }
     return p;
@@ -481,7 +506,7 @@
     } else {   // circles placed by hand on this video: turn them about the picture's centre
       const e = vidOf(v), W = e.videoWidth, H = e.videoHeight;
       ["cell", "stat"].forEach(k => { const o = v.pos[k], px = o.x * W, py = o.y * H;
-        v.pos[k] = { x: clamp01((W / 2 - (py - H / 2)) / W), y: clamp01((H / 2 + (px - W / 2)) / H), r: o.r }; });
+        v.pos[k] = turnMark(o, clamp01((W / 2 - (py - H / 2)) / W), clamp01((H / 2 + (px - W / 2)) / H), 1); });
     }
     v.manual = true; drawOv(v);
   }
@@ -499,8 +524,57 @@
     if (!rd.running) say("read", "Circles turned a quarter turn clockwise." + (rd.live ? "" : " Tap Read lights to read with them."));
   });
   $("swapBtn").addEventListener("click", () => { if (!tpl.pos) return; tpl.pos = { cell: tpl.pos.stat, stat: tpl.pos.cell }; tpl.edited = true; drawOv(tpl); say("tpl", "Swapped: check which is which."); });
-  $("sizeUp").addEventListener("click", () => { ensurePos(tpl); tpl.pos[sel].r = Math.min(0.2, tpl.pos[sel].r * 1.15); tpl.edited = true; drawOv(tpl); });
-  $("sizeDn").addEventListener("click", () => { ensurePos(tpl); tpl.pos[sel].r = Math.max(0.004, tpl.pos[sel].r / 1.15); tpl.edited = true; drawOv(tpl); });
+
+  // ---------- Shape & size of the selected marker (numbers are video pixels) ----------
+  const tplW = () => vidOf(tpl).videoWidth || 0;
+  const px = f => Math.round(2 * f * tplW());          // fraction (half size) → whole size in video pixels
+  const sizeWords = p => isRect(p) ? `▭ ${px(p.w)}×${px(p.h)}` : `○ ${px(p.r)}`;
+  function showShape() {
+    const p = tpl.pos && tpl.pos[sel], ok = !!(p && tplW());
+    document.querySelectorAll("#shapeSeg button").forEach(b => b.classList.toggle("on", !!p && b.dataset.shape === (isRect(p) ? "rect" : "circle")));
+    $("rowD").classList.toggle("hidden", !!p && isRect(p));
+    $("rowW").classList.toggle("hidden", !p || !isRect(p)); $("rowH").classList.toggle("hidden", !p || !isRect(p));
+    [["dimD", p && p.r], ["dimW", p && p.w], ["dimH", p && p.h]].forEach(([id, f]) => {
+      const el = $(id); if (document.activeElement !== el) el.value = ok && f ? px(f) : "";
+    });
+    $("shapeSum").textContent = ok ? `Cellular ${sizeWords(tpl.pos.cell)} · Status ${sizeWords(tpl.pos.stat)}` : "";
+  }
+  // Set one size (d = circle size, w / h = rectangle width / height) of the selected marker to n video pixels.
+  function setDim(dim, n) {
+    if (!tplW()) return; ensurePos(tpl);
+    const p = tpl.pos[sel], f = Math.min(0.4, Math.max(2, Math.round(n)) / tplW()) / 2;
+    if (dim === "d") p.r = f; else { if (!isRect(p)) { p.shape = "rect"; p.w = p.h = p.r; } p[dim] = f; }
+    tpl.edited = true; drawOv(tpl);
+  }
+  document.querySelectorAll("#shapeSeg button").forEach(b => b.addEventListener("click", () => {
+    if (!tplW()) return; ensurePos(tpl);
+    const p = tpl.pos[sel];
+    if (b.dataset.shape === "rect") { if (!isRect(p)) { p.shape = "rect"; if (!p.w) { p.w = p.h = p.r; } } }
+    else delete p.shape;                                // back to a circle; the rectangle's sizes are kept for next time
+    tpl.edited = true; drawOv(tpl);
+  }));
+  // − and + step by one pixel; holding them down keeps stepping, faster after a moment.
+  document.querySelectorAll("button[data-dim]").forEach(b => {
+    let timer = null, n = 0;
+    const step = () => { if (!tplW()) return; ensurePos(tpl); const p = tpl.pos[sel], d = b.dataset.dim;
+      const cur = px(d === "d" ? p.r : (isRect(p) ? p[d] : p.r)); setDim(d, cur + Number(b.dataset.step)); };
+    const stop = () => { clearTimeout(timer); timer = null; };
+    const go = () => { step(); n++; timer = setTimeout(go, n < 6 ? 180 : 60); };
+    b.addEventListener("pointerdown", e => { e.preventDefault(); if (document.activeElement && document.activeElement.tagName === "INPUT") document.activeElement.blur(); stop(); n = 0; step(); timer = setTimeout(go, 450); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach(t => b.addEventListener(t, stop));
+    b.addEventListener("click", e => { if (e.detail === 0) step(); });   // keyboard / screen reader
+  });
+  [["dimD", "d"], ["dimW", "w"], ["dimH", "h"]].forEach(([id, d]) => {
+    $(id).addEventListener("change", () => { const n = parseFloat($(id).value); if (n > 0) setDim(d, n); else showShape(); });
+    $(id).addEventListener("blur", showShape);
+  });
+  $("sameBtn").addEventListener("click", () => {
+    if (!tplW()) return; ensurePos(tpl);
+    const from = tpl.pos[sel], k = sel === "cell" ? "stat" : "cell", to = tpl.pos[k];
+    tpl.pos[k] = { ...from, x: to.x, y: to.y };
+    tpl.edited = true; drawOv(tpl);
+    say("tpl", `${k === "cell" ? "Cellular" : "Status"} is now the same shape and size as ${sel === "cell" ? "Cellular" : "Status"}: ${sizeWords(from)} px.`, "ok");
+  });
 
   function say(view, text, kind) {
     const el = $(view + "Status"); el.textContent = text; el.className = "status" + (kind ? " " + kind : ""); el.classList.toggle("hidden", !text);
@@ -604,19 +678,22 @@
     if (!b) {   // only one found: keep the other where the template (or a default) has it
       ensurePos(tpl);
       const k = old ? (dist(a, old.cell) < dist(a, old.stat) ? "cell" : "stat") : (a.x < 0.5 ? "cell" : "stat");
-      tpl.pos[k] = { x: a.x, y: a.y, r: a.r };
+      tpl.pos[k] = found(a, (old || tpl.pos)[k]);
       say("tpl", `Found one flashing LED, marked as ${k === "cell" ? "Cellular" : "Status"}. Place the other one by hand, or use a video where both LEDs light up.`, "bad");
     } else {
       let cell = a.x <= b.x ? a : b, stat = cell === a ? b : a;    // left = cellular, right = status
       if (old && dist(a, old.cell) + dist(b, old.stat) > dist(a, old.stat) + dist(b, old.cell)) { cell = b; stat = a; }
       else if (old) { cell = a; stat = b; }
-      tpl.pos = { cell: { x: cell.x, y: cell.y, r: cell.r }, stat: { x: stat.x, y: stat.y, r: stat.r } };
+      const prev = old || tpl.pos || {};
+      tpl.pos = { cell: found(cell, prev.cell), stat: found(stat, prev.stat) };
       say("tpl", "Found both LEDs" + (old ? " (matched to your template)" : " (left = cellular, right = status)") + ". Check they're right, nudge if needed, then Test or Save.", "ok");
     }
     await seek(vid, brightT); $("tplScrub").value = Math.round(1000 * brightT / vid.duration);
     drawOv(tpl);
   });
   const dist = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+  // A found LED: a circle sized to the light, unless that LED's marker was a rectangle, which keeps its size and just moves.
+  const found = (a, prev) => prev && isRect(prev) ? { ...prev, x: a.x, y: a.y } : { x: a.x, y: a.y, r: a.r };
   function boxBlur(a, W, H, r) {
     const t = new Float32Array(a.length), o = new Float32Array(a.length);
     for (let y = 0; y < H; y++) { let s = 0; for (let x = -r; x < W + r; x++) { if (x + r < W && x + r >= 0) s += a[y * W + x + r]; if (x - r - 1 >= 0 && x - r - 1 < W) s -= a[y * W + x - r - 1]; if (x >= 0 && x < W) t[y * W + x] = s; } }

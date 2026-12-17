@@ -1,5 +1,5 @@
 {
-  "version": "1.53.0",
-  "built": "2026-12-17 23:21",
-  "summary": "Captis settings: one light pattern per page, 3-line wrapping meaning box"
+  "version": "1.54.0",
+  "built": "2026-12-18 07:19",
+  "summary": "Captis LED reader: circle or rectangle markers with pixel sizes shown"
 }
