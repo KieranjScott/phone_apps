@@ -191,6 +191,7 @@
   <progress id="readProg" max="1" value="0" class="hidden"></progress>
   <div id="readStatus" class="status hidden"></div>
   <div id="results" class="hidden">
+    <div class="ctlrow" style="margin:10px 0 0"><span class="muted nf">Template</span><select id="resPick" aria-label="Template used for this reading" style="flex:1"></select></div>
     <div id="verdict" class="verdict"></div>
     <canvas id="trace"></canvas>
     <p class="muted" style="margin:4px 0 0"><span style="color:var(--cell)">■ Cellular</span> &nbsp; <span style="color:var(--stat)">■ Status</span> &nbsp; dashed line = on/off level</p>
@@ -210,7 +211,7 @@
     <li>Check the circles. Drag one, or pick it with the Cellular/Status buttons and tap or nudge it into place. ⇄ swaps them. Use the slider to find a frame where the LEDs are lit.</li>
     <li><b>▶ Test</b> plays the video and lights the two dots under it whenever the app sees each LED on.</li>
     <li><b>Save</b> keeps changes in the selected template; <b>Save as new</b> makes another one (for example one per phone).</li>
-    <li><b>Read activation</b>: pick your template, record the activation, then tap <b>Read lights</b>. You get a graph of both LEDs, a table of the patterns seen, and the app's best guess at the device's condition.</li>
+    <li><b>Read activation</b>: pick your template, record the activation, then tap <b>Read lights</b>. Wrong template? Pick another one (at the top, or above the results) and the same video is read again with its circles. You get a graph of both LEDs, a table of the patterns seen, and the app's best guess at the device's condition.</li>
     <li><b>⚙ Settings</b>: the light patterns, their names and meanings, pulse lengths and frequencies, and the timing limits. Export and import them (with your templates) as a file.</li>
     <li><a href="../security/">Security self-assessment by Claude.ai</a></li>
   </ul>
@@ -465,6 +466,7 @@
     $("tplName").value = $("tplPick").value;
     $("delBtn").disabled = !$("tplPick").value;
     $("readBtn").disabled = !(rd.vid.videoWidth && $("readPick").value);
+    const rp = $("resPick"); rp.innerHTML = $("readPick").innerHTML; rp.value = $("readPick").value;
   }
   $("tplPick").addEventListener("change", () => {
     const t = store.templates[$("tplPick").value];
@@ -475,8 +477,16 @@
   });
   $("readPick").addEventListener("change", () => {
     store.last = $("readPick").value; persist();
-    const t = store.templates[$("readPick").value]; rd.pos = t ? clonePos(t) : null; drawOv(rd); fillPicks();
+    const t = store.templates[$("readPick").value]; rd.pos = t ? clonePos(t) : null; drawOv(rd);
+    const hadResults = !$("results").classList.contains("hidden");
+    fillPicks();
+    // Wrong template? Switching it after a reading reads the same video again with the new circles.
+    if (rd.vid.src && !rd.live && t) {
+      if (hadResults && !rd.running) { $("results").classList.add("hidden"); $("readBtn").click(); }
+      else if (!rd.running) say("read", `Template changed to "${$("readPick").value}". Check the circles, then tap Read lights.`);
+    }
   });
+  $("resPick").addEventListener("change", () => { $("readPick").value = $("resPick").value; $("readPick").dispatchEvent(new Event("change")); window.scrollTo({ top: 0, behavior: "smooth" }); });
 
   // ---------- Templates: load video, find LEDs, test, save ----------
   function onTplVideo() {
