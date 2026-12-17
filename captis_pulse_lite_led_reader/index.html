@@ -51,16 +51,21 @@
   .pad button { min-height:48px; padding:0; font-size:1.2rem; }
   .ctlrow { display:flex; gap:12px; align-items:center; justify-content:space-between; margin:8px 0; }
   .seg button.on.sh { background:var(--accent); color:#fff; }
-  #shapeBox { border:1px solid var(--line); border-radius:10px; padding:0 10px; margin:8px 0; }
-  #shapeBox summary { min-height:44px; display:flex; align-items:center; gap:8px; cursor:pointer; list-style:none; font-weight:600; }
-  #shapeBox summary::-webkit-details-marker { display:none; }
-  #shapeBox summary .sum { font-weight:400; font-size:0.85rem; color:var(--muted); }
-  #shapeBox summary .chev { margin-left:auto; font-size:1.3rem; line-height:1; color:var(--muted); transition:transform 0.15s; }
-  #shapeBox[open] summary .chev { transform:rotate(90deg); }
-  #shapeBox .body { padding:0 0 10px; }
-  .dimrow { display:grid; grid-template-columns:64px 48px 1fr 48px 28px; gap:6px; align-items:center; margin:8px 0 0; }
-  .dimrow button { padding:0; font-size:1.3rem; }
-  .dimrow input { text-align:center; font-weight:700; padding:0 4px; }
+  /* Shape & size: a button and a panel laid over the template's video, so the markers stay in view while changing them */
+  .ovctl { line-height:1.3; font-size:0.9rem; z-index:2; }
+  #tplOv.hidden ~ .ovctl { display:none !important; }
+  #shapeBtn { position:absolute; top:6px; right:6px; min-height:38px; padding:0 10px; border-radius:19px; border:1px solid rgba(255,255,255,0.5); background:rgba(0,0,0,0.6); color:#fff; font-weight:600; }
+  #shapePanel { position:absolute; left:4px; right:4px; bottom:4px; padding:6px; border-radius:10px; background:rgba(0,0,0,0.72); color:#fff; display:flex; flex-direction:column; gap:6px; }
+  #shapePanel.top { bottom:auto; top:4px; }
+  #shapePanel .r { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  #shapePanel button { min-height:38px; padding:0 8px; background:rgba(255,255,255,0.12); color:#fff; border-color:rgba(255,255,255,0.35); }
+  #shapePanel button.on.c { background:var(--cell); } #shapePanel button.on.s { background:var(--stat); } #shapePanel button.on.sh { background:var(--accent); }
+  #shapePanel .dim { display:inline-flex; gap:4px; align-items:center; }
+  #shapePanel .dim button { width:38px; padding:0; font-size:1.2rem; }
+  #shapePanel input { width:54px; min-height:38px; padding:0 2px; text-align:center; font-weight:700; background:rgba(255,255,255,0.92); color:#000; }
+  #shapePanel .sum { flex:1; min-width:0; font-size:0.8rem; opacity:0.85; }
+  #shapePanel .grow { margin-left:auto; }
+  #shapePanel .nb { width:38px; padding:0; font-size:1.1rem; }
   .lamps { display:flex; gap:16px; justify-content:center; margin:8px 0; }
   .lamp { display:flex; align-items:center; gap:8px; font-weight:600; }
   .lamp i { width:26px; height:26px; border-radius:13px; border:2px solid var(--line); background:#333; display:inline-block; }
@@ -68,10 +73,21 @@
   .status.ok { border-color:var(--ok); color:var(--ok); }
   .status.bad { border-color:var(--bad); color:var(--bad); }
   progress { width:100%; height:14px; }
-  .livebar { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:8px 0; }
-  .livebar .lamp { font-size:0.85rem; }
-  .shutter { width:68px; height:68px; min-height:68px; border-radius:34px; padding:0; border:4px solid var(--line); background:#dc2626; }
-  .shutter.rec { border-radius:14px; background:#991b1b; }
+  .livebar { display:flex; align-items:center; justify-content:space-between; gap:6px; margin:8px 0; }
+  .livebar .livet { flex:none; min-width:3.2em; text-align:right; }
+  .livebar .lamp { font-size:0.85rem; gap:4px; }
+  .livebar .lamp i { width:20px; height:20px; }
+  .livebar > button:first-child { padding:0 10px; }
+  /* Record / Stop: a labelled button, red "● Record" before, dark "■ Stop" while recording */
+  .shutter { flex:none; min-width:96px; min-height:50px; border-radius:25px; padding:0 12px; gap:7px; border:2px solid #991b1b; background:#dc2626; color:#fff; font-size:1.05rem; }
+  .shutter::before { content:""; flex:none; width:14px; height:14px; border-radius:7px; background:#fff; }
+  .shutter::after { content:"Record"; }
+  .shutter.rec { background:#1f2937; border-color:#dc2626; }
+  .shutter.rec::before { border-radius:2px; background:#ef4444; }
+  .shutter.rec::after { content:"Stop"; }
+  .livebar:has(.shutter.rec) .livet { color:#dc2626; font-weight:700; }
+  .livebar:has(.shutter.rec) .livet::before { content:"● "; animation:recblink 1s steps(2) infinite; }
+  @keyframes recblink { 50% { opacity:0; } }
   .livet { min-width:44px; text-align:right; font-variant-numeric:tabular-nums; font-weight:600; }
   .verdict { font-size:1.15rem; font-weight:700; padding:12px; border-radius:12px; border:2px solid var(--line); margin:10px 0; }
   .verdict.ok { border-color:var(--ok); color:var(--ok); }
@@ -138,7 +154,12 @@
     <label class="btn">Phone camera<input type="file" accept="video/*" capture="environment" id="tplRec"></label>
     <label class="btn">Use a video<input type="file" accept="video/*" id="tplFile"></label>
   </div>
-  <div class="viewer"><div class="vwrap" id="tplWrap"><div class="empty" id="tplEmpty">Record a video of up to about 60 seconds with the device in your frame, while its LEDs flash (for example during an activation). Then tap <b>Find LEDs</b>.</div><video id="tplVid" playsinline muted preload="auto" class="hidden"></video><canvas id="tplOv" class="hidden"></canvas></div></div>
+  <div class="viewer"><div class="vwrap" id="tplWrap"><div class="empty" id="tplEmpty">Record a video of up to about 60 seconds with the device in your frame, while its LEDs flash (for example during an activation). Then tap <b>Find LEDs</b>.</div><video id="tplVid" playsinline muted preload="auto" class="hidden"></video><canvas id="tplOv" class="hidden"></canvas><button type="button" id="shapeBtn" class="ovctl" aria-expanded="false">✎ Adjust</button><div id="shapePanel" class="ovctl hidden">
+      <div class="r"><button type="button" class="c on" data-led="cell">Cellular</button><button type="button" class="s" data-led="stat">Status</button><span id="shapeSeg" style="display:inline-flex;gap:4px"><button type="button" class="sh on" data-shape="circle" aria-label="Circle">○</button><button type="button" class="sh" data-shape="rect" aria-label="Rectangle">▭</button></span><button type="button" id="shapeMove" class="grow" aria-label="Move this panel to the other end of the picture">⇅</button><button type="button" id="shapeClose" aria-label="Close">✕</button></div>
+      <div class="r"><span class="dim" id="rowD">Size <button type="button" data-dim="d" data-step="-1" aria-label="Smaller">−</button><input type="number" id="dimD" min="2" inputmode="numeric" aria-label="Circle size in pixels"><button type="button" data-dim="d" data-step="1" aria-label="Bigger">+</button> px</span><span class="dim hidden" id="rowW">W <button type="button" data-dim="w" data-step="-1" aria-label="Narrower">−</button><input type="number" id="dimW" min="2" inputmode="numeric" aria-label="Rectangle width in pixels"><button type="button" data-dim="w" data-step="1" aria-label="Wider">+</button></span><span class="dim hidden" id="rowH">H <button type="button" data-dim="h" data-step="-1" aria-label="Shorter">−</button><input type="number" id="dimH" min="2" inputmode="numeric" aria-label="Rectangle height in pixels"><button type="button" data-dim="h" data-step="1" aria-label="Taller">+</button></span></div>
+      <div class="r"><button type="button" class="nb" data-nudge="-1,0" aria-label="Left">←</button><button type="button" class="nb" data-nudge="0,-1" aria-label="Up">↑</button><button type="button" class="nb" data-nudge="0,1" aria-label="Down">↓</button><button type="button" class="nb" data-nudge="1,0" aria-label="Right">→</button><button type="button" id="sameBtn" class="grow">Copy to other LED</button></div>
+      <div class="sum" id="shapeSum"></div>
+    </div></div></div>
   <div class="livebar hidden" id="tplLiveBar">
     <button type="button" class="nf" data-live="cancel">Close</button>
     <span class="lamp"><i data-lamp="cell"></i>Cell</span>
@@ -163,18 +184,7 @@
         <span></span><button type="button" data-nudge="0,1" aria-label="Down">↓</button><button type="button" id="tplRot" aria-label="Turn markers a quarter turn">↻</button>
       </div>
     </div>
-    <details id="shapeBox">
-      <summary><span style="white-space:nowrap">Shape &amp; size</span><span class="sum" id="shapeSum"></span><span class="chev">›</span></summary>
-      <div class="body">
-        <div class="seg" id="shapeSeg"><button type="button" class="sh on" data-shape="circle">○ Circle</button><button type="button" class="sh" data-shape="rect">▭ Rectangle</button></div>
-        <div class="dimrow" id="rowD"><span class="muted">Size</span><button type="button" data-dim="d" data-step="-1" aria-label="Smaller">−</button><input type="number" id="dimD" min="2" inputmode="numeric" aria-label="Circle size in pixels"><button type="button" data-dim="d" data-step="1" aria-label="Bigger">+</button><span class="muted">px</span></div>
-        <div class="dimrow hidden" id="rowW"><span class="muted">Width</span><button type="button" data-dim="w" data-step="-1" aria-label="Narrower">−</button><input type="number" id="dimW" min="2" inputmode="numeric" aria-label="Rectangle width in pixels"><button type="button" data-dim="w" data-step="1" aria-label="Wider">+</button><span class="muted">px</span></div>
-        <div class="dimrow hidden" id="rowH"><span class="muted">Height</span><button type="button" data-dim="h" data-step="-1" aria-label="Shorter">−</button><input type="number" id="dimH" min="2" inputmode="numeric" aria-label="Rectangle height in pixels"><button type="button" data-dim="h" data-step="1" aria-label="Taller">+</button><span class="muted">px</span></div>
-        <button type="button" id="sameBtn" style="width:100%;margin-top:10px">Make the other LED the same</button>
-        <p class="muted" style="margin:8px 0 0">Changes the LED picked above (Cellular or Status). Sizes are in video pixels: the size of a circle is across its middle. Hold − or + to keep going, or type a number.</p>
-      </div>
-    </details>
-    <p class="muted" style="margin:0">Drag a marker, or tap the picture to move the selected one there. Arrows nudge it by a pixel. ⇄ swaps which is which. ↻ turns both markers a quarter turn.</p>
+    <p class="muted" style="margin:0">Drag a marker, or tap the picture to move the selected one there. Tap a marker (or its name) to make it flash and bring up buttons over the picture to move it, change its shape and size it; <b>✎ Adjust</b> (top right) does the same. Arrows nudge it by a pixel. ⇄ swaps which is which. ↻ turns both markers a quarter turn.</p>
   </div>
   <div class="card">
     <h2>Save template</h2>
@@ -232,7 +242,7 @@
   <ul>
     <li><b>● Record here</b> records inside the app, with your template's two circles over the live picture and dots that light when each LED is seen on, so you can line the device up first. <b>Phone camera</b> uses the phone's own camera app instead (no circles).</li>
     <li><b>Templates</b>: put the phone in your 3D-printed frame and record a short video (up to about 60 seconds) while the LEDs flash. Tap <b>Find LEDs</b>: the app watches for the spots where yellow light goes on and off, and marks the left one as <b style="color:var(--cell)">Cellular</b> and the right one as <b style="color:var(--stat)">Status</b> (or matches them to the template you picked).</li>
-    <li>Check the circles. Drag one, or pick it with the Cellular/Status buttons and tap or nudge it into place. ⇄ swaps them. Use the slider to find a frame where the LEDs are lit. Open <b>Shape &amp; size ›</b> to make a marker a circle or a rectangle and set its size, width and height in pixels; the numbers for both LEDs show on the closed bar, and <b>Make the other LED the same</b> copies the shape and size across.</li>
+    <li>Check the circles. Drag one, or pick it with the Cellular/Status buttons and tap or nudge it into place. ⇄ swaps them. Use the slider to find a frame where the LEDs are lit. Tap a marker or its name (or <b>✎ Adjust</b> at the top right of the picture): it flashes and a panel opens over the picture with arrows to move it, and buttons to make a marker a circle (○) or a rectangle (▭) and set its size, or width (W) and height (H), in video pixels; hold − or + to keep going, or type a number. The numbers for both LEDs show along the bottom of the panel, and <b>Copy to other LED</b> makes the other one the same. ⇅ moves the panel to the other end of the picture if it covers a marker.</li>
     <li><b>▶ Test</b> plays the video and lights the two dots under it whenever the app sees each LED on.</li>
     <li><b>Save</b> keeps changes in the selected template; <b>Save as new</b> makes another one (for example one per phone).</li>
     <li><b>Read activation</b>: pick your template, record the activation, then tap <b>Read lights</b>. Wrong template? Pick another one (at the top, or above the results) and the same video is read again with its circles. You get a graph of both LEDs, a table of the patterns seen, and the app's best guess at the device's condition.</li>
@@ -416,7 +426,8 @@
   }
 
   // ---------- Overlay: the two LED circles ----------
-  let sel = "cell";
+  let sel = "cell", blink = false, blinkTimer = null;
+  const panelOpen = () => !$("shapePanel").classList.contains("hidden");
   function drawOv(v) {
     const vid = v.live || v.vid, c = v.ov;
     if (!vid.videoWidth) return;
@@ -428,10 +439,10 @@
     [["cell", "Cellular", css.getPropertyValue("--cell")], ["stat", "Status", css.getPropertyValue("--stat")]].forEach(([k, label, col]) => {
       const p = v.pos[k]; if (!p) return;
       const x = p.x * w, y = p.y * h, rect = isRect(p), rx = Math.max(rect ? 3 : 5, halfW(p) * w), ry = Math.max(rect ? 3 : 5, halfH(p) * w);
-      const on = v === tpl && sel === k;
+      const on = v === tpl && sel === k, flash = on && panelOpen() && blink;
       const shape = e => { g.beginPath(); if (rect) g.rect(x - rx - e, y - ry - e, 2 * (rx + e), 2 * (ry + e)); else g.arc(x, y, rx + e, 0, 7); };
       g.lineWidth = on ? 3 : 2; g.strokeStyle = "#000"; shape(1.5); g.stroke();
-      g.strokeStyle = col.trim() || "#fff"; g.lineWidth = on ? 3 : 1.6; shape(0); g.stroke();
+      g.strokeStyle = flash ? "#fff" : (col.trim() || "#fff"); g.lineWidth = flash ? 4 : on ? 3 : 1.6; shape(0); g.stroke();
       g.font = "600 13px system-ui"; g.textAlign = "center";
       g.fillStyle = "#000"; g.fillText(label, x + 1, y - ry - 5);
       g.fillStyle = col.trim() || "#fff"; g.fillText(label, x, y - ry - 6);
@@ -447,18 +458,26 @@
     c.addEventListener("pointerdown", e => {
       if (!(tpl.live || tpl.vid).videoWidth) return;
       ensurePos(tpl);
-      const p = norm(e), asp = p.b.height / p.b.width; let best = null, bd = 0.1;
-      ["cell", "stat"].forEach(k => { const q = tpl.pos[k]; const d = Math.hypot(q.x - p.x, (q.y - p.y) * asp); if (d < bd) { bd = d; best = k; } });
-      tpl.edited = true;
-      if (best) { setSel(best); drag = { k: best, sx: p.x, sy: p.y, ox: tpl.pos[best].x, oy: tpl.pos[best].y }; c.setPointerCapture(e.pointerId); }
-      else { tpl.pos[sel].x = p.x; tpl.pos[sel].y = p.y; drawOv(tpl); }
+      const p = norm(e), W = p.b.width, H = p.b.height; let best = null, bd = Infinity;
+      // Hit: on or near the marker (circle or rectangle), or on its label just above it; else the nearest one within reach.
+      ["cell", "stat"].forEach(k => {
+        const q = tpl.pos[k], dx = Math.abs(q.x - p.x) * W, dy = (p.y - q.y) * H, rx = halfW(q) * W, ry = halfH(q) * W;
+        const d = Math.hypot(dx, dy), on = (dx <= rx + 14 && Math.abs(dy) <= ry + 14) || (dx <= 40 && dy < -ry && dy >= -ry - 24);
+        if ((on || d < 0.1 * W) && d < bd) { bd = d; best = k; }
+      });
+      if (best) { setSel(best); drag = { k: best, sx: p.x, sy: p.y, ox: tpl.pos[best].x, oy: tpl.pos[best].y, moved: false }; c.setPointerCapture(e.pointerId); }
+      else if (panelOpen()) showPanel(false);        // tap on empty picture with the panel open: just close it
+      else { tpl.pos[sel].x = p.x; tpl.pos[sel].y = p.y; tpl.edited = true; drawOv(tpl); }
       e.preventDefault();
     });
     c.addEventListener("pointermove", e => {
       if (!drag) return; const p = norm(e);
+      if (!drag.moved && Math.hypot((p.x - drag.sx) * p.b.width, (p.y - drag.sy) * p.b.height) < 6) return;   // still a tap
+      drag.moved = true; tpl.edited = true;
       tpl.pos[drag.k].x = clamp01(drag.ox + p.x - drag.sx); tpl.pos[drag.k].y = clamp01(drag.oy + p.y - drag.sy); drawOv(tpl);
     });
-    const up = () => { drag = null; };
+    // A tap (no drag) on a marker or its label picks it, makes it flash, and opens the panel to move, shape and size it.
+    const up = () => { if (drag && !drag.moved) showPanel(true); drag = null; };
     c.addEventListener("pointerup", up); c.addEventListener("pointercancel", up);
   })();
   const clamp01 = x => Math.min(1, Math.max(0, x));
@@ -511,8 +530,8 @@
     v.manual = true; drawOv(v);
   }
   const turnWords = q => ["", "a quarter turn clockwise", "a half turn", "a quarter turn anticlockwise"][((q % 4) + 4) % 4];
-  function setSel(k) { sel = k; document.querySelectorAll("#ledSeg button").forEach(b => b.classList.toggle("on", b.dataset.led === k)); drawOv(tpl); }
-  document.querySelectorAll("#ledSeg button").forEach(b => b.addEventListener("click", () => setSel(b.dataset.led)));
+  function setSel(k) { sel = k; document.querySelectorAll("button[data-led]").forEach(b => b.classList.toggle("on", b.dataset.led === k)); if (panelOpen() && tpl.pos) $("shapePanel").classList.toggle("top", tpl.pos[k].y > 0.5); drawOv(tpl); }
+  document.querySelectorAll("button[data-led]").forEach(b => b.addEventListener("click", () => setSel(b.dataset.led)));
   document.querySelectorAll("[data-nudge]").forEach(b => b.addEventListener("click", () => {
     if (!(tpl.live || tpl.vid).videoWidth) return; ensurePos(tpl);
     const [dx, dy] = b.dataset.nudge.split(",").map(Number), p = tpl.pos[sel];
@@ -537,7 +556,7 @@
     [["dimD", p && p.r], ["dimW", p && p.w], ["dimH", p && p.h]].forEach(([id, f]) => {
       const el = $(id); if (document.activeElement !== el) el.value = ok && f ? px(f) : "";
     });
-    $("shapeSum").textContent = ok ? `Cellular ${sizeWords(tpl.pos.cell)} · Status ${sizeWords(tpl.pos.stat)}` : "";
+    $("shapeSum").textContent = ok ? `Cell ${sizeWords(tpl.pos.cell)} · Status ${sizeWords(tpl.pos.stat)} px` : "";
   }
   // Set one size (d = circle size, w / h = rectangle width / height) of the selected marker to n video pixels.
   function setDim(dim, n) {
@@ -546,6 +565,21 @@
     if (dim === "d") p.r = f; else { if (!isRect(p)) { p.shape = "rect"; p.w = p.h = p.r; } p[dim] = f; }
     tpl.edited = true; drawOv(tpl);
   }
+  // ◫ Shape opens the panel over the picture; ⇅ moves it to the other end of the picture if it hides a marker.
+  function showPanel(open) {
+    if (open) ensurePos(tpl);
+    $("shapePanel").classList.toggle("hidden", !open); $("shapeBtn").classList.toggle("hidden", open);
+    $("shapeBtn").setAttribute("aria-expanded", open);
+    clearInterval(blinkTimer); blink = false;
+    if (open && tpl.pos) $("shapePanel").classList.toggle("top", tpl.pos[sel].y > 0.5);   // keep the panel off the picked marker
+    if (open) blinkTimer = setInterval(() => { blink = !blink; drawOv(tpl); }, 400);   // the picked marker flashes white
+    drawOv(tpl);
+  }
+  $("shapeBtn").addEventListener("click", () => showPanel(true));
+  $("shapeClose").addEventListener("click", () => showPanel(false));
+  $("shapeMove").addEventListener("click", () => $("shapePanel").classList.toggle("top"));
+  // The panel sits on the picture: keep taps on it from moving or dragging a marker.
+  ["pointerdown", "click"].forEach(t => [$("shapePanel"), $("shapeBtn")].forEach(el => el.addEventListener(t, e => e.stopPropagation())));
   document.querySelectorAll("#shapeSeg button").forEach(b => b.addEventListener("click", () => {
     if (!tplW()) return; ensurePos(tpl);
     const p = tpl.pos[sel];

@@ -1,5 +1,5 @@
 {
-  "version": "1.54.0",
-  "built": "2026-12-18 07:19",
-  "summary": "Captis LED reader: circle or rectangle markers with pixel sizes shown"
+  "version": "1.55.0",
+  "built": "2026-12-18 07:29",
+  "summary": "Captis LED reader: tap a marker to adjust it; clearer Record and Stop button"
 }
