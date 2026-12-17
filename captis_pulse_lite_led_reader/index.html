@@ -87,8 +87,14 @@
   .fgrid { display:grid; grid-template-columns:1fr 92px; gap:6px 10px; align-items:center; font-size:0.9rem; }
   .fgrid input { min-height:40px; padding:0 6px; }
   .pat { border:1px solid var(--line); border-radius:10px; padding:8px; margin:8px 0; }
+  #patList { display:flex; overflow-x:auto; scroll-snap-type:x mandatory; scroll-behavior:smooth; gap:12px; scrollbar-width:none; }
+  #patList::-webkit-scrollbar { display:none; }
+  #patList .pat { flex:0 0 100%; box-sizing:border-box; scroll-snap-align:start; scroll-snap-stop:always; }
+  .patnav { display:flex; align-items:center; gap:8px; }
+  .patnav span { flex:1; text-align:center; font-weight:600; }
   .pat .pgrid { display:grid; grid-template-columns:90px 1fr; gap:6px 8px; align-items:center; font-size:0.88rem; }
   .pat input, .pat select { min-height:40px; }
+  .pat textarea { font:inherit; padding:6px 10px; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--text); width:100%; box-sizing:border-box; line-height:1.3; resize:vertical; white-space:pre-wrap; overflow-wrap:break-word; }
 </style>
 </head>
 <body>
@@ -234,6 +240,7 @@
   <section class="card">
     <h2>Light patterns</h2>
     <p class="muted" style="margin:0 0 6px">Pattern code: <b>R</b> rapid, <b>S</b> short, <b>L</b> long, then how many, e.g. <b>L2 S8</b>. <b>R*</b> = any burst of rapid flashes. <b>SOLID</b> = on steadily.</p>
+    <div class="patnav"><button type="button" id="patPrev" aria-label="Previous pattern">‹ Prev</button><span id="patCount"></span><button type="button" id="patNext" aria-label="Next pattern">Next ›</button></div>
     <div id="patList"></div>
     <div class="row"><button id="patAdd">+ Add a pattern</button><button id="patReset">Reset to defaults</button></div>
   </section>
@@ -903,15 +910,44 @@
       add("Code", txt("code", "e.g. L2 S8"));
       add("Description", txt("desc", "e.g. 2 long, 8 short"));
       add("Kind", sel("kind", [["fault", "Fault"], ["activation", "Activation"], ["connection", "Connection / normal"]]));
-      add("Meaning", txt("meaning"));
+      const mean = document.createElement("textarea"); mean.rows = 3; mean.value = p.meaning || "";
+      mean.addEventListener("change", () => { p.meaning = mean.value; persist(); });
+      add("Meaning", mean);
       const del = document.createElement("button"); del.textContent = "Delete this pattern"; del.style.marginTop = "6px"; del.style.width = "100%";
       del.addEventListener("click", () => { S().patterns.splice(idx, 1); persist(); renderSettings(); });
       d.append(grid, del); box.append(d);
     });
+    patIdx = Math.max(0, Math.min(patIdx, S().patterns.length - 1));
+    requestAnimationFrame(() => patGo(patIdx, false));
   }
+  // One pattern per page: swipe sideways or use Prev / Next.
+  let patIdx = 0;
+  function patShowCount() {
+    const n = S().patterns.length;
+    $("patCount").textContent = n ? `Pattern ${patIdx + 1} of ${n}` : "No patterns";
+    $("patPrev").disabled = patIdx <= 0; $("patNext").disabled = patIdx >= n - 1;
+  }
+  function patGo(i, smooth = true) {
+    const box = $("patList"), n = S().patterns.length;
+    patIdx = Math.max(0, Math.min(i, n - 1));
+    const card = box.children[patIdx];
+    if (card) box.scrollTo({ left: card.offsetLeft - box.offsetLeft, behavior: smooth ? "smooth" : "auto" });
+    patShowCount();
+  }
+  $("patPrev").addEventListener("click", () => patGo(patIdx - 1));
+  $("patNext").addEventListener("click", () => patGo(patIdx + 1));
+  let patScrollT = 0;
+  $("patList").addEventListener("scroll", () => {
+    clearTimeout(patScrollT);
+    patScrollT = setTimeout(() => {   // wait for the swipe to settle
+      const box = $("patList"); if (!box.clientWidth) return;
+      const i = Math.round(box.scrollLeft / (box.clientWidth + 12));
+      if (i !== patIdx && i >= 0 && i < S().patterns.length) { patIdx = i; patShowCount(); }
+    }, 150);
+  });
   $("setBtn").addEventListener("click", () => { renderSettings(); $("settings").showModal(); });
   $("setClose").addEventListener("click", () => $("settings").close());
-  $("patAdd").addEventListener("click", () => { S().patterns.push({ name: "New pattern", led: "stat", code: "", kind: "fault", desc: "", meaning: "" }); persist(); renderSettings(); });
+  $("patAdd").addEventListener("click", () => { S().patterns.push({ name: "New pattern", led: "stat", code: "", kind: "fault", desc: "", meaning: "" }); patIdx = S().patterns.length - 1; persist(); renderSettings(); });
   $("patReset").addEventListener("click", () => {
     const old = JSON.stringify(store.settings);
     store.settings = defaults(); persist(); renderSettings();
