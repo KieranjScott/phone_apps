@@ -1,5 +1,5 @@
 {
-  "version": "1.56.1",
-  "built": "2026-12-19 09:51",
-  "summary": "Captis LED reader: trigger value always shown, including Auto's worked-out level"
+  "version": "1.57.0",
+  "built": "2026-12-19 10:19",
+  "summary": "Captis LED reader: light patterns and timings updated from supplier CSV"
 }

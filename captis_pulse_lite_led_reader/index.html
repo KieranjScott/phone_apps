@@ -308,24 +308,58 @@
   const KEY = "captis_pulse_lite_led_reader";
 
   // ---------- Settings and templates (kept on this phone) ----------
+  // Patterns and timings from the supplier's sequence descriptions ("Captis Pulse Light LED Patterns.csv" in this folder).
+  // Treat the delays as a starting point: adjust them in Settings from real videos.
   const DEFAULT_PATTERNS = [
-    { name: "Magnet activation", led: "stat", code: "R*", kind: "activation", desc: "8 rapid status pulses (counted if the camera can see them, otherwise any burst of rapid flashing)", meaning: "Activation has started" },
-    { name: "Cellular connection", led: "cell", code: "SOLID", kind: "connection", desc: "Solid cellular", meaning: "Connected to the LTE network / cell tower and sending data" },
-    { name: "No cellular registration", led: "stat", code: "L2 S8", kind: "fault", desc: "Solid cellular, then 2 long + 8 short status pulses", meaning: "Reached the cell tower, but the back end (data service) isn't registered with the cellular network, so data couldn't be relayed" },
-    { name: "Failed to boot", led: "stat", code: "L2 S1", kind: "fault", desc: "No cellular, then 2 long + 1 short status pulses", meaning: "The device failed to boot up" },
-    { name: "Low battery", led: "stat", code: "L2 S2", kind: "fault", desc: "No cellular, then 2 long + 2 short status pulses", meaning: "Low battery" }
+    { name: "Magnet wake", led: "stat", code: "R*", kind: "activation", desc: "20 rapid status flashes (50 ms on, 50 ms off). Counted if the camera can see them, otherwise any burst of rapid flashing", meaning: "Device is on / awake: activation has started" },
+    { name: "Magnet reboot", led: "stat", code: "SOLID", kind: "activation", desc: "Status solid for about 5 s, then 1 long flash, then a 1–3 s pause, then cellular solid", meaning: "Device rebooted by magnet" },
+    { name: "Magnet reboot (flash after solid)", led: "stat", code: "L1", kind: "activation", desc: "The single long status flash (about 500 ms) after the 5 s solid status", meaning: "Part of a magnet reboot" },
+    { name: "Cellular connection attempt", led: "cell", code: "SOLID", kind: "connection", desc: "Cellular solid while the modem is powered (how long varies)", meaning: "Connecting to the LTE network / cell tower and sending data" },
+    { name: "No cellular registration", led: "stat", code: "L2 S8", kind: "fault", desc: "Solid cellular, then 2 long status flashes (500 ms on, 500 ms off), about 1 s pause, 8 short (300 ms on, 200 ms off)", meaning: "Reached the cell tower, but the back end (data service) isn't registered with the cellular network, so data couldn't be relayed" },
+    { name: "Module failed to boot", led: "stat", code: "L2 S1", kind: "fault", desc: "No cellular, then 2 long status flashes (500 ms on, 500 ms off), about 1 s pause, 1 short (300 ms)", meaning: "The device's module failed to boot up" },
+    { name: "Low battery (at connection start)", led: "stat", code: "L2 S2", kind: "fault", desc: "No cellular, then 2 long status flashes (500 ms on, 500 ms off), about 1 s pause, 2 short (300 ms on, 200 ms off)", meaning: "Battery below 3.0 V when the connection started" },
+    { name: "Low battery (at magnet wake)", led: "stat", code: "L3", kind: "fault", desc: "3 long status flashes (500 ms on, 500 ms off) at magnet wake. The supplier's simple description says \"2 long + 2 short ???\"; this follows their technical description", meaning: "Battery below 2.5 V at magnet wake" }
   ];
   const TIME_FIELDS = [
     ["rapidMax", "Rapid pulse: shorter than (s)", 0.15],
-    ["rapidHz", "Rapid pulse frequency (Hz)", 6],
-    ["activationCount", "Activation: number of rapid pulses", 8],
+    ["rapidHz", "Rapid pulse frequency (Hz)", 10],
+    ["activationCount", "Activation: number of rapid pulses", 20],
     ["shortMax", "Short pulse: up to (s)", 0.4],
-    ["shortHz", "Short pulse frequency (Hz)", 1],
+    ["shortHz", "Short pulse frequency (Hz)", 2],
     ["longMax", "Long pulse: up to (s)", 1.0],
     ["longHz", "Long pulse frequency (Hz)", 1],
     ["solidMin", "Solid: on for at least (s)", 3],
-    ["burstGap", "Gap that ends a pattern (s)", 1.6]
+    ["burstGap", "Gap that ends a pattern (s)", 2.0]
   ];
+  // Version 1 defaults, so settings saved on the phone that were never changed can be moved to the new ones.
+  const OLD_PATTERNS = {
+    "Magnet activation": ["Magnet wake", { led: "stat", code: "R*", kind: "activation", desc: "8 rapid status pulses (counted if the camera can see them, otherwise any burst of rapid flashing)", meaning: "Activation has started" }],
+    "Cellular connection": ["Cellular connection attempt", { led: "cell", code: "SOLID", kind: "connection", desc: "Solid cellular", meaning: "Connected to the LTE network / cell tower and sending data" }],
+    "No cellular registration": ["No cellular registration", { led: "stat", code: "L2 S8", kind: "fault", desc: "Solid cellular, then 2 long + 8 short status pulses", meaning: "Reached the cell tower, but the back end (data service) isn't registered with the cellular network, so data couldn't be relayed" }],
+    "Failed to boot": ["Module failed to boot", { led: "stat", code: "L2 S1", kind: "fault", desc: "No cellular, then 2 long + 1 short status pulses", meaning: "The device failed to boot up" }],
+    "Low battery": ["Low battery (at connection start)", { led: "stat", code: "L2 S2", kind: "fault", desc: "No cellular, then 2 long + 2 short status pulses", meaning: "Low battery" }]
+  };
+  const OLD_TIMES = { rapidHz: 6, activationCount: 8, shortHz: 1, burstGap: 1.6 };
+  const PAT_VER = 2;
+  // Bring saved settings up to the current defaults: a pattern or timing still at its old default is updated,
+  // one you changed is kept as you set it, and new patterns are added.
+  function migrate(s) {
+    if ((s.patVer || 1) >= PAT_VER) return s;
+    s.migrated = true;
+    const byName = n => DEFAULT_PATTERNS.find(p => p.name === n);
+    s.patterns = s.patterns.map(p => {
+      const o = OLD_PATTERNS[p.name];
+      if (!o) return p;
+      const same = Object.keys(o[1]).every(k => String(p[k] || "") === String(o[1][k]));
+      return same ? { ...byName(o[0]) } : p;
+    });
+    // Add new patterns, but not the replacement for an old one you'd changed (yours is kept instead).
+    const kept = s.patterns.filter(p => OLD_PATTERNS[p.name]).map(p => OLD_PATTERNS[p.name][0]);
+    DEFAULT_PATTERNS.forEach(d => { if (!kept.includes(d.name) && !s.patterns.some(p => p.name === d.name)) s.patterns.push({ ...d }); });
+    Object.entries(OLD_TIMES).forEach(([k, v]) => { if (+s[k] === v) s[k] = TIME_FIELDS.find(f => f[0] === k)[2]; });
+    s.patVer = PAT_VER;
+    return s;
+  }
   const LIMIT_FIELDS = [
     ["cellOnMin", "Activation → cellular on: earliest (s)", 15],
     ["cellOnMax", "Activation → cellular on: latest (s)", 120],
@@ -337,17 +371,21 @@
     const s = {};
     [...TIME_FIELDS, ...LIMIT_FIELDS].forEach(([k, , v]) => s[k] = v);
     s.patterns = DEFAULT_PATTERNS.map(p => ({ ...p }));
+    s.patVer = PAT_VER;
     return s;
   }
   function load() {
     let d = {};
     try { d = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { d = {}; }
     const s = Object.assign(defaults(), d.settings || {});
+    if (d.settings && !d.settings.patVer) s.patVer = 1;
     if (!Array.isArray(s.patterns) || !s.patterns.length) s.patterns = defaults().patterns;
+    migrate(s);
     return { templates: d.templates && typeof d.templates === "object" ? d.templates : {}, last: d.last || "", settings: s };
   }
   const store = load();
   function persist() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* storage full or blocked */ } }
+  if (store.settings.migrated) { delete store.settings.migrated; persist(); }   // keep the updated patterns
   const S = () => store.settings;
 
   // ---------- Views ----------
@@ -976,9 +1014,10 @@
   }
   function judge(bursts, dur, s) {
     const notes = [];
-    const act = bursts.find(b => b.led === "stat" && /^R/.test(b.code));
+    const act = bursts.find(b => b.led === "stat" && (/^R/.test(b.code) || (b.match && b.match.kind === "activation")));
     const t0 = act ? act.start : null;
-    if (act) notes.push(`Activation flashes seen at ${fmtT(t0)} (${act.pulses.length} rapid pulses${act.pulses.length === S().activationCount ? "" : `; expected ${S().activationCount}, the camera may not catch them all`}).`);
+    if (act && /^R/.test(act.code)) notes.push(`Activation flashes seen at ${fmtT(t0)} (${act.pulses.length} rapid pulses${act.pulses.length === S().activationCount ? "" : `; expected ${S().activationCount}, the camera may not catch them all`}).`);
+    else if (act) notes.push(`${act.match.name} seen at ${fmtT(t0)}.`);
     else notes.push("Activation flashes not seen: timings below are from the start of the video.");
     const base = t0 == null ? 0 : t0;
     const solids = bursts.filter(b => b.led === "cell" && b.code === "SOLID");
@@ -1142,7 +1181,7 @@
       const f = await window.PhoneFiles.open(".json,application/json"); if (!f) return;
       const d = JSON.parse(f.text);
       if (!d || d.app !== KEY) throw new Error("that file isn't from this app");
-      if (d.settings) store.settings = Object.assign(defaults(), d.settings);
+      if (d.settings) { store.settings = Object.assign(defaults(), d.settings); if (!d.settings.patVer) store.settings.patVer = 1; migrate(store.settings); delete store.settings.migrated; }
       if (d.templates && typeof d.templates === "object") Object.assign(store.templates, d.templates);
       persist(); renderSettings(); fillPicks();
       st.textContent = `Imported settings and ${Object.keys(d.templates || {}).length} template(s).`; st.className = "status ok";
