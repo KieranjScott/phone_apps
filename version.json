@@ -1,5 +1,5 @@
 {
-  "version": "1.56.0",
-  "built": "2026-12-19 09:40",
-  "summary": "Captis LED reader: per-LED trigger meters with draggable trigger line, saved per template"
+  "version": "1.56.1",
+  "built": "2026-12-19 09:51",
+  "summary": "Captis LED reader: trigger value always shown, including Auto's worked-out level"
 }

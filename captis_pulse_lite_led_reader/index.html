@@ -85,7 +85,7 @@
   .mbar .mpeak { position:absolute; left:4px; right:4px; height:3px; bottom:3px; background:#f97316; }
   .mbar .mtrig { position:absolute; left:-8px; right:-8px; height:0; border-top:4px solid #fff; box-shadow:0 0 0 1px #000; }
   .mbar .mtrig.auto { border-top-style:dashed; opacity:0.7; }
-  .meter .mval { font-size:0.85rem; font-variant-numeric:tabular-nums; min-height:1.2em; }
+  .meter .mval { font-size:0.85rem; font-variant-numeric:tabular-nums; min-height:2.6em; text-align:center; white-space:pre-line; }
   .meter .mauto { min-height:34px; padding:0 10px; font-size:0.85rem; }
   .status { padding:8px 10px; border-radius:8px; font-size:0.92rem; margin:8px 0; background:var(--card); border:1px solid var(--line); }
   .status.ok { border-color:var(--ok); color:var(--ok); }
@@ -261,7 +261,7 @@
     <li><b>Templates</b>: put the phone in your 3D-printed frame and record a short video (up to about 60 seconds) while the LEDs flash. Tap <b>Find LEDs</b>: the app watches for the spots where yellow light goes on and off, and marks the left one as <b style="color:var(--cell)">Cellular</b> and the right one as <b style="color:var(--stat)">Status</b> (or matches them to the template you picked).</li>
     <li>Check the circles. Drag one, or pick it with the Cellular/Status buttons and tap or nudge it into place. ⇄ swaps them. Use the slider to find a frame where the LEDs are lit. Tap a marker or its name (or <b>✎ Adjust</b> at the top right of the picture): it flashes and a panel opens over the picture with arrows to move it, and buttons to make a marker a circle (○) or a rectangle (▭) and set its size, or width (W) and height (H), in video pixels; tap a number and type the size you want. The numbers for both LEDs show along the bottom of the panel, and <b>Copy to other LED</b> makes the other one the same. ⇅ moves the panel to the other end of the picture if it covers a marker.</li>
     <li><b>▶ Test</b> plays the video and lights the two dots under it whenever the app sees each LED on.</li>
-    <li><b>Trigger levels</b>: under the picture, each LED has a bar like a sound meter showing how much yellow is in its marker right now; the orange tick holds the recent peak. The white line is the trigger: the LED counts as on when the bar reaches it. Drag the line up or down (dashed = Auto, halfway between the darkest and brightest seen). If one LED's glow lights the other's dot, play the video and drag that LED's line just above the glow's peak but below a real flash. Trigger levels are saved in the selected template straight away, and Read lights uses them. <b>Auto</b> goes back to automatic.</li>
+    <li><b>Trigger levels</b>: under the picture, each LED has a bar like a sound meter showing how much yellow is in its marker right now; the orange tick holds the recent peak. The white line is the trigger: the LED counts as on when the bar reaches it. Drag the line up or down (dashed = Auto, halfway between the darkest and brightest seen). Under each bar, <b>Level</b> is the reading now and <b>Trigger</b> is where the line is, marked (auto) when it's automatic; "–" means Auto hasn't seen the LED flash yet. If one LED's glow lights the other's dot, play the video and drag that LED's line just above the glow's peak but below a real flash. Trigger levels are saved in the selected template straight away, and Read lights uses them. <b>Auto</b> goes back to automatic.</li>
     <li><b>Save</b> keeps changes in the selected template; <b>Save as new</b> makes another one (for example one per phone).</li>
     <li><b>Read activation</b>: pick your template, record the activation, then tap <b>Read lights</b>. Wrong template? Pick another one (at the top, or above the results) and the same video is read again with its circles. You get a graph of both LEDs, a table of the patterns seen, and the app's best guess at the device's condition.</li>
     <li><b>Which way up</b>: each template remembers whether its video was upright or sideways. If a reading's video (or the live camera) is turned a quarter turn from the template's, the circles are turned to match, and Read lights keeps whichever way round shows the LEDs flashing. If the circles still look wrong, tap <b>↻</b> to turn them.</li>
@@ -772,7 +772,7 @@
     bar.querySelector(".mpeak").style.bottom = `calc(${pct(v.peak[k])}% - 3px)`;
     const tl = bar.querySelector(".mtrig"); tl.classList.toggle("auto", !j.fixed); tl.style.display = j.thr == null ? "none" : "";
     if (j.thr != null) tl.style.bottom = `calc(${pct(j.thr)}% - 2px)`;
-    $("mval_" + k).textContent = `${Math.round(val)} · ${j.fixed ? "trigger " + Math.round(j.thr) : "auto"}`;
+    $("mval_" + k).textContent = `Level ${Math.round(val)}\nTrigger ${j.thr == null ? "–" : Math.round(j.thr)}${j.fixed ? "" : " (auto)"}`;
     const lamp = $(k === "cell" ? "lampC" : "lampS"); if (lamp) lamp.style.background = j.on ? "#facc15" : "#333";
     return j.on;
   }
@@ -785,7 +785,7 @@
   ["cell", "stat"].forEach(k => {
     const bar = $("mbar_" + k); let drag = false;
     const set = e => { const b = bar.getBoundingClientRect(); if (!tpl.trig) tpl.trig = { cell: null, stat: null };
-      tpl.trig[k] = Math.round(Math.max(0, Math.min(255, (b.bottom - e.clientY) / b.height * 255))); if (tpl.pos) meterTick(tpl); else $("mval_" + k).textContent = "trigger " + tpl.trig[k]; };
+      tpl.trig[k] = Math.round(Math.max(0, Math.min(255, (b.bottom - e.clientY) / b.height * 255))); if (tpl.pos) meterTick(tpl); else $("mval_" + k).textContent = "Trigger " + tpl.trig[k]; };
     bar.addEventListener("pointerdown", e => { drag = true; bar.setPointerCapture(e.pointerId); set(e); e.preventDefault(); });
     bar.addEventListener("pointermove", e => { if (drag) set(e); });
     const end = () => { if (drag) { drag = false; saveTrig(); } };
