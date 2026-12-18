@@ -340,12 +340,15 @@
     "Low battery": ["Low battery (at connection start)", { led: "stat", code: "L2 S2", kind: "fault", desc: "No cellular, then 2 long + 2 short status pulses", meaning: "Low battery" }]
   };
   const OLD_TIMES = { rapidHz: 6, activationCount: 8, shortHz: 1, burstGap: 1.6 };
-  const PAT_VER = 2;
+  const PAT_VER = 3;
   // Bring saved settings up to the current defaults: a pattern or timing still at its old default is updated,
   // one you changed is kept as you set it, and new patterns are added.
   function migrate(s) {
-    if ((s.patVer || 1) >= PAT_VER) return s;
+    const ver = s.patVer || 1;
+    if (ver >= PAT_VER) return s;
     s.migrated = true;
+    if (ver < 3 && +s.cellSolidMax === 480) s.cellSolidMax = 900;   // version 3: cellular solid allowed up to 15 minutes
+    if (ver >= 2) { s.patVer = PAT_VER; return s; }
     const byName = n => DEFAULT_PATTERNS.find(p => p.name === n);
     s.patterns = s.patterns.map(p => {
       const o = OLD_PATTERNS[p.name];
@@ -364,7 +367,7 @@
     ["cellOnMin", "Activation → cellular on: earliest (s)", 15],
     ["cellOnMax", "Activation → cellular on: latest (s)", 120],
     ["cellSolidMin", "Cellular solid: shortest (s)", 10],
-    ["cellSolidMax", "Cellular solid: longest (s)", 480],
+    ["cellSolidMax", "Cellular solid: longest (s)", 900],
     ["passWait", "Pass: quiet time after cellular goes off (s)", 120]
   ];
   function defaults() {
