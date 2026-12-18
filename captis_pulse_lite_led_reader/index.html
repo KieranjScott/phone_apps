@@ -87,6 +87,13 @@
   .mbar .mtrig.auto { border-top-style:dashed; opacity:0.7; }
   .meter .mval { font-size:0.85rem; font-variant-numeric:tabular-nums; min-height:2.6em; text-align:center; white-space:pre-line; }
   .meter .mauto { min-height:34px; padding:0 10px; font-size:0.85rem; }
+  small.mfr { display:block; color:var(--muted); font-size:0.78rem; }
+  div.mfr { color:var(--muted); font-size:0.82rem; margin-top:6px; padding:6px 8px; border:1px dashed var(--line); border-radius:8px; }
+  .hrow { display:flex; gap:10px; align-items:center; justify-content:space-between; padding:6px 0; border-top:1px solid var(--line); font-size:0.9rem; }
+  .hrow:first-child { border-top:0; }
+  .hrow button { flex:none; }
+  .hrow > div { flex:1; min-width:0; }
+  .hrow .hnote { width:100%; margin-top:4px; min-height:38px; }
   .status { padding:8px 10px; border-radius:8px; font-size:0.92rem; margin:8px 0; background:var(--card); border:1px solid var(--line); }
   .status.ok { border-color:var(--ok); color:var(--ok); }
   .status.bad { border-color:var(--bad); color:var(--bad); }
@@ -265,7 +272,7 @@
     <li><b>Save</b> keeps changes in the selected template; <b>Save as new</b> makes another one (for example one per phone).</li>
     <li><b>Read activation</b>: pick your template, record the activation, then tap <b>Read lights</b>. Wrong template? Pick another one (at the top, or above the results) and the same video is read again with its circles. You get a graph of both LEDs, a table of the patterns seen, and the app's best guess at the device's condition.</li>
     <li><b>Which way up</b>: each template remembers whether its video was upright or sideways. If a reading's video (or the live camera) is turned a quarter turn from the template's, the circles are turned to match, and Read lights keeps whichever way round shows the LEDs flashing. If the circles still look wrong, tap <b>↻</b> to turn them.</li>
-    <li><b>⚙ Settings</b>: the light patterns, their names and meanings, pulse lengths and frequencies, and the timing limits. Export and import them (with your templates) as a file.</li>
+    <li><b>⚙ Settings</b>: the light patterns, their names and meanings, pulse lengths and frequencies, and the timing limits. Each setting shows the manufacturer's value under it for reference, and each pattern shows the manufacturer's version and whether yours differs. <b>Recent changes</b> keeps your last 20 changes: add a comment to any of them, and tap <b>Restore</b> to go back to how things were before it. Export and import them (with your templates) as a file.</li>
     <li><a href="../security/">Security self-assessment by Claude.ai</a></li>
   </ul>
   <form method="dialog" style="display:flex;justify-content:flex-end"><button class="primary">Close</button></form>
@@ -288,7 +295,12 @@
     <p class="muted" style="margin:0 0 6px">Pattern code: <b>R</b> rapid, <b>S</b> short, <b>L</b> long, then how many, e.g. <b>L2 S8</b>. <b>R*</b> = any burst of rapid flashes. <b>SOLID</b> = on steadily.</p>
     <div class="patnav"><button type="button" id="patPrev" aria-label="Previous pattern">‹ Prev</button><span id="patCount"></span><button type="button" id="patNext" aria-label="Next pattern">Next ›</button></div>
     <div id="patList"></div>
-    <div class="row"><button id="patAdd">+ Add a pattern</button><button id="patReset">Reset to manufacturer's values</button></div>
+    <div class="row"><button id="patAdd">+ Add a pattern</button></div>
+  </section>
+  <section class="card">
+    <h2>Recent changes</h2>
+    <p class="muted" style="margin:0 0 6px">The last 20 changes to these settings, newest first. Add a comment to any change to say why you made it. <b>Restore</b> puts the settings back to how they were just before that change (a restore is itself a change, so it can be undone the same way).</p>
+    <div id="histList"></div>
   </section>
   <section class="card">
     <h2>Files</h2>
@@ -340,7 +352,14 @@
     "Low battery": ["Low battery (at connection start)", { led: "stat", code: "L2 S2", kind: "fault", desc: "No cellular, then 2 long + 2 short status pulses", meaning: "Low battery" }]
   };
   const OLD_TIMES = { rapidHz: 6, activationCount: 8, shortHz: 1, burstGap: 1.6 };
+  // What the manufacturer's sequence descriptions say, shown beside each setting for reference (not applied automatically).
+  const MFR = {
+    rapidMax: "flashes are 50 ms on", rapidHz: "10 (50 ms on, 50 ms off)", activationCount: "20", shortMax: "short flashes are 300 ms on",
+    shortHz: "2 (300 ms on, 200 ms off)", longMax: "long flashes are 500 ms on", longHz: "1 (500 ms on, 500 ms off)",
+    solidMin: "reboot: status solid 5 s", burstGap: "1 s pause between groups", cellSolidMax: "up to 36000 (10 h)"
+  };
   const PAT_VER = 3;
+  const HIST_MAX = 20;   // how many earlier versions of the settings are kept
   // Bring saved settings up to the current defaults: a pattern or timing still at its old default is updated,
   // one you changed is kept as you set it, and new patterns are added.
   function migrate(s) {
@@ -384,10 +403,33 @@
     if (d.settings && !d.settings.patVer) s.patVer = 1;
     if (!Array.isArray(s.patterns) || !s.patterns.length) s.patterns = defaults().patterns;
     migrate(s);
-    return { templates: d.templates && typeof d.templates === "object" ? d.templates : {}, last: d.last || "", settings: s };
+    return { templates: d.templates && typeof d.templates === "object" ? d.templates : {}, last: d.last || "", settings: s, history: Array.isArray(d.history) ? d.history.slice(0, HIST_MAX) : [] };
   }
   const store = load();
-  function persist() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* storage full or blocked */ } }
+  // Change history: every time the settings change, the version before the change is kept (the last 5), so it can be restored.
+  let savedSettings = JSON.stringify(store.settings);
+  function persist(label) {
+    const now = JSON.stringify(store.settings);
+    if (now !== savedSettings) {
+      const before = JSON.parse(savedSettings);
+      store.history.unshift({ at: new Date().toISOString(), what: label || changeWords(before, store.settings), settings: before });
+      store.history = store.history.slice(0, HIST_MAX);
+      savedSettings = now;
+      if ($("histList")) renderHistory();
+    }
+    try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* storage full or blocked */ }
+  }
+  // A few words saying what changed between two versions of the settings.
+  function changeWords(a, b) {
+    const out = [];
+    [...TIME_FIELDS, ...LIMIT_FIELDS].forEach(([k, label]) => { if (a[k] !== b[k]) out.push(`${label.replace(/ \(.*\)$/, "")}: ${a[k]} → ${b[k]}`); });
+    const A = a.patterns || [], B = b.patterns || [];
+    if (B.length > A.length) out.push(`Added pattern "${B[B.length - 1].name}"`);
+    else if (B.length < A.length) { const gone = A.find(p => !B.some(q => q.name === p.name)); out.push(`Deleted pattern "${gone ? gone.name : "?"}"`); }
+    else B.forEach((p, i) => { const o = A[i], f = ["name", "led", "code", "desc", "kind", "meaning"].filter(k => (o[k] || "") !== (p[k] || ""));
+      if (f.length) out.push(`Pattern "${o.name}": ${f.map(k => k === "desc" ? "description" : k).join(", ")}`); });
+    return out.length ? out.slice(0, 2).join("; ") + (out.length > 2 ? ` (+${out.length - 2} more)` : "") : "Settings changed";
+  }
   if (store.settings.migrated) { delete store.settings.migrated; persist(); }   // keep the updated patterns
   const S = () => store.settings;
 
@@ -1104,11 +1146,29 @@
   // ---------- Settings screen ----------
   function numField(grid, [k, label]) {
     const l = document.createElement("label"); l.textContent = label; l.htmlFor = "set_" + k;
+    const m = document.createElement("small"); m.className = "mfr"; m.textContent = "Manufacturer: " + (MFR[k] || "not given"); l.append(m);
     const i = document.createElement("input"); i.type = "number"; i.step = "any"; i.min = "0"; i.id = "set_" + k; i.value = S()[k];
     i.addEventListener("change", () => { const v = parseFloat(i.value); if (isFinite(v) && v >= 0) { S()[k] = v; persist(); } else i.value = S()[k]; });
     grid.append(l, i);
   }
+  function renderHistory() {
+    const box = $("histList"); box.innerHTML = "";
+    if (!store.history.length) { box.innerHTML = '<p class="muted" style="margin:0">No changes yet.</p>'; return; }
+    store.history.forEach((h, i) => {
+      const r = document.createElement("div"); r.className = "hrow";
+      const t = document.createElement("div"); const d = new Date(h.at);
+      t.innerHTML = `<b>${d.getDate()}/${d.getMonth() + 1} ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</b><br>`;
+      t.append(document.createTextNode(h.what));
+      const c = document.createElement("input"); c.type = "text"; c.placeholder = "Add a comment"; c.value = h.note || ""; c.className = "hnote";
+      c.addEventListener("change", () => { h.note = c.value.trim(); persist(); });
+      t.append(c);
+      const b = document.createElement("button"); b.textContent = "Restore";
+      b.addEventListener("click", () => { store.settings = JSON.parse(JSON.stringify(h.settings)); persist(`Restored to before: ${h.what}`); renderSettings(); });
+      r.append(t, b); box.append(r);
+    });
+  }
   function renderSettings() {
+    renderHistory();
     $("timeGrid").innerHTML = ""; $("limitGrid").innerHTML = "";
     TIME_FIELDS.forEach(f => numField($("timeGrid"), f));
     LIMIT_FIELDS.forEach(f => numField($("limitGrid"), f));
@@ -1129,7 +1189,13 @@
       add("Meaning", mean);
       const del = document.createElement("button"); del.textContent = "Delete this pattern"; del.style.marginTop = "6px"; del.style.width = "100%";
       del.addEventListener("click", () => { S().patterns.splice(idx, 1); persist(); renderSettings(); });
-      d.append(grid, del); box.append(d);
+      const mp = DEFAULT_PATTERNS.find(q => q.name === p.name);
+      const mf = document.createElement("div"); mf.className = "mfr";
+      if (mp) {
+        const diff = ["code", "led", "kind", "desc", "meaning"].filter(k => (mp[k] || "") !== (p[k] || ""));
+        mf.textContent = `Manufacturer: ${mp.code} on ${mp.led === "cell" ? "Cellular" : "Status"} — ${mp.desc}. Means: ${mp.meaning}.` + (diff.length ? ` (Yours differs in: ${diff.map(k => k === "desc" ? "description" : k).join(", ")}.)` : " (Same as yours.)");
+      } else mf.textContent = "Manufacturer: no pattern by this name.";
+      d.append(grid, mf, del); box.append(d);
     });
     patIdx = Math.max(0, Math.min(patIdx, S().patterns.length - 1));
     requestAnimationFrame(() => patGo(patIdx, false));
@@ -1162,14 +1228,6 @@
   $("setBtn").addEventListener("click", () => { renderSettings(); $("settings").showModal(); });
   $("setClose").addEventListener("click", () => $("settings").close());
   $("patAdd").addEventListener("click", () => { S().patterns.push({ name: "New pattern", led: "stat", code: "", kind: "fault", desc: "", meaning: "" }); patIdx = S().patterns.length - 1; persist(); renderSettings(); });
-  $("patReset").addEventListener("click", () => {
-    const old = JSON.stringify(store.settings);
-    store.settings = defaults(); persist(); renderSettings();
-    const st = $("fileStatus"); st.textContent = "Patterns and timings reset to the manufacturer's values. "; st.className = "status";
-    const u = document.createElement("button"); u.textContent = "Undo"; u.style.minHeight = "36px";
-    u.onclick = () => { store.settings = JSON.parse(old); persist(); renderSettings(); st.textContent = "Settings brought back."; };
-    st.append(u);
-  });
   $("expBtn").addEventListener("click", async () => {
     const st = $("fileStatus");
     try {
@@ -1186,7 +1244,7 @@
       if (!d || d.app !== KEY) throw new Error("that file isn't from this app");
       if (d.settings) { store.settings = Object.assign(defaults(), d.settings); if (!d.settings.patVer) store.settings.patVer = 1; migrate(store.settings); delete store.settings.migrated; }
       if (d.templates && typeof d.templates === "object") Object.assign(store.templates, d.templates);
-      persist(); renderSettings(); fillPicks();
+      persist("Imported a settings file"); renderSettings(); fillPicks();
       st.textContent = `Imported settings and ${Object.keys(d.templates || {}).length} template(s).`; st.className = "status ok";
     } catch (e) { st.textContent = "Not imported: " + (e && e.message || e); st.className = "status bad"; }
   });
