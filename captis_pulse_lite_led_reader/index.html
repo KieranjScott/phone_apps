@@ -74,6 +74,19 @@
   .lamps { display:flex; gap:16px; justify-content:center; margin:8px 0; }
   .lamp { display:flex; align-items:center; gap:8px; font-weight:600; }
   .lamp i { width:26px; height:26px; border-radius:13px; border:2px solid var(--line); background:#333; display:inline-block; }
+  /* Trigger meters: an equaliser-style bar per LED; the white line is the trigger, drag it up or down */
+  .meters { display:flex; gap:28px; justify-content:center; margin:10px 0 4px; }
+  .meter { display:flex; flex-direction:column; align-items:center; gap:6px; }
+  .meter .mhead { display:flex; align-items:center; gap:6px; font-weight:600; }
+  .meter .mhead i { width:22px; height:22px; border-radius:11px; border:2px solid var(--line); background:#333; display:inline-block; }
+  .mbar { position:relative; width:64px; height:170px; border-radius:6px; background:#1f2937; border:2px solid var(--line); overflow:visible; touch-action:none; cursor:ns-resize; -webkit-user-select:none; user-select:none; }
+  .mbar .mfill { position:absolute; left:4px; right:4px; bottom:3px; height:0; background:repeating-linear-gradient(to top, #64748b 0 7px, transparent 7px 10px); }
+  .mbar.on .mfill { background:repeating-linear-gradient(to top, #facc15 0 7px, transparent 7px 10px); }
+  .mbar .mpeak { position:absolute; left:4px; right:4px; height:3px; bottom:3px; background:#f97316; }
+  .mbar .mtrig { position:absolute; left:-8px; right:-8px; height:0; border-top:4px solid #fff; box-shadow:0 0 0 1px #000; }
+  .mbar .mtrig.auto { border-top-style:dashed; opacity:0.7; }
+  .meter .mval { font-size:0.85rem; font-variant-numeric:tabular-nums; min-height:1.2em; }
+  .meter .mauto { min-height:34px; padding:0 10px; font-size:0.85rem; }
   .status { padding:8px 10px; border-radius:8px; font-size:0.92rem; margin:8px 0; background:var(--card); border:1px solid var(--line); }
   .status.ok { border-color:var(--ok); color:var(--ok); }
   .status.bad { border-color:var(--bad); color:var(--bad); }
@@ -177,7 +190,7 @@
     <button id="testBtn" disabled>▶ Test</button>
   </div>
   <progress id="findProg" max="1" value="0" class="hidden"></progress>
-  <div class="lamps hidden" id="tplLamps"><span class="lamp"><i id="lampS"></i>Status</span><span class="lamp"><i id="lampC"></i>Cellular</span></div>
+  <div class="meters hidden" id="tplLamps"><div class="meter"><span class="mhead"><i id="lampS"></i>Status</span><div class="mbar" id="mbar_stat" aria-label="Status trigger level: drag up or down"><div class="mfill"></div><div class="mpeak"></div><div class="mtrig"></div></div><span class="mval" id="mval_stat"></span><button type="button" class="mauto" data-auto="stat">Auto</button></div><div class="meter"><span class="mhead"><i id="lampC"></i>Cellular</span><div class="mbar" id="mbar_cell" aria-label="Cellular trigger level: drag up or down"><div class="mfill"></div><div class="mpeak"></div><div class="mtrig"></div></div><span class="mval" id="mval_cell"></span><button type="button" class="mauto" data-auto="cell">Auto</button></div></div>
   <div id="tplStatus" class="status hidden"></div>
   <div class="card">
     <div class="seg" id="ledSeg"><button type="button" class="c on" data-led="cell">Cellular LED</button><button type="button" class="s" data-led="stat">Status LED</button></div>
@@ -248,6 +261,7 @@
     <li><b>Templates</b>: put the phone in your 3D-printed frame and record a short video (up to about 60 seconds) while the LEDs flash. Tap <b>Find LEDs</b>: the app watches for the spots where yellow light goes on and off, and marks the left one as <b style="color:var(--cell)">Cellular</b> and the right one as <b style="color:var(--stat)">Status</b> (or matches them to the template you picked).</li>
     <li>Check the circles. Drag one, or pick it with the Cellular/Status buttons and tap or nudge it into place. ⇄ swaps them. Use the slider to find a frame where the LEDs are lit. Tap a marker or its name (or <b>✎ Adjust</b> at the top right of the picture): it flashes and a panel opens over the picture with arrows to move it, and buttons to make a marker a circle (○) or a rectangle (▭) and set its size, or width (W) and height (H), in video pixels; tap a number and type the size you want. The numbers for both LEDs show along the bottom of the panel, and <b>Copy to other LED</b> makes the other one the same. ⇅ moves the panel to the other end of the picture if it covers a marker.</li>
     <li><b>▶ Test</b> plays the video and lights the two dots under it whenever the app sees each LED on.</li>
+    <li><b>Trigger levels</b>: under the picture, each LED has a bar like a sound meter showing how much yellow is in its marker right now; the orange tick holds the recent peak. The white line is the trigger: the LED counts as on when the bar reaches it. Drag the line up or down (dashed = Auto, halfway between the darkest and brightest seen). If one LED's glow lights the other's dot, play the video and drag that LED's line just above the glow's peak but below a real flash. Trigger levels are saved in the selected template straight away, and Read lights uses them. <b>Auto</b> goes back to automatic.</li>
     <li><b>Save</b> keeps changes in the selected template; <b>Save as new</b> makes another one (for example one per phone).</li>
     <li><b>Read activation</b>: pick your template, record the activation, then tap <b>Read lights</b>. Wrong template? Pick another one (at the top, or above the results) and the same video is read again with its circles. You get a graph of both LEDs, a table of the patterns seen, and the app's best guess at the device's condition.</li>
     <li><b>Which way up</b>: each template remembers whether its video was upright or sideways. If a reading's video (or the live camera) is turned a quarter turn from the template's, the circles are turned to match, and Read lights keeps whichever way round shows the LEDs flashing. If the circles still look wrong, tap <b>↻</b> to turn them.</li>
@@ -407,7 +421,7 @@
   }
   function stopAll() { [tpl, rd].forEach(v => { v.running = false; try { v.vid.pause(); } catch (e) {} closeLive(v); }); }
 
-  // Brightness of one LED in the current frame: the average yellow level (red+green) of the brightest quarter of the circle.
+  // Brightness of one LED in the current frame (0-255): the yellow level (the weaker of red and green) of the brightest quarter of the circle.
   const probe = document.createElement("canvas"); probe.width = probe.height = 16;
   const pctx = probe.getContext("2d", { willReadFrequently: true });
   // A marker is a circle (radius r) or a rectangle (half-width w, half-height h); all three are fractions of the picture's width.
@@ -421,7 +435,7 @@
     const d = pctx.getImageData(0, 0, 16, 16).data, vals = [];
     for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
       if (!rect && (x - 7.5) ** 2 + (y - 7.5) ** 2 > 64) continue;
-      const i = (y * 16 + x) * 4; vals.push((d[i] + d[i + 1]) / 2);
+      const i = (y * 16 + x) * 4; vals.push(Math.min(d[i], d[i + 1]));   // yellow needs both red and green; orange spill has less green
     }
     vals.sort((a, b) => b - a);
     const n = Math.max(1, Math.floor(vals.length / 4)); let s = 0;
@@ -517,6 +531,8 @@
   // Put template t's circles on viewer v, turned to suit v's video (first choice; Read lights may pick the other).
   function fitView(v, t) {
     v.tplRef = t || null; v.manual = false; v.edited = false;
+    if (t) v.trig = { cell: null, stat: null, ...(t.trig || {}) };
+    else if (!v.trig) v.trig = { cell: null, stat: null };
     if (!t) { v.pos = null; v.q = 0; return; }
     const va = vidAsp(v); v.q = turnChoices(t, va)[0];
     v.pos = turnPos(t, v.q, fromAsp(t, v.q, va));
@@ -657,6 +673,7 @@
     fitView(tpl, t);
     $("findBtn").disabled = false; $("testBtn").disabled = false;
     $("tplScrub").classList.remove("hidden"); $("tplScrub").value = 0;
+    resetLevels(tpl); $("tplLamps").classList.remove("hidden");
     say("tpl", (tpl.vid.duration > 65 ? "Long video: Find LEDs only looks at the first 60 seconds. " : "") + (tpl.q ? `This video is turned ${turnWords(tpl.q)} from the template's, so its circles were turned to match. ` : "") + "Tap Find LEDs.");
     drawOv(tpl);
   }
@@ -733,6 +750,53 @@
     for (let x = 0; x < W; x++) { let s = 0; for (let y = -r; y < H + r; y++) { if (y + r < H && y + r >= 0) s += t[(y + r) * W + x]; if (y - r - 1 >= 0 && y - r - 1 < H) s -= t[(y - r - 1) * W + x]; if (y >= 0 && y < H) o[y * W + x] = s; } }
     return o;
   }
+  // ---------- Trigger levels (saved with each template) ----------
+  // Each LED has a trigger: it counts as on when its level reaches it. null = Auto (halfway between the darkest and brightest seen).
+  function resetLevels(v) { v.lo = { cell: 999, stat: 999 }; v.hi = { cell: 0, stat: 0 }; v.peak = { cell: 0, stat: 0 }; v.peakT = { cell: 0, stat: 0 }; }
+  function judgeLed(v, k, val) {
+    if (!v.lo) resetLevels(v);
+    v.lo[k] = Math.min(v.lo[k], val); v.hi[k] = Math.max(v.hi[k], val);
+    const t = v.trig && v.trig[k], auto = v.hi[k] - v.lo[k] > 25 ? (v.lo[k] + v.hi[k]) / 2 : null;
+    return { on: t != null ? val >= t : auto != null && val > auto, thr: t != null ? t : auto, fixed: t != null };
+  }
+  const pct = x => Math.max(0, Math.min(100, x / 255 * 100));
+  function showMeter(v, k, val) {
+    const j = judgeLed(v, k, val), now = performance.now(), bar = $("mbar_" + k);
+    // Peak tick: holds for 0.8 s, then falls about 120 levels a second.
+    if (!v.lastM) v.lastM = { cell: now, stat: now };
+    if (val >= v.peak[k]) { v.peak[k] = val; v.peakT[k] = now; }
+    else if (now - v.peakT[k] > 800) v.peak[k] = Math.max(val, v.peak[k] - 0.12 * (now - Math.max(v.peakT[k] + 800, v.lastM[k])));
+    v.lastM[k] = now;
+    bar.classList.toggle("on", j.on);
+    bar.querySelector(".mfill").style.height = `calc(${pct(val)}% - 6px)`;
+    bar.querySelector(".mpeak").style.bottom = `calc(${pct(v.peak[k])}% - 3px)`;
+    const tl = bar.querySelector(".mtrig"); tl.classList.toggle("auto", !j.fixed); tl.style.display = j.thr == null ? "none" : "";
+    if (j.thr != null) tl.style.bottom = `calc(${pct(j.thr)}% - 2px)`;
+    $("mval_" + k).textContent = `${Math.round(val)} · ${j.fixed ? "trigger " + Math.round(j.thr) : "auto"}`;
+    const lamp = $(k === "cell" ? "lampC" : "lampS"); if (lamp) lamp.style.background = j.on ? "#facc15" : "#333";
+    return j.on;
+  }
+  function meterTick(v) { if (v === tpl && v.pos) ["cell", "stat"].forEach(k => showMeter(v, k, ledLevel(v.live || v.vid, v.pos[k]))); }
+  function saveTrig() {
+    const n = $("tplPick").value, t = store.templates[n];
+    if (t) { t.trig = { ...tpl.trig }; persist(); }
+    say("tpl", t ? `Trigger levels saved in "${n}".` : "Trigger levels set. Save the template to keep them.", t ? "ok" : "");
+  }
+  ["cell", "stat"].forEach(k => {
+    const bar = $("mbar_" + k); let drag = false;
+    const set = e => { const b = bar.getBoundingClientRect(); if (!tpl.trig) tpl.trig = { cell: null, stat: null };
+      tpl.trig[k] = Math.round(Math.max(0, Math.min(255, (b.bottom - e.clientY) / b.height * 255))); if (tpl.pos) meterTick(tpl); else $("mval_" + k).textContent = "trigger " + tpl.trig[k]; };
+    bar.addEventListener("pointerdown", e => { drag = true; bar.setPointerCapture(e.pointerId); set(e); e.preventDefault(); });
+    bar.addEventListener("pointermove", e => { if (drag) set(e); });
+    const end = () => { if (drag) { drag = false; saveTrig(); } };
+    bar.addEventListener("pointerup", end); bar.addEventListener("pointercancel", end);
+  });
+  document.querySelectorAll("[data-auto]").forEach(b => b.addEventListener("click", () => {
+    if (!tpl.trig) tpl.trig = { cell: null, stat: null };
+    tpl.trig[b.dataset.auto] = null; meterTick(tpl); saveTrig();
+  }));
+  tpl.vid.addEventListener("seeked", () => { if (!tpl.running && !tpl.live) meterTick(tpl); });
+
   function setBusy(on, which) {
     const prog = which === "find" ? $("findProg") : $("readProg");
     prog.classList.toggle("hidden", !on); prog.value = 0;
@@ -744,19 +808,15 @@
   $("testBtn").addEventListener("click", async () => {
     if (tpl.running) { tpl.running = false; return; }
     ensurePos(tpl); drawOv(tpl);
-    const lamps = { cell: $("lampC"), stat: $("lampS") }, lo = { cell: 999, stat: 999 }, hi = { cell: 0, stat: 0 };
+    resetLevels(tpl);
     $("tplLamps").classList.remove("hidden"); $("testBtn").textContent = "■ Stop";
-    say("tpl", "Testing: the dots light up when the app sees each LED on.");
+    say("tpl", "Testing: the bars show each LED's level and the dots light when it reaches the trigger line.");
     await runThrough(tpl, 1, 0, () => {
-      ["cell", "stat"].forEach(k => {
-        const v = ledLevel(tpl.vid, tpl.pos[k]); lo[k] = Math.min(lo[k], v); hi[k] = Math.max(hi[k], v);
-        const on = hi[k] - lo[k] > 25 && v > (lo[k] + hi[k]) / 2;
-        lamps[k].style.background = on ? "#facc15" : "#333";
-      });
+      meterTick(tpl);
       $("tplScrub").value = Math.round(1000 * tpl.vid.currentTime / tpl.vid.duration);
     });
     $("testBtn").textContent = "▶ Test";
-    say("tpl", "Test finished. If a dot didn't light when its LED did, move or resize that circle.");
+    say("tpl", "Test finished. If a dot didn't light when its LED did, move or resize that circle. If one lit from the other LED's glow, drag its trigger line up above that glow.");
   });
 
   function saveTpl(asNew) {
@@ -768,7 +828,7 @@
     if (asNew && store.templates[name]) { say("tpl", `There's already a template called "${name}". Pick a different name.`, "bad"); return; }
     if (!asNew && cur && cur !== name) delete store.templates[cur];   // Save with a changed name renames it
     if (!asNew && !cur && store.templates[name]) { say("tpl", `There's already a template called "${name}". Pick it from the list to save over it.`, "bad"); return; }
-    store.templates[name] = { cell: { ...tpl.pos.cell }, stat: { ...tpl.pos.stat }, aspect: vidAsp(tpl) ? +vidAsp(tpl).toFixed(4) : null, saved: new Date().toISOString() };
+    store.templates[name] = { cell: { ...tpl.pos.cell }, stat: { ...tpl.pos.stat }, aspect: vidAsp(tpl) ? +vidAsp(tpl).toFixed(4) : null, trig: { cell: null, stat: null, ...(tpl.trig || {}) }, saved: new Date().toISOString() };
     store.last = name; persist();
     tpl.tplRef = store.templates[name]; tpl.q = 0; tpl.edited = false;
     $("tplPick").value = ""; fillPicks(); $("tplPick").value = name; $("tplName").value = name; $("delBtn").disabled = false;
@@ -818,7 +878,7 @@
     const best = pickTurn(cands, T);
     rd.q = best.q; rd.pos = best.pos; drawOv(rd);
     say("read", !rd.manual && best.q ? `This video is turned ${turnWords(best.q)} from the template's video, so the circles were turned to match. If they look wrong, tap ↻ and Read lights again.` : "");
-    showResults(analyse(T, best.C, best.S, rd.vid.duration || T[T.length - 1]));
+    showResults(analyse(T, best.C, best.S, rd.vid.duration || T[T.length - 1], rd.trig));
   });
 
   // Score each turn: how strongly its two circles flash. If two turns are close (the LEDs land on each other's spots),
@@ -836,7 +896,7 @@
   }
 
   // Turn the brightness of each LED over time into pulses, group pulses into patterns, and work out the condition.
-  function analyse(T, C, St, dur) {
+  function analyse(T, C, St, dur, trig) {
     const s = S();
     const dts = T.slice(1).map((t, i) => t - T[i]).filter(x => x > 0).sort((a, b) => a - b);
     const dt = dts.length ? dts[Math.floor(dts.length / 2)] : 1 / 30;
@@ -844,8 +904,10 @@
     [["cell", C], ["stat", St]].forEach(([k, V]) => {
       const sorted = [...V].sort((a, b) => a - b), q = p => sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))];
       const lo = q(0.05), hi = q(0.995), range = hi - lo;
-      const active = range > 25;
-      const thr = lo + range * 0.5, hys = range * 0.1;
+      // A trigger set in the template is used as is; otherwise halfway between the darkest and brightest.
+      const fixed = trig && trig[k] != null;
+      const thr = fixed ? trig[k] : lo + range * 0.5, hys = fixed ? 3 : range * 0.1;
+      const active = fixed ? hi > thr + hys : range > 25;
       const pulses = [];
       if (active) {
         let on = false, st = 0;
@@ -1101,10 +1163,11 @@
     lv.style.cssText = "display:block;max-width:100%;max-height:58vh";
     v.vid.pause(); v.vid.classList.add("hidden"); v.empty.classList.add("hidden");
     v.vid.parentNode.insertBefore(lv, v.ov);
-    v.live = lv; v.stream = stream; v.rec = null; v.lo = { cell: 999, stat: 999 }; v.hi = { cell: 0, stat: 0 };
+    v.live = lv; v.stream = stream; v.rec = null; resetLevels(v);
     await new Promise(r => { if (lv.videoWidth) r(); else lv.onloadedmetadata = r; });
     await lv.play().catch(() => {});
     v.ov.classList.remove("hidden");
+    if (v === tpl) $("tplLamps").classList.remove("hidden");
     // Use the picked template's circles (Templates page: the current circles if there are any).
     if (v === tpl) { if (!tpl.pos || (tpl.tplRef && !tpl.edited)) { const t = store.templates[$("tplPick").value]; fitView(tpl, t); } }
     else { const t = store.templates[$("readPick").value]; fitView(rd, t); }
@@ -1119,8 +1182,7 @@
       if (v.live !== lv) return;
       if (v.pos && lv.videoWidth) lamps.forEach(el => {
         const k = el.dataset.lamp, val = ledLevel(lv, v.pos[k]);
-        v.lo[k] = Math.min(v.lo[k], val); v.hi[k] = Math.max(v.hi[k], val);
-        el.style.background = v.hi[k] - v.lo[k] > 25 && val > (v.lo[k] + v.hi[k]) / 2 ? "#facc15" : "#333";
+        el.style.background = (v === tpl ? showMeter(v, k, val) : judgeLed(v, k, val).on) ? "#facc15" : "#333";
       });
       if (v.rec) liveUI(v).querySelector('[data-live="time"]').textContent = clk((performance.now() - v.recStart) / 1000).replace(/\.\d$/, "");
       if ("requestVideoFrameCallback" in lv) lv.requestVideoFrameCallback(tick); else requestAnimationFrame(tick);
