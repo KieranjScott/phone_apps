@@ -288,7 +288,7 @@
     <p class="muted" style="margin:0 0 6px">Pattern code: <b>R</b> rapid, <b>S</b> short, <b>L</b> long, then how many, e.g. <b>L2 S8</b>. <b>R*</b> = any burst of rapid flashes. <b>SOLID</b> = on steadily.</p>
     <div class="patnav"><button type="button" id="patPrev" aria-label="Previous pattern">‹ Prev</button><span id="patCount"></span><button type="button" id="patNext" aria-label="Next pattern">Next ›</button></div>
     <div id="patList"></div>
-    <div class="row"><button id="patAdd">+ Add a pattern</button><button id="patReset">Reset to defaults</button></div>
+    <div class="row"><button id="patAdd">+ Add a pattern</button><button id="patReset">Reset to manufacturer's values</button></div>
   </section>
   <section class="card">
     <h2>Files</h2>
@@ -1165,7 +1165,7 @@
   $("patReset").addEventListener("click", () => {
     const old = JSON.stringify(store.settings);
     store.settings = defaults(); persist(); renderSettings();
-    const st = $("fileStatus"); st.textContent = "Settings reset to defaults. "; st.className = "status";
+    const st = $("fileStatus"); st.textContent = "Patterns and timings reset to the manufacturer's values. "; st.className = "status";
     const u = document.createElement("button"); u.textContent = "Undo"; u.style.minHeight = "36px";
     u.onclick = () => { store.settings = JSON.parse(old); persist(); renderSettings(); st.textContent = "Settings brought back."; };
     st.append(u);
