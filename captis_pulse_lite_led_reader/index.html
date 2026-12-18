@@ -166,9 +166,9 @@
     </div></div></div>
   <div class="livebar hidden" id="tplLiveBar">
     <button type="button" class="nf" data-live="cancel">Close</button>
-    <span class="lamp"><i data-lamp="cell"></i>Cell</span>
-    <button type="button" class="shutter nf" data-live="rec" aria-label="Start recording"></button>
     <span class="lamp"><i data-lamp="stat"></i>Status</span>
+    <button type="button" class="shutter nf" data-live="rec" aria-label="Start recording"></button>
+    <span class="lamp"><i data-lamp="cell"></i>Cell</span>
     <span class="nf livet" data-live="time">0:00</span>
   </div>
   <input type="range" id="tplScrub" min="0" max="1000" value="0" aria-label="Move through the video" class="hidden">
@@ -177,7 +177,7 @@
     <button id="testBtn" disabled>▶ Test</button>
   </div>
   <progress id="findProg" max="1" value="0" class="hidden"></progress>
-  <div class="lamps hidden" id="tplLamps"><span class="lamp"><i id="lampC"></i>Cellular</span><span class="lamp"><i id="lampS"></i>Status</span></div>
+  <div class="lamps hidden" id="tplLamps"><span class="lamp"><i id="lampS"></i>Status</span><span class="lamp"><i id="lampC"></i>Cellular</span></div>
   <div id="tplStatus" class="status hidden"></div>
   <div class="card">
     <div class="seg" id="ledSeg"><button type="button" class="c on" data-led="cell">Cellular LED</button><button type="button" class="s" data-led="stat">Status LED</button></div>
@@ -213,9 +213,9 @@
   <div class="viewer"><div class="vwrap" id="readWrap"><div class="empty" id="readEmpty">No video yet.</div><video id="readVid" playsinline muted preload="auto" class="hidden"></video><canvas id="readOv" class="hidden"></canvas></div></div>
   <div class="livebar hidden" id="readLiveBar">
     <button type="button" class="nf" data-live="cancel">Close</button>
-    <span class="lamp"><i data-lamp="cell"></i>Cell</span>
-    <button type="button" class="shutter nf" data-live="rec" aria-label="Start recording"></button>
     <span class="lamp"><i data-lamp="stat"></i>Status</span>
+    <button type="button" class="shutter nf" data-live="rec" aria-label="Start recording"></button>
+    <span class="lamp"><i data-lamp="cell"></i>Cell</span>
     <span class="nf livet" data-live="time">0:00</span>
   </div>
   <div class="row">

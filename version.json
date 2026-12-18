@@ -1,5 +1,5 @@
 {
-  "version": "1.55.2",
-  "built": "2026-12-18 07:33",
-  "summary": "Captis LED reader: type sizes in boxes, no minus/plus buttons, smaller panel"
+  "version": "1.55.3",
+  "built": "2026-12-19 09:37",
+  "summary": "Captis LED reader: Status indicator now on the left, Cellular on the right"
 }
