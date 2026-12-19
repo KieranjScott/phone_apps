@@ -5,7 +5,7 @@
 // tools/bump_version.py updates the number below and version.json before each commit.
 (function () {
   "use strict";
-  const LOADED = {"version": "1.68.0", "built": "2026-12-20 05:52", "summary": "Updates load straight away: pages and files always fetched fresh from GitHub"};
+  const LOADED = {"version": "1.68.1", "built": "2026-12-20 05:58", "summary": "Captis: three-corner box uses the furthest-apart points as the diagonal"};
   // An app with its own version number (e.g. ebike_charge_timer/app_version.js, loaded just before this file)
   // shows and checks its own version and version.json instead of the site's.
   const APP = window.APP_VERSION || null;

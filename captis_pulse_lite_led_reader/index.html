@@ -1830,16 +1830,14 @@
     c.addEventListener("pointerup", up); c.addEventListener("pointercancel", e => { pts.delete(e.pointerId); last = two(); multi = true; drag = -1; });
     window.addEventListener("resize", drawPic);
   })();
-  // Three tapped corners of a box -> the box. The corner nearest a right angle is the one between the other two;
-  // the box's long side runs along the number. Of the two ways round, the one nearest the view's current turn is used,
-  // so the text comes out the right way up. The missing fourth corner is worked out from the other three.
+  // Three tapped corners of a box -> the box. The two points furthest apart are opposite corners (the diagonal), so
+  // the third point is the corner between them. Of its two sides, the longer one runs along the number (a serial
+  // number's box is long and thin). Of the two ways round, the one nearest the view's current turn is used, so the
+  // text comes out the right way up. The missing fourth corner is worked out from the other three.
   function boxFrom3(P, viewA) {
-    let mid = 0, best = Infinity;
-    for (let i = 0; i < 3; i++) {
-      const B = P[i], A = P[(i + 1) % 3], C = P[(i + 2) % 3], u = { x: A.x - B.x, y: A.y - B.y }, w = { x: C.x - B.x, y: C.y - B.y };
-      const cos = Math.abs(u.x * w.x + u.y * w.y) / (Math.hypot(u.x, u.y) * Math.hypot(w.x, w.y) || 1);
-      if (cos < best) { best = cos; mid = i; }
-    }
+    const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    let mid = 0, far = -1;   // mid = the point not on the longest of the three distances
+    for (let i = 0; i < 3; i++) { const len = d(P[(i + 1) % 3], P[(i + 2) % 3]); if (len > far) { far = len; mid = i; } }
     const B = P[mid], A = P[(mid + 1) % 3], C = P[(mid + 2) % 3];
     const la = Math.hypot(A.x - B.x, A.y - B.y), lc = Math.hypot(C.x - B.x, C.y - B.y), L = la >= lc ? A : C;
     let t = -Math.atan2(L.y - B.y, L.x - B.x);   // turn that lays the long side flat
