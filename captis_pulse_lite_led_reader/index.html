@@ -1514,15 +1514,11 @@
     if (v.readyState >= 2 && !snBusy) {
       snBusy = true;
       try {
-        // Take turns: the whole video frame, then just the aiming box enlarged; every 1.5 s a full-size still as well.
+        // Take turns: the whole video frame, then just the aiming box enlarged. (No full-size stills here:
+        // taking one freezes the preview on Android. The shutter takes one when you want it.)
         let r = null; snTries++;
         if (snTries % 2) r = await tryDetect(v, null, null);
         else { const f = grabFrame(); r = await tryDetect(f, f, aimRect()); }
-        if (!r && Date.now() - snLastStill > 1500 && snScanning) {
-          snLastStill = Date.now();
-          const st = await still();
-          if (st && snScanning) r = await tryDetect(st, st, null);
-        }
         if (r && snScanning) { if (!r.frame) r.frame = grabFrame(); snBusy = false; gotCode(r); return; }
       } catch (e) { /* keep trying */ }
       snBusy = false;

@@ -1,5 +1,5 @@
 {
-  "version": "1.61.2",
-  "built": "2026-12-19 14:21",
-  "summary": "Captis LED reader: photo shutter is now a round white camera button"
+  "version": "1.61.3",
+  "built": "2026-12-19 14:26",
+  "summary": "Captis LED reader: barcode preview no longer freezes every 1.5 seconds"
 }
