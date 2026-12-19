@@ -2198,15 +2198,17 @@
       zoomToChar(V, k);
     } catch (err) { /* never get in the way of editing */ }
   });
-  // Second tap on the box (it's already been tapped once, so the photo is showing that digit): edit.
+  // Second tap on the box near the first (the photo is already showing that digit): edit. Far from it: zoom there instead.
   $("snInput").addEventListener("pointerdown", (e) => {
     const inp = $("snInput");
     if (!inp.readOnly) return;
-    if (inp.dataset.zoomed === "1") {
+    // A second tap within 2 characters of the last one edits; further away, it just zooms to the new spot.
+    const i = tapIndex(inp, e.clientX), last = inp.dataset.zoomed === "" || inp.dataset.zoomed == null ? NaN : +inp.dataset.zoomed;
+    if (Number.isFinite(last) && Math.abs(i - last) <= 2) {
       snEditing = true; inp.readOnly = false; inp.dataset.zoomed = "";
-      const V = inp.value, red = nearestRed(V, tapIndex(inp, e.clientX));
+      const V = inp.value, red = nearestRed(V, i);
       setTimeout(() => { inp.focus(); if (red >= 0) inp.setSelectionRange(red, red + 1); }, 0);
-    } else inp.dataset.zoomed = "1";
+    } else inp.dataset.zoomed = String(i);
   });
   $("snInput").addEventListener("blur", () => { const inp = $("snInput"); if (inp.readOnly) return; snEditing = false; inp.dataset.zoomed = ""; lockInput(); });
   function zoomToChar(V, i) {

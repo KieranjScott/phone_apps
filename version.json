@@ -1,5 +1,5 @@
 {
-  "version": "1.73.2",
-  "built": "2026-12-20 08:10",
-  "summary": "Captis: first tap on In use zooms photo, second tap edits"
+  "version": "1.73.3",
+  "built": "2026-12-20 08:21",
+  "summary": "Captis: second tap far from the first rezooms instead of editing"
 }
