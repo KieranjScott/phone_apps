@@ -64,6 +64,38 @@
   .favpick { display:flex; flex-direction:column; gap:6px; margin-top:8px; }
   .favpick button { justify-content:flex-start; gap:10px; font-weight:500; }
   .favpick .ico { width:32px; height:32px; border-radius:8px; display:inline-flex; align-items:center; justify-content:center; color:#fff; flex:none; }
+  /* Home screen: icon grid, swipeable favourites strip, folders, long-press menu and dragging */
+  .hgrid { display:grid; grid-template-columns:repeat(4, 1fr); gap:14px 6px; }
+  .tile { display:flex; flex-direction:column; align-items:center; gap:6px; text-decoration:none; color:var(--text); font-size:0.78rem; line-height:1.2; text-align:center; padding:6px 2px; border-radius:14px; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; touch-action:manipulation; position:relative; }
+  .tile .ico { width:58px; height:58px; border-radius:15px; display:flex; align-items:center; justify-content:center; font-size:1.7rem; color:#fff; flex:none; }
+  .tile .nm { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; max-width:100%; }
+  .tile .fico { width:58px; height:58px; border-radius:15px; background:var(--line); display:grid; grid-template-columns:1fr 1fr; gap:3px; padding:5px; flex:none; }
+  .tile .fico i { border-radius:5px; display:flex; align-items:center; justify-content:center; font-size:0.65rem; color:#fff; font-style:normal; }
+  .tile.held { opacity:0.35; }
+  .tile.into .ico, .tile.into .fico { outline:3px solid var(--accent); outline-offset:2px; }
+  .tile.before::before, .tile.after::after { content:""; position:absolute; top:6px; bottom:22px; width:3px; border-radius:2px; background:var(--accent); }
+  .tile.before::before { left:-4px; } .tile.after::after { right:-4px; }
+  .favstrip { display:flex; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none; padding:2px 0; min-height:96px; }
+  .favstrip::-webkit-scrollbar { display:none; }
+  .favstrip .tile { flex:0 0 25%; scroll-snap-align:start; }
+  .favstrip.target { outline:2px dashed var(--accent); border-radius:14px; }
+  .favempty { color:var(--muted); font-size:0.9rem; padding:12px 4px; }
+  .fpanel { position:fixed; inset:0; background:rgba(0,0,0,0.45); display:flex; align-items:center; justify-content:center; z-index:6; padding:16px; }
+  .fbox { width:100%; max-width:480px; background:var(--card); border-radius:20px; padding:12px 12px 8px; }
+  .fhead { display:flex; align-items:center; gap:6px; margin-bottom:10px; }
+  .fhead h2 { margin:0; font-size:1.1rem; flex:1; }
+  .fclose { min-height:40px; min-width:40px; padding:0; border:0; background:none; color:var(--accent); font-size:1.6rem; }
+  .fhint { font-size:0.78rem; margin:10px 0 0; text-align:center; }
+  .drag { position:fixed; z-index:9; pointer-events:none; transform:translate(-50%, -60%) scale(1.12); }
+  .drag .ico, .drag .fico { width:58px; height:58px; border-radius:15px; display:flex; align-items:center; justify-content:center; font-size:1.7rem; color:#fff; box-shadow:0 8px 20px rgba(0,0,0,0.35); }
+  .drag .fico { display:grid; grid-template-columns:1fr 1fr; gap:3px; padding:5px; background:var(--line); }
+  .drag .fico i { border-radius:5px; font-style:normal; font-size:0.65rem; display:flex; align-items:center; justify-content:center; }
+  dialog#hmenu { width:min(340px, calc(100% - 32px)); border:1px solid var(--line); border-radius:16px; padding:12px; background:var(--card); color:var(--text); }
+  dialog#hmenu::backdrop { background:rgba(0,0,0,0.45); }
+  #hmenuBody h3 { margin:2px 4px 10px; font-size:1rem; }
+  #hmenuBody button { width:100%; justify-content:flex-start; margin:4px 0; font-weight:500; }
+  #hmenuBody button.sub { padding-left:28px; }
+  #hmenuBody input { width:100%; min-height:46px; font:inherit; padding:0 10px; border:1px solid var(--line); border-radius:10px; background:var(--bg); color:var(--text); margin:4px 0 8px; }
   a.small { display:block; text-align:center; color:var(--muted); font-size:0.88rem; margin:28px 0 8px; }
   dl { margin:10px 0 0; font-size:0.9rem; }
   dt { color:var(--muted); margin-top:6px; }
@@ -112,12 +144,15 @@
 </head>
 <body>
 <div class="hometop"><h1>Phone Apps</h1><div class="topbtns"><button type="button" class="gearbtn" id="setBtn" aria-haspopup="dialog" aria-label="Settings" title="Settings">⚙</button><button type="button" class="helpbtn" id="helpBtn" aria-haspopup="dialog">Help</button></div></div>
-<p id="homeSub">Pick a favourite, or a group of apps.</p>
+<p id="homeSub">Tap an app or folder. Long-press to move, add to favourites or put in a folder.</p>
 <dialog id="help" aria-labelledby="helpTitle">
   <h2 id="helpTitle">Help</h2>
   <ul>
     <li><a href="security/">Security self-assessment by Claude.ai</a>: how these apps work, where the code comes from and what they can and can't do, written for an IT person to read.</li>
-    <li>Tap a favourite to go straight to that tool, or a group under All apps to see its tools. Tap <b>Edit</b> beside Favourites to add or remove favourites. The Home link in each tool brings you back to its project. Each tool has its own <b>Help</b> at the top right.</li>
+    <li>The home page works like a phone home screen. Tap an app to open it, or a folder to see its apps. Each tool has its own <b>Help</b> at the top right, and its Home link brings you back here (into its folder, for the serial number tools).</li>
+    <li><b>Long-press and drag</b> an app to move it: drop it between others to change the order, onto another app to make a new folder, onto a folder to put it inside, or onto the Favourites strip to add it there. In an open folder, drag an app outside the box to take it out. Favourites can be dragged to change their order too.</li>
+    <li><b>Long-press and let go</b> for a menu: add to or remove from Favourites, move to a folder (or a new one), take it out of a folder, and for folders, rename or remove the folder (its apps stay).</li>
+    <li>Favourites show four at a time: swipe the strip left or right for more. Your favourites, where you'd scrolled to and your layout are kept in the settings, so they export and import with them.</li>
     <li><b>⚙ Settings</b> (top right): see and change every setting in one place, and export settings and templates as a backup or to copy them to another phone, then import them back.</li>
     <li>The version number at the bottom of each page shows which version you have; tap it to see what changed last.</li>
   </ul>
@@ -149,114 +184,254 @@
   </section>
  </div>
 </dialog>
-<div id="projects">
-<div class="secthead"><h2 class="sect">★ Favourites</h2><button type="button" id="favEdit">Edit</button></div>
-<div class="favs" id="favs"></div>
-<div class="favpick hidden" id="favPick"></div>
+<div class="secthead"><h2 class="sect">★ Favourites</h2></div>
+<div class="favstrip" id="favs"></div>
 <h2 class="sect">All apps</h2>
-<a class="proj" href="#serial">
-  <div class="ico" style="background:#1d4ed8">▥</div>
-  <div><b>Serial number reader</b><span class="d">Check serials against a list, read nameplates, barcodes and QR codes, Sensus HRI units, templates.</span></div>
-</a>
-<a class="proj" href="captis_pulse_lite_led_reader/">
-  <div class="ico" style="background:#a16207">◉</div>
-  <div><b>Captis Pulse Lite LED Reader</b><span class="d">Video a Captis Pulse Lite activation and read its LED light patterns (proof of concept).</span></div>
-</a>
-<a class="proj" href="ebike_charge_timer/">
-  <div class="ico" style="background:#15803d">⚡</div>
-  <div><b>E-bike</b><span class="d">Charge timer, journey log with wind, and graphs.</span></div>
-</a>
-<a class="proj" href="ebike99/">
-  <div class="ico" style="background:#0e7490">99</div>
-  <div><b>E-bike 99 (test)</b><span class="d">Receive a GPX ride shared from a GPS app and show distance, time and speed.</span></div>
-</a>
+<div class="hgrid" id="grid"></div>
 <a class="small" href="security/">Security self-assessment by Claude.ai</a>
-</div>
 
-<div id="proj-serial" class="hidden">
-<a class="projback" href="#">‹ All apps</a>
-<h2 class="projtitle">Serial number reader</h2>
-<a class="app" href="serial_checker/">
-  <div class="ico" style="background:#1d4ed8">▥</div>
-  <div><b>Check Against List</b><span class="d">Scan a QR code or barcode and check it against your CSV list.</span></div>
-</a>
-<a class="app" href="sensus_hri/">
-  <div class="ico" style="background:#0f766e">⌖</div>
-  <div><b>Serial No./Barcode/QR Code Reader</b><span class="d">Photograph a nameplate, mark the serial number, read it and save it.</span></div>
-</a>
-<a class="app" href="sensus_hri_register/">
-  <div class="ico" style="background:#b45309">▣</div>
-  <div><b>Sensus HRI SNo. Reader</b><span class="d">Line the unit up with the template guides to read its serial number and barcode.</span></div>
-</a>
-<a class="app" href="template_maker/">
-  <div class="ico" style="background:#7c3aed">⬚</div>
-  <div><b>Create or Edit Template</b><span class="d">Make a template from a photo of a device, or open a saved one to improve it.</span></div>
-</a>
-</div>
+<!-- An open folder -->
+<div class="fpanel hidden" id="fpanel"><div class="fbox" id="fbox"><div class="fhead"><button type="button" class="fclose" id="fclose" aria-label="Close folder">‹</button><h2 id="ftitle"></h2></div><div class="hgrid" id="fgrid"></div><p class="fhint">Drag an app outside this box to take it out of the folder.</p></div></div>
+<!-- Long-press menu -->
+<dialog id="hmenu"><div id="hmenuBody"></div></dialog>
+<div class="drag hidden" id="ghost"></div>
 
 <script>
-  // Project buttons: the Serial number reader list is shown when the address ends in #serial, so Chrome's back button and each tool's Home link work.
+  // Home screen: like a phone's. Apps and folders in a grid, a swipeable favourites strip, long-press to drag or open a menu.
+  // The layout, favourites and favourites scroll position are kept in the shared settings (so they export and import).
   window.addEventListener('DOMContentLoaded', function () {
-    function route() {
-      const h = location.hash.replace('#', '');
-      const p = h === 'serial' ? h : '';
-      document.getElementById('projects').classList.toggle('hidden', !!p);
-      document.getElementById('proj-serial').classList.toggle('hidden', p !== 'serial');
-      document.getElementById('homeSub').textContent = p ? 'Pick a tool.' : 'Pick a favourite, or a group of apps.';
-      window.scrollTo(0, 0);
-    }
-    window.addEventListener('hashchange', route);
-    route();
-
-    // Favourites: shortcuts straight to a tool. Kept with the shared settings, so they export and import with them.
     const TOOLS = {
       serial_checker: { name: 'Check Against List', ico: '▥', col: '#1d4ed8' },
       sensus_hri: { name: 'Serial No./Barcode/QR Code Reader', ico: '⌖', col: '#0f766e' },
       sensus_hri_register: { name: 'Sensus HRI SNo. Reader', ico: '▣', col: '#b45309' },
       template_maker: { name: 'Create or Edit Template', ico: '⬚', col: '#7c3aed' },
-      ebike_charge_timer: { name: 'E-bike Charge Timer', ico: '⚡', col: '#15803d' },
-      captis_pulse_lite_led_reader: { name: 'Captis Pulse Lite LED Reader', ico: '◉', col: '#a16207' }
+      captis_pulse_lite_led_reader: { name: 'Captis Pulse Lite LED Reader', ico: '◉', col: '#a16207' },
+      ebike_charge_timer: { name: 'E-bike', ico: '⚡', col: '#15803d' },
+      ebike99: { name: 'E-bike 99 (test)', ico: '99', col: '#0e7490' }
     };
-    const S = window.PhoneSettings;
-    let editing = false, picking = false;
-    const getFavs = () => (S.get('home').favourites || []).filter(id => TOOLS[id]);
-    const setFavs = list => S.set('home', { favourites: list });
-    function mk(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
-    function icon(t) { const i = mk('span', 'ico', t.ico); i.style.background = t.col; return i; }
-    function renderFavs() {
-      const box = document.getElementById('favs'), pick = document.getElementById('favPick');
-      box.innerHTML = ''; pick.innerHTML = '';
-      const favs = getFavs();
-      favs.forEach(id => {
-        const t = TOOLS[id];
-        const a = mk('a', 'fav'); a.href = id + '/';
-        a.append(icon(t), document.createTextNode(t.name));
-        if (editing) {
-          a.addEventListener('click', e => e.preventDefault());
-          const x = mk('button', 'favx', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Remove ' + t.name);
-          x.onclick = e => { e.preventDefault(); setFavs(getFavs().filter(f => f !== id)); renderFavs(); };
-          a.append(x);
-        }
-        box.append(a);
-      });
-      const left = Object.keys(TOOLS).filter(id => !favs.includes(id));
-      if (editing && left.length) {
-        const add = mk('div', 'fav', '+ Add a favourite');
-        add.onclick = () => { picking = !picking; renderFavs(); };
-        box.append(add);
-      }
-      if (!favs.length && !editing) box.append(mk('p', '', 'No favourites. Tap Edit to add some.'));
-      pick.classList.toggle('hidden', !(editing && picking && left.length));
-      left.forEach(id => {
-        const t = TOOLS[id], b = mk('button'); b.type = 'button';
-        b.append(icon(t), document.createTextNode(t.name));
-        b.onclick = () => { setFavs(getFavs().concat(id)); picking = false; renderFavs(); };
-        pick.append(b);
-      });
-      document.getElementById('favEdit').textContent = editing ? 'Done' : 'Edit';
+    const DEFAULT_LAYOUT = [
+      { id: 'serial', name: 'Serial number reader', apps: ['serial_checker', 'sensus_hri', 'sensus_hri_register', 'template_maker'] },
+      'captis_pulse_lite_led_reader', 'ebike_charge_timer', 'ebike99'
+    ];
+    const S = window.PhoneSettings, $ = id => document.getElementById(id);
+    const home = () => S.get('home');
+    const isFolder = x => typeof x === 'object';
+
+    // Layout with every tool exactly once; empty folders dropped.
+    function getLayout() {
+      let L = home().layout;
+      L = Array.isArray(L) ? JSON.parse(JSON.stringify(L)) : JSON.parse(JSON.stringify(DEFAULT_LAYOUT));
+      const seen = new Set();
+      L = L.map(x => {
+        if (isFolder(x)) { x.apps = x.apps.filter(a => TOOLS[a] && !seen.has(a) && seen.add(a)); return x; }
+        return TOOLS[x] && !seen.has(x) && seen.add(x) ? x : null;
+      }).filter(x => x && (!isFolder(x) || x.apps.length));
+      Object.keys(TOOLS).forEach(a => { if (!seen.has(a)) L.push(a); });
+      return L;
     }
-    document.getElementById('favEdit').onclick = () => { editing = !editing; picking = false; renderFavs(); };
-    renderFavs();
+    const setLayout = L => S.set('home', { layout: L.filter(x => !isFolder(x) || x.apps.length) });
+    const getFavs = () => (home().favourites || []).filter(id => TOOLS[id]);
+    const setFavs = list => S.set('home', { favourites: list });
+    const findFolder = (L, id) => L.find(x => isFolder(x) && x.id === id);
+    const folderOf = (L, app) => L.find(x => isFolder(x) && x.apps.includes(app));
+    // Take an app out of wherever it is in the layout (top level or a folder).
+    function pull(L, app) { const i = L.indexOf(app); if (i >= 0) L.splice(i, 1); L.forEach(x => { if (isFolder(x)) x.apps = x.apps.filter(a => a !== app); }); }
+    const newId = L => { let n = 1; while (findFolder(L, 'f' + n)) n++; return 'f' + n; };
+
+    function mk(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+    function appTile(id, where) {
+      const t = TOOLS[id], a = mk('a', 'tile'); a.href = id + '/'; a.draggable = false;
+      const i = mk('span', 'ico', t.ico); i.style.background = t.col;
+      a.append(i, mk('span', 'nm', t.name)); a.dataset.app = id; a.dataset.where = where;
+      return a;
+    }
+    function folderTile(f) {
+      const a = mk('a', 'tile'); a.href = '#' + f.id; a.draggable = false; a.dataset.folder = f.id; a.dataset.where = 'grid';
+      const fi = mk('span', 'fico');
+      f.apps.slice(0, 4).forEach(id => { const i = mk('i', '', TOOLS[id].ico); i.style.background = TOOLS[id].col; fi.append(i); });
+      a.append(fi, mk('span', 'nm', f.name));
+      return a;
+    }
+
+    function render() {
+      const L = getLayout(), favs = getFavs();
+      const fb = $('favs'), gb = $('grid'); fb.innerHTML = ''; gb.innerHTML = '';
+      favs.forEach(id => fb.append(appTile(id, 'favs')));
+      if (!favs.length) fb.append(mk('div', 'favempty', 'No favourites yet. Long-press an app and choose Add to Favourites, or drag it here.'));
+      L.forEach(x => gb.append(isFolder(x) ? folderTile(x) : appTile(x, 'grid')));
+      const fid = location.hash.replace('#', ''), f = findFolder(L, fid);
+      $('fpanel').classList.toggle('hidden', !f);
+      if (f) { $('ftitle').textContent = f.name; const g = $('fgrid'); g.innerHTML = ''; f.apps.forEach(id => g.append(appTile(id, 'folder:' + f.id))); }
+      requestAnimationFrame(() => { fb.scrollLeft = home().favScroll || 0; });
+    }
+    window.renderHome = render;
+    window.addEventListener('hashchange', render);
+    $('fclose').onclick = () => { history.replaceState(null, '', location.pathname); render(); };
+    $('fpanel').addEventListener('click', e => { if (e.target === $('fpanel')) $('fclose').onclick(); });
+    // Remember where the favourites strip was scrolled to.
+    let scrollT = 0;
+    $('favs').addEventListener('scroll', () => { clearTimeout(scrollT); scrollT = setTimeout(() => S.set('home', { favScroll: Math.round($('favs').scrollLeft) }), 250); });
+
+    // ---------- Long-press menu ----------
+    const menu = $('hmenu'), body = $('hmenuBody');
+    function btn(text, fn, cls) { const b = mk('button', cls || '', text); b.type = 'button'; b.onclick = () => { fn(); }; return b; }
+    function closeMenu() { menu.close(); render(); }
+    function askName(title, start, done) {
+      body.innerHTML = ''; body.append(mk('h3', '', title));
+      const i = mk('input'); i.type = 'text'; i.value = start || ''; i.maxLength = 40; i.placeholder = 'Folder name';
+      const ok = () => { const n = i.value.trim(); if (n) { done(n); closeMenu(); } };
+      i.addEventListener('keydown', e => { if (e.key === 'Enter') ok(); });
+      body.append(i, btn('OK', ok, 'primary'), btn('Cancel', closeMenu));
+      setTimeout(() => i.focus(), 50);
+    }
+    function openMenu(tile) {
+      body.innerHTML = '';
+      const L = getLayout();
+      if (tile.dataset.folder) {
+        const f = findFolder(L, tile.dataset.folder);
+        body.append(mk('h3', '', f.name),
+          btn('Open', () => { menu.close(); location.hash = f.id; }),
+          btn('Rename folder', () => askName('Rename folder', f.name, n => { f.name = n; setLayout(L); })),
+          btn('Remove folder (keep its apps)', () => { const i = L.indexOf(f); L.splice(i, 1, ...f.apps); setLayout(L); closeMenu(); }),
+          btn('Cancel', closeMenu));
+      } else {
+        const id = tile.dataset.app, favs = getFavs(), inF = folderOf(L, id);
+        body.append(mk('h3', '', TOOLS[id].name));
+        body.append(favs.includes(id)
+          ? btn('Remove from Favourites', () => { setFavs(favs.filter(f => f !== id)); closeMenu(); })
+          : btn('Add to Favourites', () => { setFavs(favs.concat(id)); closeMenu(); }));
+        {
+          body.append(mk('h3', '', 'Move to folder'));
+          L.filter(x => isFolder(x) && x !== inF).forEach(f => body.append(btn(f.name, () => { pull(L, id); f.apps.push(id); setLayout(L); closeMenu(); }, 'sub')));
+          body.append(btn('+ New folder…', () => askName('New folder', '', n => {
+            const at = inF ? L.indexOf(inF) + 1 : Math.max(0, L.indexOf(id)); pull(L, id);
+            L.splice(Math.min(at, L.length), 0, { id: newId(L), name: n, apps: [id] }); setLayout(L);
+          }), 'sub'));
+          if (inF) body.append(btn('Take out of "' + inF.name + '"', () => { const at = L.indexOf(inF) + 1; pull(L, id); L.splice(at, 0, id); setLayout(L); closeMenu(); }));
+        }
+        body.append(btn('Cancel', closeMenu));
+      }
+      menu.showModal();
+    }
+
+    // ---------- Long press and drag ----------
+    const HOLD = 450, SLOP = 10;
+    let press = null;   // { tile, x, y, timer, held, dragging, target }
+    const ghost = $('ghost');
+    function clearMarks() { document.querySelectorAll('.tile.into, .tile.before, .tile.after').forEach(t => t.classList.remove('into', 'before', 'after')); $('favs').classList.remove('target'); }
+    function startDrag() {
+      press.dragging = true; press.tile.classList.add('held');
+      ghost.innerHTML = ''; ghost.append(press.tile.querySelector('.ico, .fico').cloneNode(true)); ghost.classList.remove('hidden');
+    }
+    // Work out where a drop at (x, y) would go.
+    function targetAt(x, y) {
+      const src = press.tile;
+      const el = document.elementFromPoint(x, y);
+      const inPanel = !$('fpanel').classList.contains('hidden') && $('fbox').contains(el);
+      const panelOpen = !$('fpanel').classList.contains('hidden');
+      const t = el && el.closest('.tile');
+      const srcWhere = src.dataset.where;
+      if (srcWhere === 'favs') {   // favourites only reorder among themselves
+        if (t && t.dataset.where === 'favs' && t !== src) return side(t, x, false);
+        return null;
+      }
+      if (panelOpen && !inPanel && srcWhere.startsWith('folder:')) return { kind: 'out' };   // dragged out of the open folder
+      if (el && el.closest('#favs')) {
+        if (src.dataset.folder) return null;
+        if (t && t.dataset.where === 'favs') { const sd = side(t, x, false); return { kind: 'fav', tile: t, pos: sd.kind }; }
+        return { kind: 'fav', end: true };
+      }
+      if (!t || t === src) return null;
+      if (t.dataset.where !== 'grid' && t.dataset.where !== srcWhere) return null;
+      const canInto = !src.dataset.folder && t.dataset.where === 'grid';
+      return side(t, x, canInto);
+    }
+    function side(t, x, canInto) {
+      const r = t.getBoundingClientRect(), f = (x - r.left) / r.width;
+      if (canInto && f > 0.28 && f < 0.72) return { kind: 'into', tile: t };
+      return { kind: f < 0.5 ? 'before' : 'after', tile: t };
+    }
+    function showTarget(tg) {
+      clearMarks(); if (!tg) return;
+      if (tg.kind === 'fav' && tg.end) $('favs').classList.add('target');
+      else if (tg.tile) tg.tile.classList.add(tg.kind === 'fav' ? tg.pos : tg.kind);
+    }
+    function drop(tg) {
+      const src = press.tile, L = getLayout();
+      if (!tg) return;
+      if (src.dataset.where === 'favs') {
+        const favs = getFavs().filter(f => f !== src.dataset.app);
+        let at = favs.indexOf(tg.tile.dataset.app); if (tg.kind === 'after') at++;
+        favs.splice(at, 0, src.dataset.app); setFavs(favs); return;
+      }
+      if (tg.kind === 'fav') {
+        const id = src.dataset.app, favs = getFavs().filter(f => f !== id);
+        let at = tg.end ? favs.length : favs.indexOf(tg.tile.dataset.app) + (tg.pos === 'after' ? 1 : 0);
+        favs.splice(at, 0, id); setFavs(favs); return;
+      }
+      if (tg.kind === 'out') {
+        const id = src.dataset.app, f = folderOf(L, id); const at = L.indexOf(f) + 1;
+        pull(L, id); L.splice(at, 0, id); setLayout(L);
+        history.replaceState(null, '', location.pathname); return;
+      }
+      const item = src.dataset.folder ? findFolder(L, src.dataset.folder) : src.dataset.app;
+      const tItem = tg.tile.dataset.folder ? findFolder(L, tg.tile.dataset.folder) : tg.tile.dataset.app;
+      const fwhere = tg.tile.dataset.where;
+      if (tg.kind === 'into') {
+        if (isFolder(tItem)) { pull(L, item); tItem.apps.push(item); }
+        else {   // app on app: make a new folder in the target's place
+          const at = L.indexOf(tItem); pull(L, item);
+          const nf = { id: newId(L), name: 'New folder', apps: [tItem, item] };
+          L.splice(L.indexOf(tItem) >= 0 ? L.indexOf(tItem) : at, 1, nf);
+          setLayout(L); render();
+          const t2 = document.querySelector(`[data-folder="${nf.id}"]`); if (t2) setTimeout(() => { askName('Name the new folder', 'New folder', n => { const L2 = getLayout(); findFolder(L2, nf.id).name = n; setLayout(L2); }); menu.showModal(); }, 60);
+          return;
+        }
+      } else if (fwhere.startsWith('folder:')) {   // reorder inside a folder
+        const f = findFolder(L, fwhere.slice(7)); f.apps = f.apps.filter(a => a !== item);
+        let at = f.apps.indexOf(tItem); if (tg.kind === 'after') at++; f.apps.splice(at, 0, item);
+      } else {   // reorder at the top level
+        if (isFolder(item)) L.splice(L.indexOf(item), 1); else pull(L, item);
+        let at = L.indexOf(tItem); if (tg.kind === 'after') at++; L.splice(at, 0, item);
+      }
+      setLayout(L);
+    }
+    function onDown(e) {
+      suppressClick = false;
+      const t = e.target.closest('.tile'); if (!t || e.button > 0) return;
+      press = { tile: t, x: e.clientX, y: e.clientY, held: false, dragging: false, target: null, id: e.pointerId };
+      press.timer = setTimeout(() => { if (!press) return; press.held = true; if (navigator.vibrate) navigator.vibrate(15); t.classList.add('held'); }, HOLD);
+    }
+    function onMove(e) {
+      if (!press || e.pointerId !== press.id) return;
+      const moved = Math.hypot(e.clientX - press.x, e.clientY - press.y) > SLOP;
+      if (!press.held) { if (moved) { clearTimeout(press.timer); press = null; } return; }   // a scroll or swipe, not a press
+      if (!press.dragging && moved) startDrag();
+      if (press.dragging) {
+        ghost.style.left = e.clientX + 'px'; ghost.style.top = e.clientY + 'px';
+        press.target = targetAt(e.clientX, e.clientY); showTarget(press.target);
+      }
+    }
+    function onUp(e) {
+      if (!press || e.pointerId !== press.id) return;
+      clearTimeout(press.timer);
+      const p = press; press = null; clearMarks(); ghost.classList.add('hidden'); p.tile.classList.remove('held');
+      if (p.held) suppressClick = true;   // the click that follows a long press doesn't open the app
+      if (p.dragging) { press = p; drop(p.target); press = null; render(); }
+      else if (p.held) openMenu(p.tile);
+    }
+    let suppressClick = false;
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('pointermove', onMove);
+    document.addEventListener('pointerup', onUp);
+    document.addEventListener('pointercancel', () => { if (press) { clearTimeout(press.timer); press.tile.classList.remove('held'); press = null; clearMarks(); ghost.classList.add('hidden'); } });
+    // While dragging, stop the page scrolling under the finger.
+    document.addEventListener('touchmove', e => { if (press && press.held) e.preventDefault(); }, { passive: false });
+    document.addEventListener('click', e => { if (suppressClick && e.target.closest('.tile')) { e.preventDefault(); e.stopPropagation(); } }, true);
+    document.addEventListener('contextmenu', e => { if (e.target.closest('.tile')) e.preventDefault(); });
+    document.addEventListener('dragstart', e => { if (e.target.closest && e.target.closest('.tile')) e.preventDefault(); });   // no browser link-dragging
+
+    render();
   });
 </script>
 
@@ -315,7 +490,7 @@
       const save = (app, k, v) => { S.set(app, { [k]: v }); renderSettings(); };
       const groups = new Map();
       for (const [app, keys] of Object.entries(S.schema)) for (const [k, spec] of Object.entries(keys)) {
-        if (spec.type === "favs") continue;   // edited on the home page itself
+        if (app === "home") continue;   // favourites and layout are arranged on the home page itself
         const [g, text] = splitLabel(spec.label), v = all[app][k];
         if (!groups.has(g)) groups.set(g, el("section", { className: "card" }, el("h2", { textContent: g })));
         const sec = groups.get(g), lbl = el("span", { className: "lbl", textContent: text });
@@ -411,7 +586,7 @@
     $("exportBtn").onclick = () => run(async () => { const m = await F.save(S.FILE, S.toFileText()); if (m) status("ok", m); });
     $("importBtn").onclick = () => run(async () => {
       const f = await F.open(".json"); if (!f) return;
-      await S.importFile(new File([f.text], f.name)); show(); status("ok", "Settings imported from " + f.name + ".");
+      await S.importFile(new File([f.text], f.name)); show(); if (window.renderHome) window.renderHome(); status("ok", "Settings imported from " + f.name + ".");
     });
     $("tplExportBtn").onclick = () => run(async () => { const m = await F.save(T.FILE, T.toFileText()); if (m) status("ok", m); });
     $("tplImportBtn").onclick = () => run(async () => {

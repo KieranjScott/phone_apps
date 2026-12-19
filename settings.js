@@ -8,7 +8,9 @@
   // The only settings that exist, with their types and defaults. Anything else in an imported file is ignored.
   const SCHEMA = {
     home: {
-      favourites: { type: "favs", def: ["sensus_hri_register", "ebike_charge_timer"], label: "Home: favourites" }
+      favourites: { type: "favs", def: ["sensus_hri_register", "ebike_charge_timer"], label: "Home: favourites" },
+      layout: { type: "layout", def: null, label: "Home: app and folder layout" },
+      favScroll: { type: "number", def: 0, label: "Home: favourites scroll position" }
     },
     serialChecker: {
       serialColumn: { type: "string", def: "Serial Number", label: "Check Against List: serial number column" },
@@ -69,6 +71,18 @@
             if (t && !seen.has(t) && list.length < 200) { seen.add(t); list.push(t); }
           }
           v = list;
+        } else if (spec.type === "number") {
+          v = typeof v === "number" && isFinite(v) && v >= 0 && v < 1e6 ? v : spec.def;
+        } else if (spec.type === "layout") {
+          // Home screen order: tool folder names and folders ({ id, name, apps }), at most 40 items and 20 apps a folder.
+          const id = x => typeof x === "string" && /^[a-z0-9_]{1,40}$/.test(x);
+          if (!Array.isArray(v)) v = spec.def;
+          else v = v.slice(0, 40).map(item => {
+            if (id(item)) return item;
+            if (item && typeof item === "object" && id(item.id) && typeof item.name === "string" && Array.isArray(item.apps))
+              return { id: item.id, name: item.name.trim().slice(0, 40) || "Folder", apps: item.apps.filter(id).slice(0, 20) };
+            return null;
+          }).filter(Boolean);
         } else if (spec.type === "favs") {
           // Tool folder names only (letters, digits, underscores), no repeats, at most 20.
           const list = [];
