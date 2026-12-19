@@ -1390,6 +1390,17 @@
         if (onWait) onWait(i); await new Promise(r => setTimeout(r, 250 + i * 100));
       }
     }
+    // Still busy: try each camera on the phone by name, back cameras first. Phones with several back lenses can
+    // have one tied up while another is free.
+    if (err && (err.name === "NotReadableError" || err.name === "AbortError" || /video source/i.test(err.message || ""))) {
+      try {
+        const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput" && d.deviceId);
+        cams.sort((a, b) => (/front|user|selfie/i.test(a.label) ? 1 : 0) - (/front|user|selfie/i.test(b.label) ? 1 : 0));
+        for (const d of cams) {
+          try { return await navigator.mediaDevices.getUserMedia({ audio: !!constraints.audio, video: { deviceId: { exact: d.deviceId } } }); } catch (e) {}
+        }
+      } catch (e) {}
+    }
     throw err;
   }
   async function openLive(v) {
@@ -1407,7 +1418,7 @@
       if (!stream) stream = await getCamera({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } },
         i => { if (i === 1) say(where, "Waiting for the camera to be free…"); });
       say(where, "");
-    } catch (e) { say(v === tpl ? "tpl" : "read", "The camera's still busy (" + (e && e.message || e) + "). Wait a few seconds and tap Record LED patterns again; if it keeps happening, close other camera apps or reload the page.", "bad"); return; }
+    } catch (e) { say(v === tpl ? "tpl" : "read", "The camera's being used by something else (" + (e && e.message || e) + "). Close any other Chrome tabs of these phone apps and any camera or video-call app, then tap Record LED patterns again. Phone camera may still work meanwhile.", "bad"); return; }
     const lv = document.createElement("video");
     lv.muted = true; lv.playsInline = true; lv.autoplay = true; lv.srcObject = stream;
     lv.style.cssText = "display:block;max-width:100%;max-height:58vh";
