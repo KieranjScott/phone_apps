@@ -279,7 +279,7 @@
       <span class="sp"></span>
       <button type="button" class="ic" id="snFile" aria-label="Choose the CSV file to add rows to">🗎</button>
     </div>
-    <div class="snpic hidden" id="snPicWrap"><canvas id="snPic"></canvas><span class="snang" id="snAngle"></span><button type="button" id="snRead">Aa Read serial number (OCR)</button></div>
+    <div class="snpic hidden" id="snPicWrap"><canvas id="snPic"></canvas><span class="snang" id="snAngle"></span><button type="button" id="snRead">Use OCR to read S.No.</button></div>
     <button type="button" class="hidden" id="snNoRead" style="width:100%;margin:0 0 6px">Save, no reading</button>
     <button type="button" class="primary snsave" id="snSave">✓ Accept and use for LED pattern recognition output</button>
     <div id="snStatus" class="status hidden"></div>
@@ -340,7 +340,7 @@
     <li><b>Save</b> keeps changes in the selected template; <b>Save as new</b> makes another one (for example one per phone).</li>
     <li><b>Read activation</b>: pick your template, record the activation, then tap <b>Read lights</b>. Wrong template? Pick another one (at the top, or above the results) and the same video is read again with its circles. You get a graph of both LEDs, a table of the patterns seen, and the app's best guess at the device's condition.</li>
     <li><b>Which way up</b>: each template remembers whether its video was upright or sideways. If a reading's video (or the live camera) is turned a quarter turn from the template's, the circles are turned to match, and Read lights keeps whichever way round shows the LEDs flashing. If the circles still look wrong, tap <b>↻</b> to turn them.</li>
-    <li><b>Serial number</b> (first step of Read activation): tap <b>▥ Scan serial number</b> and point at the barcode; it's read the moment it's seen. The photo shows zoomed onto the barcode so you can check the small digits under it (pinch to zoom, drag to move, double-tap to see it all). The small icons: <b>Aa</b> photograph the printed serial number and read it (pinch to zoom, twist to turn it level with the green line, then tap <b>Read serial number (OCR)</b> and tap the number's top-left and bottom-right corners), <b>⊞</b> scan a QR code, <b>✎</b> type or fix the number, <b>🗎</b> choose which CSV file rows go to. <b>✓ Accept and use for LED pattern recognition output</b> only takes the serial number: it shows at the top, and the row is saved when you tap Read lights and the reading finishes. The number then shows on the same line, with its last 5 characters big; tap it to change it. In the serial number box, <b>Save with the reading shown</b> saves straight away with the reading on screen, or <b>Save, no reading</b> with "No result". Each row goes into <i>Captis LED readings.csv</i> in the save folder: serial number in column A, then the LED response (e.g. 2 long, 2 short), the result, its short description, date, time, every pattern seen, template and video. It works even if there's no reading yet ("No result").</li>
+    <li><b>Serial number</b> (first step of Read activation): tap <b>▥ Scan serial number</b> and point at the barcode; it's read the moment it's seen. The photo shows zoomed onto the barcode so you can check the small digits under it (pinch to zoom, drag to move, double-tap to see it all). The small icons: <b>Aa</b> photograph the printed serial number and read it (pinch to zoom, twist to turn it level with the green line, then tap <b>Use OCR to read S.No.</b> and tap the number's top-left and bottom-right corners), <b>⊞</b> scan a QR code, <b>✎</b> type or fix the number, <b>🗎</b> choose which CSV file rows go to. <b>✓ Accept and use for LED pattern recognition output</b> only takes the serial number: it shows at the top, and the row is saved when you tap Read lights and the reading finishes. The number then shows on the same line, with its last 5 characters big; tap it to change it. In the serial number box, <b>Save with the reading shown</b> saves straight away with the reading on screen, or <b>Save, no reading</b> with "No result". Each row goes into <i>Captis LED readings.csv</i> in the save folder: serial number in column A, then the LED response (e.g. 2 long, 2 short), the result, its short description, date, time, every pattern seen, template and video. It works even if there's no reading yet ("No result").</li>
     <li><b>⚙ Settings</b>: the light patterns, their names and meanings, pulse lengths and frequencies, and the timing limits. Each setting shows the manufacturer's value under it for reference, and each pattern shows the manufacturer's version and whether yours differs. <b>Recent changes</b> keeps your last 20 changes: add a comment to any of them, and tap <b>Restore</b> to go back to how things were before it. Export and import them (with your templates) as a file.</li>
     <li><a href="../security/">Security self-assessment by Claude.ai</a></li>
   </ul>
@@ -1576,7 +1576,7 @@
   $("snEdit").addEventListener("click", () => { const i = $("snInput"); i.focus(); i.select(); });
   $("scanClose").addEventListener("click", closeScan);
   // Shutter: a full-size photo. For text, read it. For a barcode or QR code, look for it in that photo; if there's none,
-  // keep the photo anyway so the printed number under the barcode can be read with Read serial number (OCR), or typed.
+  // keep the photo anyway so the printed number under the barcode can be read with Use OCR to read S.No., or typed.
   $("scanShut").addEventListener("click", async () => {
     const mode = snMode; snScanning = false;
     const f = (await still()) || grabFrame(); closeScan();
@@ -1584,7 +1584,7 @@
     snMode = mode;
     let r = null; try { r = await tryDetect(f, f, null); } catch (e) {}
     if (r) { addReading(mode === "qr" ? "qr" : "bc", r.code); showPic(f, r.box); snSay("Barcode read from the photo. Check it, then Accept.", "ok"); }
-    else { showPic(f, null); snSay("No barcode found in that photo. Zoom onto the printed number under it and tap Read serial number (OCR), or type it.", "bad"); }
+    else { showPic(f, null); snSay("No barcode found in that photo. Zoom onto the printed number under it and tap Use OCR to read S.No., or type it.", "bad"); }
   });
   $("scanTorch").addEventListener("click", async () => {
     if (!snStream) return; snTorch = !snTorch;
@@ -1714,7 +1714,7 @@
     // The marked box (or the whole view), in screen pixels, drawn as it's shown: zoomed and turned.
     let bx = 0, by = 0, bw = W, bh = H;
     if (box && box.a && box.b) { bx = Math.min(box.a.x, box.b.x); by = Math.min(box.a.y, box.b.y); bw = Math.abs(box.b.x - box.a.x); bh = Math.abs(box.b.y - box.a.y); }
-    if (bw < 6 || bh < 4) { snSay("That box is too small. Tap Read serial number (OCR) and mark the corners again.", "bad"); return; }
+    if (bw < 6 || bh < 4) { snSay("That box is too small. Tap Use OCR to read S.No. and mark the corners again.", "bad"); return; }
     // Enough resolution: at least one screen pixel per photo pixel, and about 600 px across for the reader.
     const k = Math.max(1, Math.min(6, Math.max(1 / sn.s, 600 / bw))), c = document.createElement("canvas");
     c.width = Math.round(bw * k); c.height = Math.round(bh * k);
@@ -1730,7 +1730,7 @@
       const data = await o.call("recognize", new Uint8Array(await blob.arrayBuffer()));
       const lines = String(data.text || "").split(/\n/).map(s => s.replace(/\s+/g, "")).filter(Boolean);
       const best = lines.sort((a, b) => (b.match(/\d/g) || []).length - (a.match(/\d/g) || []).length)[0] || "";
-      if (!best) { snSay("No text found. Zoom in so the number fills the picture, then tap Read serial number (OCR) again, or type it.", "bad"); return; }
+      if (!best) { snSay("No text found. Zoom in so the number fills the picture, then tap Use OCR to read S.No. again, or type it.", "bad"); return; }
       addReading("txt", best);
       const conf = Math.round(data.confidence || 0);
       snSay(conf >= 75 ? `Read "${best}" (${conf}% sure). Check it, then Accept.` : `Read "${best}", but only ${conf}% sure: check every character.`, conf >= 75 ? "ok" : "");
