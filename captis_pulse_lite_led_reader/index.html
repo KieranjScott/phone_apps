@@ -230,7 +230,7 @@
   </div>
   <div class="row">
     <button type="button" class="primary" id="tplLive">● Record LED patterns</button>
-    <label class="btn">Phone camera<br><small>(high res)</small><input type="file" accept="video/*" capture="environment" id="tplRec"></label>
+    <label class="btn">Phone camera<br><small style="font-size:0.7em;font-weight:400">(high res but slower)</small><input type="file" accept="video/*" capture="environment" id="tplRec"></label>
     <label class="btn">Use a video<input type="file" accept="video/*" id="tplFile"></label>
   </div>
   <div class="viewer"><div class="vwrap" id="tplWrap"><div class="empty" id="tplEmpty">Record a video of up to about 60 seconds with the device in your frame, while its LEDs flash (for example during an activation). Then tap <b>Find LEDs</b>.</div><video id="tplVid" playsinline muted preload="auto" class="hidden"></video><canvas id="tplOv" class="hidden"></canvas><button type="button" id="shapeBtn" class="ovctl" aria-expanded="false">✎ Adjust</button><div id="shapePanel" class="ovctl hidden">
@@ -299,7 +299,7 @@
   <div class="row"><select id="readPick" aria-label="Template" style="flex:1"></select><button type="button" id="readRot" class="nf" aria-label="Turn circles a quarter turn" style="font-size:1.3rem;min-width:48px">↻</button></div>
   <div class="row">
     <button type="button" class="primary" id="readLive">● Record LED patterns</button>
-    <label class="btn">Phone camera<br><small>(high res)</small><input type="file" accept="video/*" capture="environment" id="readRec"></label>
+    <label class="btn">Phone camera<br><small style="font-size:0.7em;font-weight:400">(high res but slower)</small><input type="file" accept="video/*" capture="environment" id="readRec"></label>
     <label class="btn">Use a video<input type="file" accept="video/*" id="readFile"></label>
   </div>
   <p class="muted" style="margin:4px 0 8px">Start recording, then use the magnet. Keep recording until about 2 minutes after the cellular light goes off.</p>
