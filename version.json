@@ -1,5 +1,5 @@
 {
-  "version": "1.58.1",
-  "built": "2026-12-19 13:28",
-  "summary": "Captis LED reader: low battery is 2 long + 2 short; 3-long typo removed"
+  "version": "1.59.0",
+  "built": "2026-12-19 13:34",
+  "summary": "Captis LED reader: low battery shown as at magnet wake or connection start, with voltage"
 }

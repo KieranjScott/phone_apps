@@ -329,7 +329,9 @@
     { name: "Cellular connection attempt", led: "cell", code: "SOLID", kind: "connection", desc: "Cellular solid while the modem is powered (how long varies)", meaning: "Connecting to the LTE network / cell tower and sending data" },
     { name: "No cellular registration", led: "stat", code: "L2 S8", kind: "fault", desc: "Solid cellular, then 2 long status flashes (500 ms on, 500 ms off), about 1 s pause, 8 short (300 ms on, 200 ms off)", meaning: "Reached the cell tower, but the back end (data service) isn't registered with the cellular network, so data couldn't be relayed" },
     { name: "Module failed to boot", led: "stat", code: "L2 S1", kind: "fault", desc: "No cellular, then 2 long status flashes (500 ms on, 500 ms off), about 1 s pause, 1 short (300 ms)", meaning: "The device's module failed to boot up" },
-    { name: "Low battery", led: "stat", code: "L2 S2", kind: "fault", desc: "No cellular, then 2 long status flashes (500 ms on, 500 ms off), about 1 s pause, 2 short (300 ms on, 200 ms off). The short flashes may be a different length at magnet wake than at connection start", meaning: "Battery low: below 2.5 V at magnet wake, or below 3.0 V when the connection started" }
+    { name: "Low battery", led: "stat", code: "L2 S2", kind: "fault", desc: "No cellular, then 2 long status flashes (500 ms on, 500 ms off), about 1 s pause, 2 short (300 ms on, 200 ms off). The short flashes may be 0.2 s or 0.3 s; both count", meaning: "Battery low",
+      wakeName: "Low battery (at magnet wake)", wakeMeaning: "Battery below 2.5 V at magnet wake",
+      laterName: "Low battery (at connection start)", laterMeaning: "Battery below 3.0 V at connection start" }
   ];
   const TIME_FIELDS = [
     ["rapidMax", "Rapid pulse: shorter than (s)", 0.15],
@@ -357,7 +359,7 @@
     shortHz: "2 (300 ms on, 200 ms off)", longMax: "long flashes are 500 ms on", longHz: "1 (500 ms on, 500 ms off)",
     solidMin: "reboot: status solid 5 s", burstGap: "1 s pause between groups", cellSolidMax: "up to 36000 (10 h)"
   };
-  const PAT_VER = 4;
+  const PAT_VER = 5;
   const HIST_MAX = 20;   // how many earlier versions of the settings are kept
   // Bring saved settings up to the current defaults: a pattern or timing still at its old default is updated,
   // one you changed is kept as you set it, and new patterns are added.
@@ -372,6 +374,14 @@
       s.patterns = s.patterns.filter(p => !(p.name === "Low battery (at magnet wake)" && p.code === "L3"));
       const cs = s.patterns.findIndex(p => p.name === "Low battery (at connection start)" && p.code === "L2 S2" && p.meaning === "Battery below 3.0 V when the connection started");
       if (cs >= 0) s.patterns[cs] = { ...DEFAULT_PATTERNS.find(p => p.name === "Low battery") };
+    }
+    if (ver < 5) {
+      // Version 5: low battery reads as "at magnet wake" or "at connection start" depending on when it shows.
+      const lb = DEFAULT_PATTERNS.find(p => p.name === "Low battery");
+      s.patterns.forEach(p => { if (p.name === "Low battery" && p.code === "L2 S2" && !p.wakeName) {
+        ["wakeName", "wakeMeaning", "laterName", "laterMeaning"].forEach(k => p[k] = lb[k]);
+        if (p.meaning === "Battery low: below 2.5 V at magnet wake, or below 3.0 V when the connection started") { p.meaning = lb.meaning; p.desc = lb.desc; }
+      } });
     }
     s.patVer = PAT_VER;
     return s;
@@ -394,7 +404,8 @@
     ["cellOnMax", "Activation → cellular on: latest (s)", 120],
     ["cellSolidMin", "Cellular solid: shortest (s)", 10],
     ["cellSolidMax", "Cellular solid: longest (s)", 900],
-    ["passWait", "Pass: quiet time after cellular goes off (s)", 120]
+    ["passWait", "Pass: quiet time after cellular goes off (s)", 120],
+    ["wakeWindow", "At magnet wake: a pattern starting within this long after activation (s)", 10]
   ];
   function defaults() {
     const s = {};
@@ -433,7 +444,7 @@
     const A = a.patterns || [], B = b.patterns || [];
     if (B.length > A.length) out.push(`Added pattern "${B[B.length - 1].name}"`);
     else if (B.length < A.length) { const gone = A.find(p => !B.some(q => q.name === p.name)); out.push(`Deleted pattern "${gone ? gone.name : "?"}"`); }
-    else B.forEach((p, i) => { const o = A[i], f = ["name", "led", "code", "desc", "kind", "meaning"].filter(k => (o[k] || "") !== (p[k] || ""));
+    else B.forEach((p, i) => { const o = A[i], f = ["name", "led", "code", "desc", "kind", "meaning", "wakeName", "wakeMeaning", "laterName", "laterMeaning"].filter(k => (o[k] || "") !== (p[k] || ""));
       if (f.length) out.push(`Pattern "${o.name}": ${f.map(k => k === "desc" ? "description" : k).join(", ")}`); });
     return out.length ? out.slice(0, 2).join("; ") + (out.length > 2 ? ` (+${out.length - 2} more)` : "") : "Settings changed";
   }
@@ -1020,7 +1031,9 @@
       let cur = null;
       leds[k].pulses.forEach(p => {
         const solo = p.type === "SOLID";
-        if (cur && !solo && cur.code !== "SOLID" && p.start - cur.end <= s.burstGap) { cur.pulses.push(p); cur.end = p.end; }
+        // A long flash straight after rapid flashing (magnet wake) starts a new pattern, so a fault right after wake reads on its own.
+        const sameSpeed = !(cur && p.type === "L" && /^[RX]$/.test(cur.pulses[cur.pulses.length - 1].type));
+        if (cur && !solo && sameSpeed && cur.code !== "SOLID" && p.start - cur.end <= s.burstGap) { cur.pulses.push(p); cur.end = p.end; }
         else { cur = { led: k, start: p.start, end: p.end, pulses: [p] }; bursts.push(cur); if (solo) cur.code = "SOLID"; }
         if (solo) cur = null;
       });
@@ -1072,6 +1085,15 @@
     else if (act) notes.push(`${act.match.name} seen at ${fmtT(t0)}.`);
     else notes.push("Activation flashes not seen: timings below are from the start of the video.");
     const base = t0 == null ? 0 : t0;
+    // Patterns with "at magnet wake" / "later" versions: pick by how soon after activation they start.
+    bursts.forEach(b => {
+      const m = b.match; b.label = m ? m.name : null; b.means = m ? m.meaning : "";
+      if (!m || !(m.wakeName || m.laterName) || b === act) return;
+      if (t0 == null) { b.means = `${m.meaning || ""} (activation flashes not seen, so the app can't tell whether this was at magnet wake or later)`; return; }
+      const wake = b.start - (act.end != null ? act.end : t0) <= s.wakeWindow;
+      b.label = (wake ? m.wakeName : m.laterName) || m.name;
+      b.means = (wake ? m.wakeMeaning : m.laterMeaning) || m.meaning || "";
+    });
     const solids = bursts.filter(b => b.led === "cell" && b.code === "SOLID");
     solids.forEach((b, i) => {
       const len = b.end - b.start;
@@ -1083,7 +1105,7 @@
       if (!b.open && i === 0 && (len < s.cellSolidMin || len > s.cellSolidMax)) notes.push(`That's outside the expected ${s.cellSolidMin} s – ${fmtT(s.cellSolidMax)}.`);
     });
     const fault = bursts.find(b => b.match && b.match.kind === "fault");
-    if (fault) return { kind: "bad", title: fault.match.name, sub: `${fault.match.meaning || ""} (seen at ${fmtT(fault.start)}: ${fault.desc}).`, notes };
+    if (fault) return { kind: "bad", title: fault.label, sub: `${fault.means || ""} (seen at ${fmtT(fault.start)}: ${fault.desc}).`, notes };
     const odd = bursts.filter(b => b.led === "stat" && b !== act && !(b.match && b.match.kind !== "fault"));
     if (odd.length) notes.push(`Status pattern${odd.length > 1 ? "s" : ""} not in Settings: ${odd.map(b => `${b.desc} at ${fmtT(b.start)}`).join("; ")}.`);
     if (solids.length) {
@@ -1118,7 +1140,7 @@
     const bt = $("burstTable"); bt.innerHTML = "";
     addRow(bt, ["Time", "LED", "Pattern seen", "Lasts", "Freq.", "Means"], true);
     if (!r.bursts.length) addRow(bt, ["–", "", "No flashes seen on either LED", "", "", ""]);
-    r.bursts.forEach(b => addRow(bt, [clk(b.start), b.led === "cell" ? "Cell" : "Status", b.desc + (b.open ? " (to end)" : ""), fmtT(b.end - b.start), b.hz ? b.hz.toFixed(1) + " Hz" : "", b.match ? b.match.name : "?"], false, b.led));
+    r.bursts.forEach(b => addRow(bt, [clk(b.start), b.led === "cell" ? "Cell" : "Status", b.desc + (b.open ? " (to end)" : ""), fmtT(b.end - b.start), b.hz ? b.hz.toFixed(1) + " Hz" : "", b.match ? b.label || b.match.name : "?"], false, b.led));
     // Every pulse
     const pt = $("pulseTable"); pt.innerHTML = "";
     addRow(pt, ["Start", "LED", "Length", "Type"], true);
@@ -1194,13 +1216,18 @@
       const mean = document.createElement("textarea"); mean.rows = 3; mean.value = p.meaning || "";
       mean.addEventListener("change", () => { p.meaning = mean.value; persist(); });
       add("Meaning", mean);
+      // Optional: a different name and meaning depending on whether it shows right after magnet wake or later.
+      add("If at magnet wake: name", txt("wakeName", "optional"));
+      add("…and meaning", txt("wakeMeaning", "optional"));
+      add("If later: name", txt("laterName", "optional"));
+      add("…and meaning", txt("laterMeaning", "optional"));
       const del = document.createElement("button"); del.textContent = "Delete this pattern"; del.style.marginTop = "6px"; del.style.width = "100%";
       del.addEventListener("click", () => { S().patterns.splice(idx, 1); persist(); renderSettings(); });
       const mp = DEFAULT_PATTERNS.find(q => q.name === p.name);
       const mf = document.createElement("div"); mf.className = "mfr";
       if (mp) {
-        const diff = ["code", "led", "kind", "desc", "meaning"].filter(k => (mp[k] || "") !== (p[k] || ""));
-        mf.textContent = `Manufacturer: ${mp.code} on ${mp.led === "cell" ? "Cellular" : "Status"} — ${mp.desc}. Means: ${mp.meaning}.` + (diff.length ? ` (Yours differs in: ${diff.map(k => k === "desc" ? "description" : k).join(", ")}.)` : " (Same as yours.)");
+        const diff = ["code", "led", "kind", "desc", "meaning", "wakeName", "wakeMeaning", "laterName", "laterMeaning"].filter(k => (mp[k] || "") !== (p[k] || ""));
+        mf.textContent = `Manufacturer: ${mp.code} on ${mp.led === "cell" ? "Cellular" : "Status"} — ${mp.desc}. Means: ${mp.meaning}.` + (mp.wakeName ? ` At magnet wake: ${mp.wakeMeaning}. Later: ${mp.laterMeaning}.` : "") + (diff.length ? ` (Yours differs in: ${diff.map(k => k === "desc" ? "description" : k).join(", ")}.)` : " (Same as yours.)");
       } else mf.textContent = "Manufacturer: no pattern by this name.";
       d.append(grid, mf, del); box.append(d);
     });
