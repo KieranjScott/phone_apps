@@ -1874,11 +1874,11 @@
   // top-right is worked out, the box fills the picture, and is read. Drag a corner handle to adjust it and it's read again.
   // The green instruction over the photo says which corner is next, and goes once the box is drawn.
   const MARK_HELP = "Zoom right in on the number (pinch, drag, twist) and tap its corners: top-left, then bottom-left, then bottom-right.";
-  const MARK_STEPS = ["Tap the TOP-LEFT corner of the S.No.", "Now tap the BOTTOM-LEFT corner", "Now tap the BOTTOM-RIGHT corner"];
+  const MARK_STEPS = ["To start OCR, tap the TOP-LEFT corner of the S.No.", "Tap the BOTTOM-LEFT corner of the S.No.", "Tap the BOTTOM-RIGHT corner of the S.No."];
   function markHint() {
     const h = $("snHint"), n = snMark && snMark.pts ? snMark.pts.length : -1;
     if (n < 0 || n > 2) { h.classList.add("hidden"); return; }
-    h.textContent = `${n + 1}/3 · ${MARK_STEPS[n]}` + (n ? " (tap a pin to undo)" : "");
+    h.textContent = MARK_STEPS[n];
     h.classList.remove("hidden");
   }
   function startMark() {
