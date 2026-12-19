@@ -1,5 +1,5 @@
 {
-  "version": "1.66.1",
-  "built": "2026-12-19 22:06",
-  "summary": "Captis: Record here waits longer for the camera to be free"
+  "version": "1.66.2",
+  "built": "2026-12-19 22:13",
+  "summary": "Captis: Record LED patterns reuses scanner camera instantly, button renamed"
 }

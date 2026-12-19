@@ -229,7 +229,7 @@
     <select id="tplPick" aria-label="Template"></select>
   </div>
   <div class="row">
-    <button type="button" class="primary" id="tplLive">● Record here</button>
+    <button type="button" class="primary" id="tplLive">● Record LED patterns</button>
     <label class="btn">Phone camera<input type="file" accept="video/*" capture="environment" id="tplRec"></label>
     <label class="btn">Use a video<input type="file" accept="video/*" id="tplFile"></label>
   </div>
@@ -298,7 +298,7 @@
 
   <div class="row"><select id="readPick" aria-label="Template" style="flex:1"></select><button type="button" id="readRot" class="nf" aria-label="Turn circles a quarter turn" style="font-size:1.3rem;min-width:48px">↻</button></div>
   <div class="row">
-    <button type="button" class="primary" id="readLive">● Record here</button>
+    <button type="button" class="primary" id="readLive">● Record LED patterns</button>
     <label class="btn">Phone camera<input type="file" accept="video/*" capture="environment" id="readRec"></label>
     <label class="btn">Use a video<input type="file" accept="video/*" id="readFile"></label>
   </div>
@@ -343,7 +343,7 @@
 <dialog id="help">
   <h2>Help</h2>
   <ul>
-    <li><b>● Record here</b> records inside the app, with your template's two circles over the live picture and dots that light when each LED is seen on, so you can line the device up first. <b>Phone camera</b> uses the phone's own camera app instead (no circles).</li>
+    <li><b>● Record LED patterns</b> records inside the app, with your template's two circles over the live picture and dots that light when each LED is seen on, so you can line the device up first. <b>Phone camera</b> uses the phone's own camera app instead (no circles).</li>
     <li><b>Templates</b>: put the phone in your 3D-printed frame and record a short video (up to about 60 seconds) while the LEDs flash. Tap <b>Find LEDs</b>: the app watches for the spots where yellow light goes on and off, and marks the left one as <b style="color:var(--cell)">Cellular</b> and the right one as <b style="color:var(--stat)">Status</b> (or matches them to the template you picked).</li>
     <li>Check the circles. Drag one, or pick it with the Cellular/Status buttons and tap or nudge it into place. ⇄ swaps them. Use the slider to find a frame where the LEDs are lit. Tap a marker or its name (or <b>✎ Adjust</b> at the top right of the picture): it flashes and a panel opens over the picture with arrows to move it, and buttons to make a marker a circle (○) or a rectangle (▭) and set its size, or width (W) and height (H), in video pixels; tap a number and type the size you want. The numbers for both LEDs show along the bottom of the panel, and <b>Copy to other LED</b> makes the other one the same. ⇅ moves the panel to the other end of the picture if it covers a marker.</li>
     <li><b>▶ Test</b> plays the video and lights the two dots under it whenever the app sees each LED on.</li>
@@ -1378,32 +1378,36 @@
   // ---------- Record here: the browser's own camera, with the template's LED circles over the live picture ----------
   function liveUI(v) { return $((v === tpl ? "tpl" : "read") + "LiveBar"); }
   // Android can take several seconds to free the camera after another use, especially after a full-size photo
-  // ("Could not start video source"). Keep trying for about 8 seconds, waiting a little longer each time, and from the
+  // ("Could not start video source"). Keep trying for about 3 seconds, waiting a little longer each time, and from the
   // third try ask for just "the back camera" with no size, which Chrome can sometimes start when a set size fails.
   async function getCamera(constraints, onWait) {
     let err;
     const plain = { audio: !!constraints.audio, video: { facingMode: { ideal: "environment" } } };
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 6; i++) {
       try { return await navigator.mediaDevices.getUserMedia(i >= 2 && i % 2 ? plain : constraints); }
       catch (e) {
         err = e; if (!(e && (e.name === "NotReadableError" || e.name === "AbortError" || /video source/i.test(e.message || "")))) break;
-        if (onWait) onWait(i); await new Promise(r => setTimeout(r, 400 + i * 200));
+        if (onWait) onWait(i); await new Promise(r => setTimeout(r, 250 + i * 100));
       }
     }
     throw err;
   }
   async function openLive(v) {
     if (v.live) return;
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { say(v === tpl ? "tpl" : "read", "This browser can't record here. Use Phone camera instead.", "bad"); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { say(v === tpl ? "tpl" : "read", "This browser can't record in the app. Use Phone camera instead.", "bad"); return; }
     let stream;
     try {
-      // The serial number scanner may still be letting go of the camera: make sure it's closed, and retry a few times.
-      if (snStream) closeScan();
       const where = v === tpl ? "tpl" : "read";
-      stream = await getCamera({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } },
+      if (snStream) closeScan();
+      // Straight after the serial number scan the camera is still on (kept warm): take it over, just changing its size,
+      // so there's no wait for Android to close it and open it again.
+      stream = await takeWarm({ width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } });
+      // Otherwise force everything else on this page to let go of the camera first, then open it.
+      if (!stream) { dropWarm(); document.querySelectorAll("video").forEach(el => { const so = el.srcObject; if (so && so.getTracks && !(v.live && so === v.live)) { so.getTracks().forEach(t => t.stop()); el.srcObject = null; } }); }
+      if (!stream) stream = await getCamera({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } },
         i => { if (i === 1) say(where, "Waiting for the camera to be free…"); });
       say(where, "");
-    } catch (e) { say(v === tpl ? "tpl" : "read", "The camera's still busy (" + (e && e.message || e) + "). Wait a few seconds and tap Record here again; if it keeps happening, close other camera apps or reload the page.", "bad"); return; }
+    } catch (e) { say(v === tpl ? "tpl" : "read", "The camera's still busy (" + (e && e.message || e) + "). Wait a few seconds and tap Record LED patterns again; if it keeps happening, close other camera apps or reload the page.", "bad"); return; }
     const lv = document.createElement("video");
     lv.muted = true; lv.playsInline = true; lv.autoplay = true; lv.srcObject = stream;
     lv.style.cssText = "display:block;max-width:100%;max-height:58vh";
@@ -1517,7 +1521,8 @@
     else if (mode !== "text" && !(await detectorFor(mode))) { snSay("This phone's Chrome can't read barcodes or QR codes. Use the text icon or type the number.", "bad"); return; }
     try {
       // As many pixels as the camera gives: small, dense barcodes need them.
-      snStream = await getCamera({ video: { facingMode: { ideal: "environment" }, width: { ideal: 3840 }, height: { ideal: 2160 } }, audio: false });
+      snStream = (await takeWarm({ width: { ideal: 3840 }, height: { ideal: 2160 } })) ||
+        await getCamera({ video: { facingMode: { ideal: "environment" }, width: { ideal: 3840 }, height: { ideal: 2160 } }, audio: false });
     } catch (e) { snSay("Camera not available. Allow camera access for this page in Chrome, or type the number.", "bad"); return; }
     const v = $("scanVid"); v.srcObject = snStream; await v.play();
     $("scanOv").classList.remove("hidden");
@@ -1531,9 +1536,29 @@
     }
     snScanning = mode !== "text" && mode !== "photo"; if (snScanning) scanLoop();
   }
-  function closeScan() {
+  // When the scanner closes, its camera stays on (unseen) for a minute, so Record LED patterns or another scan can
+  // start instantly: closing a camera and opening it at another size can take Android several seconds.
+  // It's switched off fully after a minute, when the page is hidden, or once something else takes it over.
+  let snWarm = null, snWarmTimer = 0;
+  function dropWarm() { clearTimeout(snWarmTimer); if (snWarm) snWarm.getTracks().forEach(t => t.stop()); snWarm = null; }
+  async function takeWarm(size) {
+    const st = snWarm; clearTimeout(snWarmTimer); snWarm = null;
+    if (!st) return null;
+    const tr = st.getVideoTracks()[0];
+    if (!tr || tr.readyState !== "live") { st.getTracks().forEach(t => t.stop()); return null; }
+    try { await tr.applyConstraints(size); } catch (e) { /* keep it at the size it has */ }
+    return st;
+  }
+  function closeScan(full) {
     snScanning = false;
-    if (snStream) snStream.getTracks().forEach(t => t.stop());
+    if (snStream) {
+      if (full === true) snStream.getTracks().forEach(t => t.stop());
+      else {
+        dropWarm(); snWarm = snStream;
+        try { if (snTorch) snWarm.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: false }] }).catch(() => {}); } catch (e) {}
+        snWarmTimer = setTimeout(dropWarm, 60000);
+      }
+    }
     snStream = null; snTorch = false; $("scanTorch").textContent = "Light on";
     $("scanVid").srcObject = null;   // let go of the camera fully, so recording can use it straight after
     $("scanOv").classList.add("hidden");
@@ -1631,7 +1656,7 @@
     $("scanTorch").textContent = snTorch ? "Light off" : "Light on";
   });
   if (window.PhoneCamera) PhoneCamera.tapToFocus($("scanBox"), () => snStream ? snStream.getVideoTracks()[0] : null, (x, y) => PhoneCamera.coverPoint($("scanVid"), x, y));
-  document.addEventListener("visibilitychange", () => { if (document.hidden && snStream) closeScan(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) { if (snStream) closeScan(true); dropWarm(); } });
 
   // ---- The photo: zoomed onto the barcode, pinch to zoom, drag to move, double-tap to see it all ----
   function picSize() { const c = $("snPic"), r = c.getBoundingClientRect(), d = devicePixelRatio || 1; c.width = Math.round(r.width * d); c.height = Math.round(r.height * d); return { W: r.width, H: r.height, d }; }
