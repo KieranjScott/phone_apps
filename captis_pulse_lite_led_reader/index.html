@@ -152,6 +152,10 @@
   #snHeldNum .sntl { font-size:1.05rem; font-weight:800; }
   .snheld button { min-height:34px; min-width:34px; padding:0; }
   .snsave { width:100%; min-height:52px; font-size:1.05rem; }
+  /* Accept, with the button choosing the CSV file the serial numbers are saved to beside it */
+  .snsaverow { display:flex; gap:6px; align-items:stretch; }
+  .snsaverow .snsave { flex:1; width:auto; }
+  .snsaverow .snfile { flex:0 0 52px; min-height:52px; padding:0; color:var(--muted); }
   .scanov { position:fixed; inset:0; z-index:20; background:#000; color:#fff; display:flex; flex-direction:column; }
   .scanbox { position:relative; flex:1; overflow:hidden; }
   .scanbox video { width:100%; height:100%; object-fit:cover; display:block; }
@@ -299,12 +303,10 @@
     <div class="snreads" id="snReads"></div><div class="snmatch hidden" id="snMatch"></div>
     <div class="snicons">
       <button type="button" class="ic" id="snEdit" aria-label="Type or edit the number">✎</button>
-      <span class="sp"></span>
-      <button type="button" class="ic" id="snFile" aria-label="Choose the CSV file to add rows to"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M6 2.5h8.5L19 7v14.5H6z"/><path d="M14.5 2.5V7H19"/><path d="M8.5 12h8M8.5 15h8M8.5 18h5"/></svg></button>
     </div>
     <div class="snpic hidden" id="snPicWrap"><canvas id="snPic"></canvas><span class="snang" id="snAngle"></span><button type="button" id="snRead">Use OCR to read S.No.</button><button type="button" class="snretake" id="snRetake" aria-label="Retake a sharper photo">↻ Retake</button></div>
     <button type="button" class="hidden" id="snNoRead" style="width:100%;margin:0 0 6px">Save, no reading</button>
-    <button type="button" class="primary snsave" id="snSave">✓ Accept and use for LED pattern recognition output</button>
+    <div class="snsaverow"><button type="button" class="primary snsave" id="snSave">✓ Accept and use for LED pattern recognition output</button><button type="button" class="ic snfile" id="snFile" aria-label="Choose the CSV file to add rows to"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M6 2.5h8.5L19 7v14.5H6z"/><path d="M14.5 2.5V7H19"/><path d="M8.5 12h8M8.5 15h8M8.5 18h5"/></svg></button></div>
     <div id="snStatus" class="status hidden"></div>
   </div>
 
