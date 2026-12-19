@@ -1,5 +1,5 @@
 {
-  "version": "1.63.2",
-  "built": "2026-12-19 15:11",
-  "summary": "Captis LED reader: whole serial fits on one line, last 5 slightly larger"
+  "version": "1.63.3",
+  "built": "2026-12-19 18:53",
+  "summary": "Captis serial OCR button now wide, labelled Read serial number (OCR)"
 }
