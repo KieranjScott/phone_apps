@@ -1,5 +1,5 @@
 {
-  "version": "1.65.0",
-  "built": "2026-12-19 20:37",
-  "summary": "Captis: auto OCR after barcode, red characters where serial differs"
+  "version": "1.65.1",
+  "built": "2026-12-19 20:47",
+  "summary": "Captis: photo no longer goes black when reading marked serial number"
 }

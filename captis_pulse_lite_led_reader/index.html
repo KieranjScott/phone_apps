@@ -1617,6 +1617,7 @@
   function viewXform(g, d) { g.setTransform(d, 0, 0, d, 0, 0); g.translate(sn.x, sn.y); g.rotate(sn.a); g.scale(sn.s, sn.s); }
   function drawPic() {
     if (!snFrame) return;
+    if (![sn.x, sn.y, sn.s, sn.a].every(Number.isFinite)) { fitAll(); return; }   // never leave the view lost off-screen
     const c = $("snPic"), { W, H, d } = picSize(), g = c.getContext("2d");
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = "#000"; g.fillRect(0, 0, c.width, c.height);
     viewXform(g, d); g.imageSmoothingQuality = "high"; g.drawImage(snFrame, 0, 0);
@@ -1636,9 +1637,27 @@
     const { W, H } = picSize();
     sn.a = 0; sn.s = Math.min(W / rw, H / rh); sn.x = W / 2 - (rx + rw / 2) * sn.s; sn.y = H / 2 - (ry + rh / 2) * sn.s; drawPic();
   }
+  // Phones can wipe a big drawn picture (a canvas) when memory runs short, e.g. as the OCR starts up, leaving it black.
+  // So the photo is kept as a compressed copy and a decoded image (ImageBitmap), which Chrome doesn't wipe and
+  // can re-decode itself; the copy brings it back if anything still goes blank.
+  let snGen = 0, snBlob = null;
+  function keepFrame(frame) {
+    const gen = snGen; snBlob = null;
+    if (!frame || !frame.toBlob) return;
+    frame.toBlob(async blob => {
+      if (!blob || gen !== snGen) return;
+      try { const bmp = await createImageBitmap(blob); if (gen !== snGen) return; snBlob = blob; snFrame = bmp; drawPic(); } catch (e) {}
+    }, "image/jpeg", 0.95);
+  }
+  async function restoreFrame() {
+    if (!snBlob) return false;
+    try { snFrame = await createImageBitmap(snBlob); drawPic(); return true; } catch (e) { return false; }
+  }
+  $("snPic").addEventListener("contextrestored", drawPic);
   function fitAll() { fitTo(0, 0, snFrame.width, snFrame.height); }
   function showPic(frame, box) {
-    snFrame = frame; $("snPicWrap").classList.remove("hidden");
+    snFrame = frame; snGen++; $("snPicWrap").classList.remove("hidden");
+    keepFrame(frame);
     requestAnimationFrame(() => {
       if (box && box.width) {
         // The barcode plus room below it for the small printed digits.
@@ -1742,13 +1761,18 @@
     g.drawImage(snFrame, 0, 0);
     snSay("Reading the text…");
     try {
+      // Take the marked area as a file straight away, before the OCR starts up (and uses lots of memory).
+      const blob = await new Promise(r => c.toBlob(r, "image/png"));
       const o = await getOcr();
       await o.call("setParameters", { tessedit_char_whitelist: " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-", tessedit_pageseg_mode: box ? "7" : "6" });
-      const blob = await new Promise(r => c.toBlob(r, "image/png"));
       const data = await o.call("recognize", new Uint8Array(await blob.arrayBuffer()));
       const lines = String(data.text || "").split(/\n/).map(s => s.replace(/\s+/g, "")).filter(Boolean);
       const best = lines.sort((a, b) => (b.match(/\d/g) || []).length - (a.match(/\d/g) || []).length)[0] || "";
-      if (!best) { snSay("No text found. Zoom in so the number fills the picture, then tap Use OCR to read S.No. again, or type it.", "bad"); return; }
+      if (!best) {
+        // Nothing read: bring the photo back if the phone wiped it, and go straight back to marking the corners.
+        await restoreFrame(); snMark = {}; drawPic();
+        snSay("No text found in that box. Zoom in so the number is bigger, then tap its top-left corner, then its bottom-right corner again (or type it).", "bad"); return;
+      }
       addReading("txt", best);
       const conf = Math.round(data.confidence || 0);
       snSay(conf >= 75 ? `Read "${best}" (${conf}% sure). Check it, then Accept.` : `Read "${best}", but only ${conf}% sure: check every character.`, conf >= 75 ? "ok" : "");
@@ -1763,7 +1787,7 @@
   const AUTO_OK = 80;
   let autoRun = 0;
   async function autoOcr(frame, box) {
-    const run = ++autoRun;
+    const run = ++autoRun, gen = snGen;
     if (!frame) return;
     let rx = 0, ry = 0, rw = frame.width, rh = frame.height;
     if (box && box.width) {   // the barcode, the digits printed above or below it, and a little either side
@@ -1780,7 +1804,7 @@
       await o.call("setParameters", { tessedit_char_whitelist: " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-", tessedit_pageseg_mode: "11" });
       const blob = await new Promise(r => c.toBlob(r, "image/png"));
       const data = await o.call("recognize", new Uint8Array(await blob.arrayBuffer()));
-      if (run !== autoRun || snFrame !== frame) return;   // a newer photo has taken over
+      if (run !== autoRun || gen !== snGen) return;   // a newer photo has taken over
       const pick = bestSerial(data, snReads.bc || "");
       if (!pick || pick.conf < AUTO_OK) { askToMark(pick); return; }
       addReading("txt", pick.text);
