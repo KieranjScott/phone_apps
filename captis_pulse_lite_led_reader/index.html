@@ -99,6 +99,12 @@
      ("Edit", "Barcode", "OCR", "QR code"), then the number, so the numbers' characters line up in columns. */
   .snrow { --snlab:4.6rem; }
   .snedit { position:relative; }
+  /* The Edit box's characters are drawn by a copy laid exactly over it (the box's own text is see-through, its cursor
+     still shows), so the characters other readings disagree with can be red and underlined like in the readings. */
+  .snmirror { position:absolute; inset:0; pointer-events:none; overflow:hidden; white-space:pre; display:flex; align-items:center; box-sizing:border-box; border:1px solid transparent; }
+  .snmirror > div { font:700 1.2rem ui-monospace, monospace; color:var(--text, #111); }
+  .snmirror i { font-style:normal; color:var(--bad); font-weight:800; text-decoration:underline; }
+  #snInput.mirrored { color:transparent; caret-color:var(--text, #111); }
   .snedit > span { position:absolute; left:11px; top:50%; transform:translateY(-50%); font-size:0.75rem; color:var(--muted); pointer-events:none; }
   #snInput { display:block; width:100%; box-sizing:border-box; font:700 1.2rem ui-monospace, monospace; padding-left:calc(10px + var(--snlab)); }
   .snhead { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; }
@@ -287,7 +293,7 @@
   <div class="snline" id="snLine"><button type="button" class="primary" id="snStart">▥ Scan serial number</button><b id="snHeldNum" class="hidden" role="button" tabindex="0" title="Tap to change"></b></div>
   <div class="card hidden" id="snCard">
     <div class="snhead"><h2>Serial number</h2><span class="sp"></span><button type="button" class="primary snscan" id="snScan">▥ Scan</button><button type="button" id="snCardClose" aria-label="Close without changing">✕</button></div>
-    <div class="snedit snrow"><span>Edit</span><input type="text" id="snInput" placeholder="Scan the barcode" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Serial number"></div>
+    <div class="snedit snrow"><span>Edit</span><div class="snmirror" id="snMirror" aria-hidden="true"><div></div></div><input type="text" id="snInput" placeholder="Scan the barcode" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Serial number"></div>
     <div class="snreads" id="snReads"></div><div class="snmatch hidden" id="snMatch"></div>
     <div class="snicons">
       <button type="button" class="ic" id="snText" aria-label="Read the printed serial number from a photo">Aa</button>
@@ -357,7 +363,7 @@
     <li><b>Save</b> keeps changes in the selected template; <b>Save as new</b> makes another one (for example one per phone).</li>
     <li><b>Read activation</b>: pick your template, record the activation, then tap <b>Read lights</b>. Wrong template? Pick another one (at the top, or above the results) and the same video is read again with its circles. You get a graph of both LEDs, a table of the patterns seen, and the app's best guess at the device's condition.</li>
     <li><b>Which way up</b>: each template remembers whether its video was upright or sideways. If a reading's video (or the live camera) is turned a quarter turn from the template's, the circles are turned to match, and Read lights keeps whichever way round shows the LEDs flashing. If the circles still look wrong, tap <b>↻</b> to turn them.</li>
-    <li><b>Serial number</b> (first step of Read activation): tap <b>▥ Scan serial number</b> and point at the barcode; it's read the moment it's seen. The photo shows zoomed onto the barcode so you can check the small digits under it (pinch to zoom, drag to move, twist to turn, double-tap to see it all). Straight after the barcode, the app reads the printed serial number in the photo by itself and shows it as <b>OCR</b>: characters that agree with the barcode are in normal colour, ones that differ in red, with "Serial number and barcode match" (or don't match) underneath. If it isn't sure enough (below 80%), it asks you to mark the number instead: zoom right in (up to 100x) and tap any three corners of a box round the number, in any order (each tap leaves a numbered pin on that spot of the photo; tap a pin to take it away). The app works out the fourth corner, and which way up the number is. A box is drawn, the picture zooms so the box fills it, and the box is read. Drag any corner handle to adjust it and it's read again. Only a quick, still tap marks a corner; pinching, dragging and lifting fingers never do. If the photo is too fuzzy, tap <b>↻ Retake</b> at its top right for a sharper full-size photo; the barcode reading is kept and the new photo is read again. The small icons: <b>Aa</b> photograph the printed serial number and read it (pinch to zoom, twist to turn it level with the green line, then tap <b>Use OCR to read S.No.</b> and tap the number's top-left and bottom-right corners), <b>⊞</b> scan a QR code, <b>✎</b> type or fix the number, <b>🗎</b> choose which CSV file rows go to. <b>✓ Accept and use for LED pattern recognition output</b> only takes the serial number: it shows at the top, and the row is saved when you tap Read lights and the reading finishes. The number then shows on the same line, with its last 5 characters big; tap it to change it. In the serial number box, <b>Save with the reading shown</b> saves straight away with the reading on screen, or <b>Save, no reading</b> with "No result". Each row goes into <i>Captis LED readings.csv</i> in the save folder: serial number in column A, then the LED response (e.g. 2 long, 2 short), the result, its short description, date, time, every pattern seen, template and video. It works even if there's no reading yet ("No result").</li>
+    <li><b>Serial number</b> (first step of Read activation): tap <b>▥ Scan serial number</b> and point at the barcode; it's read the moment it's seen. The photo shows zoomed onto the barcode so you can check the small digits under it (pinch to zoom, drag to move, twist to turn, double-tap to see it all). In the <b>Edit</b> box, characters another reading disagrees with are red and underlined too: tap near one and the cursor jumps to it (selected, so typing replaces it) and the photo zooms onto it, about 5 characters wide. Straight after the barcode, the app reads the printed serial number in the photo by itself and shows it as <b>OCR</b>: characters that agree with the barcode are in normal colour, ones that differ in red, with "Serial number and barcode match" (or don't match) underneath. If it isn't sure enough (below 80%), it asks you to mark the number instead: zoom right in (up to 100x) and tap any three corners of a box round the number, in any order (each tap leaves a numbered pin on that spot of the photo; tap a pin to take it away). The app works out the fourth corner, and which way up the number is. A box is drawn, the picture zooms so the box fills it, and the box is read. Drag any corner handle to adjust it and it's read again. Only a quick, still tap marks a corner; pinching, dragging and lifting fingers never do. If the photo is too fuzzy, tap <b>↻ Retake</b> at its top right for a sharper full-size photo; the barcode reading is kept and the new photo is read again. The small icons: <b>Aa</b> photograph the printed serial number and read it (pinch to zoom, twist to turn it level with the green line, then tap <b>Use OCR to read S.No.</b> and tap the number's top-left and bottom-right corners), <b>⊞</b> scan a QR code, <b>✎</b> type or fix the number, <b>🗎</b> choose which CSV file rows go to. <b>✓ Accept and use for LED pattern recognition output</b> only takes the serial number: it shows at the top, and the row is saved when you tap Read lights and the reading finishes. The number then shows on the same line, with its last 5 characters big; tap it to change it. In the serial number box, <b>Save with the reading shown</b> saves straight away with the reading on screen, or <b>Save, no reading</b> with "No result". Each row goes into <i>Captis LED readings.csv</i> in the save folder: serial number in column A, then the LED response (e.g. 2 long, 2 short), the result, its short description, date, time, every pattern seen, template and video. It works even if there's no reading yet ("No result").</li>
     <li><b>⚙ Settings</b>: the light patterns, their names and meanings, pulse lengths and frequencies, and the timing limits. Each setting shows the manufacturer's value under it for reference, and each pattern shows the manufacturer's version and whether yours differs. <b>Recent changes</b> keeps your last 20 changes: add a comment to any of them, and tap <b>Restore</b> to go back to how things were before it. Export and import them (with your templates) as a file.</li>
     <li><a href="../security/">Security self-assessment by Claude.ai</a></li>
   </ul>
@@ -1538,6 +1544,23 @@
   // snBox is the finished box: corners x0,y0 (top-left) to x1,y1 (bottom-right) in the photo turned by angle t
   // (the view's turn when it was drawn), so it sits square to the printed number. Its corner handles can be dragged.
   let snMark = null, snBox = null;
+  // Where each character of the OCR reading sits in the photo: { text, pts: [{x,y} photo pixels], cw: character
+  // width in photo pixels, a: the text's turn }. Used to zoom onto a character when you tap it in the Edit box.
+  let snChars = null;
+  // The characters' boxes from the OCR (in the picture it read), turned into photo points with toPhotoPt.
+  function charsFrom(data, text, toPhotoPt, a) {
+    try {
+      const syms = (data.symbols || []).filter(x => x.text && x.text.trim());
+      const joined = syms.map(x => x.text.trim()).join("").toUpperCase(), at = joined.indexOf(text.toUpperCase());
+      if (at < 0) return null;
+      const part = syms.slice(at, at + text.length);
+      if (part.length !== text.length || part.some(x => !x.bbox)) return null;
+      const pts = part.map(x => toPhotoPt((x.bbox.x0 + x.bbox.x1) / 2, (x.bbox.y0 + x.bbox.y1) / 2));
+      const span = Math.hypot(pts[pts.length - 1].x - pts[0].x, pts[pts.length - 1].y - pts[0].y);
+      const cw = pts.length > 1 ? span / (pts.length - 1) : Math.abs(toPhotoPt(part[0].bbox.x1, 0).x - toPhotoPt(part[0].bbox.x0, 0).x) || 10;
+      return pts.every(p => Number.isFinite(p.x) && Number.isFinite(p.y)) && cw > 0 ? { text, pts, cw, a } : null;
+    } catch (e) { return null; }
+  }
   function snSay(text, kind) { const e = $("snStatus"); if (!text) { e.classList.add("hidden"); return; } e.className = "status " + (kind || ""); e.textContent = text; }
 
   // ---- Live camera scanning ----
@@ -1745,7 +1768,7 @@
   $("snPic").addEventListener("contextrestored", drawPic);
   function fitAll() { fitTo(0, 0, snFrame.width, snFrame.height); }
   function showPic(frame, box) {
-    snFrame = frame; snGen++; snMark = null; snBox = null; $("snPicWrap").classList.remove("hidden");
+    snFrame = frame; snGen++; snMark = null; snBox = null; snChars = null; $("snPicWrap").classList.remove("hidden");
     keepFrame(frame);
     requestAnimationFrame(() => {
       if (box && box.width) {
@@ -1914,7 +1937,7 @@
         if (!text) continue;
         const conf = Math.round(data.confidence || 0);
         const score = bc ? charMatch(text, bc).common * 10 - Math.abs(text.length - bc.length) * 5 + conf / 10 : conf + (text.match(/\d/g) || []).length;
-        if (!pick || score > pick.score) pick = { text, conf, score, i };
+        if (!pick || score > pick.score) pick = { text, conf, score, i, data };
         if (bc ? text.toUpperCase() === bc.toUpperCase() : conf >= 90) break;   // good enough: stop trying angles
         if (i < blobs.length - 1) snSay(`Reading the text… (trying a slightly different angle, ${i + 2} of ${blobs.length})`);
       }
@@ -1922,6 +1945,10 @@
         // Nothing read: bring the photo back if the phone wiped it, and go straight back to marking the corners.
         await restoreFrame();
         snSay("No text found in the box. Drag its corners to fit the number, or tap Use OCR to read S.No. to mark it again (or type it).", "bad"); return;
+      }
+      {   // where each character sits: picture point -> photo point (undo the scale, turn and centring used above)
+        const d = tries[pick.i], cw2 = Math.round(W * k) / 2, ch2 = Math.round(H * k) / 2;
+        snChars = charsFrom(pick.data, pick.text, (x, y) => { const q = turn({ x: (x - cw2) / k, y: (y - ch2) / k }, -(box.t + d)); return { x: pc.x + q.x, y: pc.y + q.y }; }, box.t);
       }
       addReading("txt", pick.text);
       const { text: best, conf } = pick;
@@ -1957,6 +1984,7 @@
       if (run !== autoRun || gen !== snGen) return;   // a newer photo has taken over
       const pick = bestSerial(data, snReads.bc || "");
       if (!pick || pick.conf < AUTO_OK) { askToMark(pick); return; }
+      snChars = charsFrom(data, pick.text, (x, y) => ({ x: rx + x / k, y: ry + y / k }), 0);
       addReading("txt", pick.text);
       const same = snReads.bc && pick.text.toUpperCase() === snReads.bc.toUpperCase();
       snSay(!snReads.bc ? `Read "${pick.text}" (${pick.conf}% sure). Check it, then Accept.`
@@ -2033,7 +2061,7 @@
     renderReads();
   }
   function renderReads() {
-    const box = $("snReads"); box.innerHTML = ""; showMatch();
+    const box = $("snReads"); box.innerHTML = ""; showMatch(); drawMirror();
     const cur = $("snInput").value.trim(), vals = Object.values(snReads);
     if (vals.length < 1) return;
     Object.keys(SN_NAMES).forEach(k => {
@@ -2041,12 +2069,13 @@
       const b = document.createElement("button"); b.type = "button";
       // Each reading is compared character by character with the one in use (the Edit box; the barcode if that's
       // empty): the one in use shows all in normal colour, and any other shows its differing characters in red.
+      // The one in use also shows, in red, the characters any other reading disagrees with.
       const v = snReads[k], ref = cur || snReads.bc || "", vsRef = !!(v && ref && vals.length > 1);
       b.className = (v === cur ? "on" : "") + (vsRef ? " chars" : "");
       const lab = document.createElement("span"); lab.textContent = SN_NAMES[k] + (v === cur ? " ✓" : ""); b.append(lab);
       const t = document.createElement("b");
       if (vsRef) {
-        const ok = charMatch(v, ref).ok;
+        const ok = v === cur ? disagree(v).map(x => !x) : charMatch(v, ref).ok;
         [...v].forEach((ch, i) => { if (ok[i]) t.append(document.createTextNode(ch)); else { const r = document.createElement("i"); r.textContent = ch; t.append(r); } });
       } else t.textContent = v || "–";
       b.append(t);
@@ -2055,6 +2084,63 @@
     });
   }
   $("snInput").addEventListener("input", renderReads);
+  // For a serial, which of its characters another (different) reading disagrees with: true = disagreed with.
+  function disagree(V) {
+    const out = new Array(V.length).fill(false);
+    Object.values(snReads).forEach(o => { if (o && o.toUpperCase() !== V.toUpperCase()) charMatch(V, o).ok.forEach((ok, i) => { if (!ok) out[i] = true; }); });
+    return out;
+  }
+  // Draw the Edit box's characters, with the disagreed-with ones red and underlined.
+  function drawMirror() {
+    const inp = $("snInput"), m = $("snMirror"), d = m.firstChild, V = inp.value;
+    const bad = V && Object.keys(snReads).length ? disagree(V) : [];
+    const on = bad.some(Boolean);
+    inp.classList.toggle("mirrored", on); m.style.visibility = on ? "visible" : "hidden";
+    if (!on) return;
+    const cs = getComputedStyle(inp);
+    m.style.paddingLeft = cs.paddingLeft; m.style.paddingRight = cs.paddingRight;
+    d.innerHTML = ""; [...V].forEach((ch, i) => { if (bad[i]) { const r = document.createElement("i"); r.textContent = ch; d.append(r); } else d.append(document.createTextNode(ch)); });
+    d.style.transform = `translateX(${-inp.scrollLeft}px)`;
+  }
+  $("snInput").addEventListener("scroll", drawMirror);
+  // Tap in the Edit box near a red character: the cursor jumps to the nearest red one and selects it (so typing
+  // replaces it), and the photo zooms onto that character, centred, about 5 characters wide. Anything it can't work
+  // out (no photo, no character positions) is just skipped.
+  $("snInput").addEventListener("click", () => {
+    try {
+      const inp = $("snInput"), V = inp.value, bad = disagree(V), at = inp.selectionStart == null ? 0 : inp.selectionStart;
+      let best = -1, bd = Infinity;
+      bad.forEach((b, i) => { if (b) { const dd = Math.min(Math.abs(i - at), Math.abs(i + 1 - at)); if (dd < bd) { bd = dd; best = i; } } });
+      if (best < 0 || bd > 2) return;   // not near a red character: leave the cursor where it was tapped
+      inp.setSelectionRange(best, best + 1);
+      zoomToChar(V, best);
+    } catch (e) { /* never get in the way of editing */ }
+  });
+  function zoomToChar(V, i) {
+    const c = snChars; if (!c || !snFrame || !c.pts.length) return;
+    // The same character in the OCR reading: matched directly where the two agree, else by position along the number.
+    let j = -1;
+    if (V.toUpperCase() === c.text.toUpperCase()) j = i;
+    else {
+      const A = V.toUpperCase(), B = c.text.toUpperCase(), n = A.length, m = B.length;
+      const L = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+      for (let a = n - 1; a >= 0; a--) for (let b = m - 1; b >= 0; b--) L[a][b] = A[a] === B[b] ? L[a + 1][b + 1] + 1 : Math.max(L[a + 1][b], L[a][b + 1]);
+      const map = new Array(n).fill(-1); let a = 0, b = 0;
+      while (a < n && b < m) { if (A[a] === B[b]) { map[a] = b; a++; b++; } else if (L[a + 1][b] >= L[a][b + 1]) a++; else b++; }
+      // A disagreed-with character has no match: place it between its matched neighbours.
+      let lo = i - 1; while (lo >= 0 && map[lo] < 0) lo--;
+      let hi = i + 1; while (hi < n && map[hi] < 0) hi++;
+      const jl = lo >= 0 ? map[lo] : -1, jh = hi < n ? map[hi] : m;
+      j = Math.round(jl + (jh - jl) * (i - lo) / (hi - lo));
+    }
+    j = Math.max(0, Math.min(c.pts.length - 1, j));
+    const P = c.pts[j], { W, H } = picSize();
+    if (!Number.isFinite(P.x) || !W) return;
+    sn.a = c.a; sn.s = Math.max(0.05, Math.min(100, W / (5 * c.cw)));
+    const Q = turn(P, sn.a); sn.x = W / 2 - sn.s * Q.x; sn.y = H / 2 - sn.s * Q.y;
+    drawPic();
+    const w = $("snPicWrap"); if (w && w.scrollIntoView) w.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
   // Which characters of a agree with b (longest common run of characters, ignoring case); true = same, false = differs.
   function charMatch(a, b) {
     const A = a.toUpperCase(), B = b.toUpperCase(), n = A.length, m = B.length;

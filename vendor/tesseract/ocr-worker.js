@@ -48,7 +48,8 @@ function setParameters(params) {
   for (const key of Object.keys(params)) api.SetVariable(key, String(params[key]));
 }
 
-// image: PNG/JPEG bytes. Returns the text, overall confidence and each character with its confidence.
+// image: PNG/JPEG bytes. Returns the text, overall confidence and each character with its confidence and its box
+// in the picture (bbox: x0, y0, x1, y1 in pixels).
 function recognize(image) {
   // Photo rotation flag (EXIF), read the same way Tesseract.js does.
   const exif = parseInt(Array.prototype.slice.call(image, 0, 500).join(" ").match(/1 18 0 3 0 0 0 1 0 (\d)/)?.[1], 10) || 1;
@@ -58,13 +59,22 @@ function recognize(image) {
 
   const symbols = [];
   const ri = api.GetIterator();
+  // Room for one character's box (left, top, right, bottom), so the page can find each character in the picture.
+  let box = 0; try { box = Module._malloc(16); } catch (e) { box = 0; }
   ri.Begin();
   do {
     if (ri.IsAtBeginningOf(Module.RIL_SYMBOL)) {
-      symbols.push({ text: ri.GetUTF8Text(Module.RIL_SYMBOL), confidence: ri.Confidence(Module.RIL_SYMBOL) });
+      const sym = { text: ri.GetUTF8Text(Module.RIL_SYMBOL), confidence: ri.Confidence(Module.RIL_SYMBOL) };
+      try {
+        if (box && ri.BoundingBox(Module.RIL_SYMBOL, box, box + 4, box + 8, box + 12)) {
+          const h = Module.HEAP32, i = box >> 2; sym.bbox = { x0: h[i], y0: h[i + 1], x1: h[i + 2], y1: h[i + 3] };
+        }
+      } catch (e) { /* no box: the page just won't zoom to this character */ }
+      symbols.push(sym);
     }
   } while (ri.Next(Module.RIL_SYMBOL));
   Module.destroy(ri);
+  try { if (box) Module._free(box); } catch (e) {}
 
   return { text: api.GetUTF8Text(), confidence: api.MeanTextConf(), symbols };
 }

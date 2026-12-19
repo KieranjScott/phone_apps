@@ -24,7 +24,7 @@ self.addEventListener('fetch', (e) => {
   }
   const sameSite = new URL(req.url).origin === self.location.origin;
   // Big files that never change (the text-reader engine) can come from the cache; everything else is fetched fresh.
-  const big = /\/vendor\//.test(req.url);
+  const big = /\/vendor\//.test(req.url) && !/ocr-worker\.js/.test(req.url);   // the small OCR starter script is fetched fresh
   if (req.method === 'GET' && sameSite && !big) e.respondWith(fresh(req));
   else e.respondWith(fetch(req));
 });
