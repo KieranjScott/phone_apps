@@ -1,5 +1,5 @@
 {
-  "version": "1.68.3",
-  "built": "2026-12-20 06:23",
-  "summary": "Captis: Edit, Barcode, OCR labels left of serial numbers, still aligned"
+  "version": "1.68.4",
+  "built": "2026-12-20 06:24",
+  "summary": "Captis: red characters now show differences from the serial in use"
 }

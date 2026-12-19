@@ -2039,13 +2039,14 @@
     Object.keys(SN_NAMES).forEach(k => {
       if (!(k in snReads)) return;
       const b = document.createElement("button"); b.type = "button";
-      const v = snReads[k], same = vals.every(x => x === v);
-      const vsBc = k === "txt" && snReads.bc;   // OCR compared character by character with the barcode
-      b.className = (v === cur ? "on" : "") + (vsBc ? " chars" : same || (k === "bc" && "txt" in snReads) ? "" : " diff");
+      // Each reading is compared character by character with the one in use (the Edit box; the barcode if that's
+      // empty): the one in use shows all in normal colour, and any other shows its differing characters in red.
+      const v = snReads[k], ref = cur || snReads.bc || "", vsRef = !!(v && ref && vals.length > 1);
+      b.className = (v === cur ? "on" : "") + (vsRef ? " chars" : "");
       const lab = document.createElement("span"); lab.textContent = SN_NAMES[k] + (v === cur ? " ✓" : ""); b.append(lab);
       const t = document.createElement("b");
-      if (vsBc && v) {
-        const ok = charMatch(v, snReads.bc).ok;
+      if (vsRef) {
+        const ok = charMatch(v, ref).ok;
         [...v].forEach((ch, i) => { if (ok[i]) t.append(document.createTextNode(ch)); else { const r = document.createElement("i"); r.textContent = ch; t.append(r); } });
       } else t.textContent = v || "–";
       b.append(t);
