@@ -139,8 +139,8 @@
   .snang:empty { display:none; }
   /* Small Retake on the photo, top right: takes a sharper full-size photo for OCR / checking by eye. */
   /* Marking instructions, in bright green over the bottom of the photo; gone once the box is drawn */
-  .snhint { position:absolute; left:6px; right:6px; bottom:6px; padding:6px 10px; border-radius:10px; background:rgba(0,0,0,0.55);
-    color:#4ade80; font-weight:800; font-size:1.05rem; line-height:1.25; text-align:center; pointer-events:none; text-shadow:0 1px 2px #000; }
+  .snhint { position:absolute; left:6px; right:6px; bottom:6px; padding:4px 8px; border-radius:8px; background:rgba(0,0,0,0.55);
+    color:#4ade80; font-weight:800; font-size:0.85rem; line-height:1.2; text-align:center; pointer-events:none; text-shadow:0 1px 2px #000; }
   .snpic button.snretake { left:auto; right:6px; top:6px; bottom:auto; min-height:34px; padding:0 12px; font-size:0.85rem; }
   .snpic button { position:absolute; left:6px; right:6px; bottom:6px; width:auto; min-height:44px; font-size:1rem; font-weight:600; background:rgba(0,0,0,0.6); color:#fff; border-color:rgba(255,255,255,0.5); }
   .snheld { margin:6px 0; padding:6px 10px; border-radius:10px; border:1px solid var(--accent); display:flex; align-items:center; gap:6px; font-size:0.95rem; }
@@ -1874,7 +1874,7 @@
   // top-right is worked out, the box fills the picture, and is read. Drag a corner handle to adjust it and it's read again.
   // The green instruction over the photo says which corner is next, and goes once the box is drawn.
   const MARK_HELP = "Zoom right in on the number (pinch, drag, twist) and tap its corners: top-left, then bottom-left, then bottom-right.";
-  const MARK_STEPS = ["Tap the TOP-LEFT corner of the serial number", "Now tap the BOTTOM-LEFT corner", "Now tap the BOTTOM-RIGHT corner"];
+  const MARK_STEPS = ["Tap the TOP-LEFT corner of the S.No.", "Now tap the BOTTOM-LEFT corner", "Now tap the BOTTOM-RIGHT corner"];
   function markHint() {
     const h = $("snHint"), n = snMark && snMark.pts ? snMark.pts.length : -1;
     if (n < 0 || n > 2) { h.classList.add("hidden"); return; }
