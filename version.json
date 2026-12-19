@@ -1,5 +1,5 @@
 {
-  "version": "1.66.3",
-  "built": "2026-12-19 22:18",
-  "summary": "Captis: if the camera is busy, try each phone camera in turn"
+  "version": "1.66.4",
+  "built": "2026-12-19 22:21",
+  "summary": "Camera pages switch the camera off when you leave them"
 }

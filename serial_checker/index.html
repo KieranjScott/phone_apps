@@ -615,6 +615,8 @@
     $("videoWrap").classList.add("hidden");
     $("camControls").classList.add("hidden");
   }
+  // Leaving the page (another tab or app): switch the camera off so it's free for other pages. Tap the camera button again to restart.
+  document.addEventListener("visibilitychange", () => { if (document.hidden && stream) { stopCamera(); const v = $("video"); if (v) v.srcObject = null; } });
   async function loop() {
     if (!scanning) return;
     const v = $("video");

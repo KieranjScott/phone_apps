@@ -244,6 +244,9 @@
     if (window.PhoneCamera) { const s = stream; PhoneCamera.restoreTorch(s.getVideoTracks()[0]).then(on => { if (on && stream === s) { torchOn = true; buttons(); } }); }
   }
   function stopCamera() { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } torchOn = false; }
+  // Leaving the page (another tab or app) while the camera is live: switch it off so other pages can use it,
+  // and go back to Start camera / Use a photo. A frozen photo stays as it is.
+  document.addEventListener("visibilitychange", () => { if (document.hidden && stream && !frozen) { stopCamera(); video.srcObject = null; buttons(); } });
 
   // Show a picture (camera frame or photo) frozen in the viewer.
   let blankPhoto = false;   // true when a saved template without a photo is shown on a plain background
