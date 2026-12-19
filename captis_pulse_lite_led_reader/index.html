@@ -1444,12 +1444,14 @@
     snMode = mode; snSay("");
     if (mode !== "text" && !(await detectorFor(mode))) { snSay("This phone's Chrome can't read barcodes or QR codes. Use the text icon or type the number.", "bad"); return; }
     try {
-      snStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+      // As many pixels as the camera gives: small, dense barcodes need them.
+      snStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 3840 }, height: { ideal: 2160 } }, audio: false });
     } catch (e) { snSay("Camera not available. Allow camera access for this page in Chrome, or type the number.", "bad"); return; }
     const v = $("scanVid"); v.srcObject = snStream; await v.play();
     $("scanOv").classList.remove("hidden");
-    $("scanHint").textContent = mode === "text" ? "Fill the box with the printed serial number, then tap the shutter." : mode === "qr" ? "Point at the QR code. It's read as soon as it's seen." : "Point at the barcode. It's read as soon as it's seen.";
-    $("scanShut").classList.toggle("hidden", mode !== "text");
+    $("scanHint").textContent = mode === "text" ? "Fill the box with the printed serial number, then tap the shutter." : (mode === "qr" ? "Point at the QR code inside the box." : "Point at the barcode, filling the box across.") + " It's read as soon as it's seen; if not, tap the shutter for a full-size photo.";
+    $("scanShut").classList.remove("hidden");
+    snTries = 0; snLastStill = 0;
     const track = snStream.getVideoTracks()[0], caps = track.getCapabilities ? track.getCapabilities() : {};
     $("scanTorch").classList.toggle("hidden", !caps.torch);
     if (window.PhoneCamera) {
@@ -1467,30 +1469,79 @@
     const v = $("scanVid"), c = document.createElement("canvas");
     c.width = v.videoWidth; c.height = v.videoHeight; c.getContext("2d").drawImage(v, 0, 0); return c;
   }
+  // The part of the video inside the aiming box, in video pixels (the video fills the screen, cropped at the edges).
+  function aimRect() {
+    const v = $("scanVid"), b = $("scanBox").getBoundingClientRect(), vw = v.videoWidth, vh = v.videoHeight;
+    const k = Math.max(b.width / vw, b.height / vh), ox = (vw * k - b.width) / 2, oy = (vh * k - b.height) / 2;
+    const x0 = (0.12 * b.width + ox) / k, x1 = (0.88 * b.width + ox) / k, y0 = (0.35 * b.height + oy) / k, y1 = (0.65 * b.height + oy) / k;
+    return { x: Math.max(0, x0), y: Math.max(0, y0), w: Math.min(vw, x1) - Math.max(0, x0), h: Math.min(vh, y1) - Math.max(0, y0) };
+  }
+  // Try one picture; returns { code, frame, box } or null. A crop is enlarged first, and its box moved back to the whole frame.
+  async function tryDetect(src, frame, crop) {
+    let img = src, k = 1;
+    if (crop) {
+      k = Math.max(1, Math.min(3, 1600 / crop.w));
+      img = document.createElement("canvas"); img.width = Math.round(crop.w * k); img.height = Math.round(crop.h * k);
+      const g = img.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(src, crop.x, crop.y, crop.w, crop.h, 0, 0, img.width, img.height);
+    }
+    const codes = await detectors[snMode].detect(img);
+    if (!codes || !codes.length) return null;
+    const c = codes[0], bb = c.boundingBox;
+    const box = crop ? { x: crop.x + bb.x / k, y: crop.y + bb.y / k, width: bb.width / k, height: bb.height / k } : bb;
+    return { code: String(c.rawValue || "").trim(), frame, box };
+  }
+  // A full-size still from the camera (many more pixels than the video), where Chrome allows it.
+  async function still() {
+    try {
+      if (!("ImageCapture" in window) || !snStream) return null;
+      const blob = await new ImageCapture(snStream.getVideoTracks()[0]).takePhoto();
+      const bmp = await createImageBitmap(blob), c = document.createElement("canvas");
+      c.width = bmp.width; c.height = bmp.height; c.getContext("2d").drawImage(bmp, 0, 0); return c;
+    } catch (e) { return null; }
+  }
+  let snTries = 0, snLastStill = 0, snBusy = false;
+  function gotCode(r) {
+    closeScan(); if (navigator.vibrate) navigator.vibrate(30);
+    $("snInput").value = r.code; showPic(r.frame, r.box);
+    snSay(snMode === "qr" ? "QR code read. Check it, then Accept." : "Barcode read. Check it against the digits under the barcode, then Accept.", "ok");
+  }
   async function scanLoop() {
     if (!snScanning) return;
     const v = $("scanVid");
-    if (v.readyState >= 2) {
+    if (v.readyState >= 2 && !snBusy) {
+      snBusy = true;
       try {
-        const codes = await detectors[snMode].detect(v);
-        if (snScanning && codes && codes.length) {
-          const c = codes[0], frame = grabFrame();
-          closeScan(); if (navigator.vibrate) navigator.vibrate(30);
-          $("snInput").value = String(c.rawValue || "").trim();
-          showPic(frame, c.boundingBox);
-          snSay(snMode === "qr" ? "QR code read. Check it, then Accept." : "Barcode read. Check it against the digits under the barcode, then Accept.", "ok");
-          return;
+        // Take turns: the whole video frame, then just the aiming box enlarged; every 1.5 s a full-size still as well.
+        let r = null; snTries++;
+        if (snTries % 2) r = await tryDetect(v, null, null);
+        else { const f = grabFrame(); r = await tryDetect(f, f, aimRect()); }
+        if (!r && Date.now() - snLastStill > 1500 && snScanning) {
+          snLastStill = Date.now();
+          const st = await still();
+          if (st && snScanning) r = await tryDetect(st, st, null);
         }
+        if (r && snScanning) { if (!r.frame) r.frame = grabFrame(); snBusy = false; gotCode(r); return; }
       } catch (e) { /* keep trying */ }
+      snBusy = false;
     }
-    setTimeout(scanLoop, 150);
+    setTimeout(scanLoop, 120);
   }
   $("snScan").addEventListener("click", () => openScan("barcode"));
   $("snQR").addEventListener("click", () => openScan("qr"));
   $("snText").addEventListener("click", () => openScan("text"));
   $("snEdit").addEventListener("click", () => { const i = $("snInput"); i.focus(); i.select(); });
   $("scanClose").addEventListener("click", closeScan);
-  $("scanShut").addEventListener("click", () => { const f = grabFrame(); closeScan(); showPic(f, null); readPicText(); });
+  // Shutter: a full-size photo. For text, read it. For a barcode or QR code, look for it in that photo; if there's none,
+  // keep the photo anyway so the printed number under the barcode can be read with Read text, or typed.
+  $("scanShut").addEventListener("click", async () => {
+    const mode = snMode; snScanning = false;
+    const f = (await still()) || grabFrame(); closeScan();
+    if (mode === "text") { showPic(f, null); readPicText(); return; }
+    snMode = mode;
+    let r = null; try { r = await tryDetect(f, f, null); } catch (e) {}
+    if (r) { $("snInput").value = r.code; showPic(f, r.box); snSay("Barcode read from the photo. Check it, then Accept.", "ok"); }
+    else { showPic(f, null); snSay("No barcode found in that photo. Zoom onto the printed number under it and tap Read text, or type it.", "bad"); }
+  });
   $("scanTorch").addEventListener("click", async () => {
     if (!snStream) return; snTorch = !snTorch;
     try { await snStream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: snTorch }] }); if (window.PhoneCamera) PhoneCamera.rememberTorch(snTorch); } catch (e) { snTorch = false; }

@@ -1,5 +1,5 @@
 {
-  "version": "1.61.0",
-  "built": "2026-12-19 14:04",
-  "summary": "Captis LED reader: serial number by live barcode scan, saved with result to CSV"
+  "version": "1.61.1",
+  "built": "2026-12-19 14:15",
+  "summary": "Captis LED reader: barcode scan uses more pixels, enlarged aim box, full-size stills, shutter"
 }
