@@ -1433,8 +1433,10 @@
     if (v === tpl) { if (!tpl.pos || (tpl.tplRef && !tpl.edited)) { const t = store.templates[$("tplPick").value]; fitView(tpl, t); } }
     else { const t = store.templates[$("readPick").value]; fitView(rd, t); }
     drawOv(v);
-    const fps = (stream.getVideoTracks()[0].getSettings() || {}).frameRate;
-    say(v === tpl ? "tpl" : "read", (v.pos ? (v.q ? `The camera is turned ${turnWords(v.q)} from the template's video, so the circles were turned to match (↻ turns them again). ` : "") + "Line the LEDs up inside the circles, " : "No template picked, so no circles. ") + "then tap the red button to record." + (fps ? ` Camera: ${Math.round(fps)} frames a second.` : ""));
+    const trk = stream.getVideoTracks()[0], set = trk.getSettings() || {}, fps = set.frameRate;
+    // Which camera and picture size Chrome actually gave (shown in the message, to help track down picture problems).
+    const camInfo = ` ${set.width || "?"}×${set.height || "?"} from "${trk.label || "camera"}", picture ${lv.videoWidth}×${lv.videoHeight}.`;
+    say(v === tpl ? "tpl" : "read", (v.pos ? (v.q ? `The camera is turned ${turnWords(v.q)} from the template's video, so the circles were turned to match (↻ turns them again). ` : "") + "Line the LEDs up inside the circles, " : "No template picked, so no circles. ") + "then tap the red button to record." + (fps ? ` Camera: ${Math.round(fps)} frames a second,` : " Camera:") + camInfo);
     liveUI(v).classList.remove("hidden");
     if (window.PhoneCamera && v === rd && !v.focusSet && (v.focusSet = true)) PhoneCamera.tapToFocus(v.ov, () => v.stream ? v.stream.getVideoTracks()[0] : null, (x, y) => { const b = v.ov.getBoundingClientRect(); return { x: (x - b.left) / b.width, y: (y - b.top) / b.height }; }, v.ov.parentNode);
     // Light the two dots whenever each LED looks on, so you can see the circles are in the right place.
