@@ -1377,12 +1377,18 @@
 
   // ---------- Record here: the browser's own camera, with the template's LED circles over the live picture ----------
   function liveUI(v) { return $((v === tpl ? "tpl" : "read") + "LiveBar"); }
-  // Android can take a moment to free the camera after another use ("Could not start video source"): try up to 4 times.
-  async function getCamera(constraints) {
+  // Android can take several seconds to free the camera after another use, especially after a full-size photo
+  // ("Could not start video source"). Keep trying for about 8 seconds, waiting a little longer each time, and from the
+  // third try ask for just "the back camera" with no size, which Chrome can sometimes start when a set size fails.
+  async function getCamera(constraints, onWait) {
     let err;
-    for (let i = 0; i < 4; i++) {
-      try { return await navigator.mediaDevices.getUserMedia(constraints); }
-      catch (e) { err = e; if (!(e && (e.name === "NotReadableError" || e.name === "AbortError" || /video source/i.test(e.message || "")))) break; await new Promise(r => setTimeout(r, 500)); }
+    const plain = { audio: !!constraints.audio, video: { facingMode: { ideal: "environment" } } };
+    for (let i = 0; i < 8; i++) {
+      try { return await navigator.mediaDevices.getUserMedia(i >= 2 && i % 2 ? plain : constraints); }
+      catch (e) {
+        err = e; if (!(e && (e.name === "NotReadableError" || e.name === "AbortError" || /video source/i.test(e.message || "")))) break;
+        if (onWait) onWait(i); await new Promise(r => setTimeout(r, 400 + i * 200));
+      }
     }
     throw err;
   }
@@ -1393,8 +1399,11 @@
     try {
       // The serial number scanner may still be letting go of the camera: make sure it's closed, and retry a few times.
       if (snStream) closeScan();
-      stream = await getCamera({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
-    } catch (e) { say(v === tpl ? "tpl" : "read", "Couldn't start the camera: " + (e && e.message || e), "bad"); return; }
+      const where = v === tpl ? "tpl" : "read";
+      stream = await getCamera({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } },
+        i => { if (i === 1) say(where, "Waiting for the camera to be free…"); });
+      say(where, "");
+    } catch (e) { say(v === tpl ? "tpl" : "read", "The camera's still busy (" + (e && e.message || e) + "). Wait a few seconds and tap Record here again; if it keeps happening, close other camera apps or reload the page.", "bad"); return; }
     const lv = document.createElement("video");
     lv.muted = true; lv.playsInline = true; lv.autoplay = true; lv.srcObject = stream;
     lv.style.cssText = "display:block;max-width:100%;max-height:58vh";

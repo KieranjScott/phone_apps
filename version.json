@@ -1,5 +1,5 @@
 {
-  "version": "1.66.0",
-  "built": "2026-12-19 21:34",
-  "summary": "Captis: zoom in to pin each serial corner, box with draggable handles"
+  "version": "1.66.1",
+  "built": "2026-12-19 22:06",
+  "summary": "Captis: Record here waits longer for the camera to be free"
 }
