@@ -1871,13 +1871,8 @@
     let t = -Math.atan2(L.y - B.y, L.x - B.x);   // turn that lays the long side flat
     const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
     if (Math.abs(wrap(t - viewA)) > Math.PI / 2) t = wrap(t + Math.PI);
-    // On a long, thin box a few pixels off on one tap tilts the box by degrees and slices through the digits. So when
-    // the taps' tilt is small (under 8° from how the photo is turned now), keep the box level with the view and just
-    // make it big enough to hold all three taps; the reading then tries a few small angles itself to find the slope.
-    if (Math.abs(wrap(t - viewA)) < 8 * Math.PI / 180) {
-      const Q = [A, B, C].map(p => turn(p, viewA));
-      return { t: viewA, x0: Math.min(...Q.map(q => q.x)), y0: Math.min(...Q.map(q => q.y)), x1: Math.max(...Q.map(q => q.x)), y1: Math.max(...Q.map(q => q.y)) };
-    }
+    // The box follows the taps' own angle (the long side sets it), however small. The reading then also tries a few
+    // small angles either side and keeps the best, to make up for a tap being a few pixels off.
     const Q = [A, B, C, { x: A.x + C.x - B.x, y: A.y + C.y - B.y }].map(p => turn(p, t));
     return { t, x0: Math.min(...Q.map(q => q.x)), y0: Math.min(...Q.map(q => q.y)), x1: Math.max(...Q.map(q => q.x)), y1: Math.max(...Q.map(q => q.y)) };
   }
