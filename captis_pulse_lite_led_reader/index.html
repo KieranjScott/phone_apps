@@ -102,8 +102,11 @@
   #snCardClose { min-height:42px; min-width:42px; padding:0; }
   .snhead .snscan { min-height:42px; padding:0 18px; }
   .snreads { margin:6px 0 0; }
-  .snreads button { display:flex; width:100%; justify-content:space-between; gap:8px; min-height:40px; margin:4px 0; font-weight:400; text-align:left; }
-  .snreads button b { font-family:ui-monospace, monospace; font-size:1.05rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  /* Each reading: a small label on top, then the number in the same font, size and left edge as the serial number box,
+     so the characters of every reading line up in columns under the box. */
+  .snreads button { display:block; width:100%; box-sizing:border-box; min-height:0; margin:4px 0; padding:3px 10px 5px; font-weight:400; text-align:left; }
+  .snreads button > span { display:block; font-size:0.75rem; color:var(--muted); line-height:1.2; }
+  .snreads button b { display:block; font:700 1.2rem ui-monospace, monospace; overflow-wrap:anywhere; white-space:normal; }
   .snreads button.on { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
   .snreads button.diff b { color:var(--bad); }
   /* OCR S.No.: characters that agree with the barcode in normal text colour, ones that differ in red. */
@@ -1898,7 +1901,7 @@
       const v = snReads[k], same = vals.every(x => x === v);
       const vsBc = k === "txt" && snReads.bc;   // OCR compared character by character with the barcode
       b.className = (v === cur ? "on" : "") + (vsBc ? " chars" : same || (k === "bc" && "txt" in snReads) ? "" : " diff");
-      b.append(document.createTextNode(SN_NAMES[k] + (v === cur ? " ✓" : "")));
+      const lab = document.createElement("span"); lab.textContent = SN_NAMES[k] + (v === cur ? " ✓ in use" : ""); b.append(lab);
       const t = document.createElement("b");
       if (vsBc && v) {
         const ok = charMatch(v, snReads.bc).ok;
