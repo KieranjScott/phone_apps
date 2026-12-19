@@ -2058,7 +2058,7 @@
     renderReads();
   }
   function renderReads() {
-    const box = $("snReads"); box.innerHTML = ""; fitSerialFont(); showMatch(); drawMirror();
+    const box = $("snReads"); box.innerHTML = ""; fitSerialFont(); showMatch(); drawMirror(); lockInput();
     const cur = $("snInput").value.trim(), vals = Object.values(snReads);
     if (vals.length < 1) return;
     Object.keys(SN_NAMES).forEach(k => {
@@ -2165,23 +2165,50 @@
     d.style.transform = `translateX(${-inp.scrollLeft}px)`;
   }
   $("snInput").addEventListener("scroll", drawMirror);
-  // Tap in the In use box near a red character: the cursor jumps to the nearest red one and selects it (so typing
-  // replaces it), and the photo zooms onto that character, centred, about 5 characters wide. Tap any other digit:
-  // the photo zooms onto that digit (if the OCR has found where the characters are). Anything it can't work
-  // out (no photo, no character positions) is just skipped.
-  $("snInput").addEventListener("click", () => {
+  // Tapping the In use box, when the photo can show its characters: the first tap only zooms the photo onto the
+  // tapped digit (or the nearest red one), with no keyboard, so the photo stays in view. A second tap edits it
+  // (keyboard up, a red digit near the tap selected so typing replaces it). With nothing to zoom to, a tap edits
+  // straight away. Anything it can't work out is just skipped.
+  const canZoom = () => !!(snFrame && !$("snPicWrap").classList.contains("hidden") && ((snChars && snChars.pts.length) || (snBox && snReads.txt)));
+  let snEditing = false;
+  function lockInput() { const inp = $("snInput"); inp.readOnly = !snEditing && canZoom(); }
+  // Which character the tap landed on (the box's characters are all the same width).
+  function tapIndex(inp, clientX) {
+    const cs = getComputedStyle(inp), r = inp.getBoundingClientRect();
+    const g = document.createElement("canvas").getContext("2d"); g.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    const cw = g.measureText("0").width || 10, x = clientX - r.left - parseFloat(cs.paddingLeft) - parseFloat(cs.borderLeftWidth) + inp.scrollLeft;
+    return Math.max(0, Math.min(inp.value.length - 1, Math.floor(x / cw)));
+  }
+  function nearestRed(V, i) {
+    let best = -1, bd = Infinity;
+    disagree(V).forEach((b, k) => { if (b) { const dd = Math.abs(k - i); if (dd < bd) { bd = dd; best = k; } } });
+    return best >= 0 && bd <= 2 ? best : -1;
+  }
+  $("snInput").addEventListener("click", (e) => {
     try {
-      const inp = $("snInput"), V = inp.value, bad = disagree(V), at = inp.selectionStart == null ? 0 : inp.selectionStart;
-      let best = -1, bd = Infinity;
-      bad.forEach((b, i) => { if (b) { const dd = Math.min(Math.abs(i - at), Math.abs(i + 1 - at)); if (dd < bd) { bd = dd; best = i; } } });
-      if (best < 0 || bd > 2) {   // not near a red character: leave the cursor where it was tapped, and show that digit on the photo
-        if (V) zoomToChar(V, Math.max(0, Math.min(V.length - 1, at >= V.length ? V.length - 1 : at)));
+      const inp = $("snInput"), V = inp.value;
+      if (!V) { snEditing = true; inp.readOnly = false; return; }
+      const i = tapIndex(inp, e.clientX), red = nearestRed(V, i), k = red >= 0 ? red : i;
+      if (inp.readOnly) {   // first tap: just show it on the photo
+        zoomToChar(V, k); inp.blur();
         return;
       }
-      inp.setSelectionRange(best, best + 1);
-      zoomToChar(V, best);
-    } catch (e) { /* never get in the way of editing */ }
+      snEditing = true;
+      if (red >= 0) inp.setSelectionRange(red, red + 1);
+      zoomToChar(V, k);
+    } catch (err) { /* never get in the way of editing */ }
   });
+  // Second tap on the box (it's already been tapped once, so the photo is showing that digit): edit.
+  $("snInput").addEventListener("pointerdown", (e) => {
+    const inp = $("snInput");
+    if (!inp.readOnly) return;
+    if (inp.dataset.zoomed === "1") {
+      snEditing = true; inp.readOnly = false; inp.dataset.zoomed = "";
+      const V = inp.value, red = nearestRed(V, tapIndex(inp, e.clientX));
+      setTimeout(() => { inp.focus(); if (red >= 0) inp.setSelectionRange(red, red + 1); }, 0);
+    } else inp.dataset.zoomed = "1";
+  });
+  $("snInput").addEventListener("blur", () => { const inp = $("snInput"); if (inp.readOnly) return; snEditing = false; inp.dataset.zoomed = ""; lockInput(); });
   function zoomToChar(V, i) {
     if (!snFrame) return;
     let c = snChars;
