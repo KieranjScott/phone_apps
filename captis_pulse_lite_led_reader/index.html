@@ -94,6 +94,23 @@
   .hrow button { flex:none; }
   .hrow > div { flex:1; min-width:0; }
   .hrow .hnote { width:100%; margin-top:4px; min-height:38px; }
+  /* Serial number card and live scan camera */
+  .snrow { display:flex; gap:8px; }
+  .snrow input { flex:1; min-width:0; font:700 1.25rem ui-monospace, monospace; }
+  .snicons { display:flex; gap:6px; margin:8px 0; align-items:center; }
+  .snicons .ic { min-width:44px; min-height:40px; padding:0 8px; font-size:1.05rem; color:var(--muted); }
+  .snicons .sp { flex:1; }
+  .snpic { position:relative; margin:6px 0 8px; }
+  .snpic canvas { display:block; width:100%; height:38vh; border-radius:10px; background:#000; touch-action:none; }
+  .snpic button { position:absolute; right:6px; bottom:6px; min-height:36px; background:rgba(0,0,0,0.6); color:#fff; border-color:rgba(255,255,255,0.5); }
+  .snsave { width:100%; min-height:52px; font-size:1.05rem; }
+  .scanov { position:fixed; inset:0; z-index:20; background:#000; color:#fff; display:flex; flex-direction:column; }
+  .scanbox { position:relative; flex:1; overflow:hidden; }
+  .scanbox video { width:100%; height:100%; object-fit:cover; display:block; }
+  .scanaim { position:absolute; left:12%; right:12%; top:35%; bottom:35%; border:3px solid rgba(255,255,255,0.85); border-radius:12px; box-shadow:0 0 0 9999px rgba(0,0,0,0.25); pointer-events:none; }
+  #scanHint { margin:8px 14px; text-align:center; color:#ddd; font-size:0.95rem; }
+  .scanbar { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 14px 18px; }
+  .scanbar button:not(.shutter) { background:rgba(255,255,255,0.15); color:#fff; border-color:rgba(255,255,255,0.4); }
   .status { padding:8px 10px; border-radius:8px; font-size:0.92rem; margin:8px 0; background:var(--card); border:1px solid var(--line); }
   .status.ok { border-color:var(--ok); color:var(--ok); }
   .status.bad { border-color:var(--bad); color:var(--bad); }
@@ -259,7 +276,30 @@
     </div>
     <details class="card"><summary>Every pulse</summary><div class="tablewrap"><table id="pulseTable"></table></div></details>
   </div>
+  <div class="card" id="snCard">
+    <h2>Serial number</h2>
+    <div class="snrow">
+      <input type="text" id="snInput" placeholder="Scan the barcode" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Serial number">
+      <button type="button" class="primary" id="snScan">▥ Scan</button>
+    </div>
+    <div class="snicons">
+      <button type="button" class="ic" id="snText" aria-label="Read the printed serial number from a photo">Aa</button>
+      <button type="button" class="ic" id="snQR" aria-label="Scan a QR code">⊞</button>
+      <button type="button" class="ic" id="snEdit" aria-label="Type or edit the number">✎</button>
+      <span class="sp"></span>
+      <button type="button" class="ic" id="snFile" aria-label="Choose the CSV file to add rows to">🗎</button>
+    </div>
+    <div class="snpic hidden" id="snPicWrap"><canvas id="snPic"></canvas><button type="button" id="snRead">Read text</button></div>
+    <button type="button" class="primary snsave" id="snSave">✓ Accept and save</button>
+    <div id="snStatus" class="status hidden"></div>
+  </div>
 </section>
+<!-- Live barcode / QR / text camera -->
+<div class="scanov hidden" id="scanOv">
+  <div class="scanbox" id="scanBox"><video id="scanVid" playsinline muted></video><div class="scanaim"></div></div>
+  <p id="scanHint"></p>
+  <div class="scanbar"><button type="button" id="scanClose">Close</button><button type="button" class="shutter hidden" id="scanShut" aria-label="Take the photo"></button><button type="button" id="scanTorch" class="hidden">Light on</button></div>
+</div>
 
 <dialog id="help">
   <h2>Help</h2>
@@ -272,6 +312,7 @@
     <li><b>Save</b> keeps changes in the selected template; <b>Save as new</b> makes another one (for example one per phone).</li>
     <li><b>Read activation</b>: pick your template, record the activation, then tap <b>Read lights</b>. Wrong template? Pick another one (at the top, or above the results) and the same video is read again with its circles. You get a graph of both LEDs, a table of the patterns seen, and the app's best guess at the device's condition.</li>
     <li><b>Which way up</b>: each template remembers whether its video was upright or sideways. If a reading's video (or the live camera) is turned a quarter turn from the template's, the circles are turned to match, and Read lights keeps whichever way round shows the LEDs flashing. If the circles still look wrong, tap <b>↻</b> to turn them.</li>
+    <li><b>Serial number</b> (under the reading): tap <b>▥ Scan</b> and point at the barcode; it's read the moment it's seen. The photo shows zoomed onto the barcode so you can check the small digits under it (pinch to zoom, drag to move, double-tap to see it all). The small icons: <b>Aa</b> photograph the printed serial number and read it (zoom so the number fills the picture, then <b>Read text</b>), <b>⊞</b> scan a QR code, <b>✎</b> type or fix the number, <b>🗎</b> choose which CSV file rows go to. <b>✓ Accept and save</b> adds a row to <i>Captis LED readings.csv</i> in the save folder: serial number in column A, then the LED response (e.g. 2 long, 2 short), the result, its short description, date, time, every pattern seen, template and video. It works even if there's no reading yet ("No result").</li>
     <li><b>⚙ Settings</b>: the light patterns, their names and meanings, pulse lengths and frequencies, and the timing limits. Each setting shows the manufacturer's value under it for reference, and each pattern shows the manufacturer's version and whether yours differs. <b>Recent changes</b> keeps your last 20 changes: add a comment to any of them, and tap <b>Restore</b> to go back to how things were before it. Export and import them (with your templates) as a file.</li>
     <li><a href="../security/">Security self-assessment by Claude.ai</a></li>
   </ul>
@@ -963,8 +1004,8 @@
     const m = rd.vid.duration ? Math.round(rd.vid.duration) : 0;
     say("read", (t ? "" : "Pick a template first. ") + `Video is ${fmtT(m)} long. Tap Read lights.`);
   }
-  $("readRec").addEventListener("change", e => { loadVideo(rd, e.target.files[0], onReadVideo); e.target.value = ""; });
-  $("readFile").addEventListener("change", e => { loadVideo(rd, e.target.files[0], onReadVideo); e.target.value = ""; });
+  $("readRec").addEventListener("change", e => { rd.videoName = e.target.files[0] ? e.target.files[0].name : ""; loadVideo(rd, e.target.files[0], onReadVideo); e.target.value = ""; });
+  $("readFile").addEventListener("change", e => { rd.videoName = e.target.files[0] ? e.target.files[0].name : ""; loadVideo(rd, e.target.files[0], onReadVideo); e.target.value = ""; });
 
   $("readBtn").addEventListener("click", async () => {
     if (rd.running) { rd.running = false; return; }
@@ -1138,6 +1179,7 @@
   const clk = t => { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s < 10 ? "0" : ""}${s.toFixed(1)}`; };
 
   function showResults(r) {
+    lastResult = r;
     $("results").classList.remove("hidden");
     const v = r.verdict, el = $("verdict");
     el.className = "verdict " + v.kind;
@@ -1370,6 +1412,243 @@
     liveUI(v).querySelector('[data-live="rec"]').addEventListener("click", () => toggleRec(v));
   });
   document.addEventListener("visibilitychange", () => { if (document.hidden) [tpl, rd].forEach(v => { if (v.live && !v.rec) closeLive(v); }); });
+
+
+  // ================= Serial number for each reading, saved with the result to a CSV file =================
+  // Barcode first: the camera scans live and grabs the barcode the moment it sees it, keeping that frame as a photo
+  // (zoomed onto the barcode, so the small printed digits under it can be checked). Small icons for the rarer ways:
+  // read the printed serial from a photo, read a QR code, or type it. Works whether or not the reading found anything.
+  const CSV_NAME = "Captis LED readings.csv";
+  // Column A serial number, then what the LEDs did, the summary result and its short description, then when and how it was read.
+  const CSV_HEAD = ["Serial Number", "LED response", "Result", "Description", "Date", "Time", "All LED patterns", "Template", "Video"];
+  const F = window.PhoneFiles;
+  let lastResult = null, snFrame = null, snMode = "barcode", snStream = null, snScanning = false, snTorch = false;
+  const sn = { s: 1, x: 0, y: 0 };   // photo view: image point (ix, iy) shows at (ix*s + x, iy*s + y)
+  function snSay(text, kind) { const e = $("snStatus"); if (!text) { e.classList.add("hidden"); return; } e.className = "status " + (kind || ""); e.textContent = text; }
+
+  // ---- Live camera scanning ----
+  let detectors = {};
+  async function detectorFor(mode) {
+    if (detectors[mode] !== undefined) return detectors[mode];
+    let d = null;
+    if ("BarcodeDetector" in window) {
+      try {
+        const all = await BarcodeDetector.getSupportedFormats();
+        const f = mode === "qr" ? all.filter(x => x === "qr_code") : all.filter(x => x !== "qr_code");
+        if (f.length) d = new BarcodeDetector({ formats: f });
+      } catch (e) { d = null; }
+    }
+    return (detectors[mode] = d);
+  }
+  async function openScan(mode) {
+    snMode = mode; snSay("");
+    if (mode !== "text" && !(await detectorFor(mode))) { snSay("This phone's Chrome can't read barcodes or QR codes. Use the text icon or type the number.", "bad"); return; }
+    try {
+      snStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+    } catch (e) { snSay("Camera not available. Allow camera access for this page in Chrome, or type the number.", "bad"); return; }
+    const v = $("scanVid"); v.srcObject = snStream; await v.play();
+    $("scanOv").classList.remove("hidden");
+    $("scanHint").textContent = mode === "text" ? "Fill the box with the printed serial number, then tap the shutter." : mode === "qr" ? "Point at the QR code. It's read as soon as it's seen." : "Point at the barcode. It's read as soon as it's seen.";
+    $("scanShut").classList.toggle("hidden", mode !== "text");
+    const track = snStream.getVideoTracks()[0], caps = track.getCapabilities ? track.getCapabilities() : {};
+    $("scanTorch").classList.toggle("hidden", !caps.torch);
+    if (window.PhoneCamera) {
+      PhoneCamera.restoreTorch(track).then(on => { if (on) { snTorch = true; $("scanTorch").textContent = "Light off"; $("scanTorch").classList.remove("hidden"); } });
+    }
+    snScanning = mode !== "text"; if (snScanning) scanLoop();
+  }
+  function closeScan() {
+    snScanning = false;
+    if (snStream) snStream.getTracks().forEach(t => t.stop());
+    snStream = null; snTorch = false; $("scanTorch").textContent = "Light on";
+    $("scanOv").classList.add("hidden");
+  }
+  function grabFrame() {
+    const v = $("scanVid"), c = document.createElement("canvas");
+    c.width = v.videoWidth; c.height = v.videoHeight; c.getContext("2d").drawImage(v, 0, 0); return c;
+  }
+  async function scanLoop() {
+    if (!snScanning) return;
+    const v = $("scanVid");
+    if (v.readyState >= 2) {
+      try {
+        const codes = await detectors[snMode].detect(v);
+        if (snScanning && codes && codes.length) {
+          const c = codes[0], frame = grabFrame();
+          closeScan(); if (navigator.vibrate) navigator.vibrate(30);
+          $("snInput").value = String(c.rawValue || "").trim();
+          showPic(frame, c.boundingBox);
+          snSay(snMode === "qr" ? "QR code read. Check it, then Accept." : "Barcode read. Check it against the digits under the barcode, then Accept.", "ok");
+          return;
+        }
+      } catch (e) { /* keep trying */ }
+    }
+    setTimeout(scanLoop, 150);
+  }
+  $("snScan").addEventListener("click", () => openScan("barcode"));
+  $("snQR").addEventListener("click", () => openScan("qr"));
+  $("snText").addEventListener("click", () => openScan("text"));
+  $("snEdit").addEventListener("click", () => { const i = $("snInput"); i.focus(); i.select(); });
+  $("scanClose").addEventListener("click", closeScan);
+  $("scanShut").addEventListener("click", () => { const f = grabFrame(); closeScan(); showPic(f, null); readPicText(); });
+  $("scanTorch").addEventListener("click", async () => {
+    if (!snStream) return; snTorch = !snTorch;
+    try { await snStream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: snTorch }] }); if (window.PhoneCamera) PhoneCamera.rememberTorch(snTorch); } catch (e) { snTorch = false; }
+    $("scanTorch").textContent = snTorch ? "Light off" : "Light on";
+  });
+  if (window.PhoneCamera) PhoneCamera.tapToFocus($("scanBox"), () => snStream ? snStream.getVideoTracks()[0] : null, (x, y) => PhoneCamera.coverPoint($("scanVid"), x, y));
+  document.addEventListener("visibilitychange", () => { if (document.hidden && snStream) closeScan(); });
+
+  // ---- The photo: zoomed onto the barcode, pinch to zoom, drag to move, double-tap to see it all ----
+  function picSize() { const c = $("snPic"), r = c.getBoundingClientRect(), d = devicePixelRatio || 1; c.width = Math.round(r.width * d); c.height = Math.round(r.height * d); return { W: r.width, H: r.height, d }; }
+  function drawPic() {
+    if (!snFrame) return;
+    const c = $("snPic"), { W, H, d } = picSize(), g = c.getContext("2d");
+    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = "#000"; g.fillRect(0, 0, c.width, c.height);
+    g.setTransform(sn.s * d, 0, 0, sn.s * d, sn.x * d, sn.y * d); g.imageSmoothingQuality = "high"; g.drawImage(snFrame, 0, 0);
+  }
+  function fitTo(rx, ry, rw, rh) {
+    const { W, H } = picSize();
+    sn.s = Math.min(W / rw, H / rh); sn.x = W / 2 - (rx + rw / 2) * sn.s; sn.y = H / 2 - (ry + rh / 2) * sn.s; drawPic();
+  }
+  function fitAll() { fitTo(0, 0, snFrame.width, snFrame.height); }
+  function showPic(frame, box) {
+    snFrame = frame; $("snPicWrap").classList.remove("hidden");
+    requestAnimationFrame(() => {
+      if (box && box.width) {
+        // The barcode plus room below it for the small printed digits.
+        const padX = box.width * 0.15, rx = Math.max(0, box.x - padX), rw = Math.min(frame.width - rx, box.width + 2 * padX);
+        const ry = Math.max(0, box.y - box.height * 0.2), rh = Math.min(frame.height - ry, box.height * 1.9);
+        fitTo(rx, ry, rw, rh);
+      } else fitAll();
+    });
+  }
+  (function picGestures() {
+    const c = $("snPic"), pts = new Map(); let last = null, lastTap = 0;
+    const mid = () => { const a = [...pts.values()]; return a.length === 2 ? { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2, d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) } : a[0]; };
+    c.addEventListener("pointerdown", e => {
+      c.setPointerCapture(e.pointerId); const r = c.getBoundingClientRect();
+      pts.set(e.pointerId, { x: e.clientX - r.left, y: e.clientY - r.top }); last = mid();
+      if (pts.size === 1) { const now = Date.now(); if (now - lastTap < 300 && snFrame) fitAll(); lastTap = now; }
+    });
+    c.addEventListener("pointermove", e => {
+      if (!pts.has(e.pointerId) || !snFrame) return;
+      const r = c.getBoundingClientRect(); pts.set(e.pointerId, { x: e.clientX - r.left, y: e.clientY - r.top });
+      const m = mid();
+      if (last && m) {
+        if (pts.size === 2 && last.d && m.d) {
+          const k = m.d / last.d, ns = Math.max(0.05, Math.min(40, sn.s * k)), kk = ns / sn.s;
+          sn.x = m.x - (last.x - sn.x) * kk; sn.y = m.y - (last.y - sn.y) * kk; sn.s = ns;
+        }
+        sn.x += m.x - last.x; sn.y += m.y - last.y;
+        drawPic();
+      }
+      last = m;
+    });
+    const up = e => { pts.delete(e.pointerId); last = mid() || null; };
+    c.addEventListener("pointerup", up); c.addEventListener("pointercancel", up);
+    window.addEventListener("resize", drawPic);
+  })();
+
+  // ---- Read the printed serial in what's on screen (Tesseract, stored in this repo) ----
+  let ocrWorker = null;
+  function getOcr() {
+    if (!ocrWorker) ocrWorker = new Promise((resolve, reject) => {
+      const w = new Worker("../vendor/tesseract/ocr-worker.js"), pending = new Map(); let id = 0;
+      const call = (cmd, args) => new Promise((res, rej) => { const n = ++id; pending.set(n, { res, rej }); w.postMessage({ id: n, cmd, args }); });
+      w.onmessage = e => { const m = e.data; if (m.type === "progress") { snSay(`Getting the text reader ready: ${Math.round(m.progress * 100)}%`); return; }
+        const p = pending.get(m.id); if (!p) return; pending.delete(m.id); m.type === "error" ? p.rej(new Error(m.message)) : p.res(m.result); };
+      w.onerror = e => { e.preventDefault(); pending.forEach(p => p.rej(new Error("Text reader stopped"))); pending.clear(); };
+      call("setParameters", {}).then(() => resolve({ call }), err => { w.terminate(); reject(err); });
+    });
+    ocrWorker.catch(() => { ocrWorker = null; });
+    return ocrWorker;
+  }
+  async function readPicText() {
+    if (!snFrame) return;
+    const { W, H } = picSize();
+    const ix = Math.max(0, -sn.x / sn.s), iy = Math.max(0, -sn.y / sn.s);
+    const iw = Math.min(snFrame.width - ix, W / sn.s), ih = Math.min(snFrame.height - iy, H / sn.s);
+    if (iw < 4 || ih < 4) return;
+    const k = Math.max(1, Math.min(4, 600 / iw)), c = document.createElement("canvas");
+    c.width = Math.round(iw * k); c.height = Math.round(ih * k);
+    const g = c.getContext("2d"); g.filter = "grayscale(1) contrast(1.4)"; g.drawImage(snFrame, ix, iy, iw, ih, 0, 0, c.width, c.height);
+    snSay("Reading the text…");
+    try {
+      const o = await getOcr();
+      await o.call("setParameters", { tessedit_char_whitelist: " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-", tessedit_pageseg_mode: "6" });
+      const blob = await new Promise(r => c.toBlob(r, "image/png"));
+      const data = await o.call("recognize", new Uint8Array(await blob.arrayBuffer()));
+      const lines = String(data.text || "").split(/\n/).map(s => s.replace(/\s+/g, "")).filter(Boolean);
+      const best = lines.sort((a, b) => (b.match(/\d/g) || []).length - (a.match(/\d/g) || []).length)[0] || "";
+      if (!best) { snSay("No text found. Zoom in so the number fills the picture, then tap Read text again, or type it.", "bad"); return; }
+      $("snInput").value = best;
+      const conf = Math.round(data.confidence || 0);
+      snSay(conf >= 75 ? `Read "${best}" (${conf}% sure). Check it, then Accept.` : `Read "${best}", but only ${conf}% sure: check every character.`, conf >= 75 ? "ok" : "");
+    } catch (e) { snSay("Couldn't read the text. Zoom in and try again, or type the number.", "bad"); }
+  }
+  $("snRead").addEventListener("click", readPicText);
+
+  // ---- Accept: add a row to the CSV (serial number in column A, the reading's results to its right) ----
+  const csvCell = v => { v = String(v == null ? "" : v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  async function csvHandle() {
+    let h = await F.recall("captisCsv");
+    if (h) return h;
+    const dir = await F.folder();
+    if (dir && await F.ensurePerm(dir)) h = await dir.getFileHandle(CSV_NAME, { create: true });
+    else if (F.canSavePick) h = await F.pickSave(CSV_NAME, "text/csv");
+    else return null;
+    await F.remember("captisCsv", h);
+    return h;
+  }
+  function resultRow(serial) {
+    const now = new Date(), p = n => String(n).padStart(2, "0");
+    const r = lastResult, v = r && r.verdict;
+    // The LED response that decided the result, e.g. "2 long, 2 short" or "Cellular solid 52 s" (not every flash).
+    let leds = "Not read", desc = "", all = "";
+    if (r) {
+      const fault = r.bursts.find(b => b.match && b.match.kind === "fault"), cell = r.bursts.filter(b => b.led === "cell" && b.code === "SOLID");
+      leds = fault ? fault.desc : cell.length ? cell.map(b => "Cellular solid " + fmtT(b.end - b.start)).join(", ") : r.bursts.length ? "No cellular light" : "No flashes seen";
+      desc = fault ? (fault.means || fault.match.meaning || "") : v.sub;
+      // Everything seen, in order, for the columns to the right.
+      all = r.bursts.map(b => `${fmtT(b.start)} ${b.led === "cell" ? "Cellular" : "Status"}: ${b.code === "SOLID" ? "solid " + fmtT(b.end - b.start) : b.desc}${b.match ? " (" + (b.label || b.match.name) + ")" : ""}`).join("; ");
+    }
+    return [serial, leds, v ? v.title : "No result", desc,
+      `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`, `${p(now.getHours())}:${p(now.getMinutes())}:${p(now.getSeconds())}`, all,
+      r ? ($("resPick").value || $("readPick").value || "") : "", r ? (rd.videoName || "") : ""];
+  }
+  $("snSave").addEventListener("click", async () => {
+    const serial = $("snInput").value.trim();
+    if (!serial) { snSay("Scan or type a serial number first.", "bad"); return; }
+    const line = resultRow(serial).map(csvCell).join(",") + "\r\n";
+    try {
+      const h = await csvHandle();
+      if (h) {
+        if (!(await F.ensurePerm(h))) throw new Error("perm");
+        let text = await (await h.getFile()).text();
+        if (!text.trim()) text = CSV_HEAD.map(csvCell).join(",") + "\r\n";
+        else if (!/\n$/.test(text)) text += "\r\n";
+        await F.write(h, text + line, "text/csv");
+        snSay(`Saved ${serial} to ${h.name}.`, "ok");
+      } else {
+        // No way to keep a file open on this phone: keep the rows here and download the whole file each time.
+        store.csvRows = (store.csvRows || []).concat([line]); persist();
+        F.download(CSV_NAME, CSV_HEAD.map(csvCell).join(",") + "\r\n" + store.csvRows.join(""), "text/csv");
+        snSay(`Saved ${serial}. The updated ${CSV_NAME} went to your Downloads.`, "ok");
+      }
+      $("snInput").value = ""; snFrame = null; $("snPicWrap").classList.add("hidden");
+    } catch (e) {
+      if (e && e.name === "AbortError") { snSay("Not saved: no file was chosen."); return; }
+      snSay("Couldn't save to the CSV file. Check Chrome is allowed to use the save folder, then try again.", "bad");
+    }
+  });
+  $("snFile").addEventListener("click", async () => {
+    try {
+      if (!F.canSavePick) { snSay("This phone's Chrome can't pick a file; rows go to the save folder or Downloads."); return; }
+      const r = await F.pickOpen(".csv");
+      if (r && r.handle) { await F.remember("captisCsv", r.handle); snSay(`Rows will now be added to ${r.handle.name}.`, "ok"); }
+    } catch (e) { if (!(e && e.name === "AbortError")) snSay("Couldn't use that file.", "bad"); }
+  });
 
   route();
 })();
