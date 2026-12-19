@@ -98,19 +98,33 @@
   #snInput { display:block; width:100%; box-sizing:border-box; font:700 1.2rem ui-monospace, monospace; }   /* full width, so the whole serial number shows */
   .snhead { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; }
   .snhead h2 { margin:0; }
+  .snhead .sp { flex:1; }
+  #snCardClose { min-height:42px; min-width:42px; padding:0; }
   .snhead .snscan { min-height:42px; padding:0 18px; }
+  .snreads { margin:6px 0 0; }
+  .snreads button { display:flex; width:100%; justify-content:space-between; gap:8px; min-height:40px; margin:4px 0; font-weight:400; text-align:left; }
+  .snreads button b { font-family:ui-monospace, monospace; font-size:1.05rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .snreads button.on { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
+  .snreads button.diff b { color:var(--bad); }
   .snicons { display:flex; gap:6px; margin:8px 0; align-items:center; }
   .snicons .ic { min-width:44px; min-height:40px; padding:0 8px; font-size:1.05rem; color:var(--muted); }
   .snicons .sp { flex:1; }
   .snpic { position:relative; margin:6px 0 8px; }
   .snpic canvas { display:block; width:100%; height:38vh; border-radius:10px; background:#000; touch-action:none; }
+  .snang { position:absolute; left:8px; top:6px; color:#fff; background:rgba(0,0,0,0.55); padding:1px 6px; border-radius:6px; font-size:0.8rem; pointer-events:none; }
+  .snang:empty { display:none; }
   .snpic button { position:absolute; right:6px; bottom:6px; min-height:36px; background:rgba(0,0,0,0.6); color:#fff; border-color:rgba(255,255,255,0.5); }
   .snheld { margin:6px 0; padding:6px 10px; border-radius:10px; border:1px solid var(--accent); display:flex; align-items:center; gap:6px; font-size:0.95rem; }
   /* One line: the scan button, and once there's a serial number, the number (or its last 5 digits) big on the right */
   .snline { display:flex; align-items:center; gap:10px; margin:6px 0; }
   .snline #snStart { flex:1 1 auto; white-space:nowrap; }
   .snline.has #snStart { flex:0 0 auto; }
-  #snHeldNum { flex:1 1 auto; min-width:0; text-align:right; font:700 1.4rem ui-monospace, monospace; white-space:nowrap; overflow:hidden; cursor:pointer; }
+  #snHeldNum { flex:1 1 auto; min-width:0; display:flex; justify-content:flex-end; align-items:baseline; font-family:ui-monospace, monospace; white-space:nowrap; cursor:pointer; }
+  #snHeldNum.hidden { display:none; }
+  #snHeldNum .snhd { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  #snHeldNum .sntl { flex:none; }
+  #snHeldNum .snhd { font-size:0.95rem; font-weight:600; color:var(--muted); }
+  #snHeldNum .sntl { font-size:1.4rem; font-weight:800; }
   .snheld button { min-height:34px; min-width:34px; padding:0; }
   .snsave { width:100%; min-height:52px; font-size:1.05rem; }
   .scanov { position:fixed; inset:0; z-index:20; background:#000; color:#fff; display:flex; flex-direction:column; }
@@ -255,8 +269,9 @@
   <!-- Step 1: the device's serial number (one line until it's being scanned) -->
   <div class="snline" id="snLine"><button type="button" class="primary" id="snStart">▥ Scan serial number</button><b id="snHeldNum" class="hidden" role="button" tabindex="0" title="Tap to change"></b></div>
   <div class="card hidden" id="snCard">
-    <div class="snhead"><h2>Serial number</h2><button type="button" class="primary snscan" id="snScan">▥ Scan</button></div>
+    <div class="snhead"><h2>Serial number</h2><span class="sp"></span><button type="button" class="primary snscan" id="snScan">▥ Scan</button><button type="button" id="snCardClose" aria-label="Close without changing">✕</button></div>
     <input type="text" id="snInput" placeholder="Scan the barcode" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Serial number">
+    <div class="snreads" id="snReads"></div>
     <div class="snicons">
       <button type="button" class="ic" id="snText" aria-label="Read the printed serial number from a photo">Aa</button>
       <button type="button" class="ic" id="snQR" aria-label="Scan a QR code">⊞</button>
@@ -264,7 +279,7 @@
       <span class="sp"></span>
       <button type="button" class="ic" id="snFile" aria-label="Choose the CSV file to add rows to">🗎</button>
     </div>
-    <div class="snpic hidden" id="snPicWrap"><canvas id="snPic"></canvas><button type="button" id="snRead">Read text</button></div>
+    <div class="snpic hidden" id="snPicWrap"><canvas id="snPic"></canvas><span class="snang" id="snAngle"></span><button type="button" id="snRead">Read text</button></div>
     <button type="button" class="hidden" id="snNoRead" style="width:100%;margin:0 0 6px">Save, no reading</button>
     <button type="button" class="primary snsave" id="snSave">✓ Accept and use for LED pattern recognition output</button>
     <div id="snStatus" class="status hidden"></div>
@@ -325,7 +340,7 @@
     <li><b>Save</b> keeps changes in the selected template; <b>Save as new</b> makes another one (for example one per phone).</li>
     <li><b>Read activation</b>: pick your template, record the activation, then tap <b>Read lights</b>. Wrong template? Pick another one (at the top, or above the results) and the same video is read again with its circles. You get a graph of both LEDs, a table of the patterns seen, and the app's best guess at the device's condition.</li>
     <li><b>Which way up</b>: each template remembers whether its video was upright or sideways. If a reading's video (or the live camera) is turned a quarter turn from the template's, the circles are turned to match, and Read lights keeps whichever way round shows the LEDs flashing. If the circles still look wrong, tap <b>↻</b> to turn them.</li>
-    <li><b>Serial number</b> (first step of Read activation): tap <b>▥ Scan serial number</b> and point at the barcode; it's read the moment it's seen. The photo shows zoomed onto the barcode so you can check the small digits under it (pinch to zoom, drag to move, double-tap to see it all). The small icons: <b>Aa</b> photograph the printed serial number and read it (zoom so the number fills the picture, then <b>Read text</b>), <b>⊞</b> scan a QR code, <b>✎</b> type or fix the number, <b>🗎</b> choose which CSV file rows go to. <b>✓ Accept and use for LED pattern recognition output</b> only takes the serial number: it shows at the top, and the row is saved when you tap Read lights and the reading finishes. The number then shows on the same line, big (its last 5 characters if it's long); tap it to change it. In the serial number box, <b>Save with the reading shown</b> saves straight away with the reading on screen, or <b>Save, no reading</b> with "No result". Each row goes into <i>Captis LED readings.csv</i> in the save folder: serial number in column A, then the LED response (e.g. 2 long, 2 short), the result, its short description, date, time, every pattern seen, template and video. It works even if there's no reading yet ("No result").</li>
+    <li><b>Serial number</b> (first step of Read activation): tap <b>▥ Scan serial number</b> and point at the barcode; it's read the moment it's seen. The photo shows zoomed onto the barcode so you can check the small digits under it (pinch to zoom, drag to move, double-tap to see it all). The small icons: <b>Aa</b> photograph the printed serial number and read it (pinch to zoom, twist to turn it level with the green line, then tap <b>Read text</b> and tap the number's top-left and bottom-right corners), <b>⊞</b> scan a QR code, <b>✎</b> type or fix the number, <b>🗎</b> choose which CSV file rows go to. <b>✓ Accept and use for LED pattern recognition output</b> only takes the serial number: it shows at the top, and the row is saved when you tap Read lights and the reading finishes. The number then shows on the same line, with its last 5 characters big; tap it to change it. In the serial number box, <b>Save with the reading shown</b> saves straight away with the reading on screen, or <b>Save, no reading</b> with "No result". Each row goes into <i>Captis LED readings.csv</i> in the save folder: serial number in column A, then the LED response (e.g. 2 long, 2 short), the result, its short description, date, time, every pattern seen, template and video. It works even if there's no reading yet ("No result").</li>
     <li><b>⚙ Settings</b>: the light patterns, their names and meanings, pulse lengths and frequencies, and the timing limits. Each setting shows the manufacturer's value under it for reference, and each pattern shows the manufacturer's version and whether yours differs. <b>Recent changes</b> keeps your last 20 changes: add a comment to any of them, and tap <b>Restore</b> to go back to how things were before it. Export and import them (with your templates) as a file.</li>
     <li><a href="../security/">Security self-assessment by Claude.ai</a></li>
   </ul>
@@ -1437,7 +1452,8 @@
   const CSV_HEAD = ["Serial Number", "LED response", "Result", "Description", "Date", "Time", "All LED patterns", "Template", "Video"];
   const F = window.PhoneFiles;
   let lastResult = null, snFrame = null, snMode = "barcode", snStream = null, snScanning = false, snTorch = false;
-  const sn = { s: 1, x: 0, y: 0 };   // photo view: image point (ix, iy) shows at (ix*s + x, iy*s + y)
+  const sn = { s: 1, x: 0, y: 0, a: 0 };   // photo view: image point p shows at (x, y) + rotate(a) of p*s
+  let snMark = null;   // marking the number's box: null, or { a: first corner } in view coordinates, or { a, b }
   function snSay(text, kind) { const e = $("snStatus"); if (!text) { e.classList.add("hidden"); return; } e.className = "status " + (kind || ""); e.textContent = text; }
 
   // ---- Live camera scanning ----
@@ -1516,7 +1532,7 @@
   let snTries = 0, snLastStill = 0, snBusy = false;
   function gotCode(r) {
     closeScan(); if (navigator.vibrate) navigator.vibrate(30);
-    $("snInput").value = r.code; showPic(r.frame, r.box);
+    addReading(snMode === "qr" ? "qr" : "bc", r.code); showPic(r.frame, r.box);
     snSay(snMode === "qr" ? "QR code read. Check it, then Accept." : "Barcode read. Check it against the digits under the barcode, then Accept.", "ok");
   }
   async function scanLoop() {
@@ -1546,10 +1562,10 @@
   $("scanShut").addEventListener("click", async () => {
     const mode = snMode; snScanning = false;
     const f = (await still()) || grabFrame(); closeScan();
-    if (mode === "text") { showPic(f, null); readPicText(); return; }
+    if (mode === "text") { showPic(f, null); setTimeout(() => $("snRead").click(), 50); return; }
     snMode = mode;
     let r = null; try { r = await tryDetect(f, f, null); } catch (e) {}
-    if (r) { $("snInput").value = r.code; showPic(f, r.box); snSay("Barcode read from the photo. Check it, then Accept.", "ok"); }
+    if (r) { addReading(mode === "qr" ? "qr" : "bc", r.code); showPic(f, r.box); snSay("Barcode read from the photo. Check it, then Accept.", "ok"); }
     else { showPic(f, null); snSay("No barcode found in that photo. Zoom onto the printed number under it and tap Read text, or type it.", "bad"); }
   });
   $("scanTorch").addEventListener("click", async () => {
@@ -1562,15 +1578,27 @@
 
   // ---- The photo: zoomed onto the barcode, pinch to zoom, drag to move, double-tap to see it all ----
   function picSize() { const c = $("snPic"), r = c.getBoundingClientRect(), d = devicePixelRatio || 1; c.width = Math.round(r.width * d); c.height = Math.round(r.height * d); return { W: r.width, H: r.height, d }; }
+  function viewXform(g, d) { g.setTransform(d, 0, 0, d, 0, 0); g.translate(sn.x, sn.y); g.rotate(sn.a); g.scale(sn.s, sn.s); }
   function drawPic() {
     if (!snFrame) return;
     const c = $("snPic"), { W, H, d } = picSize(), g = c.getContext("2d");
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = "#000"; g.fillRect(0, 0, c.width, c.height);
-    g.setTransform(sn.s * d, 0, 0, sn.s * d, sn.x * d, sn.y * d); g.imageSmoothingQuality = "high"; g.drawImage(snFrame, 0, 0);
+    viewXform(g, d); g.imageSmoothingQuality = "high"; g.drawImage(snFrame, 0, 0);
+    g.setTransform(d, 0, 0, d, 0, 0);
+    // Horizontal guide across the middle, to line the printed number up with.
+    g.strokeStyle = "rgba(34,197,94,0.9)"; g.lineWidth = 2; g.setLineDash([8, 6]);
+    g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.stroke(); g.setLineDash([]);
+    if (snMark && snMark.a) {
+      g.strokeStyle = "#facc15"; g.lineWidth = 2.5; g.fillStyle = "#facc15";
+      const A = snMark.a, B = snMark.b;
+      if (B) g.strokeRect(Math.min(A.x, B.x), Math.min(A.y, B.y), Math.abs(B.x - A.x), Math.abs(B.y - A.y));
+      [A, B].forEach(P => { if (P) { g.beginPath(); g.arc(P.x, P.y, 5, 0, Math.PI * 2); g.fill(); } });
+    }
+    $("snAngle").textContent = Math.abs(sn.a) > 0.002 ? `${(sn.a * 180 / Math.PI).toFixed(1)}°` : "";
   }
   function fitTo(rx, ry, rw, rh) {
     const { W, H } = picSize();
-    sn.s = Math.min(W / rw, H / rh); sn.x = W / 2 - (rx + rw / 2) * sn.s; sn.y = H / 2 - (ry + rh / 2) * sn.s; drawPic();
+    sn.a = 0; sn.s = Math.min(W / rw, H / rh); sn.x = W / 2 - (rx + rw / 2) * sn.s; sn.y = H / 2 - (ry + rh / 2) * sn.s; drawPic();
   }
   function fitAll() { fitTo(0, 0, snFrame.width, snFrame.height); }
   function showPic(frame, box) {
@@ -1584,33 +1612,70 @@
       } else fitAll();
     });
   }
+  // Same feel as the other photo pages: one finger moves, two fingers pinch to zoom and twist to rotate,
+  // with speed-based gain (slow = fine, fast = full) and a gentle snap to level. Double-tap shows the whole photo.
+  // While marking, a tap sets a corner of the number's box instead.
   (function picGestures() {
-    const c = $("snPic"), pts = new Map(); let last = null, lastTap = 0;
-    const mid = () => { const a = [...pts.values()]; return a.length === 2 ? { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2, d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) } : a[0]; };
+    const c = $("snPic"), pts = new Map(); let last = null, lastT = 0, lastTap = 0, down = null, moved = false;
+    const two = () => { const a = [...pts.values()]; if (a.length < 2) return a[0] ? { x: a[0].x, y: a[0].y } : null;
+      return { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2, d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y), ang: Math.atan2(a[1].y - a[0].y, a[1].x - a[0].x) }; };
+    const gain = (speed, full) => Math.max(0.25, Math.min(1, 0.25 + speed / full));
     c.addEventListener("pointerdown", e => {
       c.setPointerCapture(e.pointerId); const r = c.getBoundingClientRect();
-      pts.set(e.pointerId, { x: e.clientX - r.left, y: e.clientY - r.top }); last = mid();
-      if (pts.size === 1) { const now = Date.now(); if (now - lastTap < 300 && snFrame) fitAll(); lastTap = now; }
+      pts.set(e.pointerId, { x: e.clientX - r.left, y: e.clientY - r.top }); last = two(); lastT = performance.now();
+      if (pts.size === 1) { down = { x: e.clientX - r.left, y: e.clientY - r.top }; moved = false; }
     });
     c.addEventListener("pointermove", e => {
       if (!pts.has(e.pointerId) || !snFrame) return;
       const r = c.getBoundingClientRect(); pts.set(e.pointerId, { x: e.clientX - r.left, y: e.clientY - r.top });
-      const m = mid();
-      if (last && m) {
+      const m = two(), now = performance.now(), dt = Math.max(1, now - lastT) / 1000;
+      if (down && Math.hypot(m.x - down.x, m.y - down.y) > 8) moved = true;
+      if (last && m && (moved || pts.size === 2)) {
+        let k = 1, dA = 0;
         if (pts.size === 2 && last.d && m.d) {
-          const k = m.d / last.d, ns = Math.max(0.05, Math.min(40, sn.s * k)), kk = ns / sn.s;
-          sn.x = m.x - (last.x - sn.x) * kk; sn.y = m.y - (last.y - sn.y) * kk; sn.s = ns;
+          const lk = Math.log(m.d / last.d); k = Math.exp(lk * gain(Math.abs(lk) / dt, 2));
+          let da = m.ang - last.ang; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI;
+          dA = da * gain(Math.abs(da) / dt, 3);
+          if (sn.s * k < 0.05 || sn.s * k > 40) k = 1;
         }
-        sn.x += m.x - last.x; sn.y += m.y - last.y;
+        const pg = pts.size === 1 ? gain(Math.hypot(m.x - last.x, m.y - last.y) / dt, 800) : 1;
+        // Turn and scale about the fingers' midpoint, then follow its movement.
+        const vx = sn.x - last.x, vy = sn.y - last.y, cs = Math.cos(dA) * k, sz = Math.sin(dA) * k;
+        sn.x = last.x + (m.x - last.x) * pg + vx * cs - vy * sz; sn.y = last.y + (m.y - last.y) * pg + vx * sz + vy * cs;
+        sn.s *= k; sn.a += dA;
         drawPic();
       }
-      last = m;
+      last = m; lastT = now;
     });
-    const up = e => { pts.delete(e.pointerId); last = mid() || null; };
-    c.addEventListener("pointerup", up); c.addEventListener("pointercancel", up);
+    const up = e => {
+      const wasTap = pts.size === 1 && !moved && down;
+      pts.delete(e.pointerId); last = two();
+      if (wasTap && snFrame) {
+        const now = Date.now();
+        if (snMark) {   // marking: this tap is a corner
+          if (!snMark.a) { snMark.a = { ...down }; snSay("Now tap the bottom-right corner of the number."); }
+          else { snMark.b = { ...down }; drawPic(); const box = snMark; snMark = null; readPicText(box); return; }
+          drawPic();
+        } else if (now - lastTap < 300) fitAll();
+        lastTap = now;
+      }
+      if (!pts.size) {
+        down = null;
+        // Gentle snap to level when within 1.5°.
+        if (sn.a && Math.abs(sn.a) < 1.5 * Math.PI / 180) {
+          const { W, H } = picSize(), cx = W / 2, cy = H / 2, dA = -sn.a, vx = sn.x - cx, vy = sn.y - cy;
+          sn.x = cx + vx * Math.cos(dA) - vy * Math.sin(dA); sn.y = cy + vx * Math.sin(dA) + vy * Math.cos(dA); sn.a = 0; drawPic();
+        }
+      }
+    };
+    c.addEventListener("pointerup", up); c.addEventListener("pointercancel", e => { pts.delete(e.pointerId); last = two(); });
     window.addEventListener("resize", drawPic);
   })();
-
+  // Read text: tap the top-left then the bottom-right corner of the printed number, and it's read.
+  $("snRead").addEventListener("click", () => {
+    if (!snFrame) return;
+    snMark = {}; drawPic(); snSay("Turn the photo so the number sits along the green line, then tap the top-left corner of the number.");
+  });
   // ---- Read the printed serial in what's on screen (Tesseract, stored in this repo) ----
   let ocrWorker = null;
   function getOcr() {
@@ -1625,30 +1690,34 @@
     ocrWorker.catch(() => { ocrWorker = null; });
     return ocrWorker;
   }
-  async function readPicText() {
+  async function readPicText(box) {
     if (!snFrame) return;
     const { W, H } = picSize();
-    const ix = Math.max(0, -sn.x / sn.s), iy = Math.max(0, -sn.y / sn.s);
-    const iw = Math.min(snFrame.width - ix, W / sn.s), ih = Math.min(snFrame.height - iy, H / sn.s);
-    if (iw < 4 || ih < 4) return;
-    const k = Math.max(1, Math.min(4, 600 / iw)), c = document.createElement("canvas");
-    c.width = Math.round(iw * k); c.height = Math.round(ih * k);
-    const g = c.getContext("2d"); g.filter = "grayscale(1) contrast(1.4)"; g.drawImage(snFrame, ix, iy, iw, ih, 0, 0, c.width, c.height);
+    // The marked box (or the whole view), in screen pixels, drawn as it's shown: zoomed and turned.
+    let bx = 0, by = 0, bw = W, bh = H;
+    if (box && box.a && box.b) { bx = Math.min(box.a.x, box.b.x); by = Math.min(box.a.y, box.b.y); bw = Math.abs(box.b.x - box.a.x); bh = Math.abs(box.b.y - box.a.y); }
+    if (bw < 6 || bh < 4) { snSay("That box is too small. Tap Read text and mark the corners again.", "bad"); return; }
+    // Enough resolution: at least one screen pixel per photo pixel, and about 600 px across for the reader.
+    const k = Math.max(1, Math.min(6, Math.max(1 / sn.s, 600 / bw))), c = document.createElement("canvas");
+    c.width = Math.round(bw * k); c.height = Math.round(bh * k);
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+    g.filter = "grayscale(1) contrast(1.4)"; g.imageSmoothingQuality = "high";
+    g.setTransform(k, 0, 0, k, -bx * k, -by * k); g.translate(sn.x, sn.y); g.rotate(sn.a); g.scale(sn.s, sn.s);
+    g.drawImage(snFrame, 0, 0);
     snSay("Reading the text…");
     try {
       const o = await getOcr();
-      await o.call("setParameters", { tessedit_char_whitelist: " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-", tessedit_pageseg_mode: "6" });
+      await o.call("setParameters", { tessedit_char_whitelist: " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-", tessedit_pageseg_mode: box ? "7" : "6" });
       const blob = await new Promise(r => c.toBlob(r, "image/png"));
       const data = await o.call("recognize", new Uint8Array(await blob.arrayBuffer()));
       const lines = String(data.text || "").split(/\n/).map(s => s.replace(/\s+/g, "")).filter(Boolean);
       const best = lines.sort((a, b) => (b.match(/\d/g) || []).length - (a.match(/\d/g) || []).length)[0] || "";
       if (!best) { snSay("No text found. Zoom in so the number fills the picture, then tap Read text again, or type it.", "bad"); return; }
-      $("snInput").value = best;
+      addReading("txt", best);
       const conf = Math.round(data.confidence || 0);
       snSay(conf >= 75 ? `Read "${best}" (${conf}% sure). Check it, then Accept.` : `Read "${best}", but only ${conf}% sure: check every character.`, conf >= 75 ? "ok" : "");
-    } catch (e) { snSay("Couldn't read the text. Zoom in and try again, or type the number.", "bad"); }
+    } catch (e) { console.error("text read", e); snSay("Couldn't read the text. Zoom in and try again, or type the number.", "bad"); }
   }
-  $("snRead").addEventListener("click", readPicText);
 
   // ---- Accept: add a row to the CSV (serial number in column A, the reading's results to its right) ----
   const csvCell = v => { v = String(v == null ? "" : v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
@@ -1681,6 +1750,32 @@
   // Accept and use: the serial number goes with this device's LED reading. If a reading is already showing and not yet
   // saved, the row is saved now; otherwise the number is held and the row is saved as soon as the reading finishes.
   let heldSerial = "";
+  // Every reading kept side by side (barcode, printed text, QR code) so they can be compared; tap one to use it.
+  const snReads = {}, SN_NAMES = { bc: "Barcode", txt: "Printed text", qr: "QR code" };
+  function addReading(kind, value) {
+    snReads[kind] = value;
+    // The barcode is trusted first: a text or QR reading only fills the box if it's empty.
+    if (kind === "bc" || !$("snInput").value.trim()) $("snInput").value = value;
+    renderReads();
+  }
+  function renderReads() {
+    const box = $("snReads"); box.innerHTML = "";
+    const cur = $("snInput").value.trim(), vals = Object.values(snReads);
+    if (vals.length < 1) return;
+    Object.keys(SN_NAMES).forEach(k => {
+      if (!(k in snReads)) return;
+      const b = document.createElement("button"); b.type = "button";
+      const v = snReads[k], same = vals.every(x => x === v);
+      b.className = (v === cur ? "on" : "") + (same ? "" : " diff");
+      b.append(document.createTextNode(SN_NAMES[k] + (v === cur ? " ✓" : "")));
+      const t = document.createElement("b"); t.textContent = v || "–"; b.append(t);
+      b.addEventListener("click", () => { $("snInput").value = v; renderReads(); });
+      box.append(b);
+    });
+  }
+  $("snInput").addEventListener("input", renderReads);
+  $("snCardClose").addEventListener("click", () => { $("snCard").classList.add("hidden"); showHeld(); });
+  function clearReads() { Object.keys(snReads).forEach(k => delete snReads[k]); renderReads(); }
   async function saveRow(serial) {
     const line = resultRow(serial).map(csvCell).join(",") + "\r\n";
     try {
@@ -1700,7 +1795,7 @@
       }
       if (lastResult) lastResult.saved = true;
       heldSerial = ""; showHeld();
-      $("snInput").value = ""; snFrame = null; $("snPicWrap").classList.add("hidden");
+      $("snInput").value = ""; snFrame = null; $("snPicWrap").classList.add("hidden"); clearReads();
       return true;
     } catch (e) {
       if (e && e.name === "AbortError") { say("read", "Not saved: no file was chosen."); return false; }
@@ -1711,10 +1806,16 @@
   function showHeld() {
     const n = $("snHeldNum");
     $("snLine").classList.toggle("has", !!heldSerial); n.classList.toggle("hidden", !heldSerial);
+    $("snLine").classList.toggle("hidden", !$("snCard").classList.contains("hidden"));   // the open box takes its place
     $("snStart").textContent = heldSerial ? "▥ Serial" : "▥ Scan serial number";
-    // The whole number if it fits, otherwise its last 5 characters, big.
-    n.textContent = heldSerial;
-    if (heldSerial && n.scrollWidth > n.clientWidth) n.textContent = "…" + heldSerial.slice(-5);
+    // The whole number: the start in normal-size type, the last 5 characters big.
+    n.innerHTML = "";
+    if (heldSerial) {
+      const head = document.createElement("span"), tail = document.createElement("span");
+      head.className = "snhd"; tail.className = "sntl";
+      head.textContent = heldSerial.slice(0, -5); tail.textContent = heldSerial.slice(-5);
+      n.append(head, tail);
+    }
     $("snNoRead").textContent = lastResult && !lastResult.saved ? "Save with the reading shown" : "Save, no reading";
   }
   function openCard() { $("snCard").classList.remove("hidden"); $("snNoRead").classList.remove("hidden"); showHeld(); }
@@ -1726,7 +1827,7 @@
     if (!serial) { snSay("Scan or type a serial number first.", "bad"); return; }
     // Accept only takes the serial number: nothing is written until the LED reading's output is ready.
     heldSerial = serial; $("snCard").classList.add("hidden"); showHeld();
-    $("snInput").value = ""; snFrame = null; $("snPicWrap").classList.add("hidden");
+    $("snInput").value = ""; snFrame = null; $("snPicWrap").classList.add("hidden"); clearReads();
     say("read", `Serial ${serial} will be saved with this reading's results. Now record or pick the video and tap Read lights.`, "ok");
   });
   $("snNoRead").addEventListener("click", () => {
