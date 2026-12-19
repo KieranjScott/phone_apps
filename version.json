@@ -1,5 +1,5 @@
 {
-  "version": "1.61.1",
-  "built": "2026-12-19 14:15",
-  "summary": "Captis LED reader: barcode scan uses more pixels, enlarged aim box, full-size stills, shutter"
+  "version": "1.61.2",
+  "built": "2026-12-19 14:21",
+  "summary": "Captis LED reader: photo shutter is now a round white camera button"
 }

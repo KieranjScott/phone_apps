@@ -110,6 +110,9 @@
   .scanaim { position:absolute; left:12%; right:12%; top:35%; bottom:35%; border:3px solid rgba(255,255,255,0.85); border-radius:12px; box-shadow:0 0 0 9999px rgba(0,0,0,0.25); pointer-events:none; }
   #scanHint { margin:8px 14px; text-align:center; color:#ddd; font-size:0.95rem; }
   .scanbar { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 14px 18px; }
+  /* Photo shutter: a round white button, like a phone camera's (the red oval is for recording video) */
+  #scanShut { flex:none; width:68px; height:68px; min-width:68px; min-height:68px; padding:0; border-radius:50%; background:#fff; border:4px solid #fff; box-shadow:inset 0 0 0 3px #000; }
+  #scanShut:active { background:#ddd; }
   .scanbar button:not(.shutter) { background:rgba(255,255,255,0.15); color:#fff; border-color:rgba(255,255,255,0.4); }
   .status { padding:8px 10px; border-radius:8px; font-size:0.92rem; margin:8px 0; background:var(--card); border:1px solid var(--line); }
   .status.ok { border-color:var(--ok); color:var(--ok); }
@@ -298,7 +301,7 @@
 <div class="scanov hidden" id="scanOv">
   <div class="scanbox" id="scanBox"><video id="scanVid" playsinline muted></video><div class="scanaim"></div></div>
   <p id="scanHint"></p>
-  <div class="scanbar"><button type="button" id="scanClose">Close</button><button type="button" class="shutter hidden" id="scanShut" aria-label="Take the photo"></button><button type="button" id="scanTorch" class="hidden">Light on</button></div>
+  <div class="scanbar"><button type="button" id="scanClose">Close</button><button type="button" class="hidden" id="scanShut" aria-label="Take the photo"></button><button type="button" id="scanTorch" class="hidden">Light on</button></div>
 </div>
 
 <dialog id="help">
