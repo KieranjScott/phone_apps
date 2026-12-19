@@ -351,7 +351,7 @@
     <li><b>Save</b> keeps changes in the selected template; <b>Save as new</b> makes another one (for example one per phone).</li>
     <li><b>Read activation</b>: pick your template, record the activation, then tap <b>Read lights</b>. Wrong template? Pick another one (at the top, or above the results) and the same video is read again with its circles. You get a graph of both LEDs, a table of the patterns seen, and the app's best guess at the device's condition.</li>
     <li><b>Which way up</b>: each template remembers whether its video was upright or sideways. If a reading's video (or the live camera) is turned a quarter turn from the template's, the circles are turned to match, and Read lights keeps whichever way round shows the LEDs flashing. If the circles still look wrong, tap <b>↻</b> to turn them.</li>
-    <li><b>Serial number</b> (first step of Read activation): tap <b>▥ Scan serial number</b> and point at the barcode; it's read the moment it's seen. The photo shows zoomed onto the barcode so you can check the small digits under it (pinch to zoom, drag to move, twist to turn, double-tap to see it all). Straight after the barcode, the app reads the printed serial number in the photo by itself and shows it as <b>OCR S.No.</b>: characters that agree with the barcode are in normal colour, ones that differ in red, with "Serial number and barcode match" (or don't match) underneath. If it isn't sure enough (below 80%), it asks you to mark the number instead: zoom right in (up to 100x) on its top-left corner and tap it (a pin stays on that spot on the photo), pinch out and move along to the bottom-right corner, zoom in and tap it. A box is drawn, the picture zooms so the box fills it, and the box is read. Drag any corner handle to adjust it and it's read again. Only a quick, still tap marks a corner; pinching, dragging and lifting fingers never do. If the photo is too fuzzy, tap <b>↻ Retake</b> at its top right for a sharper full-size photo; the barcode reading is kept and the new photo is read again. The small icons: <b>Aa</b> photograph the printed serial number and read it (pinch to zoom, twist to turn it level with the green line, then tap <b>Use OCR to read S.No.</b> and tap the number's top-left and bottom-right corners), <b>⊞</b> scan a QR code, <b>✎</b> type or fix the number, <b>🗎</b> choose which CSV file rows go to. <b>✓ Accept and use for LED pattern recognition output</b> only takes the serial number: it shows at the top, and the row is saved when you tap Read lights and the reading finishes. The number then shows on the same line, with its last 5 characters big; tap it to change it. In the serial number box, <b>Save with the reading shown</b> saves straight away with the reading on screen, or <b>Save, no reading</b> with "No result". Each row goes into <i>Captis LED readings.csv</i> in the save folder: serial number in column A, then the LED response (e.g. 2 long, 2 short), the result, its short description, date, time, every pattern seen, template and video. It works even if there's no reading yet ("No result").</li>
+    <li><b>Serial number</b> (first step of Read activation): tap <b>▥ Scan serial number</b> and point at the barcode; it's read the moment it's seen. The photo shows zoomed onto the barcode so you can check the small digits under it (pinch to zoom, drag to move, twist to turn, double-tap to see it all). Straight after the barcode, the app reads the printed serial number in the photo by itself and shows it as <b>OCR S.No.</b>: characters that agree with the barcode are in normal colour, ones that differ in red, with "Serial number and barcode match" (or don't match) underneath. If it isn't sure enough (below 80%), it asks you to mark the number instead: zoom right in (up to 100x) and tap any three corners of a box round the number, in any order (each tap leaves a numbered pin on that spot of the photo; tap a pin to take it away). The app works out the fourth corner, and which way up the number is. A box is drawn, the picture zooms so the box fills it, and the box is read. Drag any corner handle to adjust it and it's read again. Only a quick, still tap marks a corner; pinching, dragging and lifting fingers never do. If the photo is too fuzzy, tap <b>↻ Retake</b> at its top right for a sharper full-size photo; the barcode reading is kept and the new photo is read again. The small icons: <b>Aa</b> photograph the printed serial number and read it (pinch to zoom, twist to turn it level with the green line, then tap <b>Use OCR to read S.No.</b> and tap the number's top-left and bottom-right corners), <b>⊞</b> scan a QR code, <b>✎</b> type or fix the number, <b>🗎</b> choose which CSV file rows go to. <b>✓ Accept and use for LED pattern recognition output</b> only takes the serial number: it shows at the top, and the row is saved when you tap Read lights and the reading finishes. The number then shows on the same line, with its last 5 characters big; tap it to change it. In the serial number box, <b>Save with the reading shown</b> saves straight away with the reading on screen, or <b>Save, no reading</b> with "No result". Each row goes into <i>Captis LED readings.csv</i> in the save folder: serial number in column A, then the LED response (e.g. 2 long, 2 short), the result, its short description, date, time, every pattern seen, template and video. It works even if there's no reading yet ("No result").</li>
     <li><b>⚙ Settings</b>: the light patterns, their names and meanings, pulse lengths and frequencies, and the timing limits. Each setting shows the manufacturer's value under it for reference, and each pattern shows the manufacturer's version and whether yours differs. <b>Recent changes</b> keeps your last 20 changes: add a comment to any of them, and tap <b>Restore</b> to go back to how things were before it. Export and import them (with your templates) as a file.</li>
     <li><a href="../security/">Security self-assessment by Claude.ai</a></li>
   </ul>
@@ -1527,8 +1527,8 @@
   const F = window.PhoneFiles;
   let lastResult = null, snFrame = null, snMode = "barcode", snStream = null, snScanning = false, snTorch = false;
   const sn = { s: 1, x: 0, y: 0, a: 0 };   // photo view: image point p shows at (x, y) + rotate(a) of p*s
-  // Marking the number's box: snMark is null, or {} waiting for the first tap, or { pa } with the first corner pinned
-  // to the photo (photo pixels, so zooming and panning between the taps doesn't move it).
+  // Marking the number's box: snMark is null, or { pts: [...] } holding the corners tapped so far (up to three, any
+  // three corners of the box, in any order), pinned to the photo in photo pixels so zooming between taps doesn't move them.
   // snBox is the finished box: corners x0,y0 (top-left) to x1,y1 (bottom-right) in the photo turned by angle t
   // (the view's turn when it was drawn), so it sits square to the printed number. Its corner handles can be dragged.
   let snMark = null, snBox = null;
@@ -1693,12 +1693,13 @@
     // Horizontal guide across the middle, to line the printed number up with.
     g.strokeStyle = "rgba(34,197,94,0.9)"; g.lineWidth = 2; g.setLineDash([8, 6]);
     g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.stroke(); g.setLineDash([]);
-    if (snMark && snMark.pa) {   // the first corner's pin: a crosshair with a ring
-      const P = toScreen(snMark.pa);
-      g.strokeStyle = "#facc15"; g.lineWidth = 2;
+    if (snMark && snMark.pts) snMark.pts.forEach((pp, i) => {   // each corner's pin: a crosshair with a ring and its number
+      const P = toScreen(pp);
+      g.strokeStyle = "#facc15"; g.fillStyle = "#facc15"; g.lineWidth = 2;
       g.beginPath(); g.moveTo(P.x - 16, P.y); g.lineTo(P.x + 16, P.y); g.moveTo(P.x, P.y - 16); g.lineTo(P.x, P.y + 16); g.stroke();
       g.beginPath(); g.arc(P.x, P.y, 9, 0, Math.PI * 2); g.stroke();
-    }
+      g.font = "700 13px system-ui"; g.fillText(String(i + 1), P.x + 11, P.y - 11);
+    });
     if (snBox) {   // the box round the number, with a handle on each corner
       const C = boxCorners(snBox).map(toScreen);
       g.strokeStyle = "#facc15"; g.lineWidth = 2.5; g.beginPath(); C.forEach((P, i) => i ? g.lineTo(P.x, P.y) : g.moveTo(P.x, P.y)); g.closePath(); g.stroke();
@@ -1807,14 +1808,13 @@
         drawPic(); if (moved) readPicText(b);
       } else if (wasTap && snFrame) {
         const now = Date.now();
-        if (snMark) {   // marking: this tap pins a corner
-          const p = toPhoto(down);
-          if (!snMark.pa) { snMark.pa = p; drawPic(); snSay("Top-left pinned. Pinch out, move along the number, zoom in on its bottom-right corner and tap it."); }
-          else {
-            const t = sn.a, A = turn(snMark.pa, t), B = turn(p, t);
-            snBox = { t, x0: Math.min(A.x, B.x), y0: Math.min(A.y, B.y), x1: Math.max(A.x, B.x), y1: Math.max(A.y, B.y) };
-            snMark = null; fitBox(snBox); readPicText(snBox); lastTap = 0; return;
-          }
+        if (snMark) {   // marking: this tap pins a corner (or, on a pin, takes that pin away)
+          const pts = snMark.pts || (snMark.pts = []), hit = pts.findIndex(q => { const Q = toScreen(q); return Math.hypot(Q.x - down.x, Q.y - down.y) < 22; });
+          if (hit >= 0) { pts.splice(hit, 1); drawPic(); snSay(`Pin taken away. ${3 - pts.length} more corner${pts.length === 2 ? "" : "s"} to tap.`); lastTap = 0; return; }
+          pts.push(toPhoto(down)); drawPic();
+          if (pts.length < 3) snSay(`Corner ${pts.length} pinned. Pinch out, move to another corner of the number, zoom in and tap it (${3 - pts.length} more). Tap a pin to take it away.`);
+          else { snBox = boxFrom3(pts, sn.a); snMark = null; fitBox(snBox); readPicText(snBox); }
+          lastTap = 0; return;
         } else if (now - lastTap < 300) fitAll();
         lastTap = now;
       }
@@ -1830,12 +1830,30 @@
     c.addEventListener("pointerup", up); c.addEventListener("pointercancel", e => { pts.delete(e.pointerId); last = two(); multi = true; drag = -1; });
     window.addEventListener("resize", drawPic);
   })();
-  // Read text: zoom right in and tap the number's top-left corner, then its bottom-right corner; the box is drawn,
-  // fills the picture, and is read. Drag a corner handle to adjust it and it's read again.
-  const MARK_HELP = "Zoom right in on the number's top-left corner (pinch, drag, twist; double-tap to see it all) and tap it.";
+  // Three tapped corners of a box -> the box. The corner nearest a right angle is the one between the other two;
+  // the box's long side runs along the number. Of the two ways round, the one nearest the view's current turn is used,
+  // so the text comes out the right way up. The missing fourth corner is worked out from the other three.
+  function boxFrom3(P, viewA) {
+    let mid = 0, best = Infinity;
+    for (let i = 0; i < 3; i++) {
+      const B = P[i], A = P[(i + 1) % 3], C = P[(i + 2) % 3], u = { x: A.x - B.x, y: A.y - B.y }, w = { x: C.x - B.x, y: C.y - B.y };
+      const cos = Math.abs(u.x * w.x + u.y * w.y) / (Math.hypot(u.x, u.y) * Math.hypot(w.x, w.y) || 1);
+      if (cos < best) { best = cos; mid = i; }
+    }
+    const B = P[mid], A = P[(mid + 1) % 3], C = P[(mid + 2) % 3];
+    const la = Math.hypot(A.x - B.x, A.y - B.y), lc = Math.hypot(C.x - B.x, C.y - B.y), L = la >= lc ? A : C;
+    let t = -Math.atan2(L.y - B.y, L.x - B.x);   // turn that lays the long side flat
+    const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+    if (Math.abs(wrap(t - viewA)) > Math.PI / 2) t = wrap(t + Math.PI);
+    const Q = [A, B, C, { x: A.x + C.x - B.x, y: A.y + C.y - B.y }].map(p => turn(p, t));
+    return { t, x0: Math.min(...Q.map(q => q.x)), y0: Math.min(...Q.map(q => q.y)), x1: Math.max(...Q.map(q => q.x)), y1: Math.max(...Q.map(q => q.y)) };
+  }
+  // Read text: zoom right in and tap any three corners of a box round the number, in any order; the fourth corner is
+  // worked out, the box fills the picture, and is read. Drag a corner handle to adjust it and it's read again.
+  const MARK_HELP = "Zoom right in (pinch, drag, twist; double-tap to see it all) and tap any three corners of a box round the number, in any order.";
   $("snRead").addEventListener("click", () => {
     if (!snFrame) return; autoRun++;
-    snBox = null; snMark = {}; drawPic(); snSay(MARK_HELP);
+    snBox = null; snMark = { pts: [] }; drawPic(); snSay(MARK_HELP);
   });
   // ---- Read the printed serial in what's on screen (Tesseract, stored in this repo) ----
   let ocrWorker = null;
@@ -1920,7 +1938,7 @@
   }
   // Low score or nothing found: go straight into marking the number's corners.
   function askToMark(pick) {
-    snBox = null; snMark = {}; drawPic();
+    snBox = null; snMark = { pts: [] }; drawPic();
     snSay((pick ? `OCR wasn't sure enough ("${pick.text}", ${pick.conf}%). ` : "Couldn't find the printed serial number. ") +
       MARK_HELP);
   }
