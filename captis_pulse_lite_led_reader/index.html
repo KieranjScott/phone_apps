@@ -106,6 +106,12 @@
   .snreads button b { font-family:ui-monospace, monospace; font-size:1.05rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .snreads button.on { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
   .snreads button.diff b { color:var(--bad); }
+  /* OCR S.No.: characters that agree with the barcode in normal text colour, ones that differ in red. */
+  .snreads button.chars b { color:var(--text, inherit); }
+  .snreads button.chars b i { font-style:normal; color:var(--bad); font-weight:800; text-decoration:underline; }
+  .snmatch { margin:2px 0 4px; font-weight:700; font-size:0.95rem; }
+  .snmatch.ok { color:var(--ok, #16a34a); }
+  .snmatch.bad { color:var(--bad); }
   .snicons { display:flex; gap:6px; margin:8px 0; align-items:center; }
   .snicons .ic { min-width:44px; min-height:40px; padding:0 8px; font-size:1.05rem; color:var(--muted); }
   .snicons .sp { flex:1; }
@@ -273,7 +279,7 @@
   <div class="card hidden" id="snCard">
     <div class="snhead"><h2>Serial number</h2><span class="sp"></span><button type="button" class="primary snscan" id="snScan">▥ Scan</button><button type="button" id="snCardClose" aria-label="Close without changing">✕</button></div>
     <input type="text" id="snInput" placeholder="Scan the barcode" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Serial number">
-    <div class="snreads" id="snReads"></div>
+    <div class="snreads" id="snReads"></div><div class="snmatch hidden" id="snMatch"></div>
     <div class="snicons">
       <button type="button" class="ic" id="snText" aria-label="Read the printed serial number from a photo">Aa</button>
       <button type="button" class="ic" id="snQR" aria-label="Scan a QR code">⊞</button>
@@ -342,7 +348,7 @@
     <li><b>Save</b> keeps changes in the selected template; <b>Save as new</b> makes another one (for example one per phone).</li>
     <li><b>Read activation</b>: pick your template, record the activation, then tap <b>Read lights</b>. Wrong template? Pick another one (at the top, or above the results) and the same video is read again with its circles. You get a graph of both LEDs, a table of the patterns seen, and the app's best guess at the device's condition.</li>
     <li><b>Which way up</b>: each template remembers whether its video was upright or sideways. If a reading's video (or the live camera) is turned a quarter turn from the template's, the circles are turned to match, and Read lights keeps whichever way round shows the LEDs flashing. If the circles still look wrong, tap <b>↻</b> to turn them.</li>
-    <li><b>Serial number</b> (first step of Read activation): tap <b>▥ Scan serial number</b> and point at the barcode; it's read the moment it's seen. The photo shows zoomed onto the barcode so you can check the small digits under it (pinch to zoom, drag to move, twist to turn, double-tap to see it all). If that photo is too fuzzy to read, tap <b>↻ Retake</b> at its top right for a sharper full-size photo; the barcode reading is kept. The small icons: <b>Aa</b> photograph the printed serial number and read it (pinch to zoom, twist to turn it level with the green line, then tap <b>Use OCR to read S.No.</b> and tap the number's top-left and bottom-right corners), <b>⊞</b> scan a QR code, <b>✎</b> type or fix the number, <b>🗎</b> choose which CSV file rows go to. <b>✓ Accept and use for LED pattern recognition output</b> only takes the serial number: it shows at the top, and the row is saved when you tap Read lights and the reading finishes. The number then shows on the same line, with its last 5 characters big; tap it to change it. In the serial number box, <b>Save with the reading shown</b> saves straight away with the reading on screen, or <b>Save, no reading</b> with "No result". Each row goes into <i>Captis LED readings.csv</i> in the save folder: serial number in column A, then the LED response (e.g. 2 long, 2 short), the result, its short description, date, time, every pattern seen, template and video. It works even if there's no reading yet ("No result").</li>
+    <li><b>Serial number</b> (first step of Read activation): tap <b>▥ Scan serial number</b> and point at the barcode; it's read the moment it's seen. The photo shows zoomed onto the barcode so you can check the small digits under it (pinch to zoom, drag to move, twist to turn, double-tap to see it all). Straight after the barcode, the app reads the printed serial number in the photo by itself and shows it as <b>OCR S.No.</b>: characters that agree with the barcode are in normal colour, ones that differ in red, with "Serial number and barcode match" (or don't match) underneath. If it isn't sure enough (below 80%), it asks you to tap the number's top-left and bottom-right corners instead. If the photo is too fuzzy, tap <b>↻ Retake</b> at its top right for a sharper full-size photo; the barcode reading is kept and the new photo is read again. The small icons: <b>Aa</b> photograph the printed serial number and read it (pinch to zoom, twist to turn it level with the green line, then tap <b>Use OCR to read S.No.</b> and tap the number's top-left and bottom-right corners), <b>⊞</b> scan a QR code, <b>✎</b> type or fix the number, <b>🗎</b> choose which CSV file rows go to. <b>✓ Accept and use for LED pattern recognition output</b> only takes the serial number: it shows at the top, and the row is saved when you tap Read lights and the reading finishes. The number then shows on the same line, with its last 5 characters big; tap it to change it. In the serial number box, <b>Save with the reading shown</b> saves straight away with the reading on screen, or <b>Save, no reading</b> with "No result". Each row goes into <i>Captis LED readings.csv</i> in the save folder: serial number in column A, then the LED response (e.g. 2 long, 2 short), the result, its short description, date, time, every pattern seen, template and video. It works even if there's no reading yet ("No result").</li>
     <li><b>⚙ Settings</b>: the light patterns, their names and meanings, pulse lengths and frequencies, and the timing limits. Each setting shows the manufacturer's value under it for reference, and each pattern shows the manufacturer's version and whether yours differs. <b>Recent changes</b> keeps your last 20 changes: add a comment to any of them, and tap <b>Restore</b> to go back to how things were before it. Export and import them (with your templates) as a file.</li>
     <li><a href="../security/">Security self-assessment by Claude.ai</a></li>
   </ul>
@@ -1554,7 +1560,7 @@
   function gotCode(r) {
     closeScan(); if (navigator.vibrate) navigator.vibrate(30);
     addReading(snMode === "qr" ? "qr" : "bc", r.code); showPic(r.frame, r.box);
-    snSay(snMode === "qr" ? "QR code read. Check it, then Accept." : "Barcode read. Check it against the digits under the barcode, then Accept.", "ok");
+    if (snMode === "qr") snSay("QR code read. Check it, then Accept.", "ok"); else autoOcr(r.frame, r.box);
   }
   async function scanLoop() {
     if (!snScanning) return;
@@ -1579,7 +1585,7 @@
   $("snEdit").addEventListener("click", () => { const i = $("snInput"); i.focus(); i.select(); });
   $("scanClose").addEventListener("click", closeScan);
   // Retake (on the photo): a new, sharper photo of the label. The barcode reading is kept; Close keeps the old photo.
-  $("snRetake").addEventListener("click", () => { snMark = null; drawPic(); openScan("photo"); });
+  $("snRetake").addEventListener("click", () => { snMark = null; autoRun++; drawPic(); openScan("photo"); });
   // Shutter: a full-size photo. For text, read it. For a barcode or QR code, look for it in that photo; if there's none,
   // keep the photo anyway so the printed number under the barcode can be read with Use OCR to read S.No., or typed.
   $("scanShut").addEventListener("click", async () => {
@@ -1590,14 +1596,13 @@
       // Retake: only a sharper picture. The reading already taken stays as it is; a barcode found here just frames the view.
       let r = null; snMode = "barcode";
       try { if (detectors.barcode) r = await tryDetect(f, f, null); } catch (e) {}
-      showPic(f, r ? r.box : null);
-      snSay("New photo. Pinch, drag and twist to check the digits, or tap Use OCR to read S.No.", "ok");
+      showPic(f, r ? r.box : null); autoOcr(f, r ? r.box : null);
       return;
     }
     snMode = mode;
     let r = null; try { r = await tryDetect(f, f, null); } catch (e) {}
-    if (r) { addReading(mode === "qr" ? "qr" : "bc", r.code); showPic(f, r.box); snSay("Barcode read from the photo. Check it, then Accept.", "ok"); }
-    else { showPic(f, null); snSay("No barcode found in that photo. Zoom onto the printed number under it and tap Use OCR to read S.No., or type it.", "bad"); }
+    if (r) { addReading(mode === "qr" ? "qr" : "bc", r.code); showPic(f, r.box); if (mode === "qr") snSay("QR code read. Check it, then Accept.", "ok"); else autoOcr(f, r.box); }
+    else { showPic(f, null); if (mode === "qr") snSay("No QR code found in that photo. Try again, or type the number.", "bad"); else autoOcr(f, null); }
   });
   $("scanTorch").addEventListener("click", async () => {
     if (!snStream) return; snTorch = !snTorch;
@@ -1704,7 +1709,7 @@
   })();
   // Read text: tap the top-left then the bottom-right corner of the printed number, and it's read.
   $("snRead").addEventListener("click", () => {
-    if (!snFrame) return;
+    if (!snFrame) return; autoRun++;
     snMark = {}; drawPic(); snSay("Turn the photo so the number sits along the green line, then tap the top-left corner of the number.");
   });
   // ---- Read the printed serial in what's on screen (Tesseract, stored in this repo) ----
@@ -1750,6 +1755,70 @@
     } catch (e) { console.error("text read", e); snSay("Couldn't read the text. Zoom in and try again, or type the number.", "bad"); }
   }
 
+
+  // ---- Automatic OCR straight after a barcode photo (no corners to tap) ----
+  // Reads the area round the barcode (or the whole photo if none was found), picks the line most like the barcode,
+  // and scores it by Tesseract's confidence in just those characters. At or above AUTO_OK it's shown with the match
+  // result; below it (or if nothing like a serial was found) you're asked to tap the number's top-left and bottom-right.
+  const AUTO_OK = 80;
+  let autoRun = 0;
+  async function autoOcr(frame, box) {
+    const run = ++autoRun;
+    if (!frame) return;
+    let rx = 0, ry = 0, rw = frame.width, rh = frame.height;
+    if (box && box.width) {   // the barcode, the digits printed above or below it, and a little either side
+      rx = Math.max(0, box.x - box.width * 0.3); rw = Math.min(frame.width - rx, box.width * 1.6);
+      ry = Math.max(0, box.y - box.height * 0.8); rh = Math.min(frame.height - ry, box.height * 2.8);
+    }
+    const k = Math.min(1, 2000 / rw), c = document.createElement("canvas");
+    c.width = Math.round(rw * k); c.height = Math.round(rh * k);
+    const g = c.getContext("2d"); g.filter = "grayscale(1) contrast(1.4)"; g.imageSmoothingQuality = "high";
+    g.drawImage(frame, rx, ry, rw, rh, 0, 0, c.width, c.height);
+    snSay((snReads.bc ? "Barcode read. " : "") + "Reading the printed serial number…");
+    try {
+      const o = await getOcr();
+      await o.call("setParameters", { tessedit_char_whitelist: " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-", tessedit_pageseg_mode: "11" });
+      const blob = await new Promise(r => c.toBlob(r, "image/png"));
+      const data = await o.call("recognize", new Uint8Array(await blob.arrayBuffer()));
+      if (run !== autoRun || snFrame !== frame) return;   // a newer photo has taken over
+      const pick = bestSerial(data, snReads.bc || "");
+      if (!pick || pick.conf < AUTO_OK) { askToMark(pick); return; }
+      addReading("txt", pick.text);
+      const same = snReads.bc && pick.text.toUpperCase() === snReads.bc.toUpperCase();
+      snSay(!snReads.bc ? `Read "${pick.text}" (${pick.conf}% sure). Check it, then Accept.`
+        : same ? `Serial number and barcode match (${pick.conf}% sure). Accept when ready.`
+        : `OCR read "${pick.text}" (${pick.conf}% sure); the red characters differ from the barcode. Check, then Accept.`, same || !snReads.bc ? "ok" : "bad");
+    } catch (e) { console.error("auto text read", e); if (run === autoRun) askToMark(null); }
+  }
+  // Low score or nothing found: go straight into marking the number's corners.
+  function askToMark(pick) {
+    snMark = {}; drawPic();
+    snSay((pick ? `OCR wasn't sure enough ("${pick.text}", ${pick.conf}%). ` : "Couldn't find the printed serial number. ") +
+      "Zoom onto it, turn it level with the green line, then tap its top-left corner, then its bottom-right corner.");
+  }
+  // The stretch of text most like the barcode (or with the most digits if there's no barcode), with its own confidence.
+  function bestSerial(data, bc) {
+    const syms = (data.symbols || []).filter(x => x.text && x.text.trim());
+    const words = []; let at = 0;
+    String(data.text || "").split(/\s+/).filter(Boolean).forEach(w => { words.push({ w, at }); at += w.length; });
+    let best = null;
+    const consider = (txt, start) => {
+      if (txt.length < 4) return;
+      const score = bc ? charMatch(txt, bc).common * 2 - Math.abs(txt.length - bc.length) : (txt.match(/\d/g) || []).length;
+      if (!best || score > best.score) best = { text: txt, start, score };
+    };
+    words.forEach(({ w, at }, i) => {
+      consider(w, at);
+      if (i + 1 < words.length) consider(w + words[i + 1].w, at);   // a serial split by a space
+      if (bc) { const ix = w.toUpperCase().indexOf(bc.toUpperCase()); if (ix >= 0) consider(w.substr(ix, bc.length), at + ix); }
+    });
+    if (!best) return null;
+    if (bc && charMatch(best.text, bc).common < bc.length * 0.5) return null;   // nothing like the barcode
+    const cs = syms.slice(best.start, best.start + best.text.length).map(x => x.confidence);
+    const conf = Math.round(cs.length === best.text.length ? Math.min(...cs) * 0.5 + cs.reduce((a, b) => a + b, 0) / cs.length * 0.5 : (data.confidence || 0));
+    return { text: best.text, conf };
+  }
+
   // ---- Accept: add a row to the CSV (serial number in column A, the reading's results to its right) ----
   const csvCell = v => { v = String(v == null ? "" : v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
   async function csvHandle() {
@@ -1782,7 +1851,7 @@
   // saved, the row is saved now; otherwise the number is held and the row is saved as soon as the reading finishes.
   let heldSerial = "";
   // Every reading kept side by side (barcode, printed text, QR code) so they can be compared; tap one to use it.
-  const snReads = {}, SN_NAMES = { bc: "Barcode", txt: "Printed text", qr: "QR code" };
+  const snReads = {}, SN_NAMES = { bc: "Barcode", txt: "OCR S.No.", qr: "QR code" };
   function addReading(kind, value) {
     snReads[kind] = value;
     // The barcode is trusted first: a text or QR reading only fills the box if it's empty.
@@ -1790,21 +1859,44 @@
     renderReads();
   }
   function renderReads() {
-    const box = $("snReads"); box.innerHTML = "";
+    const box = $("snReads"); box.innerHTML = ""; showMatch();
     const cur = $("snInput").value.trim(), vals = Object.values(snReads);
     if (vals.length < 1) return;
     Object.keys(SN_NAMES).forEach(k => {
       if (!(k in snReads)) return;
       const b = document.createElement("button"); b.type = "button";
       const v = snReads[k], same = vals.every(x => x === v);
-      b.className = (v === cur ? "on" : "") + (same ? "" : " diff");
+      const vsBc = k === "txt" && snReads.bc;   // OCR compared character by character with the barcode
+      b.className = (v === cur ? "on" : "") + (vsBc ? " chars" : same ? "" : " diff");
       b.append(document.createTextNode(SN_NAMES[k] + (v === cur ? " ✓" : "")));
-      const t = document.createElement("b"); t.textContent = v || "–"; b.append(t);
+      const t = document.createElement("b");
+      if (vsBc && v) {
+        const ok = charMatch(v, snReads.bc).ok;
+        [...v].forEach((ch, i) => { if (ok[i]) t.append(document.createTextNode(ch)); else { const r = document.createElement("i"); r.textContent = ch; t.append(r); } });
+      } else t.textContent = v || "–";
+      b.append(t);
       b.addEventListener("click", () => { $("snInput").value = v; renderReads(); });
       box.append(b);
     });
   }
   $("snInput").addEventListener("input", renderReads);
+  // Which characters of a agree with b (longest common run of characters, ignoring case); true = same, false = differs.
+  function charMatch(a, b) {
+    const A = a.toUpperCase(), B = b.toUpperCase(), n = A.length, m = B.length;
+    const L = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+    const ok = new Array(n).fill(false); let i = 0, j = 0;
+    while (i < n && j < m) { if (A[i] === B[j]) { ok[i] = true; i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++; }
+    return { ok, common: L[0][0] };
+  }
+  // Under the readings: does the OCR'd serial agree with the barcode?
+  function showMatch() {
+    const e = $("snMatch"), a = snReads.txt, b = snReads.bc;
+    if (!a || !b) { e.classList.add("hidden"); return; }
+    const same = a.toUpperCase() === b.toUpperCase(), n = Math.max(a.length, b.length) - charMatch(a, b).common;
+    e.className = "snmatch " + (same ? "ok" : "bad");
+    e.textContent = same ? "✓ Serial number and barcode match" : `✗ Serial number and barcode don't match (${Math.max(1, n)} character${n === 1 ? "" : "s"} differ, in red)`;
+  }
   $("snCardClose").addEventListener("click", () => { $("snCard").classList.add("hidden"); showHeld(); });
   function clearReads() { Object.keys(snReads).forEach(k => delete snReads[k]); renderReads(); }
   async function saveRow(serial) {

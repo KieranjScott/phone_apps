@@ -1,5 +1,5 @@
 {
-  "version": "1.64.0",
-  "built": "2026-12-19 20:23",
-  "summary": "Captis: Retake button on the barcode photo for a sharper picture"
+  "version": "1.65.0",
+  "built": "2026-12-19 20:37",
+  "summary": "Captis: auto OCR after barcode, red characters where serial differs"
 }
