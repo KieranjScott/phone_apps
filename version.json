@@ -1,5 +1,5 @@
 {
-  "version": "1.65.3",
-  "built": "2026-12-19 21:14",
-  "summary": "Captis: serial readings line up in columns under the serial box"
+  "version": "1.66.0",
+  "built": "2026-12-19 21:34",
+  "summary": "Captis: zoom in to pin each serial corner, box with draggable handles"
 }
