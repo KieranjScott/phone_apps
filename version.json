@@ -1,5 +1,5 @@
 {
-  "version": "1.70.6",
-  "built": "2026-12-20 07:10",
-  "summary": "Captis: three-corner box follows the angle of your taps again"
+  "version": "1.71.0",
+  "built": "2026-12-20 07:30",
+  "summary": "Captis: tap corners in order top-left, bottom-left, bottom-right; green hints on photo"
 }
