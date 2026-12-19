@@ -1809,7 +1809,7 @@
       } else if (wasTap && snFrame) {
         const now = Date.now();
         if (snMark) {   // marking: this tap pins a corner (or, on a pin, takes that pin away)
-          const pts = snMark.pts || (snMark.pts = []), hit = pts.findIndex(q => { const Q = toScreen(q); return Math.hypot(Q.x - down.x, Q.y - down.y) < 22; });
+          const pts = snMark.pts || (snMark.pts = []), hit = pts.findIndex(q => { const Q = toScreen(q); return Math.hypot(Q.x - down.x, Q.y - down.y) < 14; });
           if (hit >= 0) { pts.splice(hit, 1); drawPic(); snSay(`Pin taken away. ${3 - pts.length} more corner${pts.length === 2 ? "" : "s"} to tap.`); lastTap = 0; return; }
           pts.push(toPhoto(down)); drawPic();
           if (pts.length < 3) snSay(`Corner ${pts.length} pinned. Pinch out, move to another corner of the number, zoom in and tap it (${3 - pts.length} more). Tap a pin to take it away.`);
@@ -1843,6 +1843,13 @@
     let t = -Math.atan2(L.y - B.y, L.x - B.x);   // turn that lays the long side flat
     const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
     if (Math.abs(wrap(t - viewA)) > Math.PI / 2) t = wrap(t + Math.PI);
+    // On a long, thin box a few pixels off on one tap tilts the box by degrees and slices through the digits. So when
+    // the taps' tilt is small (under 8° from how the photo is turned now), keep the box level with the view and just
+    // make it big enough to hold all three taps; the reading then tries a few small angles itself to find the slope.
+    if (Math.abs(wrap(t - viewA)) < 8 * Math.PI / 180) {
+      const Q = [A, B, C].map(p => turn(p, viewA));
+      return { t: viewA, x0: Math.min(...Q.map(q => q.x)), y0: Math.min(...Q.map(q => q.y)), x1: Math.max(...Q.map(q => q.x)), y1: Math.max(...Q.map(q => q.y)) };
+    }
     const Q = [A, B, C, { x: A.x + C.x - B.x, y: A.y + C.y - B.y }].map(p => turn(p, t));
     return { t, x0: Math.min(...Q.map(q => q.x)), y0: Math.min(...Q.map(q => q.y)), x1: Math.max(...Q.map(q => q.x)), y1: Math.max(...Q.map(q => q.y)) };
   }
@@ -1871,30 +1878,47 @@
     if (!snFrame || !box) return;
     const qw = box.x1 - box.x0, qh = box.y1 - box.y0;
     if (qw < 4 || qh < 3) { snSay("That box is too small. Drag its corners out round the number, or tap Use OCR to read S.No. to mark it again.", "bad"); return; }
-    // The box (plus a little white margin, which the reader likes), straightened, at about 600 px across or more.
-    const mg = qh * 0.15, k = Math.min(Math.max(1, 600 / qw), 8, 4000 / (qw + 2 * mg)), c = document.createElement("canvas");
-    c.width = Math.round((qw + 2 * mg) * k); c.height = Math.round((qh + 2 * mg) * k);
-    const g = c.getContext("2d", { willReadFrequently: true }); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
-    g.filter = "grayscale(1) contrast(1.4)"; g.imageSmoothingQuality = "high";
-    g.setTransform(k, 0, 0, k, -(box.x0 - mg) * k, -(box.y0 - mg) * k); g.rotate(box.t);
-    g.drawImage(snFrame, 0, 0);
+    // The box straightened, with white margin round it (taller above and below, in case the box clips the digits),
+    // at about 600 px across or more. It's read level with the box and turned a little either way (1.5° and 3°),
+    // and the best reading is kept, so a box that's slightly off the slope of the printing still reads.
+    const mx = qh * 0.3, my = qh * 0.5, W = qw + 2 * mx, H = qh + 2 * my, k = Math.min(Math.max(1, 600 / qw), 8, 4000 / W);
+    const pc = turn({ x: box.x0 + qw / 2, y: box.y0 + qh / 2 }, -box.t);   // box centre, in photo pixels
+    const shot = async d => {
+      const c = document.createElement("canvas"); c.width = Math.round(W * k); c.height = Math.round(H * k);
+      const g = c.getContext("2d", { willReadFrequently: true }); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+      g.filter = "grayscale(1) contrast(1.4)"; g.imageSmoothingQuality = "high";
+      g.setTransform(k, 0, 0, k, c.width / 2, c.height / 2); g.rotate(box.t + d); g.translate(-pc.x, -pc.y);
+      g.drawImage(snFrame, 0, 0);
+      return new Promise(r => c.toBlob(r, "image/png"));
+    };
     snSay("Reading the text…");
     try {
-      // Take the marked area as a file straight away, before the OCR starts up (and uses lots of memory).
-      const blob = await new Promise(r => c.toBlob(r, "image/png"));
+      const deg = Math.PI / 180, tries = [0, -1.5, 1.5, -3, 3].map(a => a * deg);
+      // Take the pictures straight away, before the OCR starts up (and uses lots of memory).
+      const blobs = []; for (const d of tries) blobs.push(await shot(d));
       const o = await getOcr();
       await o.call("setParameters", { tessedit_char_whitelist: " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-", tessedit_pageseg_mode: "7" });
-      const data = await o.call("recognize", new Uint8Array(await blob.arrayBuffer()));
-      if (box !== snBox) return;   // marked again meanwhile
-      const lines = String(data.text || "").split(/\n/).map(s => s.replace(/\s+/g, "")).filter(Boolean);
-      const best = lines.sort((a, b) => (b.match(/\d/g) || []).length - (a.match(/\d/g) || []).length)[0] || "";
-      if (!best) {
+      const bc = snReads.bc || "";
+      let pick = null;
+      for (let i = 0; i < blobs.length; i++) {
+        const data = await o.call("recognize", new Uint8Array(await blobs[i].arrayBuffer()));
+        if (box !== snBox) return;   // marked again meanwhile
+        const lines = String(data.text || "").split(/\n/).map(s => s.replace(/\s+/g, "")).filter(Boolean);
+        const text = lines.sort((a, b) => (b.match(/\d/g) || []).length - (a.match(/\d/g) || []).length)[0] || "";
+        if (!text) continue;
+        const conf = Math.round(data.confidence || 0);
+        const score = bc ? charMatch(text, bc).common * 10 - Math.abs(text.length - bc.length) * 5 + conf / 10 : conf + (text.match(/\d/g) || []).length;
+        if (!pick || score > pick.score) pick = { text, conf, score, i };
+        if (bc ? text.toUpperCase() === bc.toUpperCase() : conf >= 90) break;   // good enough: stop trying angles
+        if (i < blobs.length - 1) snSay(`Reading the text… (trying a slightly different angle, ${i + 2} of ${blobs.length})`);
+      }
+      if (!pick) {
         // Nothing read: bring the photo back if the phone wiped it, and go straight back to marking the corners.
         await restoreFrame();
         snSay("No text found in the box. Drag its corners to fit the number, or tap Use OCR to read S.No. to mark it again (or type it).", "bad"); return;
       }
-      addReading("txt", best);
-      const conf = Math.round(data.confidence || 0);
+      addReading("txt", pick.text);
+      const { text: best, conf } = pick;
       snSay((conf >= 75 ? `Read "${best}" (${conf}% sure). Check it, then Accept.` : `Read "${best}", but only ${conf}% sure: check every character.`) + " Drag a corner to adjust the box.", conf >= 75 ? "ok" : "");
     } catch (e) { console.error("text read", e); snSay("Couldn't read the text. Zoom in and try again, or type the number.", "bad"); }
   }
