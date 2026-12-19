@@ -1,5 +1,5 @@
 {
-  "version": "1.68.2",
-  "built": "2026-12-20 06:11",
-  "summary": "Captis: three-corner box stays level, covers all taps, reads at several angles"
+  "version": "1.68.3",
+  "built": "2026-12-20 06:23",
+  "summary": "Captis: Edit, Barcode, OCR labels left of serial numbers, still aligned"
 }
