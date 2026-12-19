@@ -5,7 +5,7 @@
 // tools/bump_version.py updates the number below and version.json before each commit.
 (function () {
   "use strict";
-  const LOADED = {"version": "1.67.2", "built": "2026-12-20 05:44", "summary": "Captis: Phone camera button says high res but slower, small print"};
+  const LOADED = {"version": "1.68.0", "built": "2026-12-20 05:52", "summary": "Updates load straight away: pages and files always fetched fresh from GitHub"};
   // An app with its own version number (e.g. ebike_charge_timer/app_version.js, loaded just before this file)
   // shows and checks its own version and version.json instead of the site's.
   const APP = window.APP_VERSION || null;
@@ -87,7 +87,7 @@
       f.textContent = `Version ${CUR.version} · ${when(CUR.built)} · `;
       const a = document.createElement("a"); a.href = "#"; a.textContent = `Update to ${v.version}`;
       a.style.cssText = "color:#1d4ed8;font-weight:600;";
-      a.onclick = (e) => { e.preventDefault(); location.reload(); };
+      a.onclick = (e) => { e.preventDefault(); update(v); };
       f.append(a);
     });
     if (bar) return;
@@ -96,8 +96,17 @@
     bar.style.cssText = "position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;min-height:52px;border:0;border-radius:12px;" +
       "background:#1d4ed8;color:#fff;font:600 1rem system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.3);padding:8px 14px;";
     bar.textContent = `Newer version ${v.version} available (${when(v.built)}). Tap to update.`;
-    bar.onclick = () => location.reload();
+    bar.onclick = () => update(v);
     document.body.append(bar);
+  }
+  // Update: get the newest helper first (it fetches every file fresh from GitHub's servers), then reload. A page
+  // the helper isn't looking after yet is reloaded with "?v=<new version>" on its address, which also gets it fresh.
+  async function update(v) {
+    if (bar) bar.textContent = `Updating to ${v.version}…`;
+    const sw = navigator.serviceWorker;
+    try { const reg = sw && await sw.getRegistration(); if (reg) await Promise.race([reg.update(), new Promise(r => setTimeout(r, 1500))]); } catch (e) {}
+    if (sw && sw.controller) { location.reload(); return; }
+    const u = new URL(location.href); u.searchParams.set("v", v.version); location.replace(u.href);
   }
   async function check() {
     try {

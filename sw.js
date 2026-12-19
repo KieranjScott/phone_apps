@@ -1,5 +1,6 @@
 // Minimal service worker so Chrome offers "Install".
-// Pages and code are always checked with the site (no stale copies from Chrome's cache), so updates show straight away.
+// Pages and code are always fetched fresh from GitHub's servers (no stale copies from Chrome or GitHub's delivery
+// network), so an update can be loaded the moment the update bar shows.
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (e) => {
@@ -22,8 +23,25 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   const sameSite = new URL(req.url).origin === self.location.origin;
-  // Big files that never change (the text-reader engine) can come from the cache; everything else is re-checked.
+  // Big files that never change (the text-reader engine) can come from the cache; everything else is fetched fresh.
   const big = /\/vendor\//.test(req.url);
-  if (req.method === 'GET' && sameSite && !big) e.respondWith(fetch(req, { cache: 'no-cache' }));
+  if (req.method === 'GET' && sameSite && !big) e.respondWith(fresh(req));
   else e.respondWith(fetch(req));
 });
+
+// Fetch a page or code file straight from GitHub's own servers, never an older copy. GitHub Pages' delivery network
+// keeps copies for up to 10 minutes after a change, so the update bar could show before the new files were served.
+// A one-off "?fresh=..." on the address makes it a new address to the network, so it always fetches the current file;
+// GitHub ignores it, and the page's own address doesn't change. If that fails (e.g. offline), the normal fetch is used.
+async function fresh(req) {
+  try {
+    const u = new URL(req.url); u.searchParams.set('fresh', Date.now().toString(36));
+    const r = await fetch(u.href, { cache: 'no-store', credentials: 'same-origin' });
+    if (r.redirected) {   // e.g. a folder address without its "/": send the page to the real address
+      const to = new URL(r.url); to.searchParams.delete('fresh');
+      return Response.redirect(to.href, 302);
+    }
+    if (r.ok || r.status === 404) return r;
+  } catch (err) {}
+  return fetch(req, { cache: 'no-cache' });
+}
