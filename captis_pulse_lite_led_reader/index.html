@@ -2165,15 +2165,19 @@
     d.style.transform = `translateX(${-inp.scrollLeft}px)`;
   }
   $("snInput").addEventListener("scroll", drawMirror);
-  // Tap in the Edit box near a red character: the cursor jumps to the nearest red one and selects it (so typing
-  // replaces it), and the photo zooms onto that character, centred, about 5 characters wide. Anything it can't work
+  // Tap in the In use box near a red character: the cursor jumps to the nearest red one and selects it (so typing
+  // replaces it), and the photo zooms onto that character, centred, about 5 characters wide. Tap any other digit:
+  // the photo zooms onto that digit (if the OCR has found where the characters are). Anything it can't work
   // out (no photo, no character positions) is just skipped.
   $("snInput").addEventListener("click", () => {
     try {
       const inp = $("snInput"), V = inp.value, bad = disagree(V), at = inp.selectionStart == null ? 0 : inp.selectionStart;
       let best = -1, bd = Infinity;
       bad.forEach((b, i) => { if (b) { const dd = Math.min(Math.abs(i - at), Math.abs(i + 1 - at)); if (dd < bd) { bd = dd; best = i; } } });
-      if (best < 0 || bd > 2) return;   // not near a red character: leave the cursor where it was tapped
+      if (best < 0 || bd > 2) {   // not near a red character: leave the cursor where it was tapped, and show that digit on the photo
+        if (V) zoomToChar(V, Math.max(0, Math.min(V.length - 1, at >= V.length ? V.length - 1 : at)));
+        return;
+      }
       inp.setSelectionRange(best, best + 1);
       zoomToChar(V, best);
     } catch (e) { /* never get in the way of editing */ }

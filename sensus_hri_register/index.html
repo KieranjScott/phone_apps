@@ -239,8 +239,8 @@
 </dialog>
 <div id="status" class="status hidden"></div>
 <section class="card hidden" id="results">
+  <input id="serial" inputmode="numeric" autocomplete="off" spellcheck="false" aria-label="Serial number to save (you can fix it)">
   <div id="resList"></div>
-  <div class="res"><span>Serial number to save (you can fix it)</span><input id="serial" inputmode="numeric" autocomplete="off" spellcheck="false"></div>
   <div id="dupNote" class="status warn hidden"></div>
   <div class="row"><button id="againBtn">Try again</button><button class="primary" id="sendBtn">Add to file</button></div>
   <p class="muted" id="rowLine" style="margin:0"></p>
@@ -252,6 +252,7 @@
 <script src="../hri_file.js"></script>
 <script src="../templates.js"></script>
 <script src="../camera.js"></script>
+<script src="../serial_compare.js"></script>
 <script>
 (function () {
   "use strict";
@@ -1456,22 +1457,19 @@
     else try { tx = await readText(t.boxes.Serial); }
     catch (e) { tx = { value: "", raw: "", note: "Couldn't load the text reader. Check you're online, then try again." }; }
 
-    const add = (label, value, pic, note) => {
-      const div = document.createElement("div"); div.className = "res";
-      const s = document.createElement("span"); s.textContent = label;
-      const c = document.createElement("code"); c.textContent = value || "–";
-      div.append(s, c);
-      if (pic) { const i = document.createElement("img"); i.alt = ""; i.src = pic.toDataURL("image/jpeg", 0.8); div.append(i); }
-      if (note) { const n = document.createElement("span"); n.style.fontWeight = "400"; n.textContent = note; div.append(n); }
-      list.append(div);
-    };
+    // The readings, laid out as on the Captis page (shared serial_compare.js): In use box on top, then Barcode and OCR
+    // lined up under it, red where they disagree; tap a red character to take it; the strip zooms onto it.
+    const rows = [];
     const bcVal = bc ? digits(tidy(bc.value)) || tidy(bc.value) : "";
-    if (bc) add("Barcode", bcVal, bc.pic, bc.note);
+    if (bc) rows.push({ key: "bc", label: "Barcode", value: bcVal, pic: bc.pic ? bc.pic.toDataURL("image/jpeg", 0.8) : "", note: bc.note || "", empty: "not read" });
     const turnNote = tx.angle ? ` Read after turning ${Math.abs(tx.angle)}° ${tx.angle > 0 ? "clockwise" : "anticlockwise"}.` : "";
-    add("Serial number text", tx.value, tx.pic, tx.note || ((tx.raw && tx.raw !== tx.value ? `As read: ${tx.raw}${tx.conf ? ` (${tx.conf}% sure)` : ""}` : (tx.conf ? `${tx.conf}% sure` : "")) + turnNote));
+    rows.push({ key: "txt", label: "OCR", value: tx.value, text: true, pic: tx.pic ? tx.pic.toDataURL("image/jpeg", 0.8) : "", empty: "not read",
+      note: tx.note || ((tx.raw && tx.raw !== tx.value ? `As read: ${tx.raw}${tx.conf ? ` (${tx.conf}% sure)` : ""}` : (tx.conf ? `${tx.conf}% sure` : "")) + turnNote).trim() });
 
     const best = bcVal || tx.value;
     $("serial").value = best; readSerial = best; okUnsaved = "";
+    $("results").classList.remove("hidden");   // shown first, so the numbers can be sized to fit
+    cmp.set(rows, bcVal ? "bc" : "txt");
     if (bc && bcVal && tx.value) {
       if (bcVal === tx.value) setStatus("ok", `Barcode and text agree: ${bcVal}`);
       else setStatus("warn", `Barcode (${bcVal}) and text (${tx.value}) differ. The barcode is usually right; check before adding.`);
@@ -1490,6 +1488,7 @@
     if (navigator.vibrate) { try { navigator.vibrate(30); } catch (e) {} }
   }
   $("serial").setAttribute("enterkeyhint", "done");
+  const cmp = SerialCompare.create({ input: $("serial"), list: $("resList"), host: $("results"), onChange: () => checkDup() });
   $("serial").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); acceptBox(e.target); } });
 
   // ---- Add to file: saved straight from this page, into the same HRI CSV the reader page uses (hri_file.js) ----
