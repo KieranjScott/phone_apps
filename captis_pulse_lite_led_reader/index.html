@@ -301,9 +301,6 @@
     <div class="snhead"><h2>Scan S.No.</h2><span class="sp"></span><button type="button" class="primary snscan" id="snScan" aria-label="Scan the barcode">▥</button><button type="button" class="snscan" id="snText" aria-label="Read the printed serial number from a photo">OCR</button><button type="button" class="snscan" id="snQR" aria-label="Scan a QR code">QR</button><button type="button" id="snCardClose" aria-label="Close without changing">✕</button></div>
     <div class="snedit snrow"><span>In use<br>editable</span><div class="snmirror" id="snMirror" aria-hidden="true"><div></div></div><input type="text" id="snInput" placeholder="Scan the barcode" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Serial number"></div>
     <div class="snreads" id="snReads"></div><div class="snmatch hidden" id="snMatch"></div>
-    <div class="snicons">
-      <button type="button" class="ic" id="snEdit" aria-label="Type or edit the number">✎</button>
-    </div>
     <div class="snpic hidden" id="snPicWrap"><canvas id="snPic"></canvas><span class="snang" id="snAngle"></span><button type="button" id="snRead">Use OCR to read S.No.</button><button type="button" class="snretake" id="snRetake" aria-label="Retake a sharper photo">↻ Retake</button></div>
     <button type="button" class="hidden" id="snNoRead" style="width:100%;margin:0 0 6px">Save, no reading</button>
     <div class="snsaverow"><button type="button" class="primary snsave" id="snSave">✓ Accept and use for LED pattern recognition output</button><button type="button" class="ic snfile" id="snFile" aria-label="Choose the CSV file to add rows to"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M6 2.5h8.5L19 7v14.5H6z"/><path d="M14.5 2.5V7H19"/><path d="M8.5 12h8M8.5 15h8M8.5 18h5"/></svg></button></div>
@@ -1677,7 +1674,6 @@
   $("snScan").addEventListener("click", () => openScan("barcode"));
   $("snQR").addEventListener("click", () => openScan("qr"));
   $("snText").addEventListener("click", () => openScan("text"));
-  $("snEdit").addEventListener("click", () => { const i = $("snInput"); i.focus(); i.select(); });
   $("scanClose").addEventListener("click", closeScan);
   // Retake (on the photo): a new, sharper photo of the label. The barcode reading is kept; Close keeps the old photo.
   $("snRetake").addEventListener("click", () => { snMark = null; snBox = null; autoRun++; drawPic(); openScan("photo"); });
@@ -2059,7 +2055,7 @@
   function addReading(kind, value) {
     snReads[kind] = value;
     // The barcode is trusted first: a text or QR reading only fills the box if it's empty.
-    if (kind === "bc" || !$("snInput").value.trim()) $("snInput").value = value;
+    if (kind === "bc" || !$("snInput").value.trim()) { $("snInput").value = value; snBase = value; snAccepted = new Set(); }
     renderReads();
   }
   function renderReads() {
@@ -2087,13 +2083,19 @@
         });
       } else t.textContent = v || "–";
       b.append(t);
-      b.addEventListener("click", () => { $("snInput").value = v; snAccepted = new Set(); renderReads(); });
+      b.addEventListener("click", () => { $("snInput").value = v; snBase = v; snAccepted = new Set(); renderReads(); });
       box.append(b);
     });
   }
   // For a serial, which of its characters another (different) reading disagrees with: true = disagreed with.
   // Characters you've accepted in the In use box (snAccepted: their positions) count as agreed.
-  let snAccepted = new Set();
+  let snAccepted = new Set(), snBase = "";
+  // The characters of V changed from the reading last put into the box (snBase): shown black, bold and underlined.
+  function changedFromBase(V) {
+    const out = new Set(); if (!snBase || !V) return out;
+    charMatch(V, snBase).ok.forEach((ok, i) => { if (!ok) out.add(i); });
+    return out;
+  }
   function disagree(V) {
     const out = new Array(V.length).fill(false);
     Object.values(snReads).forEach(o => { if (o && o.toUpperCase() !== V.toUpperCase()) charMatch(V, o).ok.forEach((ok, i) => { if (!ok) out[i] = true; }); });
@@ -2118,7 +2120,7 @@
   function takeChar(R, i) {
     try {
       const inp = $("snInput"), V = inp.value, ch = R[i];
-      if (!V) { inp.value = R; snAccepted = new Set(); renderReads(); return; }
+      if (!V) { inp.value = R; snBase = R; snAccepted = new Set(); renderReads(); return; }
       const { at, swap } = placeIn(R, i, V);
       inp.value = swap ? V.slice(0, at) + ch + V.slice(at + 1) : V.slice(0, at) + ch + V.slice(at);
       if (!swap) snAccepted = new Set([...snAccepted].map(j => j >= at ? j + 1 : j));
@@ -2126,8 +2128,9 @@
       renderReads();
     } catch (e) { /* never get in the way of editing */ }
   }
-  // Typing in the box (or a reading taken whole) starts afresh: nothing accepted.
-  $("snInput").addEventListener("input", () => { snAccepted = new Set(); renderReads(); });
+  // Typing in the box: every character now different from the reading it started from counts as changed by you
+  // (black, bold, underlined), just like one taken from another reading.
+  $("snInput").addEventListener("input", () => { snAccepted = changedFromBase($("snInput").value); renderReads(); });
   // Draw the Edit box's characters, with the disagreed-with ones red and underlined.
   function drawMirror() {
     const inp = $("snInput"), m = $("snMirror"), d = m.firstChild, V = inp.value;
@@ -2200,7 +2203,7 @@
     e.textContent = same ? "✓ Serial number and barcode match" : `✗ Serial number and barcode don't match (${Math.max(1, n)} character${n === 1 ? "" : "s"} differ, in red)`;
   }
   $("snCardClose").addEventListener("click", () => { $("snCard").classList.add("hidden"); showHeld(); });
-  function clearReads() { Object.keys(snReads).forEach(k => delete snReads[k]); snAccepted = new Set(); renderReads(); }
+  function clearReads() { Object.keys(snReads).forEach(k => delete snReads[k]); snAccepted = new Set(); snBase = ""; renderReads(); }
   async function saveRow(serial) {
     const line = resultRow(serial).map(csvCell).join(",") + "\r\n";
     try {
