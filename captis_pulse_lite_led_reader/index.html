@@ -1366,12 +1366,23 @@
 
   // ---------- Record here: the browser's own camera, with the template's LED circles over the live picture ----------
   function liveUI(v) { return $((v === tpl ? "tpl" : "read") + "LiveBar"); }
+  // Android can take a moment to free the camera after another use ("Could not start video source"): try up to 4 times.
+  async function getCamera(constraints) {
+    let err;
+    for (let i = 0; i < 4; i++) {
+      try { return await navigator.mediaDevices.getUserMedia(constraints); }
+      catch (e) { err = e; if (!(e && (e.name === "NotReadableError" || e.name === "AbortError" || /video source/i.test(e.message || "")))) break; await new Promise(r => setTimeout(r, 500)); }
+    }
+    throw err;
+  }
   async function openLive(v) {
     if (v.live) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { say(v === tpl ? "tpl" : "read", "This browser can't record here. Use Phone camera instead.", "bad"); return; }
     let stream;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
+      // The serial number scanner may still be letting go of the camera: make sure it's closed, and retry a few times.
+      if (snStream) closeScan();
+      stream = await getCamera({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
     } catch (e) { say(v === tpl ? "tpl" : "read", "Couldn't start the camera: " + (e && e.message || e), "bad"); return; }
     const lv = document.createElement("video");
     lv.muted = true; lv.playsInline = true; lv.autoplay = true; lv.srcObject = stream;
@@ -1470,12 +1481,18 @@
     }
     return (detectors[mode] = d);
   }
+  let snOpening = false;
   async function openScan(mode) {
+    if (snOpening || snStream) return;   // already open (or opening): don't start the camera twice
+    snOpening = true;
+    try { await openScan2(mode); } finally { snOpening = false; }
+  }
+  async function openScan2(mode) {
     snMode = mode; snSay("");
     if (mode !== "text" && !(await detectorFor(mode))) { snSay("This phone's Chrome can't read barcodes or QR codes. Use the text icon or type the number.", "bad"); return; }
     try {
       // As many pixels as the camera gives: small, dense barcodes need them.
-      snStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 3840 }, height: { ideal: 2160 } }, audio: false });
+      snStream = await getCamera({ video: { facingMode: { ideal: "environment" }, width: { ideal: 3840 }, height: { ideal: 2160 } }, audio: false });
     } catch (e) { snSay("Camera not available. Allow camera access for this page in Chrome, or type the number.", "bad"); return; }
     const v = $("scanVid"); v.srcObject = snStream; await v.play();
     $("scanOv").classList.remove("hidden");
@@ -1493,6 +1510,7 @@
     snScanning = false;
     if (snStream) snStream.getTracks().forEach(t => t.stop());
     snStream = null; snTorch = false; $("scanTorch").textContent = "Light on";
+    $("scanVid").srcObject = null;   // let go of the camera fully, so recording can use it straight after
     $("scanOv").classList.add("hidden");
   }
   function grabFrame() {

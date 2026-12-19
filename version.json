@@ -1,5 +1,5 @@
 {
-  "version": "1.63.0",
-  "built": "2026-12-19 14:39",
-  "summary": "Captis LED reader: compare readings, rotate and mark text, last 5 digits big"
+  "version": "1.63.1",
+  "built": "2026-12-19 14:47",
+  "summary": "Captis LED reader: camera retries if the serial scanner hasn't let go yet"
 }
