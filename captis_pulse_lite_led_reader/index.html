@@ -329,8 +329,7 @@
     { name: "Cellular connection attempt", led: "cell", code: "SOLID", kind: "connection", desc: "Cellular solid while the modem is powered (how long varies)", meaning: "Connecting to the LTE network / cell tower and sending data" },
     { name: "No cellular registration", led: "stat", code: "L2 S8", kind: "fault", desc: "Solid cellular, then 2 long status flashes (500 ms on, 500 ms off), about 1 s pause, 8 short (300 ms on, 200 ms off)", meaning: "Reached the cell tower, but the back end (data service) isn't registered with the cellular network, so data couldn't be relayed" },
     { name: "Module failed to boot", led: "stat", code: "L2 S1", kind: "fault", desc: "No cellular, then 2 long status flashes (500 ms on, 500 ms off), about 1 s pause, 1 short (300 ms)", meaning: "The device's module failed to boot up" },
-    { name: "Low battery (at connection start)", led: "stat", code: "L2 S2", kind: "fault", desc: "No cellular, then 2 long status flashes (500 ms on, 500 ms off), about 1 s pause, 2 short (300 ms on, 200 ms off)", meaning: "Battery below 3.0 V when the connection started" },
-    { name: "Low battery (at magnet wake)", led: "stat", code: "L3", kind: "fault", desc: "3 long status flashes (500 ms on, 500 ms off) at magnet wake. The supplier's simple description says \"2 long + 2 short ???\"; this follows their technical description", meaning: "Battery below 2.5 V at magnet wake" }
+    { name: "Low battery", led: "stat", code: "L2 S2", kind: "fault", desc: "No cellular, then 2 long status flashes (500 ms on, 500 ms off), about 1 s pause, 2 short (300 ms on, 200 ms off). The short flashes may be a different length at magnet wake than at connection start", meaning: "Battery low: below 2.5 V at magnet wake, or below 3.0 V when the connection started" }
   ];
   const TIME_FIELDS = [
     ["rapidMax", "Rapid pulse: shorter than (s)", 0.15],
@@ -349,7 +348,7 @@
     "Cellular connection": ["Cellular connection attempt", { led: "cell", code: "SOLID", kind: "connection", desc: "Solid cellular", meaning: "Connected to the LTE network / cell tower and sending data" }],
     "No cellular registration": ["No cellular registration", { led: "stat", code: "L2 S8", kind: "fault", desc: "Solid cellular, then 2 long + 8 short status pulses", meaning: "Reached the cell tower, but the back end (data service) isn't registered with the cellular network, so data couldn't be relayed" }],
     "Failed to boot": ["Module failed to boot", { led: "stat", code: "L2 S1", kind: "fault", desc: "No cellular, then 2 long + 1 short status pulses", meaning: "The device failed to boot up" }],
-    "Low battery": ["Low battery (at connection start)", { led: "stat", code: "L2 S2", kind: "fault", desc: "No cellular, then 2 long + 2 short status pulses", meaning: "Low battery" }]
+    "Low battery": ["Low battery", { led: "stat", code: "L2 S2", kind: "fault", desc: "No cellular, then 2 long + 2 short status pulses", meaning: "Low battery" }]
   };
   const OLD_TIMES = { rapidHz: 6, activationCount: 8, shortHz: 1, burstGap: 1.6 };
   // What the manufacturer's sequence descriptions say, shown beside each setting for reference (not applied automatically).
@@ -358,7 +357,7 @@
     shortHz: "2 (300 ms on, 200 ms off)", longMax: "long flashes are 500 ms on", longHz: "1 (500 ms on, 500 ms off)",
     solidMin: "reboot: status solid 5 s", burstGap: "1 s pause between groups", cellSolidMax: "up to 36000 (10 h)"
   };
-  const PAT_VER = 3;
+  const PAT_VER = 4;
   const HIST_MAX = 20;   // how many earlier versions of the settings are kept
   // Bring saved settings up to the current defaults: a pattern or timing still at its old default is updated,
   // one you changed is kept as you set it, and new patterns are added.
@@ -366,8 +365,18 @@
     const ver = s.patVer || 1;
     if (ver >= PAT_VER) return s;
     s.migrated = true;
+    if (ver < 2) v2(s);
     if (ver < 3 && +s.cellSolidMax === 480) s.cellSolidMax = 900;   // version 3: cellular solid allowed up to 15 minutes
-    if (ver >= 2) { s.patVer = PAT_VER; return s; }
+    if (ver < 4) {
+      // Version 4: "3 long" for low battery at magnet wake was a typo; both low battery cases are 2 long + 2 short, so they're one pattern.
+      s.patterns = s.patterns.filter(p => !(p.name === "Low battery (at magnet wake)" && p.code === "L3"));
+      const cs = s.patterns.findIndex(p => p.name === "Low battery (at connection start)" && p.code === "L2 S2" && p.meaning === "Battery below 3.0 V when the connection started");
+      if (cs >= 0) s.patterns[cs] = { ...DEFAULT_PATTERNS.find(p => p.name === "Low battery") };
+    }
+    s.patVer = PAT_VER;
+    return s;
+  }
+  function v2(s) {
     const byName = n => DEFAULT_PATTERNS.find(p => p.name === n);
     s.patterns = s.patterns.map(p => {
       const o = OLD_PATTERNS[p.name];
@@ -379,8 +388,6 @@
     const kept = s.patterns.filter(p => OLD_PATTERNS[p.name]).map(p => OLD_PATTERNS[p.name][0]);
     DEFAULT_PATTERNS.forEach(d => { if (!kept.includes(d.name) && !s.patterns.some(p => p.name === d.name)) s.patterns.push({ ...d }); });
     Object.entries(OLD_TIMES).forEach(([k, v]) => { if (+s[k] === v) s[k] = TIME_FIELDS.find(f => f[0] === k)[2]; });
-    s.patVer = PAT_VER;
-    return s;
   }
   const LIMIT_FIELDS = [
     ["cellOnMin", "Activation → cellular on: earliest (s)", 15],
