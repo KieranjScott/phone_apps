@@ -153,7 +153,7 @@
   #snHeldNum .snhd { min-width:0; overflow:hidden; text-overflow:ellipsis; flex:0 1 auto; }
   #snHeldNum .sntl { flex:none; }
   #snHeldNum .snhd { font-size:0.95rem; font-weight:600; color:var(--muted); }
-  #snHeldNum .sntl { font-size:1.05rem; font-weight:800; }
+  #snHeldNum .sntl { font-size:1.35rem; font-weight:800; }   /* last 5 characters, two sizes bigger */
   .snheld button { min-height:34px; min-width:34px; padding:0; }
   .snsave { width:100%; min-height:52px; font-size:1.05rem; }
   /* Accept, with the button choosing the CSV file the serial numbers are saved to beside it */
@@ -2264,7 +2264,7 @@
     const n = $("snHeldNum");
     $("snLine").classList.toggle("has", !!heldSerial); n.classList.toggle("hidden", !heldSerial);
     $("snLine").classList.toggle("hidden", !$("snCard").classList.contains("hidden"));   // the open box takes its place
-    $("snStart").textContent = heldSerial ? "▥ Serial" : "▥ Scan serial number";
+    $("snStart").textContent = heldSerial ? "▥ S.No." : "▥ Scan serial number";
     // The whole number: the start in normal-size type, the last 5 characters big.
     n.innerHTML = "";
     if (heldSerial) {
