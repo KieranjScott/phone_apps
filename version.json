@@ -1,5 +1,5 @@
 {
-  "version": "1.71.1",
-  "built": "2026-12-20 07:33",
-  "summary": "Captis: CSV file choice moved under the LED result"
+  "version": "1.71.2",
+  "built": "2026-12-20 07:37",
+  "summary": "Captis: tapping a red digit zooms the photo; Accept above Save, no reading"
 }

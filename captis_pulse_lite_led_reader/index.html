@@ -306,8 +306,8 @@
     <div class="snedit snrow"><span>In use<br>editable</span><div class="snmirror" id="snMirror" aria-hidden="true"><div></div></div><input type="text" id="snInput" placeholder="Scan the barcode" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Serial number"></div>
     <div class="snreads" id="snReads"></div><div class="snmatch hidden" id="snMatch"></div>
     <div class="snpic hidden" id="snPicWrap"><canvas id="snPic"></canvas><span class="snang" id="snAngle"></span><div class="snhint hidden" id="snHint"></div><button type="button" class="snretake" id="snRetake" aria-label="Retake a sharper photo">↻ Retake</button></div>
-    <button type="button" class="hidden" id="snNoRead" style="width:100%;margin:0 0 6px">Save, no reading</button>
     <div class="snsaverow"><button type="button" class="primary snsave" id="snSave">✓ Accept and use for LED pattern recognition output</button></div>
+    <button type="button" class="hidden" id="snNoRead" style="width:100%;margin:6px 0 0">Save, no reading</button>
     <div id="snStatus" class="status hidden"></div>
   </div>
 
@@ -2131,6 +2131,7 @@
       if (!swap) snAccepted = new Set([...snAccepted].map(j => j >= at ? j + 1 : j));
       snAccepted.add(at);
       renderReads();
+      zoomToChar(inp.value, at);   // and show that character on the photo, about 5 characters wide
     } catch (e) { /* never get in the way of editing */ }
   }
   // Typing in the box: every character now different from the reading it started from counts as changed by you
@@ -2178,7 +2179,14 @@
     } catch (e) { /* never get in the way of editing */ }
   });
   function zoomToChar(V, i) {
-    const c = snChars; if (!c || !snFrame || !c.pts.length) return;
+    if (!snFrame) return;
+    let c = snChars;
+    // No character positions from the OCR: spread the characters evenly along the marked box instead.
+    if ((!c || !c.pts.length) && snBox && snReads.txt) {
+      const b = snBox, T = snReads.txt, n = T.length, w = (b.x1 - b.x0) / n, ym = (b.y0 + b.y1) / 2;
+      c = { text: T, cw: w, a: b.t, pts: [...T].map((_, k) => turn({ x: b.x0 + (k + 0.5) * w, y: ym }, -b.t)) };
+    }
+    if (!c || !c.pts.length) return;
     // The same character in the OCR reading: matched directly where the two agree, else by position along the number.
     let j = -1;
     if (V.toUpperCase() === c.text.toUpperCase()) j = i;
