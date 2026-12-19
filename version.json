@@ -1,5 +1,5 @@
 {
-  "version": "1.61.3",
-  "built": "2026-12-19 14:26",
-  "summary": "Captis LED reader: barcode preview no longer freezes every 1.5 seconds"
+  "version": "1.61.4",
+  "built": "2026-12-19 14:29",
+  "summary": "Captis LED reader: Scan button beside the heading; serial box full width"
 }

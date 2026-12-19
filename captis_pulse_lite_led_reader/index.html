@@ -95,8 +95,10 @@
   .hrow > div { flex:1; min-width:0; }
   .hrow .hnote { width:100%; margin-top:4px; min-height:38px; }
   /* Serial number card and live scan camera */
-  .snrow { display:flex; gap:8px; }
-  .snrow input { flex:1; min-width:0; font:700 1.25rem ui-monospace, monospace; }
+  #snInput { display:block; width:100%; box-sizing:border-box; font:700 1.2rem ui-monospace, monospace; }   /* full width, so the whole serial number shows */
+  .snhead { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; }
+  .snhead h2 { margin:0; }
+  .snhead .snscan { min-height:42px; padding:0 18px; }
   .snicons { display:flex; gap:6px; margin:8px 0; align-items:center; }
   .snicons .ic { min-width:44px; min-height:40px; padding:0 8px; font-size:1.05rem; color:var(--muted); }
   .snicons .sp { flex:1; }
@@ -280,11 +282,8 @@
     <details class="card"><summary>Every pulse</summary><div class="tablewrap"><table id="pulseTable"></table></div></details>
   </div>
   <div class="card" id="snCard">
-    <h2>Serial number</h2>
-    <div class="snrow">
-      <input type="text" id="snInput" placeholder="Scan the barcode" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Serial number">
-      <button type="button" class="primary" id="snScan">▥ Scan</button>
-    </div>
+    <div class="snhead"><h2>Serial number</h2><button type="button" class="primary snscan" id="snScan">▥ Scan</button></div>
+    <input type="text" id="snInput" placeholder="Scan the barcode" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Serial number">
     <div class="snicons">
       <button type="button" class="ic" id="snText" aria-label="Read the printed serial number from a photo">Aa</button>
       <button type="button" class="ic" id="snQR" aria-label="Scan a QR code">⊞</button>
