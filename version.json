@@ -1,5 +1,5 @@
 {
-  "version": "1.66.6",
-  "built": "2026-12-19 22:37",
-  "summary": "Captis: recording message shows which camera and picture size is used"
+  "version": "1.66.7",
+  "built": "2026-12-19 22:38",
+  "summary": "Captis: recordings no longer stretched or doubled; fixed-size copy is recorded"
 }

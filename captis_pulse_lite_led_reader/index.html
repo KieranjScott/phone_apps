@@ -1469,9 +1469,35 @@
     const types = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm", "video/mp4"];
     const type = types.find(t => MediaRecorder.isTypeSupported(t)) || "";
     const chunks = [];
-    const r = new MediaRecorder(v.stream, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 6000000 });
+    // Record a fixed-size copy of the camera picture, not the camera itself: some phones change the camera's frame
+    // size partway through, and the recording then comes out stretched with the picture doubled. Each camera frame
+    // is drawn onto a canvas of the size the picture had at the start (fitted inside if it changes), and that's recorded.
+    const lv = v.live, cw = lv.videoWidth & ~1, ch = lv.videoHeight & ~1;
+    const cv = document.createElement("canvas"); cv.width = cw; cv.height = ch;
+    const cg = cv.getContext("2d", { alpha: false });
+    const cs = cv.captureStream ? cv.captureStream(0) : null, ctr = cs && cs.getVideoTracks()[0];
+    const manual = !!(ctr && ctr.requestFrame);
+    let recStream = v.stream, copying = false;
+    if (cs) {
+      copying = true;
+      const paint = () => {
+        if (!copying) return;
+        if (lv.videoWidth) {
+          const k = Math.min(cw / lv.videoWidth, ch / lv.videoHeight), w = lv.videoWidth * k, h = lv.videoHeight * k;
+          cg.fillStyle = "#000"; cg.fillRect(0, 0, cw, ch); cg.drawImage(lv, (cw - w) / 2, (ch - h) / 2, w, h);
+          if (manual) ctr.requestFrame();
+        }
+        if ("requestVideoFrameCallback" in lv) lv.requestVideoFrameCallback(paint); else requestAnimationFrame(paint);
+      };
+      paint();
+      recStream = manual ? cs : cv.captureStream(30);
+      if (!manual) cs.getTracks().forEach(t => t.stop());
+    }
+    const stopCopy = () => { copying = false; recStream !== v.stream && recStream.getTracks().forEach(t => t.stop()); };
+    const r = new MediaRecorder(recStream, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 6000000 });
     r.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
     r.onstop = () => {
+      stopCopy();
       v.rec = null; btn.classList.remove("rec"); btn.setAttribute("aria-label", "Start recording");
       if (v.discard) { v.discard = false; return; }
       const blob = new Blob(chunks, { type: r.mimeType || "video/webm" });
