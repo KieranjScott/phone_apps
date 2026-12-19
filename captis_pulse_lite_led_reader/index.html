@@ -1522,10 +1522,15 @@
     $("scanVid").srcObject = null;   // let go of the camera fully, so recording can use it straight after
     $("scanOv").classList.add("hidden");
   }
-  function grabFrame() {
-    const v = $("scanVid"), c = document.createElement("canvas");
-    c.width = v.videoWidth; c.height = v.videoHeight; c.getContext("2d").drawImage(v, 0, 0); return c;
+  // A photo kept on a plain (CPU) canvas, at most 4096 px on its long side. Phones' graphics chips can't draw bigger
+  // pictures (they come out black), and graphics-chip canvases can be wiped when memory is short; CPU ones aren't.
+  function cpuFrame(src, w, h) {
+    const k = Math.min(1, 4096 / Math.max(w, h)), c = document.createElement("canvas");
+    c.width = Math.round(w * k); c.height = Math.round(h * k);
+    const g = c.getContext("2d", { willReadFrequently: true }); g.imageSmoothingQuality = "high";
+    g.drawImage(src, 0, 0, c.width, c.height); return c;
   }
+  function grabFrame() { const v = $("scanVid"); return cpuFrame(v, v.videoWidth, v.videoHeight); }
   // The part of the video inside the aiming box, in video pixels (the video fills the screen, cropped at the edges).
   function aimRect() {
     const v = $("scanVid"), b = $("scanBox").getBoundingClientRect(), vw = v.videoWidth, vh = v.videoHeight;
@@ -1552,8 +1557,8 @@
     try {
       if (!("ImageCapture" in window) || !snStream) return null;
       const blob = await new ImageCapture(snStream.getVideoTracks()[0]).takePhoto();
-      const bmp = await createImageBitmap(blob), c = document.createElement("canvas");
-      c.width = bmp.width; c.height = bmp.height; c.getContext("2d").drawImage(bmp, 0, 0); return c;
+      const bmp = await createImageBitmap(blob), c = cpuFrame(bmp, bmp.width, bmp.height);
+      if (bmp.close) bmp.close(); return c;
     } catch (e) { return null; }
   }
   let snTries = 0, snLastStill = 0, snBusy = false;
@@ -1618,9 +1623,12 @@
   function drawPic() {
     if (!snFrame) return;
     if (![sn.x, sn.y, sn.s, sn.a].every(Number.isFinite)) { fitAll(); return; }   // never leave the view lost off-screen
-    const c = $("snPic"), { W, H, d } = picSize(), g = c.getContext("2d");
+    const c = $("snPic"), { W, H, d } = picSize(), g = c.getContext("2d", { willReadFrequently: true });
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = "#000"; g.fillRect(0, 0, c.width, c.height);
-    viewXform(g, d); g.imageSmoothingQuality = "high"; g.drawImage(snFrame, 0, 0);
+    viewXform(g, d); g.imageSmoothingQuality = "high";
+    // Zoomed out, draw a smaller copy (quicker); zoomed in, the full photo.
+    if (snView && sn.s * d * snFrame.width < snView.width * 1.2) g.drawImage(snView, 0, 0, snFrame.width, snFrame.height);
+    else g.drawImage(snFrame, 0, 0);
     g.setTransform(d, 0, 0, d, 0, 0);
     // Horizontal guide across the middle, to line the printed number up with.
     g.strokeStyle = "rgba(34,197,94,0.9)"; g.lineWidth = 2; g.setLineDash([8, 6]);
@@ -1640,19 +1648,17 @@
   // Phones can wipe a big drawn picture (a canvas) when memory runs short, e.g. as the OCR starts up, leaving it black.
   // So the photo is kept as a compressed copy and a decoded image (ImageBitmap), which Chrome doesn't wipe and
   // can re-decode itself; the copy brings it back if anything still goes blank.
-  let snGen = 0, snBlob = null;
+  let snGen = 0, snView = null;
   function keepFrame(frame) {
-    const gen = snGen; snBlob = null;
-    if (!frame || !frame.toBlob) return;
-    frame.toBlob(async blob => {
-      if (!blob || gen !== snGen) return;
-      try { const bmp = await createImageBitmap(blob); if (gen !== snGen) return; snBlob = blob; snFrame = bmp; drawPic(); } catch (e) {}
-    }, "image/jpeg", 0.95);
+    snView = null;
+    if (!frame || !frame.width) return;
+    const k = Math.min(1, 1600 / Math.max(frame.width, frame.height));
+    if (k < 1) snView = (() => {
+      const c = document.createElement("canvas"); c.width = Math.round(frame.width * k); c.height = Math.round(frame.height * k);
+      const g = c.getContext("2d", { willReadFrequently: true }); g.imageSmoothingQuality = "high"; g.drawImage(frame, 0, 0, c.width, c.height); return c;
+    })();
   }
-  async function restoreFrame() {
-    if (!snBlob) return false;
-    try { snFrame = await createImageBitmap(snBlob); drawPic(); return true; } catch (e) { return false; }
-  }
+  async function restoreFrame() { drawPic(); return true; }
   $("snPic").addEventListener("contextrestored", drawPic);
   function fitAll() { fitTo(0, 0, snFrame.width, snFrame.height); }
   function showPic(frame, box) {
@@ -1755,7 +1761,7 @@
     // Enough resolution: at least one screen pixel per photo pixel, and about 600 px across for the reader.
     const k = Math.max(1, Math.min(6, Math.max(1 / sn.s, 600 / bw))), c = document.createElement("canvas");
     c.width = Math.round(bw * k); c.height = Math.round(bh * k);
-    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+    const g = c.getContext("2d", { willReadFrequently: true }); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
     g.filter = "grayscale(1) contrast(1.4)"; g.imageSmoothingQuality = "high";
     g.setTransform(k, 0, 0, k, -bx * k, -by * k); g.translate(sn.x, sn.y); g.rotate(sn.a); g.scale(sn.s, sn.s);
     g.drawImage(snFrame, 0, 0);
@@ -1796,7 +1802,7 @@
     }
     const k = Math.min(1, 2000 / rw), c = document.createElement("canvas");
     c.width = Math.round(rw * k); c.height = Math.round(rh * k);
-    const g = c.getContext("2d"); g.filter = "grayscale(1) contrast(1.4)"; g.imageSmoothingQuality = "high";
+    const g = c.getContext("2d", { willReadFrequently: true }); g.filter = "grayscale(1) contrast(1.4)"; g.imageSmoothingQuality = "high";
     g.drawImage(frame, rx, ry, rw, rh, 0, 0, c.width, c.height);
     snSay((snReads.bc ? "Barcode read. " : "") + "Reading the printed serial number…");
     try {
@@ -1891,7 +1897,7 @@
       const b = document.createElement("button"); b.type = "button";
       const v = snReads[k], same = vals.every(x => x === v);
       const vsBc = k === "txt" && snReads.bc;   // OCR compared character by character with the barcode
-      b.className = (v === cur ? "on" : "") + (vsBc ? " chars" : same ? "" : " diff");
+      b.className = (v === cur ? "on" : "") + (vsBc ? " chars" : same || (k === "bc" && "txt" in snReads) ? "" : " diff");
       b.append(document.createTextNode(SN_NAMES[k] + (v === cur ? " ✓" : "")));
       const t = document.createElement("b");
       if (vsBc && v) {

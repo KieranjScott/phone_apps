@@ -1,5 +1,5 @@
 {
-  "version": "1.65.1",
-  "built": "2026-12-19 20:47",
-  "summary": "Captis: photo no longer goes black when reading marked serial number"
+  "version": "1.65.2",
+  "built": "2026-12-19 20:59",
+  "summary": "Captis: photo kept on CPU canvas, capped size, so it can't go black"
 }
