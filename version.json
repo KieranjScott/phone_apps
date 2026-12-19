@@ -1,5 +1,5 @@
 {
-  "version": "1.70.4",
-  "built": "2026-12-20 06:49",
-  "summary": "Captis: label of the reading in use shows black, no tick"
+  "version": "1.70.5",
+  "built": "2026-12-20 06:57",
+  "summary": "Captis: only red digits tappable, nearest one; serials shrink to fit one line"
 }
