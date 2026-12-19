@@ -1,5 +1,5 @@
 {
-  "version": "1.66.4",
-  "built": "2026-12-19 22:21",
-  "summary": "Camera pages switch the camera off when you leave them"
+  "version": "1.66.5",
+  "built": "2026-12-19 22:24",
+  "summary": "Captis: fix stretched doubled picture when recording LED patterns"
 }
