@@ -121,10 +121,10 @@
   .snline.has #snStart { flex:0 0 auto; }
   #snHeldNum { flex:1 1 auto; min-width:0; display:flex; justify-content:flex-end; align-items:baseline; font-family:ui-monospace, monospace; white-space:nowrap; cursor:pointer; }
   #snHeldNum.hidden { display:none; }
-  #snHeldNum .snhd { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  #snHeldNum .snhd { min-width:0; overflow:hidden; text-overflow:ellipsis; flex:0 1 auto; }
   #snHeldNum .sntl { flex:none; }
   #snHeldNum .snhd { font-size:0.95rem; font-weight:600; color:var(--muted); }
-  #snHeldNum .sntl { font-size:1.4rem; font-weight:800; }
+  #snHeldNum .sntl { font-size:1.05rem; font-weight:800; }
   .snheld button { min-height:34px; min-width:34px; padding:0; }
   .snsave { width:100%; min-height:52px; font-size:1.05rem; }
   .scanov { position:fixed; inset:0; z-index:20; background:#000; color:#fff; display:flex; flex-direction:column; }
@@ -1833,6 +1833,11 @@
       head.className = "snhd"; tail.className = "sntl";
       head.textContent = heldSerial.slice(0, -5); tail.textContent = heldSerial.slice(-5);
       n.append(head, tail);
+      // Long numbers: shrink the start until the whole number fits on the line (no "…").
+      requestAnimationFrame(() => {
+        let f = 0.95; head.style.fontSize = f + "rem";
+        while (f > 0.55 && n.scrollWidth > n.clientWidth + 1) { f -= 0.05; head.style.fontSize = f.toFixed(2) + "rem"; }
+      });
     }
     $("snNoRead").textContent = lastResult && !lastResult.saved ? "Save with the reading shown" : "Save, no reading";
   }
