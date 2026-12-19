@@ -105,6 +105,13 @@
   .snpic { position:relative; margin:6px 0 8px; }
   .snpic canvas { display:block; width:100%; height:38vh; border-radius:10px; background:#000; touch-action:none; }
   .snpic button { position:absolute; right:6px; bottom:6px; min-height:36px; background:rgba(0,0,0,0.6); color:#fff; border-color:rgba(255,255,255,0.5); }
+  .snheld { margin:6px 0; padding:6px 10px; border-radius:10px; border:1px solid var(--accent); display:flex; align-items:center; gap:6px; font-size:0.95rem; }
+  /* One line: the scan button, and once there's a serial number, the number (or its last 5 digits) big on the right */
+  .snline { display:flex; align-items:center; gap:10px; margin:6px 0; }
+  .snline #snStart { flex:1 1 auto; white-space:nowrap; }
+  .snline.has #snStart { flex:0 0 auto; }
+  #snHeldNum { flex:1 1 auto; min-width:0; text-align:right; font:700 1.4rem ui-monospace, monospace; white-space:nowrap; overflow:hidden; cursor:pointer; }
+  .snheld button { min-height:34px; min-width:34px; padding:0; }
   .snsave { width:100%; min-height:52px; font-size:1.05rem; }
   .scanov { position:fixed; inset:0; z-index:20; background:#000; color:#fff; display:flex; flex-direction:column; }
   .scanbox { position:relative; flex:1; overflow:hidden; }
@@ -245,6 +252,24 @@
 
 <!-- Read activation -->
 <section id="vRead" class="hidden">
+  <!-- Step 1: the device's serial number (one line until it's being scanned) -->
+  <div class="snline" id="snLine"><button type="button" class="primary" id="snStart">▥ Scan serial number</button><b id="snHeldNum" class="hidden" role="button" tabindex="0" title="Tap to change"></b></div>
+  <div class="card hidden" id="snCard">
+    <div class="snhead"><h2>Serial number</h2><button type="button" class="primary snscan" id="snScan">▥ Scan</button></div>
+    <input type="text" id="snInput" placeholder="Scan the barcode" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Serial number">
+    <div class="snicons">
+      <button type="button" class="ic" id="snText" aria-label="Read the printed serial number from a photo">Aa</button>
+      <button type="button" class="ic" id="snQR" aria-label="Scan a QR code">⊞</button>
+      <button type="button" class="ic" id="snEdit" aria-label="Type or edit the number">✎</button>
+      <span class="sp"></span>
+      <button type="button" class="ic" id="snFile" aria-label="Choose the CSV file to add rows to">🗎</button>
+    </div>
+    <div class="snpic hidden" id="snPicWrap"><canvas id="snPic"></canvas><button type="button" id="snRead">Read text</button></div>
+    <button type="button" class="hidden" id="snNoRead" style="width:100%;margin:0 0 6px">Save, no reading</button>
+    <button type="button" class="primary snsave" id="snSave">✓ Accept and use for LED pattern recognition output</button>
+    <div id="snStatus" class="status hidden"></div>
+  </div>
+
   <div class="row"><select id="readPick" aria-label="Template" style="flex:1"></select><button type="button" id="readRot" class="nf" aria-label="Turn circles a quarter turn" style="font-size:1.3rem;min-width:48px">↻</button></div>
   <div class="row">
     <button type="button" class="primary" id="readLive">● Record here</button>
@@ -281,20 +306,6 @@
     </div>
     <details class="card"><summary>Every pulse</summary><div class="tablewrap"><table id="pulseTable"></table></div></details>
   </div>
-  <div class="card" id="snCard">
-    <div class="snhead"><h2>Serial number</h2><button type="button" class="primary snscan" id="snScan">▥ Scan</button></div>
-    <input type="text" id="snInput" placeholder="Scan the barcode" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Serial number">
-    <div class="snicons">
-      <button type="button" class="ic" id="snText" aria-label="Read the printed serial number from a photo">Aa</button>
-      <button type="button" class="ic" id="snQR" aria-label="Scan a QR code">⊞</button>
-      <button type="button" class="ic" id="snEdit" aria-label="Type or edit the number">✎</button>
-      <span class="sp"></span>
-      <button type="button" class="ic" id="snFile" aria-label="Choose the CSV file to add rows to">🗎</button>
-    </div>
-    <div class="snpic hidden" id="snPicWrap"><canvas id="snPic"></canvas><button type="button" id="snRead">Read text</button></div>
-    <button type="button" class="primary snsave" id="snSave">✓ Accept and use</button>
-    <div id="snStatus" class="status hidden"></div>
-  </div>
 </section>
 <!-- Live barcode / QR / text camera -->
 <div class="scanov hidden" id="scanOv">
@@ -314,7 +325,7 @@
     <li><b>Save</b> keeps changes in the selected template; <b>Save as new</b> makes another one (for example one per phone).</li>
     <li><b>Read activation</b>: pick your template, record the activation, then tap <b>Read lights</b>. Wrong template? Pick another one (at the top, or above the results) and the same video is read again with its circles. You get a graph of both LEDs, a table of the patterns seen, and the app's best guess at the device's condition.</li>
     <li><b>Which way up</b>: each template remembers whether its video was upright or sideways. If a reading's video (or the live camera) is turned a quarter turn from the template's, the circles are turned to match, and Read lights keeps whichever way round shows the LEDs flashing. If the circles still look wrong, tap <b>↻</b> to turn them.</li>
-    <li><b>Serial number</b> (under the reading): tap <b>▥ Scan</b> and point at the barcode; it's read the moment it's seen. The photo shows zoomed onto the barcode so you can check the small digits under it (pinch to zoom, drag to move, double-tap to see it all). The small icons: <b>Aa</b> photograph the printed serial number and read it (zoom so the number fills the picture, then <b>Read text</b>), <b>⊞</b> scan a QR code, <b>✎</b> type or fix the number, <b>🗎</b> choose which CSV file rows go to. <b>✓ Accept and use</b> adds a row to <i>Captis LED readings.csv</i> in the save folder: serial number in column A, then the LED response (e.g. 2 long, 2 short), the result, its short description, date, time, every pattern seen, template and video. It works even if there's no reading yet ("No result").</li>
+    <li><b>Serial number</b> (first step of Read activation): tap <b>▥ Scan serial number</b> and point at the barcode; it's read the moment it's seen. The photo shows zoomed onto the barcode so you can check the small digits under it (pinch to zoom, drag to move, double-tap to see it all). The small icons: <b>Aa</b> photograph the printed serial number and read it (zoom so the number fills the picture, then <b>Read text</b>), <b>⊞</b> scan a QR code, <b>✎</b> type or fix the number, <b>🗎</b> choose which CSV file rows go to. <b>✓ Accept and use for LED pattern recognition output</b> only takes the serial number: it shows at the top, and the row is saved when you tap Read lights and the reading finishes. The number then shows on the same line, big (its last 5 characters if it's long); tap it to change it. In the serial number box, <b>Save with the reading shown</b> saves straight away with the reading on screen, or <b>Save, no reading</b> with "No result". Each row goes into <i>Captis LED readings.csv</i> in the save folder: serial number in column A, then the LED response (e.g. 2 long, 2 short), the result, its short description, date, time, every pattern seen, template and video. It works even if there's no reading yet ("No result").</li>
     <li><b>⚙ Settings</b>: the light patterns, their names and meanings, pulse lengths and frequencies, and the timing limits. Each setting shows the manufacturer's value under it for reference, and each pattern shows the manufacturer's version and whether yours differs. <b>Recent changes</b> keeps your last 20 changes: add a comment to any of them, and tap <b>Restore</b> to go back to how things were before it. Export and import them (with your templates) as a file.</li>
     <li><a href="../security/">Security self-assessment by Claude.ai</a></li>
   </ul>
@@ -1032,6 +1043,7 @@
     rd.q = best.q; rd.pos = best.pos; drawOv(rd);
     say("read", !rd.manual && best.q ? `This video is turned ${turnWords(best.q)} from the template's video, so the circles were turned to match. If they look wrong, tap ↻ and Read lights again.` : "");
     showResults(analyse(T, best.C, best.S, rd.vid.duration || T[T.length - 1], rd.trig));
+    afterReading();
   });
 
   // Score each turn: how strongly its two circles flash. If two turns are close (the LEDs land on each other's spots),
@@ -1666,9 +1678,10 @@
       `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`, `${p(now.getHours())}:${p(now.getMinutes())}:${p(now.getSeconds())}`, all,
       r ? ($("resPick").value || $("readPick").value || "") : "", r ? (rd.videoName || "") : ""];
   }
-  $("snSave").addEventListener("click", async () => {
-    const serial = $("snInput").value.trim();
-    if (!serial) { snSay("Scan or type a serial number first.", "bad"); return; }
+  // Accept and use: the serial number goes with this device's LED reading. If a reading is already showing and not yet
+  // saved, the row is saved now; otherwise the number is held and the row is saved as soon as the reading finishes.
+  let heldSerial = "";
+  async function saveRow(serial) {
     const line = resultRow(serial).map(csvCell).join(",") + "\r\n";
     try {
       const h = await csvHandle();
@@ -1678,19 +1691,50 @@
         if (!text.trim()) text = CSV_HEAD.map(csvCell).join(",") + "\r\n";
         else if (!/\n$/.test(text)) text += "\r\n";
         await F.write(h, text + line, "text/csv");
-        snSay(`Saved ${serial} to ${h.name}.`, "ok");
+        say("read", `Saved ${serial}${lastResult ? ": " + lastResult.verdict.title : " (no reading)"} to ${h.name}.`, "ok");
       } else {
         // No way to keep a file open on this phone: keep the rows here and download the whole file each time.
         store.csvRows = (store.csvRows || []).concat([line]); persist();
         F.download(CSV_NAME, CSV_HEAD.map(csvCell).join(",") + "\r\n" + store.csvRows.join(""), "text/csv");
-        snSay(`Saved ${serial}. The updated ${CSV_NAME} went to your Downloads.`, "ok");
+        say("read", `Saved ${serial}${lastResult ? ": " + lastResult.verdict.title : " (no reading)"}. The updated ${CSV_NAME} went to your Downloads.`, "ok");
       }
+      if (lastResult) lastResult.saved = true;
+      heldSerial = ""; showHeld();
       $("snInput").value = ""; snFrame = null; $("snPicWrap").classList.add("hidden");
+      return true;
     } catch (e) {
-      if (e && e.name === "AbortError") { snSay("Not saved: no file was chosen."); return; }
-      snSay("Couldn't save to the CSV file. Check Chrome is allowed to use the save folder, then try again.", "bad");
+      if (e && e.name === "AbortError") { say("read", "Not saved: no file was chosen."); return false; }
+      say("read", "Couldn't save to the CSV file. Check Chrome is allowed to use the save folder, then try again.", "bad");
+      return false;
     }
+  }
+  function showHeld() {
+    const n = $("snHeldNum");
+    $("snLine").classList.toggle("has", !!heldSerial); n.classList.toggle("hidden", !heldSerial);
+    $("snStart").textContent = heldSerial ? "▥ Serial" : "▥ Scan serial number";
+    // The whole number if it fits, otherwise its last 5 characters, big.
+    n.textContent = heldSerial;
+    if (heldSerial && n.scrollWidth > n.clientWidth) n.textContent = "…" + heldSerial.slice(-5);
+    $("snNoRead").textContent = lastResult && !lastResult.saved ? "Save with the reading shown" : "Save, no reading";
+  }
+  function openCard() { $("snCard").classList.remove("hidden"); $("snNoRead").classList.remove("hidden"); showHeld(); }
+  $("snStart").addEventListener("click", () => { if (heldSerial) $("snInput").value = heldSerial; openCard(); openScan("barcode"); });
+  $("snHeldNum").addEventListener("click", () => { $("snInput").value = heldSerial; openCard(); });
+  window.addEventListener("resize", showHeld);
+  $("snSave").addEventListener("click", async () => {
+    const serial = $("snInput").value.trim();
+    if (!serial) { snSay("Scan or type a serial number first.", "bad"); return; }
+    // Accept only takes the serial number: nothing is written until the LED reading's output is ready.
+    heldSerial = serial; $("snCard").classList.add("hidden"); showHeld();
+    $("snInput").value = ""; snFrame = null; $("snPicWrap").classList.add("hidden");
+    say("read", `Serial ${serial} will be saved with this reading's results. Now record or pick the video and tap Read lights.`, "ok");
   });
+  $("snNoRead").addEventListener("click", () => {
+    const s = $("snInput").value.trim() || heldSerial; if (!s) { snSay("Scan or type a serial number first.", "bad"); return; }
+    if (!(lastResult && !lastResult.saved)) lastResult = null; $("snCard").classList.add("hidden"); saveRow(s);
+  });
+  // Called when a reading finishes.
+  function afterReading() { if (heldSerial && lastResult && !lastResult.saved) saveRow(heldSerial); }
   $("snFile").addEventListener("click", async () => {
     try {
       if (!F.canSavePick) { snSay("This phone's Chrome can't pick a file; rows go to the save folder or Downloads."); return; }

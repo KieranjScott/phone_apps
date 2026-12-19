@@ -1,5 +1,5 @@
 {
-  "version": "1.61.5",
-  "built": "2026-12-19 14:30",
-  "summary": "Captis LED reader: button renamed Accept and use"
+  "version": "1.62.0",
+  "built": "2026-12-19 14:33",
+  "summary": "Captis LED reader: serial number is the first step, one line, saved with the reading"
 }
