@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Security: this page connects only to this site. GPS points stay on this phone and are never sent anywhere. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#7c2d12">
+<title>gps kgs</title>
+<style>
+:root{ --bg:#f4f5f7; --card:#fff; --ink:#1b1f24; --muted:#636b74; --line:#d9dde2; --acc:#c2410c; --blue:#1a62c9; --green:#1e8e4e; --red:#c0392b; }
+@media (prefers-color-scheme: dark){ :root{ --bg:#121417; --card:#1c1f24; --ink:#eceef1; --muted:#9aa2ab; --line:#30353c; --acc:#fb923c; --blue:#5b9bff; --green:#3fb871; --red:#ff6b5b; } }
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.3 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:4px 10px;background:var(--card);border-bottom:1px solid var(--line)}
+header a,header button{color:var(--blue);text-decoration:none;background:none;border:0;font:inherit;padding:6px;cursor:pointer}
+header h1{margin:0;font-size:16px;font-weight:650;text-align:center}
+.right{display:flex;justify-content:flex-end}
+main{max-width:560px;margin:0 auto;padding:6px 10px 40px}
+/* Built to be readable in the bottom third of a split screen: big status line, compact stats. */
+.status{display:flex;align-items:center;gap:8px;font-weight:650;font-size:16px;margin:2px 0 6px}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--muted);flex:none}
+.dot.ok{background:var(--green)} .dot.bad{background:var(--red)} .dot.wait{background:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:5px 7px}
+.stat b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stat span{font-size:11px;color:var(--muted)}
+.btns{display:flex;gap:8px;margin-top:8px}
+.btn{flex:1;padding:11px;font-size:16px;font-weight:650;border-radius:12px;border:0;background:var(--acc);color:#fff;cursor:pointer}
+.btn.sec{background:transparent;border:2px solid var(--acc);color:var(--acc)}
+.btn:disabled{opacity:.45}
+.note{font-size:13px;color:var(--muted);margin:8px 0 0}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;z-index:10}
+.sheet>div{position:absolute;left:0;right:0;bottom:0;max-height:88vh;overflow:auto;background:var(--card);border-radius:16px 16px 0 0;padding:16px 16px 28px}
+.close{float:right;background:none;border:0;color:var(--blue);font:inherit;cursor:pointer}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <div><a href="../">‹ Home</a></div>
+  <h1>gps kgs</h1>
+  <div class="right"><button id="openHelp">Help</button></div>
+</header>
+<main>
+  <div class="status"><span class="dot" id="dot"></span><span id="statusText">Not logging</span></div>
+  <div class="grid">
+    <div class="stat"><b id="sTime">0:00</b><span>Time logging</span></div>
+    <div class="stat"><b id="sPts">0</b><span>GPS points</span></div>
+    <div class="stat"><b id="sKm">0.00</b><span>Distance (km)</span></div>
+    <div class="stat"><b id="sAge">–</b><span>Last fix (s ago)</span></div>
+    <div class="stat"><b id="sAcc">–</b><span>Accuracy (m)</span></div>
+    <div class="stat"><b id="sGap">–</b><span>Longest gap (s)</span></div>
+    <div class="stat"><b id="sGaps">0</b><span>Gaps over 10 s</span></div>
+    <div class="stat"><b id="sBatt">–</b><span>Phone battery used</span></div>
+    <div class="stat"><b id="sHid">0</b><span>Times hidden</span></div>
+  </div>
+  <div class="btns">
+    <button class="btn" id="startBtn">Start</button>
+    <button class="btn sec" id="stopBtn" disabled>Stop</button>
+  </div>
+  <div class="btns" id="afterBtns" hidden>
+    <button class="btn sec" id="gpxBtn">Save GPX</button>
+    <button class="btn sec" id="clearBtn">Delete track</button>
+  </div>
+  <p class="note" id="note">Proof of concept: tap Start, then ride with this page showing (for example in the bottom of a split screen).</p>
+</main>
+
+<div class="sheet" id="help"><div>
+  <button class="close" id="closeHelp">Close</button>
+  <h3>gps kgs (test)</h3>
+  <p>A test of logging GPS from the phone itself, with no other apps. It answers two questions: does it log the whole ride without gaps, and how much phone battery does it use?</p>
+  <ol>
+    <li>Open your YouTube and Chrome app pair, with this page in Chrome in the bottom part.</li>
+    <li>Tap <b>Start</b> and allow location if asked. The screen is kept on while logging.</li>
+    <li>Ride. The dot stays green while GPS fixes keep coming in.</li>
+    <li>Tap <b>Stop</b> when you arrive, then look at the numbers.</li>
+  </ol>
+  <p><b>Longest gap</b> and <b>Gaps over 10 s</b> show if logging stopped along the way. <b>Times hidden</b> counts how often this page went off screen; Chrome stops GPS for a hidden page. <b>Phone battery used</b> is the drop in the phone's battery since Start.</p>
+  <p>Distance leaves out fixes less accurate than 30 m, so GPS jumps don't add distance.</p>
+  <p>The track is kept on this phone only, and nothing is sent anywhere. <b>Save GPX</b> downloads it as a file if you want to check it; <b>Delete track</b> removes it. Starting a new log replaces the old one.</p>
+</div></div>
+
+<script>
+(function () {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const KEY = "gpskgs.log";
+  const GAP_S = 10, MAX_ACC = 30;
+  // log: { start, end, pts: [[time ms, lat, lon, accuracy m, altitude m|null, speed m/s|null]], hidden, battStart, battNow, err }
+  let log = null, watchId = null, lock = null, tick = null, batt = null;
+  try { log = JSON.parse(localStorage.getItem(KEY) || "null"); } catch {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(log)); } catch {} };
+
+  $("openHelp").onclick = () => $("help").style.display = "block";
+  $("closeHelp").onclick = () => $("help").style.display = "none";
+  $("help").onclick = e => { if (e.target.id === "help") $("help").style.display = "none"; };
+
+  const logging = () => watchId !== null;
+  const rad = d => d * Math.PI / 180;
+  function metres(a, b) {
+    const R = 6371000, dLat = rad(b[1] - a[1]), dLon = rad(b[2] - a[2]);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a[1])) * Math.cos(rad(b[1])) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+  function clock(ms) {
+    const s = Math.max(0, Math.round(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, ss = s % 60;
+    return h ? `${h}:${String(m).padStart(2, "0")}:${String(ss).padStart(2, "0")}` : `${m}:${String(ss).padStart(2, "0")}`;
+  }
+
+  function stats() {
+    const p = log ? log.pts : [];
+    let km = 0, last = null, gap = 0, gaps = 0;
+    for (let i = 0; i < p.length; i++) {
+      if (i) { const g = (p[i][0] - p[i - 1][0]) / 1000; if (g > gap) gap = g; if (g > GAP_S) gaps++; }
+      if (p[i][3] <= MAX_ACC) { if (last) km += metres(last, p[i]) / 1000; last = p[i]; }
+    }
+    // The gap since the last fix counts too while logging.
+    if (logging() && p.length) { const g = (Date.now() - p[p.length - 1][0]) / 1000; if (g > gap) gap = g; }
+    return { km, gap, gaps };
+  }
+
+  function render() {
+    const p = log ? log.pts : [], s = stats(), on = logging();
+    const end = on ? Date.now() : (log && log.end) || Date.now();
+    $("sTime").textContent = log ? clock(end - log.start) : "0:00";
+    $("sPts").textContent = p.length;
+    $("sKm").textContent = s.km.toFixed(2);
+    const age = p.length ? (Date.now() - p[p.length - 1][0]) / 1000 : null;
+    $("sAge").textContent = on && age !== null ? Math.round(age) : "–";
+    $("sAcc").textContent = p.length ? Math.round(p[p.length - 1][3]) : "–";
+    $("sGap").textContent = p.length > 1 || (on && p.length) ? Math.round(s.gap) : "–";
+    $("sGaps").textContent = s.gaps;
+    $("sBatt").textContent = log && log.battStart != null && log.battNow != null ? `${Math.round((log.battStart - log.battNow) * 100)}%` : "–";
+    $("sHid").textContent = log ? log.hidden || 0 : 0;
+    $("startBtn").disabled = on; $("stopBtn").disabled = !on;
+    $("afterBtns").hidden = on || !log || !p.length;
+    const dot = $("dot");
+    if (on) {
+      if (log.err) { dot.className = "dot bad"; $("statusText").textContent = log.err; }
+      else if (!p.length) { dot.className = "dot wait"; $("statusText").textContent = "Logging, waiting for first GPS fix…"; }
+      else if (age > GAP_S) { dot.className = "dot bad"; $("statusText").textContent = `Logging, no fix for ${Math.round(age)} s`; }
+      else { dot.className = "dot ok"; $("statusText").textContent = "Logging"; }
+    } else { dot.className = "dot"; $("statusText").textContent = log && p.length ? "Stopped, last track shown" : "Not logging"; }
+  }
+
+  async function keepAwake() {
+    if (!("wakeLock" in navigator) || document.visibilityState !== "visible") return;
+    try { lock = await navigator.wakeLock.request("screen"); lock.addEventListener("release", () => { lock = null; }); }
+    catch { $("note").textContent = "Couldn't keep the screen on. Turn the screen timeout up for the ride."; }
+  }
+
+  async function readBatt() { try { if (!batt && navigator.getBattery) batt = await navigator.getBattery(); return batt ? batt.level : null; } catch { return null; } }
+
+  $("startBtn").onclick = async () => {
+    if (!("geolocation" in navigator)) { $("note").textContent = "This browser can't give a GPS position."; return; }
+    if (log && log.pts.length && !confirmReplace()) return;
+    const b = await readBatt();
+    log = { start: Date.now(), end: null, pts: [], hidden: 0, battStart: b, battNow: b, err: "" }; save();
+    watchId = navigator.geolocation.watchPosition(pos => {
+      const c = pos.coords;
+      log.pts.push([pos.timestamp || Date.now(), +c.latitude.toFixed(6), +c.longitude.toFixed(6), Math.round(c.accuracy * 10) / 10,
+        c.altitude == null ? null : Math.round(c.altitude * 10) / 10, c.speed == null ? null : Math.round(c.speed * 100) / 100]);
+      log.err = ""; save(); render();
+    }, err => {
+      log.err = err.code === 1 ? "Location not allowed. Allow it for this site in Chrome." : "GPS problem: " + err.message;
+      save(); render();
+    }, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
+    keepAwake();
+    $("note").textContent = "Keep this page showing while you ride. Tap Stop when you arrive.";
+    tick = setInterval(async () => { const v = await readBatt(); if (v != null && log) { log.battNow = v; save(); } render(); }, 1000);
+    render();
+  };
+
+  // Simple yes/no without a browser dialog: second tap within 4 seconds confirms.
+  let armed = 0;
+  function confirmReplace() {
+    if (Date.now() - armed < 4000) { armed = 0; return true; }
+    armed = Date.now(); $("note").textContent = "This replaces the last track. Tap Start again to go ahead."; return false;
+  }
+
+  function stop() {
+    if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+    watchId = null; clearInterval(tick); tick = null;
+    if (lock) { lock.release().catch(() => {}); lock = null; }
+    if (log) { log.end = Date.now(); save(); }
+    $("note").textContent = "Stopped. Check the gaps and battery used. Save GPX if you want the track, or delete it.";
+    render();
+  }
+  $("stopBtn").onclick = stop;
+
+  document.addEventListener("visibilitychange", () => {
+    if (!logging()) return;
+    if (document.visibilityState === "hidden") { log.hidden = (log.hidden || 0) + 1; save(); }
+    else { keepAwake(); render(); }
+  });
+
+  $("gpxBtn").onclick = () => {
+    if (!log || !log.pts.length) return;
+    const iso = t => new Date(t).toISOString();
+    const pts = log.pts.map(p => `   <trkpt lat="${p[1]}" lon="${p[2]}">${p[4] != null ? `<ele>${p[4]}</ele>` : ""}<time>${iso(p[0])}</time></trkpt>`).join("\n");
+    const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="gps kgs" xmlns="http://www.topografix.com/GPX/1/1">\n <trk><name>gps kgs ${iso(log.start)}</name><trkseg>\n${pts}\n </trkseg></trk>\n</gpx>\n`;
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([gpx], { type: "application/gpx+xml" }));
+    const d = new Date(log.start), z = n => String(n).padStart(2, "0");
+    a.download = `gps_kgs_${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}.gpx`;
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  };
+
+  let delArmed = 0;
+  $("clearBtn").onclick = () => {
+    if (Date.now() - delArmed > 4000) { delArmed = Date.now(); $("note").textContent = "Tap Delete track again to delete it."; return; }
+    log = null; try { localStorage.removeItem(KEY); } catch {}
+    $("note").textContent = "Track deleted."; render();
+  };
+
+  // A log that was running when the page closed can't carry on; mark it stopped.
+  if (log && !log.end) { log.end = log.pts.length ? log.pts[log.pts.length - 1][0] : log.start; save(); }
+  render();
+})();
+</script>
+<script src="app_version.js"></script>
+<script src="../version.js"></script>
+</body>
+</html>
