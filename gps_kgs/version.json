@@ -1,5 +1,5 @@
 {
-  "version": "0.4.4",
-  "summary": "Odd station check now compares wind speed and direction together",
-  "built": "2026-12-20 21:47"
+  "version": "0.4.5",
+  "summary": "Removed old Open-Meteo transition note",
+  "built": "2026-12-20 22:05"
 }
