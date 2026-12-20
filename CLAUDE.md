@@ -10,9 +10,11 @@ The summary is 5 to 15 plain-English words saying what changed; tapping the vers
 Every page shows "Version N · date time" at the bottom and offers to reload when the site has a newer version,
 so the number must go up with each change that is pushed.
 
-## Apps with their own version number
+## Every app has its own version number
 
-`ebike_charge_timer/` (E-bike Charge Timer) has its own version, separate from the site's. When a commit changes only
-that app, bump it with `python3 tools/bump_version.py --app ebike_charge_timer patch|minor|major "summary"` and commit
-`ebike_charge_timer/version.json` and `ebike_charge_timer/app_version.js`. Changes to shared files (version.js, sw.js etc.)
-still bump the site version as above.
+Each app folder (captis_pulse_lite_led_reader, ebike99, ebike_charge_timer, gps_kgs, security, sensus_hri,
+sensus_hri_register, serial_checker, template_maker) has its own version, separate from the site's: its own
+`version.json` and `app_version.js`, loaded just before `../version.js`. When a commit changes an app, bump that app with
+`python3 tools/bump_version.py --app FOLDER patch|minor|major "summary"` and commit its `version.json` and `app_version.js`.
+The site version (root `version.json` / `version.js`) is only for the home page and shared files (version.js, sw.js,
+camera.js, files.js etc.); bump it as above when those change. A new app gets its own version, starting at 1.1.1.
