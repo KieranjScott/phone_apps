@@ -1,6 +1,6 @@
 // gps_core.js: the GPS part of gps kgs, kept apart from the screen code so it can be moved into the E99 app later.
-// Nothing here touches the page. The only network use is fetchWindSamples(), which asks the Open-Meteo weather
-// service for the wind (approved by Kieran Scott, 20 Dec 2026; see the security notes). Replies are read as data only.
+// Nothing here touches the page. The only network use is wuWind(), which asks Weather Underground (api.weather.com)
+// for station wind after a ride (approved by Kieran Scott, 20 Dec 2026; see the security notes). Replies are read as data only.
 //
 // A point is an array: [time ms, lat, lon, accuracy m, altitude m|null, speed m/s|null]
 (function () {
@@ -130,75 +130,170 @@
     return out;
   }
 
-  // ---------- Wind along the actual track ----------
-  // samples: [{ t: time ms, spd: km/h, dir: degrees the wind comes FROM }], in time order.
-  // Each moving stretch of track is split into a headwind part (+ in your face, − behind) and a crosswind part
-  // (either side), using the wind at that moment and your real heading, then averaged by distance.
+  // ---------- Wind from Weather Underground stations ----------
+  // Worked out once, after Stop, when the whole track is known. Approved by Kieran Scott, 20 Dec 2026 (see the
+  // security notes). Only api.weather.com is asked; the key lives only in this phone's storage.
+  //
+  // How it works, in plain terms:
+  //  1. The ride is split by time into groups: under 5 min one group (start), 5 to 15 min two (start, end),
+  //     15 min or more three (start, middle, end). Each group covers its share of the ride's time.
+  //  2. Each group looks up stations near where you actually were at that time (start, halfway time, end).
+  //     It checks up to "stations to search" of them, skips any further than "max distance", and keeps the first
+  //     three that have readings during its share of the ride.
+  //  3. Odd station out: a station whose average wind is more than "tolerance km/h" or "tolerance %" off the middle
+  //     station (whichever allows more) is ignored. If that would ignore more than one, all are kept.
+  //  4. Wind is worked out at clock 5-minute marks (8:00, 8:05, 8:10 ...). Each mark uses readings from 2.5 minutes
+  //     either side (8:00 uses 7:57:30 to 8:02:29), from the group the mark falls in. Readings are added as vectors
+  //     (east then west cancels out), each station counting equally.
+  //  5. Your heading for each mark is the straight line from where you were at the start to the end of that
+  //     5 minutes. The wind is split into headwind (+ in your face, − behind) and crosswind (either side, size only).
+  //  6. Marks are averaged pro rata by how much of the ride falls in them. Wind speed is a plain average (so a
+  //     gusty back-and-forth day still shows as windy). Missing readings are skipped; status says full, partial
+  //     or none, and with none the wind is left blank.
+  //
+  // samples and readings: { t: time ms, spd: km/h, dir: degrees the wind comes FROM }
+  const MIN5 = 5 * 60000, HALF = 2.5 * 60000;
+  const WIND_DEFAULTS = { search: 5, maxKm: 5, tolKmh: 5, tolPct: 50 };
+  // Only plain numbers in sensible ranges are kept; nothing from a reply is run or put into the page as HTML.
+  const num = (v, lo, hi) => typeof v === "number" && isFinite(v) && v >= lo && v <= hi ? v : null;
+
   function bearing(a, b) {
     const y = Math.sin(rad(b[2] - a[2])) * Math.cos(rad(b[1]));
     const x = Math.cos(rad(a[1])) * Math.sin(rad(b[1])) - Math.sin(rad(a[1])) * Math.cos(rad(b[1])) * Math.cos(rad(b[2] - a[2]));
     return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
   }
-  function windAt(samples, t) {
-    if (t <= samples[0].t) return samples[0];
-    for (let i = 1; i < samples.length; i++) {
-      if (t <= samples[i].t) {
-        const a = samples[i - 1], b = samples[i], f = (t - a.t) / (b.t - a.t);
-        // Blend as vectors so 350° and 10° average to 0°, not 180°.
-        const ax = a.spd * Math.sin(rad(a.dir)), ay = a.spd * Math.cos(rad(a.dir));
-        const bx = b.spd * Math.sin(rad(b.dir)), by = b.spd * Math.cos(rad(b.dir));
-        const x = ax + (bx - ax) * f, y = ay + (by - ay) * f;
-        return { t, spd: Math.hypot(x, y), dir: (Math.atan2(x, y) * 180 / Math.PI + 360) % 360 };
-      }
-    }
-    return samples[samples.length - 1];
-  }
-  function windOverRide(pts, samples, maxAcc = 30) {
-    if (!samples || !samples.length) return null;
-    const p = (pts || []).filter(x => x[3] <= maxAcc);
-    let d = 0, head = 0, cross = 0, spd = 0, last = null;
-    for (const pt of p) {
-      if (!last) { last = pt; continue; }
-      const seg = metres(last, pt);
-      if (seg < 8) continue;               // wait until we've moved enough for a reliable heading
-      const w = windAt(samples, (last[0] + pt[0]) / 2), rel = rad(w.dir - bearing(last, pt));
-      head += w.spd * Math.cos(rel) * seg; cross += Math.abs(w.spd * Math.sin(rel)) * seg; spd += w.spd * seg; d += seg;
-      last = pt;
-    }
-    if (!d) return null;
-    return { head: head / d, cross: cross / d, speed: spd / d };
+  // The good fix nearest in time to t.
+  function posAt(p, t) {
+    let best = p[0];
+    for (const x of p) if (Math.abs(x[0] - t) < Math.abs(best[0] - t)) best = x;
+    return best;
   }
 
-  // Hourly wind from Open-Meteo for the middle of the ride, kept only for the ride's time (plus an hour either side).
-  // Sends one latitude and longitude and nothing else. Precise (4 decimal places, about 10 m) until 20 Feb 2027 as the
-  // owner chose; from then on it switches by itself to approximate (2 decimal places, about 1 km).
-  const APPROX_FROM = Date.parse("2027-02-20T00:00:00+13:00");
-  // Only plain numbers in sensible ranges are kept; nothing from the reply is run or put into the page as HTML.
-  const num = (v, lo, hi) => typeof v === "number" && isFinite(v) && v >= lo && v <= hi ? v : null;
-  async function fetchWindSamples(pts, maxAcc = 30) {
-    const p = (pts || []).filter(x => x[3] <= maxAcc);
-    if (!p.length) return null;
-    const mid = p[Math.floor(p.length / 2)];
-    const lat = num(mid[1], -90, 90), lon = num(mid[2], -180, 180);
-    if (lat == null || lon == null) return null;
-    const dp = Date.now() >= APPROX_FROM ? 2 : 4;
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(dp)}&longitude=${lon.toFixed(dp)}&hourly=wind_speed_10m,wind_direction_10m&past_days=2&forecast_days=1&timezone=GMT`;
+  async function getJson(url, maxLen) {
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 15000);
-    let d;
     try {
       const r = await fetch(url, { signal: ctl.signal, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
-      if (!r.ok) return null;
-      d = JSON.parse(await r.text());
+      if (r.status === 204) return {};                       // Weather Underground's "nothing for that"
+      if (r.status === 401 || r.status === 403) { const e = new Error("key"); e.key = true; throw e; }
+      if (!r.ok) throw new Error("http " + r.status);
+      const text = await r.text();
+      if (text.length > maxLen) throw new Error("too big");
+      return text ? JSON.parse(text) : {};
     } finally { clearTimeout(timer); }
-    const h = d && d.hourly, times = h && Array.isArray(h.time) ? h.time : [];
-    const from = p[0][0] - 3600000, to = p[p.length - 1][0] + 3600000, out = [];
-    for (let i = 0; i < times.length; i++) {
-      if (typeof times[i] !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(times[i])) continue;
-      const t = Date.parse(times[i] + "Z"), spd = num(h.wind_speed_10m && h.wind_speed_10m[i], 0, 200), dir = num(h.wind_direction_10m && h.wind_direction_10m[i], 0, 360);
-      if (isFinite(t) && t >= from && t <= to && spd != null && dir != null) out.push({ t, spd, dir });
-    }
-    return out.length ? out : null;
   }
 
-  window.GpsCore = { createRecorder, summarise, suburbOf, metres, bearing, windOverRide, fetchWindSamples };
+  async function wuWind(pts, settings, maxAcc = 30) {
+    const cfg = Object.assign({}, WIND_DEFAULTS, settings || {});
+    const key = String(cfg.key || "").trim();
+    if (!/^[A-Za-z0-9]{8,64}$/.test(key)) { const e = new Error("no key"); e.noKey = true; throw e; }
+    const K = encodeURIComponent(key);
+    const p = (pts || []).filter(x => x[3] <= maxAcc);
+    if (!p.length) return null;
+    const t0 = p[0][0], t1 = p[p.length - 1][0], dur = Math.max(0, t1 - t0);
+
+    // 1. Groups by time.
+    const n = dur < MIN5 ? 1 : dur < 3 * MIN5 ? 2 : 3;
+    const names = n === 1 ? ["start"] : n === 2 ? ["start", "end"] : ["start", "middle", "end"];
+    const groups = names.map((name, i) => {
+      const from = t0 + dur * i / n, to = t0 + dur * (i + 1) / n;
+      const at = name === "start" ? t0 : name === "end" ? t1 : t0 + dur / 2;
+      return { name, from, to, pos: posAt(p, at), stations: [], ignored: [], keep: [] };
+    });
+    const groupOf = t => Math.min(n - 1, Math.max(0, Math.floor(dur ? (t - t0) / dur * n : 0)));
+
+    // Station readings, fetched once per station. Today's come from the 1-day feed; older rides use the day's history.
+    const z = v => String(v).padStart(2, "0");
+    const ymd = t => { const d = new Date(t); return `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}`; };
+    const days = [...new Set([ymd(t0 - HALF), ymd(t1 + HALF)])];
+    const cache = {};
+    function keepObs(d, out) {
+      (Array.isArray(d && d.observations) ? d.observations : []).forEach(o => {
+        const t = num(o && o.epoch, 1e9, 1e10) != null ? o.epoch * 1000 : NaN;
+        const spd = num(o && o.metric && o.metric.windspeedAvg, 0, 200), dir = num(o && o.winddirAvg, 0, 360);
+        if (t >= t0 - HALF && t <= t1 + HALF && spd != null && dir != null) out.push({ t, spd, dir });
+      });
+    }
+    async function obs(id) {
+      if (id in cache) return cache[id];
+      const out = [];
+      keepObs(await getJson(`https://api.weather.com/v2/pws/observations/all/1day?stationId=${id}&format=json&units=m&numericPrecision=decimal&apiKey=${K}`, 2000000), out);
+      if (!out.length && Date.now() - t0 > 3600000) {
+        for (const day of days) keepObs(await getJson(`https://api.weather.com/v2/pws/history/all?stationId=${id}&format=json&units=m&numericPrecision=decimal&date=${day}&apiKey=${K}`, 3000000), out);
+      }
+      const seen = new Set();
+      cache[id] = out.filter(o => !seen.has(o.t) && seen.add(o.t)).sort((a, b) => a.t - b.t);
+      return cache[id];
+    }
+
+    // 2 and 3. Stations for each group, then the odd one out.
+    let answered = 0;
+    for (const g of groups) {
+      let near;
+      try { near = await getJson(`https://api.weather.com/v3/location/near?geocode=${g.pos[1].toFixed(2)},${g.pos[2].toFixed(2)}&product=pws&format=json&apiKey=${K}`, 100000); answered++; }
+      catch (e) { if (e.key) throw e; continue; }
+      const L = (near && near.location) || {}, ids = Array.isArray(L.stationId) ? L.stationId : [];
+      const per = [];
+      for (let i = 0; i < ids.length && i < cfg.search && per.length < 3; i++) {
+        const id = ids[i];
+        if (typeof id !== "string" || !/^[A-Za-z0-9]{3,24}$/.test(id)) continue;
+        const la = num(L.latitude && L.latitude[i], -90, 90), lo = num(L.longitude && L.longitude[i], -180, 180);
+        const km = la != null && lo != null ? metres(g.pos, [0, la, lo]) / 1000 : num(L.distanceKm && L.distanceKm[i], 0, 20000);
+        if (km == null || km > cfg.maxKm) continue;
+        let ss;
+        try { ss = (await obs(id)).filter(o => o.t >= g.from - HALF && o.t <= g.to + HALF); }
+        catch (e) { if (e.key) throw e; continue; }
+        if (ss.length) per.push({ id, km, ss, avg: ss.reduce((a, x) => a + x.spd, 0) / ss.length });
+      }
+      g.stations = per.map(x => x.id);
+      let keep = per;
+      if (per.length >= 3) {
+        const med = [...per].sort((a, b) => a.avg - b.avg)[1].avg, tol = Math.max(cfg.tolKmh, med * cfg.tolPct / 100);
+        const ok = per.filter(x => Math.abs(x.avg - med) <= tol);
+        if (ok.length >= per.length - 1) { keep = ok; g.ignored = per.filter(x => !ok.includes(x)).map(x => x.id); }
+      }
+      g.keep = keep;
+    }
+    if (!answered) throw new Error("no answer");   // no signal: let the page offer to try again
+
+    // 4 to 6. Clock 5-minute marks across the ride.
+    const marks = [];
+    for (let M = Math.round(t0 / MIN5) * MIN5; M - HALF < t1 || (!marks.length && M - HALF <= t1); M += MIN5) {
+      const a = Math.max(M - HALF, t0), b = Math.min(M + HALF, t1);
+      const w = dur ? Math.max(0, b - a) : 1;
+      if (dur && w <= 0) continue;
+      const g = groups[groupOf(Math.min(t1, Math.max(t0, M)))];
+      let u = 0, v = 0, s = 0, k = 0;
+      for (const st of g.keep) {
+        const r = st.ss.filter(o => o.t >= M - HALF && o.t < M + HALF);
+        if (!r.length) continue;
+        let su = 0, sv = 0, ss = 0;
+        r.forEach(o => { su += o.spd * Math.sin(rad(o.dir)); sv += o.spd * Math.cos(rad(o.dir)); ss += o.spd; });
+        u += su / r.length; v += sv / r.length; s += ss / r.length; k++;
+      }
+      const mk = { t: M, w, wind: k > 0 };
+      if (k) {
+        u /= k; v /= k; mk.spd = s / k; mk.vec = Math.hypot(u, v); mk.dir = (Math.atan2(u, v) * 180 / Math.PI + 360) % 360; mk.u = u; mk.v = v;
+        const seg = p.filter(x => x[0] >= a && x[0] <= b);
+        if (seg.length >= 2 && metres(seg[0], seg[seg.length - 1]) >= 20) {
+          const rel = rad(mk.dir - bearing(seg[0], seg[seg.length - 1]));
+          mk.head = mk.vec * Math.cos(rel); mk.cross = Math.abs(mk.vec * Math.sin(rel));
+        }
+      }
+      marks.push(mk);
+    }
+
+    const withWind = marks.filter(m => m.wind), withHead = withWind.filter(m => m.head != null);
+    const avg = (list, f) => { const W = list.reduce((a, m) => a + m.w, 0); return W ? list.reduce((a, m) => a + m.w * f(m), 0) / W : null; };
+    const allGroups = groups.every(g => g.keep.length);
+    const status = !withWind.length ? "none" : withWind.length === marks.length && allGroups ? "full" : "partial";
+    const U = avg(withWind, m => m.u), V = avg(withWind, m => m.v);
+    return {
+      src: "Weather Underground", status, marks: marks.length, marksWithWind: withWind.length,
+      speed: avg(withWind, m => m.spd), dir: U == null ? null : Math.round((Math.atan2(U, V) * 180 / Math.PI + 360) % 360),
+      head: avg(withHead, m => m.head), cross: avg(withHead, m => m.cross),
+      groups: groups.map(g => ({ name: g.name, stations: g.stations, ignored: g.ignored, used: g.keep.map(x => x.id) }))
+    };
+  }
+
+  window.GpsCore = { createRecorder, summarise, suburbOf, metres, bearing, wuWind, WIND_DEFAULTS };
 })();
