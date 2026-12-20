@@ -141,8 +141,11 @@
   //     It checks up to "stations to search" of them, skips any further than "max distance", and keeps the first
   //     three that have readings during its share of the ride. A station whose readings are all exactly zero is
   //     treated as broken and skipped (true dead calm for a whole stretch is close to impossible).
-  //  3. Odd station out (needs three stations): a station whose average wind is more than "tolerance %" off the
-  //     median station is ignored. If that would ignore more than one, all are kept. With two, both are used.
+  //  3. Odd station out (needs three stations), checked on the wind arrow, speed and direction together: each
+  //     station's average arrow is compared with the median arrow (the middle east-west part and the middle
+  //     north-south part). A station whose arrow is further from it than "tolerance %" of the median wind speed is
+  //     ignored. E.g. 10 from the north vs 10 from the east are about 14 apart, over the 5 allowed at 50%.
+  //     If that would ignore more than one, all are kept. With two, both are used.
   //  4. Wind is worked out at clock 5-minute marks (8:00, 8:05, 8:10 ...). Each mark uses readings from 2.5 minutes
   //     either side (8:00 uses 7:57:30 to 8:02:29), from the group the mark falls in. Readings are added as vectors
   //     (east then west cancels out), each station counting equally.
@@ -245,13 +248,16 @@
         catch (e) { if (e.key) throw e; continue; }
         if (!ss.length) continue;
         if (ss.every(o => o.spd === 0)) { if (!g.zeros.includes(id)) g.zeros.push(id); continue; }   // broken meter
-        per.push({ id, km, ss, avg: ss.reduce((a, x) => a + x.spd, 0) / ss.length });
+        const u = ss.reduce((a, x) => a + x.spd * Math.sin(rad(x.dir)), 0) / ss.length;
+        const v = ss.reduce((a, x) => a + x.spd * Math.cos(rad(x.dir)), 0) / ss.length;
+        per.push({ id, km, ss, u, v, avg: ss.reduce((a, x) => a + x.spd, 0) / ss.length });
       }
       g.stations = per.map(x => x.id);
       let keep = per;
       if (per.length >= 3) {
-        const med = [...per].sort((a, b) => a.avg - b.avg)[1].avg, tol = med * cfg.tolPct / 100;
-        const ok = per.filter(x => Math.abs(x.avg - med) <= tol);
+        const mid = f => { const a = per.map(f).sort((x, y) => x - y), m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; };
+        const mu = mid(x => x.u), mv = mid(x => x.v), tol = mid(x => x.avg) * cfg.tolPct / 100;
+        const ok = per.filter(x => Math.hypot(x.u - mu, x.v - mv) <= tol);
         if (ok.length >= per.length - 1) { keep = ok; g.ignored = per.filter(x => !ok.includes(x)).map(x => x.id); }
       }
       g.keep = keep;

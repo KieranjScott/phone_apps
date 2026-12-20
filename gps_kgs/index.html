@@ -99,7 +99,7 @@ main{max-width:560px;margin:0 auto;padding:6px 10px 40px}
     <input id="setSearch" type="number" inputmode="numeric" min="1" max="10" step="1"></label>
   <label class="set">Max distance to a station (km)
     <input id="setMaxKm" type="number" inputmode="decimal" min="0.5" max="50" step="0.5"></label>
-  <label class="set">Odd station out: ignore a station more than this % off the median one
+  <label class="set">Odd station out: ignore a station whose wind (speed and direction) is more than this % of the median speed off the median
     <input id="setTolPct" type="number" inputmode="numeric" min="0" max="200" step="5"></label>
   <div class="note">Up to three stations are used at each point. The odd-station check needs three; with two, both are used. Changes apply the next time the wind is worked out; tap <b>Work out the wind again</b> to redo the last ride.</div>
   <button class="btn sec" id="resetSet" style="width:100%;margin-top:10px">Back to the standard settings</button>
@@ -122,7 +122,7 @@ main{max-width:560px;margin:0 auto;padding:6px 10px 40px}
   <p><b>Wind</b> comes from Weather Underground's personal weather stations, using your own key (Settings). After Stop:</p>
   <ul>
     <li>The ride is split by time: under 5 minutes it uses stations near the start only; 5 to 15 minutes, the start and the end, half the ride each; 15 minutes or more, the start, middle and end, a third each. The middle is where you actually were halfway through the time.</li>
-    <li>At each point it checks the nearest stations (how many, and how far away at most, are in Settings) and uses up to three that have readings. With three, a station more than the set percentage off the median one is ignored; if that would ignore two, all three are kept. With two, both are used. A station reading exactly zero the whole time is treated as broken and skipped.</li>
+    <li>At each point it checks the nearest stations (how many, and how far away at most, are in Settings) and uses up to three that have readings. With three, each station's wind arrow (speed and direction together) is compared with the median arrow, and a station further off than the set percentage of the median speed is ignored (10 from the north against 10 from the east are about 14 apart, over the 5 allowed at 50%); if that would ignore two, all three are kept. With two, both are used. A station reading exactly zero the whole time is treated as broken and skipped.</li>
     <li>The wind is worked out at each clock 5-minute mark (8:00, 8:05 …), from readings 2½ minutes either side. Readings are added as directions, so east then west cancels out. Your heading is the straight line across each 5 minutes, and the wind is split into headwind (or tailwind) and crosswind (either side).</li>
     <li>Each 5-minute mark counts by how much of the ride is in it, so the short first and last bits count less. Wind speed is a plain average.</li>
     <li><b>Full</b> means every mark had readings, <b>partial</b> that some were missing (the rest are still used), <b>none</b> that nothing was found, and then the wind is left blank.</li>
