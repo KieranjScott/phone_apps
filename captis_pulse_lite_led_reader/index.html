@@ -214,6 +214,8 @@
   .stop .spacer { width:64px; }
   .fgrid { display:grid; grid-template-columns:1fr 92px; gap:6px 10px; align-items:center; font-size:0.9rem; }
   .fgrid input { min-height:40px; padding:0 6px; }
+  .setchk { display:flex; gap:10px; align-items:flex-start; padding:6px 0; font-size:0.95rem; }
+  .setchk input { width:24px; height:24px; flex:none; margin:0; }
   .pat { border:1px solid var(--line); border-radius:10px; padding:8px; margin:8px 0; }
   #patList { display:flex; overflow-x:auto; scroll-snap-type:x mandatory; scroll-behavior:smooth; gap:12px; scrollbar-width:none; }
   #patList::-webkit-scrollbar { display:none; }
@@ -367,7 +369,7 @@
     <li><b>Save</b> keeps changes in the selected template; <b>Save as new</b> makes another one (for example one per phone).</li>
     <li><b>Read activation</b>: pick your template, record the activation, then tap <b>Read lights</b>. Wrong template? Pick another one (at the top, or above the results) and the same video is read again with its circles. You get a graph of both LEDs, a table of the patterns seen, and the app's best guess at the device's condition.</li>
     <li><b>Which way up</b>: each template remembers whether its video was upright or sideways. If a reading's video (or the live camera) is turned a quarter turn from the template's, the circles are turned to match, and Read lights keeps whichever way round shows the LEDs flashing. If the circles still look wrong, tap <b>↻</b> to turn them.</li>
-    <li><b>Serial number</b> (first step of Read activation): tap <b>▥ Scan serial number</b> and point at the barcode; it's read the moment it's seen. The photo shows zoomed onto the barcode so you can check the small digits under it (pinch to zoom, drag to move, twist to turn, double-tap to see it all). In the <b>In use (editable)</b> box, characters another reading disagrees with are red and underlined too: tap near one and the cursor jumps to it (selected, so typing replaces it) and the photo zooms onto it, about 5 characters wide. Or tap a red character in a reading (a tap lands on the nearest red one) to put that character into the In use box; it's then accepted and shows black, bold and underlined (changed from the original). Straight after the barcode, the app reads the printed serial number in the photo by itself and shows it as <b>OCR</b>: characters that agree with the barcode are in normal colour, ones that differ in red, with "Serial number and barcode match" (or don't match) underneath. If it isn't sure enough (below 80%), it asks you to mark the number instead (or tap <b>OCR</b> at the top to mark it yourself): zoom right in (up to 100x) and tap the number's top-left, then bottom-left, then bottom-right corner, as the green words over the photo say (each tap leaves a numbered pin on that spot of the photo; tap a pin to undo it). The app works out the top-right corner, and the box's angle from the bottom edge. A box is drawn, the picture zooms so the box fills it, and the box is read. Drag any corner handle to adjust it and it's read again. Only a quick, still tap marks a corner; pinching, dragging and lifting fingers never do. If the photo is too fuzzy, tap <b>↻ Retake</b> at its top right for a sharper full-size photo; the barcode reading is kept and the new photo is read again. The buttons beside <b>Scan S.No.</b>: <b>▥</b> scan the barcode, <b>OCR</b> read the printed serial number (takes a photo, or with a photo showing, marks the number on it), <b>QR</b> scan a QR code. Scanning a barcode or QR code with the same number as before keeps everything (same device); a different number clears the old barcode, OCR and QR readings and puts the new number in use (a new device). Tap in the <b>In use</b> box to type or fix the number. Under a reading's result, <b>Saved to</b> shows which CSV file results go to; its page icon changes it. <b>✓ Accept and use this S.No. for LED pattern recognition output</b> only takes the serial number: it shows at the top, and the row is saved when you tap Read lights and the reading finishes. The number then shows on the same line, with its last 5 characters big; tap it to change it. In the serial number box, <b>Save with the reading shown</b> saves straight away with the reading on screen, or <b>Save, no reading</b> with "No result". Each row goes into <i>Captis LED readings.csv</i> in the save folder: serial number in column A, then the LED response (e.g. 2 long, 2 short), the result, its short description, date, time, every pattern seen, template and video. It works even if there's no reading yet ("No result").</li>
+    <li><b>Serial number</b> (first step of Read activation): tap <b>▥ Scan serial number</b> and point at the barcode; it's read the moment it's seen. The photo shows zoomed onto the barcode so you can check the small digits under it (pinch to zoom, drag to move, twist to turn, double-tap to see it all). In the <b>In use (editable)</b> box, characters another reading disagrees with are red and underlined too: tap near one and the cursor jumps to it (selected, so typing replaces it) and the photo zooms onto it, about 5 characters wide. Or tap a red character in a reading (a tap lands on the nearest red one) to put that character into the In use box; it's then accepted and shows black, bold and underlined (changed from the original). Straight after the barcode, the app reads the printed serial number in the photo by itself and shows it as <b>OCR</b>: characters that agree with the barcode are in normal colour, ones that differ in red, with "Serial number and barcode match" (or don't match) underneath. If it isn't sure enough (below 80%), it asks you to mark the number instead (or tap <b>OCR</b> at the top to mark it yourself): zoom right in (up to 100x) and tap the number's top-left, then bottom-left, then bottom-right corner, as the green words over the photo say (each tap leaves a numbered pin on that spot of the photo; tap a pin to undo it). The app works out the top-right corner, and the box's angle from the bottom edge. A box is drawn, the picture zooms so the box fills it, and the box is read. Drag any corner handle to adjust it and it's read again. Only a quick, still tap marks a corner; pinching, dragging and lifting fingers never do. If the photo is too fuzzy, tap <b>↻ Retake</b> at its top right for a sharper full-size photo; the barcode reading is kept and the new photo is read again. The buttons beside <b>Scan S.No.</b>: <b>▥</b> scan the barcode, <b>OCR</b> read the printed serial number (takes a photo, or with a photo showing, marks the number on it), <b>QR</b> scan a QR code. Scanning a barcode or QR code with the same number as before keeps everything (same device); a different number clears the old barcode, OCR and QR readings and puts the new number in use (a new device). Tap in the <b>In use</b> box to type or fix the number. In Settings, <b>Serial number</b> has two switches: must scan before recording or picking a video, and must scan after reading (the scanner opens when the reading finishes, and Accept saves it). Under a reading's result, <b>Saved to</b> shows which CSV file results go to; its page icon changes it. <b>✓ Accept and use this S.No. for LED pattern recognition output</b> only takes the serial number: it shows at the top, and the row is saved when you tap Read lights and the reading finishes. The number then shows on the same line, with its last 5 characters big; tap it to change it. In the serial number box, <b>Save with the reading shown</b> saves straight away with the reading on screen, or <b>Save, no reading</b> with "No result". Each row goes into <i>Captis LED readings.csv</i> in the save folder: serial number in column A, then the LED response (e.g. 2 long, 2 short), the result, its short description, date, time, every pattern seen, template and video. It works even if there's no reading yet ("No result").</li>
     <li><b>⚙ Settings</b>: the light patterns, their names and meanings, pulse lengths and frequencies, and the timing limits. Each setting shows the manufacturer's value under it for reference, and each pattern shows the manufacturer's version and whether yours differs. <b>Recent changes</b> keeps your last 20 changes: add a comment to any of them, and tap <b>Restore</b> to go back to how things were before it. Export and import them (with your templates) as a file.</li>
     <li><a href="../security/">Security self-assessment by Claude.ai</a></li>
   </ul>
@@ -389,6 +391,11 @@
   <section class="card">
     <h2>Timing limits</h2>
     <div class="fgrid" id="limitGrid"></div>
+  </section>
+  <section class="card">
+    <h2>Serial number</h2>
+    <label class="setchk"><input type="checkbox" id="set_snBefore"> Must scan the serial number <b>before</b> recording or picking a video</label>
+    <label class="setchk"><input type="checkbox" id="set_snAfter"> Must scan the serial number <b>after</b> reading, if it wasn't scanned before (the reading is saved once you Accept)</label>
   </section>
   <section class="card">
     <h2>Light patterns</h2>
@@ -1308,6 +1315,7 @@
     renderHistory();
     $("timeGrid").innerHTML = ""; $("limitGrid").innerHTML = "";
     TIME_FIELDS.forEach(f => numField($("timeGrid"), f));
+    $("set_snBefore").checked = !!S().snBefore; $("set_snAfter").checked = !!S().snAfter;
     LIMIT_FIELDS.forEach(f => numField($("limitGrid"), f));
     const box = $("patList"); box.innerHTML = "";
     S().patterns.forEach((p, idx) => {
@@ -2331,6 +2339,7 @@
     const serial = $("snInput").value.trim();
     if (!serial) { snSay("Scan or type a serial number first.", "bad"); return; }
     // Accept only takes the serial number: nothing is written until the LED reading's output is ready.
+    if (S().snAfter && lastResult && !lastResult.saved) { $("snCard").classList.add("hidden"); saveRow(serial); return; }
     heldSerial = serial; $("snCard").classList.add("hidden"); showHeld();
     $("snInput").value = ""; snFrame = null; $("snPicWrap").classList.add("hidden"); clearReads();
     say("read", `Serial ${serial} will be saved with this reading's results. Now record or pick the video and tap Read lights.`, "ok");
@@ -2339,8 +2348,30 @@
     const s = $("snInput").value.trim() || heldSerial; if (!s) { snSay("Scan or type a serial number first.", "bad"); return; }
     if (!(lastResult && !lastResult.saved)) lastResult = null; $("snCard").classList.add("hidden"); saveRow(s);
   });
-  // Called when a reading finishes.
-  function afterReading() { if (heldSerial && lastResult && !lastResult.saved) saveRow(heldSerial); }
+  // Called when a reading finishes. With "scan after reading" on and no serial yet, open the scanner straight away.
+  function afterReading() {
+    if (heldSerial && lastResult && !lastResult.saved) { saveRow(heldSerial); return; }
+    if (S().snAfter && lastResult && !lastResult.saved) {
+      say("read", "Now scan the serial number. The reading is saved when you tap Accept.", "bad");
+      openCard(); openScan("barcode");
+    }
+  }
+  // Settings: must scan the serial number before / after reading (each can be turned on or off).
+  ["snBefore", "snAfter"].forEach(k => $("set_" + k).addEventListener("change", e => { S()[k] = e.target.checked; persist(); }));
+  // Before a new video is recorded or picked: is a serial number needed first?
+  function needSerial() {
+    if (S().snAfter && lastResult && !lastResult.saved && !heldSerial) {
+      say("read", "Scan the serial number for the last reading first; it's saved when you tap Accept.", "bad");
+      openCard(); openScan("barcode"); return true;
+    }
+    if (S().snBefore && !heldSerial) {
+      say("read", "Scan the serial number first (turned on in Settings), then tap Accept.", "bad");
+      openCard(); openScan("barcode"); return true;
+    }
+    return false;
+  }
+  $("readLive").addEventListener("click", e => { if (needSerial()) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  ["readRec", "readFile"].forEach(id => $(id).addEventListener("click", e => { if (needSerial()) e.preventDefault(); }));
   $("snFile").addEventListener("click", async () => {
     try {
       if (!F.canSavePick) { say("read", "This phone's Chrome can't pick a file; results go to the save folder or Downloads."); return; }
