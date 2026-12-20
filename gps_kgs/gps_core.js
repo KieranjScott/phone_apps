@@ -129,5 +129,44 @@
     return out;
   }
 
-  window.GpsCore = { createRecorder, summarise, suburbOf, metres };
+  // ---------- Wind along the actual track ----------
+  // samples: [{ t: time ms, spd: km/h, dir: degrees the wind comes FROM }], in time order.
+  // Each moving stretch of track is split into a headwind part (+ in your face, − behind) and a crosswind part
+  // (either side), using the wind at that moment and your real heading, then averaged by distance.
+  function bearing(a, b) {
+    const y = Math.sin(rad(b[2] - a[2])) * Math.cos(rad(b[1]));
+    const x = Math.cos(rad(a[1])) * Math.sin(rad(b[1])) - Math.sin(rad(a[1])) * Math.cos(rad(b[1])) * Math.cos(rad(b[2] - a[2]));
+    return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+  }
+  function windAt(samples, t) {
+    if (t <= samples[0].t) return samples[0];
+    for (let i = 1; i < samples.length; i++) {
+      if (t <= samples[i].t) {
+        const a = samples[i - 1], b = samples[i], f = (t - a.t) / (b.t - a.t);
+        // Blend as vectors so 350° and 10° average to 0°, not 180°.
+        const ax = a.spd * Math.sin(rad(a.dir)), ay = a.spd * Math.cos(rad(a.dir));
+        const bx = b.spd * Math.sin(rad(b.dir)), by = b.spd * Math.cos(rad(b.dir));
+        const x = ax + (bx - ax) * f, y = ay + (by - ay) * f;
+        return { t, spd: Math.hypot(x, y), dir: (Math.atan2(x, y) * 180 / Math.PI + 360) % 360 };
+      }
+    }
+    return samples[samples.length - 1];
+  }
+  function windOverRide(pts, samples, maxAcc = 30) {
+    if (!samples || !samples.length) return null;
+    const p = (pts || []).filter(x => x[3] <= maxAcc);
+    let d = 0, head = 0, cross = 0, spd = 0, last = null;
+    for (const pt of p) {
+      if (!last) { last = pt; continue; }
+      const seg = metres(last, pt);
+      if (seg < 8) continue;               // wait until we've moved enough for a reliable heading
+      const w = windAt(samples, (last[0] + pt[0]) / 2), rel = rad(w.dir - bearing(last, pt));
+      head += w.spd * Math.cos(rel) * seg; cross += Math.abs(w.spd * Math.sin(rel)) * seg; spd += w.spd * seg; d += seg;
+      last = pt;
+    }
+    if (!d) return null;
+    return { head: head / d, cross: cross / d, speed: spd / d };
+  }
+
+  window.GpsCore = { createRecorder, summarise, suburbOf, metres, bearing, windOverRide };
 })();
