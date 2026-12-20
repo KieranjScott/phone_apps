@@ -315,9 +315,9 @@
     <div id="snStatus" class="status hidden"></div>
   </div>
 
-  <details class="snreq" id="snReq"><summary>Serial number required: <b id="snReqSum">off</b></summary>
-    <label class="setchk"><input type="checkbox" data-snreq="snBefore"> Must scan <b>before</b> recording or picking a video</label>
-    <label class="setchk"><input type="checkbox" data-snreq="snAfter"> Must scan <b>after</b> reading, if not scanned before (saved when you Accept)</label>
+  <details class="snreq" id="snReq"><summary>Serial number requirements: <b id="snReqSum">off</b></summary>
+    <label class="setchk"><input type="checkbox" data-snreq="snBefore"> Require scan before LED reading</label>
+    <label class="setchk"><input type="checkbox" data-snreq="snAfter"> Require scan after LED reading</label>
   </details>
   <div class="row"><select id="readPick" aria-label="Template" style="flex:1"></select><button type="button" id="readRot" class="nf" aria-label="Turn circles a quarter turn" style="font-size:1.3rem;min-width:48px">↻</button></div>
   <div class="row">
@@ -399,9 +399,9 @@
     <div class="fgrid" id="limitGrid"></div>
   </section>
   <section class="card">
-    <h2>Serial number</h2>
-    <label class="setchk"><input type="checkbox" id="set_snBefore"> Must scan the serial number <b>before</b> recording or picking a video</label>
-    <label class="setchk"><input type="checkbox" id="set_snAfter"> Must scan the serial number <b>after</b> reading, if it wasn't scanned before (the reading is saved once you Accept)</label>
+    <h2>Serial number requirements</h2>
+    <label class="setchk"><input type="checkbox" id="set_snBefore"> Require scan before LED reading</label>
+    <label class="setchk"><input type="checkbox" id="set_snAfter"> Require scan after LED reading</label>
   </section>
   <section class="card">
     <h2>Light patterns</h2>
