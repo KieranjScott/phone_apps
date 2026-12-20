@@ -2052,6 +2052,8 @@
   // Every reading kept side by side (barcode, printed text, QR code) so they can be compared; tap one to use it.
   const snReads = {}, SN_NAMES = { bc: "Barcode", txt: "OCR", qr: "QR code" };
   function addReading(kind, value) {
+    // A new barcode means a new label: drop the previous OCR reading, so an old one can't linger if this OCR fails.
+    if (kind === "bc") { delete snReads.txt; snChars = null; }
     snReads[kind] = value;
     // The barcode is trusted first: a text or QR reading only fills the box if it's empty.
     if (kind === "bc" || !$("snInput").value.trim()) { $("snInput").value = value; snBase = value; snAccepted = new Set(); }
