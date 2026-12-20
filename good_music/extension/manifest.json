@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Good Music",
-  "version": "0.1.1",
-  "description": "YouTube without Shorts, and with ads turned down. Runs only on YouTube pages; sends and loads nothing.",
+  "version": "0.2.0",
+  "description": "YouTube without Shorts, with ads turned down, and a black screen button. Runs only on YouTube pages; sends and loads nothing.",
   "browser_specific_settings": {
     "gecko": {
       "id": "good_music@kieranjscott.github.io",

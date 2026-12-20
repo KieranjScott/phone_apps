@@ -37,3 +37,11 @@ yt-chip-cloud-chip-renderer:has(a[href*="shorts"]) {
   font: 600 12px/1.3 system-ui, sans-serif; padding: 4px 8px; border-radius: 8px;
   pointer-events: none; transition: opacity 0.6s;
 }
+
+/* Black screen button (the black cover itself is styled from good_music.js) */
+#good-music-black-btn {
+  position: fixed; right: 8px; bottom: 120px; z-index: 2147483646;
+  width: 40px; height: 40px; border-radius: 50%; border: 0;
+  background: rgba(0, 0, 0, 0.55); color: #fff; display: flex; align-items: center; justify-content: center;
+  padding: 0; opacity: 0.6;
+}

@@ -44,7 +44,7 @@ main{max-width:560px;margin:0 auto;padding:6px 10px 40px}
 <header>
   <div><a href="../">‹ Home</a></div>
   <h1>gps kgs</h1>
-  <div class="right"><button id="openSet" aria-label="Settings">⚙︎</button><button id="openHelp">Help</button></div>
+  <div class="right"><button data-blackout aria-label="Black screen"><svg width="20" height="20" viewBox="0 0 20 20" style="vertical-align:-4px"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 2a8 8 0 0 0 0 16z" fill="currentColor"/></svg></button><button id="openSet" aria-label="Settings">⚙︎</button><button id="openHelp">Help</button></div>
 </header>
 <main>
   <div class="status"><span class="dot" id="dot"></span><span id="statusText">Not logging</span></div>
@@ -117,6 +117,7 @@ main{max-width:560px;margin:0 auto;padding:6px 10px 40px}
   </ol>
   <p><b>Longest gap</b> and <b>Gaps over 10 s</b> show if logging stopped along the way. <b>Times hidden</b> counts how often this page went off screen; Chrome stops GPS for a hidden page. <b>Phone battery used</b> is the drop in the phone's battery since Start.</p>
   <p>Distance leaves out fixes less accurate than 30 m, so GPS jumps don't add distance.</p>
+  <p><b>Black screen</b> (the half-filled circle, top right) turns the page black while logging carries on and the screen stays on. It saves battery on an OLED screen. Touches do nothing while it's black; to wake, drag the dim knob at the bottom to the right.</p>
   <p>The track is kept on this phone only, and nothing is sent anywhere. <b>Save GPX</b> downloads it as a file if you want to check it; <b>Delete track</b> removes it. Starting a new log replaces the old one.</p>
   <p><b>Ride summary</b> appears after Stop. Start and end are named by the nearest Christchurch suburb from a list built into the app, so near a border it can name the next suburb. Climbed and Descended use GPS height smoothed over about a minute, ignore time stopped, and only count changes bigger than 3 m, so they're rough. The raw track is still kept for now, for testing.</p>
   <p><b>Wind</b> comes from Weather Underground's personal weather stations, using your own key (Settings). After Stop:</p>
@@ -352,6 +353,7 @@ main{max-width:560px;margin:0 auto;padding:6px 10px 40px}
   render();
 })();
 </script>
+<script src="../blackout.js"></script>
 <script src="app_version.js"></script>
 <script src="../version.js"></script>
 </body>

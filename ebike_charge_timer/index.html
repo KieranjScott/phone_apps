@@ -121,6 +121,7 @@ details.loc summary .clab{font-size:15px}
   <div><a href="../" id="homeLink">‹ Home</a><button id="backBtn" hidden>‹ Back</button></div>
   <h1>E-bike Charge Timer</h1>
   <div class="right">
+    <button data-blackout aria-label="Black screen"><svg width="20" height="20" viewBox="0 0 20 20" style="vertical-align:-4px"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 2a8 8 0 0 0 0 16z" fill="currentColor"/></svg></button>
     <button id="openSettings" aria-label="Settings">⚙</button>
     <button id="openGraphs" aria-label="Graphs"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px"><path d="M2 2v16h16"/><path d="M5 14l4-5 3 3 5-7"/></svg></button>
     <button id="openHelp">Help</button>
@@ -316,6 +317,7 @@ details.loc summary .clab{font-size:15px}
     <li>Tap <b>Start a trip</b>. Check the battery % (it's pre-filled with the last reading).</li>
     <li><b>Location</b> shows where the app thinks you are: a saved place (Home, Work, Library…) if you're within about 300 m of it. Tap the chevron to pick another place, add one, rename it, move it on a map, or change the order of the list. A new place starts where you're standing; the map lets you drag it somewhere else.</li>
     <li>Tap <b>Start trip</b>. GPS logs the ride. Keep the page showing while you ride (Chrome stops GPS for a hidden page); the screen is kept on. If Chrome is closed during the ride, opening the app again carries on logging.</li>
+    <li><b>Black screen</b> (the half-filled circle, top right) turns the page black while GPS logging carries on and the screen stays on. It saves battery on an OLED screen. Touches do nothing while it's black; to wake, drag the dim knob at the bottom to the right.</li>
     <li>When you arrive, tap <b>End trip</b>. Location now shows where you finished, and Distance is filled in from the GPS (change it to the bike's figure if you like). Type the battery % and <b>Save trip</b>. This can wait until later; the trip stays saved on the phone.</li>
     <li><b>Assist</b>, <b>Effort</b> and <b>Terrain</b> start with whatever you used last time. <b>Headwind</b> (how it felt) starts at None and <b>Breaks</b> at No each time.</li>
   </ol>
@@ -1494,6 +1496,7 @@ details.loc summary .clab{font-size:15px}
   });
 })();
 </script>
+<script src="../blackout.js"></script>
 <script src="app_version.js"></script>
 <script src="../version.js"></script>
 </body>

@@ -2,7 +2,7 @@
 
 A filtered way to watch music on YouTube from the phone: Shorts kept out and ad volume turned down.
 
-## Proof of concept (v0.1.1): a Firefox add-on
+## Proof of concept (v0.2.0): a Firefox add-on
 
 Files in `extension/`; the ready-to-install package is `good_music.xpi`
 (on the site: https://kieranjscott.github.io/phone_apps/good_music/good_music.xpi).
@@ -11,7 +11,8 @@ What it does, only on youtube.com pages:
 - Hides Shorts shelves, Shorts tiles, the Shorts tab and the Shorts filter chip.
 - Any Shorts link opens in the normal player instead (no swipe to the next Short).
 - While an ad plays, turns the video down to 10% (`AD_VOLUME` in `good_music.js`; 0 = mute), then puts it back.
-- Shows a small "Good Music v0.1.1" badge for 3 seconds so you can see it's running.
+- A small half-filled circle button (right side) turns the page black while the music keeps playing, for battery saving on an OLED screen; drag the dim knob at the bottom to the right to wake.
+- Shows a small "Good Music v0.2.0" badge for 3 seconds so you can see it's running.
 
 It makes no network requests, stores nothing, and uses no outside code.
 
