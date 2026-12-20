@@ -151,6 +151,8 @@ main{max-width:560px;margin:0 auto;padding:6px 10px 40px}
     const dot = $("dot");
     if (on) {
       if (log.err) { dot.className = "dot bad"; $("statusText").textContent = log.err; }
+      // Android hands out about 2 km accuracy, rarely refreshed, when an app only has approximate location.
+      else if (diag && diag.lastAcc != null && diag.lastAcc >= 1000) { dot.className = "dot bad"; $("statusText").textContent = `Only rough location (${Math.round(diag.lastAcc)} m). Chrome is probably on approximate location: check Precise location for the Chrome you're using (work or personal).`; }
       else if (!p.length) { dot.className = "dot wait"; $("statusText").textContent = "Logging, waiting for first GPS fix…"; }
       else if (age > GAP_S) { dot.className = "dot bad"; $("statusText").textContent = `Logging, no fix for ${Math.round(age)} s`; }
       else { dot.className = "dot ok"; $("statusText").textContent = "Logging"; }
