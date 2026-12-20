@@ -45,6 +45,7 @@ main{max-width:560px;margin:0 auto;padding:6px 10px 40px}
 </header>
 <main>
   <div class="status"><span class="dot" id="dot"></span><span id="statusText">Not logging</span></div>
+  <p class="note" id="diag" hidden style="margin:0 0 6px;color:var(--ink);font-weight:600"></p>
   <div class="grid">
     <div class="stat"><b id="sTime">0:00</b><span>Time logging</span></div>
     <div class="stat"><b id="sPts">0</b><span>GPS points</span></div>
@@ -64,7 +65,6 @@ main{max-width:560px;margin:0 auto;padding:6px 10px 40px}
     <button class="btn sec" id="gpxBtn">Save GPX</button>
     <button class="btn sec" id="clearBtn">Delete track</button>
   </div>
-  <p class="note" id="diag" hidden></p>
   <p class="note" id="note">Proof of concept: tap Start, then ride with this page showing (for example in the bottom of a split screen).</p>
 </main>
 
@@ -94,8 +94,8 @@ main{max-width:560px;margin:0 auto;padding:6px 10px 40px}
   let diag = null;   // while logging: how many fixes came from the watch and the 3-second request, and any errors
   function onFix(pos, via) {
     const c = pos.coords, t = pos.timestamp || Date.now(), last = log.pts[log.pts.length - 1];
-    diag[via]++;
-    if (last && t <= last[0]) { render(); return; }   // same fix reported twice
+    diag[via]++; diag.lastAcc = c.accuracy;
+    if (last && t <= last[0]) { diag.same++; render(); return; }   // the same (old) fix handed back again
     log.pts.push([t, +c.latitude.toFixed(6), +c.longitude.toFixed(6), Math.round(c.accuracy * 10) / 10,
       c.altitude == null ? null : Math.round(c.altitude * 10) / 10, c.speed == null ? null : Math.round(c.speed * 100) / 100]);
     log.err = ""; save(); render();
@@ -147,7 +147,7 @@ main{max-width:560px;margin:0 auto;padding:6px 10px 40px}
     $("startBtn").disabled = on; $("stopBtn").disabled = !on;
     $("afterBtns").hidden = on || !log || !p.length;
     $("diag").hidden = !diag;
-    if (diag) $("diag").textContent = `Fixes: ${diag.watch} watch, ${diag.poll} requested · errors ${diag.err}${diag.lastErr ? " (last: " + diag.lastErr + ")" : ""}${diag.perm ? " · permission " + diag.perm : ""}`;
+    if (diag) $("diag").textContent = `Answers: ${diag.watch} watch, ${diag.poll} requested, ${diag.same} were the same old fix${diag.lastAcc != null ? " (" + Math.round(diag.lastAcc) + " m)" : ""} · errors ${diag.err}${diag.lastErr ? " (last: " + diag.lastErr + ")" : ""}${diag.perm ? " · permission " + diag.perm : ""}`;
     const dot = $("dot");
     if (on) {
       if (log.err) { dot.className = "dot bad"; $("statusText").textContent = log.err; }
@@ -173,7 +173,7 @@ main{max-width:560px;margin:0 auto;padding:6px 10px 40px}
     // Two ways in, both asking the phone for high-accuracy GPS: a continuous watch, plus a fresh request every 3 seconds
     // in case the watch goes quiet (seen on the phone: one rough 2 km fix and then nothing).
     const opts = { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 };
-    diag = { watch: 0, poll: 0, err: 0, lastErr: "", perm: "" };
+    diag = { watch: 0, poll: 0, same: 0, err: 0, lastErr: "", perm: "", lastAcc: null };
     try { navigator.permissions.query({ name: "geolocation" }).then(r => { diag.perm = r.state; render(); }); } catch {}
     const onErr = err => {
       diag.err++; diag.lastErr = err.code === 1 ? "not allowed" : err.code === 3 ? "timed out" : (err.message || "unavailable");
