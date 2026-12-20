@@ -1,4 +1,4 @@
 // gps kgs has its own version number, separate from the rest of phone_apps.
 // ../version.js shows this version and checks this folder's version.json for updates.
 // Bump it with: python3 tools/bump_version.py --app gps_kgs patch|minor|major "summary"
-window.APP_VERSION = { loaded: {"version": "0.1.0", "built": "2026-12-20 15:47", "summary": "First test: logs GPS points and keeps the screen awake"}, base: new URL(".", document.currentScript.src).href };
+window.APP_VERSION = { loaded: {"version": "0.1.1", "built": "2026-12-20 15:56", "summary": "Asks for GPS every 3 seconds too; shows fix diagnostics"}, base: new URL(".", document.currentScript.src).href };

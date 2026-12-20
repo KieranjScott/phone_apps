@@ -64,6 +64,7 @@ main{max-width:560px;margin:0 auto;padding:6px 10px 40px}
     <button class="btn sec" id="gpxBtn">Save GPX</button>
     <button class="btn sec" id="clearBtn">Delete track</button>
   </div>
+  <p class="note" id="diag" hidden></p>
   <p class="note" id="note">Proof of concept: tap Start, then ride with this page showing (for example in the bottom of a split screen).</p>
 </main>
 
@@ -89,7 +90,16 @@ main{max-width:560px;margin:0 auto;padding:6px 10px 40px}
   const KEY = "gpskgs.log";
   const GAP_S = 10, MAX_ACC = 30;
   // log: { start, end, pts: [[time ms, lat, lon, accuracy m, altitude m|null, speed m/s|null]], hidden, battStart, battNow, err }
-  let log = null, watchId = null, lock = null, tick = null, batt = null;
+  let log = null, watchId = null, lock = null, tick = null, batt = null, poll = null, busy = false;
+  let diag = null;   // while logging: how many fixes came from the watch and the 3-second request, and any errors
+  function onFix(pos, via) {
+    const c = pos.coords, t = pos.timestamp || Date.now(), last = log.pts[log.pts.length - 1];
+    diag[via]++;
+    if (last && t <= last[0]) { render(); return; }   // same fix reported twice
+    log.pts.push([t, +c.latitude.toFixed(6), +c.longitude.toFixed(6), Math.round(c.accuracy * 10) / 10,
+      c.altitude == null ? null : Math.round(c.altitude * 10) / 10, c.speed == null ? null : Math.round(c.speed * 100) / 100]);
+    log.err = ""; save(); render();
+  }
   try { log = JSON.parse(localStorage.getItem(KEY) || "null"); } catch {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(log)); } catch {} };
 
@@ -136,6 +146,8 @@ main{max-width:560px;margin:0 auto;padding:6px 10px 40px}
     $("sHid").textContent = log ? log.hidden || 0 : 0;
     $("startBtn").disabled = on; $("stopBtn").disabled = !on;
     $("afterBtns").hidden = on || !log || !p.length;
+    $("diag").hidden = !diag;
+    if (diag) $("diag").textContent = `Fixes: ${diag.watch} watch, ${diag.poll} requested · errors ${diag.err}${diag.lastErr ? " (last: " + diag.lastErr + ")" : ""}${diag.perm ? " · permission " + diag.perm : ""}`;
     const dot = $("dot");
     if (on) {
       if (log.err) { dot.className = "dot bad"; $("statusText").textContent = log.err; }
@@ -158,15 +170,19 @@ main{max-width:560px;margin:0 auto;padding:6px 10px 40px}
     if (log && log.pts.length && !confirmReplace()) return;
     const b = await readBatt();
     log = { start: Date.now(), end: null, pts: [], hidden: 0, battStart: b, battNow: b, err: "" }; save();
-    watchId = navigator.geolocation.watchPosition(pos => {
-      const c = pos.coords;
-      log.pts.push([pos.timestamp || Date.now(), +c.latitude.toFixed(6), +c.longitude.toFixed(6), Math.round(c.accuracy * 10) / 10,
-        c.altitude == null ? null : Math.round(c.altitude * 10) / 10, c.speed == null ? null : Math.round(c.speed * 100) / 100]);
-      log.err = ""; save(); render();
-    }, err => {
-      log.err = err.code === 1 ? "Location not allowed. Allow it for this site in Chrome." : "GPS problem: " + err.message;
+    // Two ways in, both asking the phone for high-accuracy GPS: a continuous watch, plus a fresh request every 3 seconds
+    // in case the watch goes quiet (seen on the phone: one rough 2 km fix and then nothing).
+    const opts = { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 };
+    diag = { watch: 0, poll: 0, err: 0, lastErr: "", perm: "" };
+    try { navigator.permissions.query({ name: "geolocation" }).then(r => { diag.perm = r.state; render(); }); } catch {}
+    const onErr = err => {
+      diag.err++; diag.lastErr = err.code === 1 ? "not allowed" : err.code === 3 ? "timed out" : (err.message || "unavailable");
+      log.err = err.code === 1 ? "Location not allowed. Allow it for this site in Chrome." : "";
       save(); render();
-    }, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
+    };
+    watchId = navigator.geolocation.watchPosition(pos => onFix(pos, "watch"), onErr, opts);
+    poll = setInterval(() => { if (logging() && !busy) { busy = true;
+      navigator.geolocation.getCurrentPosition(pos => { busy = false; onFix(pos, "poll"); }, e => { busy = false; onErr(e); }, opts); } }, 3000);
     keepAwake();
     $("note").textContent = "Keep this page showing while you ride. Tap Stop when you arrive.";
     tick = setInterval(async () => { const v = await readBatt(); if (v != null && log) { log.battNow = v; save(); } render(); }, 1000);
@@ -182,6 +198,7 @@ main{max-width:560px;margin:0 auto;padding:6px 10px 40px}
 
   function stop() {
     if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+    clearInterval(poll); poll = null; busy = false;
     watchId = null; clearInterval(tick); tick = null;
     if (lock) { lock.release().catch(() => {}); lock = null; }
     if (log) { log.end = Date.now(); save(); }
