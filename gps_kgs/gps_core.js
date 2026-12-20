@@ -140,8 +140,8 @@
   //  2. Each group looks up stations near where you actually were at that time (start, halfway time, end).
   //     It checks up to "stations to search" of them, skips any further than "max distance", and keeps the first
   //     three that have readings during its share of the ride.
-  //  3. Odd station out: a station whose average wind is more than "tolerance km/h" or "tolerance %" off the middle
-  //     station (whichever allows more) is ignored. If that would ignore more than one, all are kept.
+  //  3. Odd station out (needs three stations): a station whose average wind is more than "tolerance %" off the
+  //     median station is ignored. If that would ignore more than one, all are kept. With two, both are used.
   //  4. Wind is worked out at clock 5-minute marks (8:00, 8:05, 8:10 ...). Each mark uses readings from 2.5 minutes
   //     either side (8:00 uses 7:57:30 to 8:02:29), from the group the mark falls in. Readings are added as vectors
   //     (east then west cancels out), each station counting equally.
@@ -153,7 +153,7 @@
   //
   // samples and readings: { t: time ms, spd: km/h, dir: degrees the wind comes FROM }
   const MIN5 = 5 * 60000, HALF = 2.5 * 60000;
-  const WIND_DEFAULTS = { search: 5, maxKm: 5, tolKmh: 5, tolPct: 50 };
+  const WIND_DEFAULTS = { search: 5, maxKm: 5, tolPct: 50 };
   // Only plain numbers in sensible ranges are kept; nothing from a reply is run or put into the page as HTML.
   const num = (v, lo, hi) => typeof v === "number" && isFinite(v) && v >= lo && v <= hi ? v : null;
 
@@ -247,7 +247,7 @@
       g.stations = per.map(x => x.id);
       let keep = per;
       if (per.length >= 3) {
-        const med = [...per].sort((a, b) => a.avg - b.avg)[1].avg, tol = Math.max(cfg.tolKmh, med * cfg.tolPct / 100);
+        const med = [...per].sort((a, b) => a.avg - b.avg)[1].avg, tol = med * cfg.tolPct / 100;
         const ok = per.filter(x => Math.abs(x.avg - med) <= tol);
         if (ok.length >= per.length - 1) { keep = ok; g.ignored = per.filter(x => !ok.includes(x)).map(x => x.id); }
       }
