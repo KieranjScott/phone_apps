@@ -139,7 +139,8 @@
   //     15 min or more three (start, middle, end). Each group covers its share of the ride's time.
   //  2. Each group looks up stations near where you actually were at that time (start, halfway time, end).
   //     It checks up to "stations to search" of them, skips any further than "max distance", and keeps the first
-  //     three that have readings during its share of the ride.
+  //     three that have readings during its share of the ride. A station whose readings are all exactly zero is
+  //     treated as broken and skipped (true dead calm for a whole stretch is close to impossible).
   //  3. Odd station out (needs three stations): a station whose average wind is more than "tolerance %" off the
   //     median station is ignored. If that would ignore more than one, all are kept. With two, both are used.
   //  4. Wind is worked out at clock 5-minute marks (8:00, 8:05, 8:10 ...). Each mark uses readings from 2.5 minutes
@@ -197,7 +198,7 @@
     const groups = names.map((name, i) => {
       const from = t0 + dur * i / n, to = t0 + dur * (i + 1) / n;
       const at = name === "start" ? t0 : name === "end" ? t1 : t0 + dur / 2;
-      return { name, from, to, pos: posAt(p, at), stations: [], ignored: [], keep: [] };
+      return { name, from, to, pos: posAt(p, at), stations: [], ignored: [], zeros: [], keep: [] };
     });
     const groupOf = t => Math.min(n - 1, Math.max(0, Math.floor(dur ? (t - t0) / dur * n : 0)));
 
@@ -242,7 +243,9 @@
         let ss;
         try { ss = (await obs(id)).filter(o => o.t >= g.from - HALF && o.t <= g.to + HALF); }
         catch (e) { if (e.key) throw e; continue; }
-        if (ss.length) per.push({ id, km, ss, avg: ss.reduce((a, x) => a + x.spd, 0) / ss.length });
+        if (!ss.length) continue;
+        if (ss.every(o => o.spd === 0)) { if (!g.zeros.includes(id)) g.zeros.push(id); continue; }   // broken meter
+        per.push({ id, km, ss, avg: ss.reduce((a, x) => a + x.spd, 0) / ss.length });
       }
       g.stations = per.map(x => x.id);
       let keep = per;
@@ -291,7 +294,7 @@
       src: "Weather Underground", status, marks: marks.length, marksWithWind: withWind.length,
       speed: avg(withWind, m => m.spd), dir: U == null ? null : Math.round((Math.atan2(U, V) * 180 / Math.PI + 360) % 360),
       head: avg(withHead, m => m.head), cross: avg(withHead, m => m.cross),
-      groups: groups.map(g => ({ name: g.name, stations: g.stations, ignored: g.ignored, used: g.keep.map(x => x.id) }))
+      groups: groups.map(g => ({ name: g.name, stations: g.stations, ignored: g.ignored, zeros: g.zeros, used: g.keep.map(x => x.id) }))
     };
   }
 
