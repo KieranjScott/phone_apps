@@ -1,5 +1,6 @@
 // gps_core.js: the GPS part of gps kgs, kept apart from the screen code so it can be moved into the E99 app later.
-// Nothing here touches the page or the network. Everything stays on the phone.
+// Nothing here touches the page. The only network use is fetchWindSamples(), which asks the Open-Meteo weather
+// service for the wind (approved by Kieran Scott, 20 Dec 2026; see the security notes). Replies are read as data only.
 //
 // A point is an array: [time ms, lat, lon, accuracy m, altitude m|null, speed m/s|null]
 (function () {
@@ -168,5 +169,36 @@
     return { head: head / d, cross: cross / d, speed: spd / d };
   }
 
-  window.GpsCore = { createRecorder, summarise, suburbOf, metres, bearing, windOverRide };
+  // Hourly wind from Open-Meteo for the middle of the ride, kept only for the ride's time (plus an hour either side).
+  // Sends one latitude and longitude and nothing else. Precise (4 decimal places, about 10 m) until 20 Feb 2027 as the
+  // owner chose; from then on it switches by itself to approximate (2 decimal places, about 1 km).
+  const APPROX_FROM = Date.parse("2027-02-20T00:00:00+13:00");
+  // Only plain numbers in sensible ranges are kept; nothing from the reply is run or put into the page as HTML.
+  const num = (v, lo, hi) => typeof v === "number" && isFinite(v) && v >= lo && v <= hi ? v : null;
+  async function fetchWindSamples(pts, maxAcc = 30) {
+    const p = (pts || []).filter(x => x[3] <= maxAcc);
+    if (!p.length) return null;
+    const mid = p[Math.floor(p.length / 2)];
+    const lat = num(mid[1], -90, 90), lon = num(mid[2], -180, 180);
+    if (lat == null || lon == null) return null;
+    const dp = Date.now() >= APPROX_FROM ? 2 : 4;
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(dp)}&longitude=${lon.toFixed(dp)}&hourly=wind_speed_10m,wind_direction_10m&past_days=2&forecast_days=1&timezone=GMT`;
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 15000);
+    let d;
+    try {
+      const r = await fetch(url, { signal: ctl.signal, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
+      if (!r.ok) return null;
+      d = JSON.parse(await r.text());
+    } finally { clearTimeout(timer); }
+    const h = d && d.hourly, times = h && Array.isArray(h.time) ? h.time : [];
+    const from = p[0][0] - 3600000, to = p[p.length - 1][0] + 3600000, out = [];
+    for (let i = 0; i < times.length; i++) {
+      if (typeof times[i] !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(times[i])) continue;
+      const t = Date.parse(times[i] + "Z"), spd = num(h.wind_speed_10m && h.wind_speed_10m[i], 0, 200), dir = num(h.wind_direction_10m && h.wind_direction_10m[i], 0, 360);
+      if (isFinite(t) && t >= from && t <= to && spd != null && dir != null) out.push({ t, spd, dir });
+    }
+    return out.length ? out : null;
+  }
+
+  window.GpsCore = { createRecorder, summarise, suburbOf, metres, bearing, windOverRide, fetchWindSamples };
 })();
