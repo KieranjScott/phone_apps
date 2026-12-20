@@ -147,7 +147,7 @@ main{max-width:560px;margin:0 auto;padding:6px 10px 40px}
     $("startBtn").disabled = on; $("stopBtn").disabled = !on;
     $("afterBtns").hidden = on || !log || !p.length;
     $("diag").hidden = !diag;
-    if (diag) $("diag").textContent = `Answers: ${diag.watch} watch, ${diag.poll} requested, ${diag.same} were the same old fix${diag.lastAcc != null ? " (" + Math.round(diag.lastAcc) + " m)" : ""} · errors ${diag.err}${diag.lastErr ? " (last: " + diag.lastErr + ")" : ""}${diag.perm ? " · permission " + diag.perm : ""}`;
+    if (diag) $("diag").textContent = `Answers: ${diag.watch} watch, ${diag.poll} requested, ${diag.same} were the same old fix, ${diag.stuck} got no answer${diag.lastAcc != null ? " (" + Math.round(diag.lastAcc) + " m)" : ""} · errors ${diag.err}${diag.lastErr ? " (last: " + diag.lastErr + ")" : ""}${diag.perm ? " · permission " + diag.perm : ""}`;
     const dot = $("dot");
     if (on) {
       if (log.err) { dot.className = "dot bad"; $("statusText").textContent = log.err; }
@@ -173,7 +173,7 @@ main{max-width:560px;margin:0 auto;padding:6px 10px 40px}
     // Two ways in, both asking the phone for high-accuracy GPS: a continuous watch, plus a fresh request every 3 seconds
     // in case the watch goes quiet (seen on the phone: one rough 2 km fix and then nothing).
     const opts = { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 };
-    diag = { watch: 0, poll: 0, same: 0, err: 0, lastErr: "", perm: "", lastAcc: null };
+    diag = { watch: 0, poll: 0, same: 0, stuck: 0, err: 0, lastErr: "", perm: "", lastAcc: null };
     try { navigator.permissions.query({ name: "geolocation" }).then(r => { diag.perm = r.state; render(); }); } catch {}
     const onErr = err => {
       diag.err++; diag.lastErr = err.code === 1 ? "not allowed" : err.code === 3 ? "timed out" : (err.message || "unavailable");
@@ -181,8 +181,15 @@ main{max-width:560px;margin:0 auto;padding:6px 10px 40px}
       save(); render();
     };
     watchId = navigator.geolocation.watchPosition(pos => onFix(pos, "watch"), onErr, opts);
-    poll = setInterval(() => { if (logging() && !busy) { busy = true;
-      navigator.geolocation.getCurrentPosition(pos => { busy = false; onFix(pos, "poll"); }, e => { busy = false; onErr(e); }, opts); } }, 3000);
+    // The 3-second request: if one gets no answer at all within 25 s, count it as stuck and send another.
+    let askedAt = 0;
+    poll = setInterval(() => {
+      if (!logging()) return;
+      if (busy && Date.now() - askedAt < 25000) return;
+      if (busy) { diag.stuck++; render(); }
+      busy = true; askedAt = Date.now();
+      navigator.geolocation.getCurrentPosition(pos => { busy = false; onFix(pos, "poll"); }, e => { busy = false; onErr(e); }, opts);
+    }, 3000);
     keepAwake();
     $("note").textContent = "Keep this page showing while you ride. Tap Stop when you arrive.";
     tick = setInterval(async () => { const v = await readBatt(); if (v != null && log) { log.battNow = v; save(); } render(); }, 1000);
