@@ -1,5 +1,5 @@
 {
-  "version": "1.2.0",
-  "summary": "Settings to require serial number scan before or after reading",
-  "built": "2026-12-20 18:48"
+  "version": "1.2.1",
+  "summary": "Serial number required switches also on Read activation page, under a chevron",
+  "built": "2026-12-20 20:39"
 }
