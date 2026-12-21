@@ -345,7 +345,7 @@ details.loc summary .clab{font-size:15px}
   <button class="close" data-close>Close</button>
   <h3>Charging graph</h3>
   <div id="chargeGraphBox"></div>
-  <div class="note">Green curve: the app's fitted charging curve (what it currently predicts). Each blue line is one logged charge: it starts on the curve at its starting %, then runs for the minutes it really took to its end %. Lines that sit on the curve agree with it; a line ending above the curve charged faster than predicted, below it slower. The tighter the fan of lines, the more consistent the data. Charges that reached 100% are shown dashed and aren't used for learning.</div>
+  <div class="note">Green curve: the app's fitted charging curve (what it currently predicts). Each blue line is one logged charge: it starts on the curve at its starting %, then runs for the minutes it really took to its end %. Lines that sit on the curve agree with it; a line ending above the curve charged faster than predicted, below it slower. The tighter the fan of lines, the more consistent the data. Charges that reached 100% are shown dashed and aren't used for learning. Tap a charge to highlight it; tap it again to mark it "don't use" (grey, dashed, left out of the curve) or delete it.</div>
 </div></div>
 
 <!-- Edit a logged charge's temperature -->
@@ -440,7 +440,7 @@ details.loc summary .clab{font-size:15px}
 
   // ---------- model ----------
   const overlap = (a, b, lo, hi) => Math.max(0, Math.min(b, hi) - Math.max(a, lo));
-  function usable() { return st.sessions.filter(s => s.end > s.start && s.end < 100 && s.minutes > 0); }
+  function usable() { return st.sessions.filter(s => s.end > s.start && s.end < 100 && s.minutes > 0 && !s.noUse); }
 
   function solve(A, b) {             // Gaussian elimination, small dense system
     const n = b.length, M = A.map((r, i) => [...r, b[i]]);
@@ -622,7 +622,7 @@ details.loc summary .clab{font-size:15px}
     if (!st.sessions.length) { box.innerHTML = '<div class="empty">No charges logged yet.</div>'; return; }
     let h = '<table><tr><th>Date</th><th>From</th><th>To</th><th>Time</th><th>Temp</th><th></th></tr>';
     [...st.sessions].sort((a, b) => b.time - a.time).forEach(s => {
-      const flag = s.end >= 100 ? ' *' : '';
+      const flag = s.noUse ? ' ⊘' : s.end >= 100 ? ' *' : '';
       h += `<tr><td>${new Date(s.time).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</td>
         <td>${s.start}%</td><td>${s.end}%${flag}</td><td>${fmt(s.minutes)}</td>
         <td><button data-temp="${s.id}" style="background:none;border:0;padding:0;font:inherit;color:var(--blue);cursor:pointer">${fmtT(s.tempC)}</button></td>
@@ -630,6 +630,7 @@ details.loc summary .clab{font-size:15px}
     });
     h += '</table>';
     if (st.sessions.some(s => s.end >= 100)) h += '<div class="note">* Reached 100%, so not used for learning.</div>';
+    if (st.sessions.some(s => s.noUse)) h += '<div class="note">⊘ Marked "don\'t use" on the charging graph, so not used for learning.</div>';
     h += '<div class="note">Temp is the outdoor temperature when the charge started. Tap it to type or correct it.</div>';
     box.innerHTML = h;
   }
@@ -1372,16 +1373,54 @@ details.loc summary .clab{font-size:15px}
     g += `<text x="${(L + W - Rm) / 2}" y="${H - 4}" text-anchor="middle" fill="var(--muted)">minutes of charging${step >= 30 ? ' (h = hours)' : ''}</text>`;
     let d = ''; for (let p = lo; p <= hi; p += 0.5) d += `${d ? 'L' : 'M'}${X(C(p) - x0).toFixed(1)},${Y(p).toFixed(1)}`;
     g += `<path d="${d}" fill="none" stroke="var(--green)" stroke-width="3" opacity=".85"/>`;
-    lines.forEach(l => {
-      const full = l.s.end >= 100;
-      g += `<line x1="${X(l.xa)}" y1="${Y(l.s.start)}" x2="${X(l.xb)}" y2="${Y(l.s.end)}" stroke="var(--blue)" stroke-width="2"${full ? ' stroke-dasharray="5 4"' : ''}/>`
-        + `<circle cx="${X(l.xa)}" cy="${Y(l.s.start)}" r="3" fill="var(--blue)"/><circle cx="${X(l.xb)}" cy="${Y(l.s.end)}" r="3.5" fill="var(--card)" stroke="var(--blue)" stroke-width="2"/>`;
-    });
+    // Tap a charge (dot, line, open dot) to highlight it; tap it again to get the Delete option.
+    if (!ss.some(x => x.id === graphSel.id)) graphSel = { id: null, armed: false };
+    const one = (l, sel) => {
+      const full = l.s.end >= 100 || l.s.noUse, c = sel ? 'var(--amber)' : l.s.noUse ? 'var(--muted)' : 'var(--blue)', w = sel ? 3.5 : 2;
+      return `<g data-cid="${l.s.id}" style="cursor:pointer">`
+        + `<line x1="${X(l.xa)}" y1="${Y(l.s.start)}" x2="${X(l.xb)}" y2="${Y(l.s.end)}" stroke="transparent" stroke-width="18" stroke-linecap="round"/>`
+        + `<line x1="${X(l.xa)}" y1="${Y(l.s.start)}" x2="${X(l.xb)}" y2="${Y(l.s.end)}" stroke="${c}" stroke-width="${w}"${full ? ' stroke-dasharray="5 4"' : ''}/>`
+        + `<circle cx="${X(l.xa)}" cy="${Y(l.s.start)}" r="${sel ? 4.5 : 3}" fill="${c}"/><circle cx="${X(l.xb)}" cy="${Y(l.s.end)}" r="${sel ? 5 : 3.5}" fill="var(--card)" stroke="${c}" stroke-width="2"/></g>`;
+    };
+    lines.filter(l => l.s.id !== graphSel.id).forEach(l => { g += one(l, false); });
+    lines.filter(l => l.s.id === graphSel.id).forEach(l => { g += one(l, true); });   // highlighted one drawn on top
     g += '</svg>';
-    box.innerHTML = g + `<div class="note">${ss.length} charge${ss.length === 1 ? '' : 's'} · filled dot = start, open dot = end.</div>`;
+    const sel = ss.find(x => x.id === graphSel.id);
+    const info = sel
+      ? `<div class="note" style="color:var(--amber)"><b>${when(sel.time)}: ${sel.start}% → ${sel.end}% in ${fmt(sel.minutes)}</b>${sel.noUse ? ' · not used' : ''}${graphSel.armed ? '' : ' · tap it again for options'}</div>`
+        + (graphSel.armed ? `<div class="row"><button class="btn secondary small" id="graphNoUse">${sel.noUse ? 'Use it again' : "Don't use"}</button>`
+          + `<button class="btn secondary small" id="graphDel" style="color:var(--red)">Delete</button></div>` : '')
+      : `<div class="note">${ss.length} charge${ss.length === 1 ? '' : 's'} · filled dot = start, open dot = end · tap one to highlight it.</div>`;
+    box.innerHTML = g + info;
+    const nu = $('graphNoUse');
+    if (nu) nu.onclick = () => {
+      const c = st.sessions.find(x => x.id === graphSel.id); if (!c) return;
+      c.noUse = !c.noUse; if (!c.noUse) delete c.noUse;
+      save(); renderAll(); drawChargeGraph();
+      toast(c.noUse ? "Marked don't use" : 'Used again');
+    };
+    const del = $('graphDel');
+    if (del) del.onclick = () => {
+      const idx = st.sessions.findIndex(x => x.id === graphSel.id);
+      if (idx < 0) return;
+      const [gone] = st.sessions.splice(idx, 1); graphSel = { id: null, armed: false };
+      save(); renderAll(); drawChargeGraph();
+      toast('Charge deleted', () => { st.sessions.push(gone); save(); renderAll(); drawChargeGraph(); });
+    };
   }
+  let graphSel = { id: null, armed: false };
+  $('chargeGraphBox').addEventListener('click', e => {
+    if (e.target.closest('#graphDel, #graphNoUse')) return;
+    const gEl = e.target.closest('[data-cid]');
+    if (gEl) {
+      const id = +gEl.getAttribute('data-cid');
+      graphSel = graphSel.id === id ? { id, armed: true } : { id, armed: false };
+    } else if (e.target.closest('svg')) graphSel = { id: null, armed: false };   // tap empty graph to clear
+    else return;
+    drawChargeGraph();
+  });
   $('openGraphs').onclick = () => { $('graphs').style.display = 'block'; };
-  $('showChargeGraph').onclick = () => { $('graphs').style.display = 'none'; drawChargeGraph(); $('chargeGraph').style.display = 'block'; };
+  $('showChargeGraph').onclick = () => { $('graphs').style.display = 'none'; graphSel = { id: null, armed: false }; drawChargeGraph(); $('chargeGraph').style.display = 'block'; };
 
   // ---------- sheets ----------
   const open = id => { $(id).style.display = 'block'; };
@@ -1417,9 +1456,9 @@ details.loc summary .clab{font-size:15px}
 
   // ---------- CSV export / import ----------
   $('exportCsv').onclick = () => {
-    const rows = [['date_time', 'start_pct', 'target_pct', 'minutes', 'end_pct', 'outdoor_temp_c', 'lat_rounded', 'lon_rounded']];
+    const rows = [['date_time', 'start_pct', 'target_pct', 'minutes', 'end_pct', 'outdoor_temp_c', 'lat_rounded', 'lon_rounded', 'dont_use']];
     const o = v => hasT(v) ? v : '';
-    st.sessions.forEach(s => rows.push([new Date(s.time).toISOString(), s.start, s.target, s.minutes, s.end, o(s.tempC), o(s.lat), o(s.lon)]));
+    st.sessions.forEach(s => rows.push([new Date(s.time).toISOString(), s.start, s.target, s.minutes, s.end, o(s.tempC), o(s.lat), o(s.lon), s.noUse ? 'yes' : '']));
     const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -1452,9 +1491,10 @@ details.loc summary .clab{font-size:15px}
     let added = 0;
     const seen = new Set(st.sessions.map(s => `${s.time}|${s.start}|${s.minutes}|${s.end}`));
     lines.forEach(l => {
-      const [dt, s, t, m, e, tc, la, lo] = l.split(',');
+      const [dt, s, t, m, e, tc, la, lo, nu] = l.split(',');
       const num = x => { const v = parseFloat(x); return isNaN(v) ? null : v; };
       const rec = { time: Date.parse(dt) || Date.now(), start: +s, target: +t || +e, minutes: +m, end: +e, tempC: num(tc), lat: num(la), lon: num(lo) };
+      if ((nu || '').trim().toLowerCase() === 'yes') rec.noUse = true;
       if ([rec.start, rec.minutes, rec.end].some(isNaN)) return;
       const k = `${rec.time}|${rec.start}|${rec.minutes}|${rec.end}`;
       if (seen.has(k)) return;

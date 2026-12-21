@@ -1,5 +1,5 @@
 {
-  "version": "1.17.1",
-  "summary": "Hint text shows expected values instead of e.g. examples",
-  "built": "2026-12-21 19:28"
+  "version": "1.18.0",
+  "summary": "Charging graph: tap a charge to highlight, tap again to exclude or delete",
+  "built": "2026-12-21 19:31"
 }
