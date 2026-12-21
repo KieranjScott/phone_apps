@@ -8,7 +8,7 @@
 // This script only runs on YouTube pages. It makes no network requests and stores nothing.
 (function () {
   "use strict";
-  const VERSION = "0.5.0";
+  const VERSION = "0.5.1";
   const AD_SCALE = 0.05;          // ads play at 5% of whatever the volume was before the ad. Set to 0 to mute ads.
   const AD_SPEED = 16;            // ads play 16 times faster (the most browsers allow). Set to 1 for normal speed.
   const CHECK_EVERY_MS = 300;     // how often to check whether an ad is playing
@@ -117,14 +117,14 @@
     ov.id = "good-music-black";
     ov.style.cssText = "position:fixed;inset:0;background:#000;z-index:2147483647;display:none;touch-action:none;user-select:none;-webkit-user-select:none";
     const track = document.createElement("div");
-    track.style.cssText = "position:absolute;left:50%;bottom:28px;transform:translateX(-50%);width:min(80vw,320px);height:52px;border-radius:26px;background:#0d0d0d;border:1px solid #1c1c1c;opacity:.35;transition:opacity .4s";
+    track.style.cssText = "position:absolute;left:50%;bottom:28px;transform:translateX(-50%);width:min(80vw,320px);height:52px;border-radius:26px;background:#161616;border:1px solid #2e2e2e;opacity:.6;transition:opacity .4s";
     const label = document.createElement("div");
     label.textContent = "slide to wake  \u203A";
-    label.style.cssText = "position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#3a3a3a;font:600 15px system-ui,sans-serif;letter-spacing:.05em;pointer-events:none";
+    label.style.cssText = "position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#5c5c5c;font:600 15px system-ui,sans-serif;letter-spacing:.05em;pointer-events:none";
     const knob = document.createElement("div");
-    knob.style.cssText = "position:absolute;left:4px;top:4px;width:44px;height:44px;border-radius:50%;background:#262626;box-shadow:0 0 0 1px #333 inset";
+    knob.style.cssText = "position:absolute;left:4px;top:4px;width:44px;height:44px;border-radius:50%;background:#3d3d3d;box-shadow:0 0 0 1px #555 inset";
     track.append(label, knob); ov.append(track); document.body.append(ov);
-    const show = function () { track.style.opacity = "1"; clearTimeout(hideT); hideT = setTimeout(function () { track.style.opacity = ".35"; }, 4000); };
+    const show = function () { track.style.opacity = "1"; clearTimeout(hideT); hideT = setTimeout(function () { track.style.opacity = ".6"; }, 4000); };
     ov.addEventListener("pointerdown", function (e) { e.preventDefault(); show(); });
     let startX = null, x = 0;
     const max = function () { return track.clientWidth - knob.offsetWidth - 8; };
@@ -138,6 +138,11 @@
       ov.addEventListener(t, function (e) { e.stopPropagation(); if (t !== "touchstart") e.preventDefault(); }, { passive: false });
     });
     ov._show = show;
+    // Power button: when the phone screen comes back on, the page becomes visible again, so light up the slider.
+    const wake = function () { if (document.visibilityState === "visible" && ov.style.display !== "none") show(); };
+    document.addEventListener("visibilitychange", wake);
+    window.addEventListener("pageshow", wake);
+    window.addEventListener("focus", wake);
   }
   function blackButton() {
     if (!document.body) return setTimeout(blackButton, 200);

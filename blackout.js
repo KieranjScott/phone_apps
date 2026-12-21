@@ -13,17 +13,17 @@
     ov.setAttribute("aria-label", "Black screen. Slide to wake.");
     ov.style.cssText = "position:fixed;inset:0;background:#000;z-index:2147483647;display:none;touch-action:none;user-select:none;-webkit-user-select:none";
     const track = document.createElement("div");
-    track.style.cssText = "position:absolute;left:50%;bottom:28px;transform:translateX(-50%);width:min(80vw,320px);height:52px;border-radius:26px;background:#0d0d0d;border:1px solid #1c1c1c;opacity:.35;transition:opacity .4s";
+    track.style.cssText = "position:absolute;left:50%;bottom:28px;transform:translateX(-50%);width:min(80vw,320px);height:52px;border-radius:26px;background:#161616;border:1px solid #2e2e2e;opacity:.6;transition:opacity .4s";
     const label = document.createElement("div");
     label.textContent = "slide to wake  ›";
-    label.style.cssText = "position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#3a3a3a;font:600 15px system-ui,sans-serif;letter-spacing:.05em;pointer-events:none";
+    label.style.cssText = "position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#5c5c5c;font:600 15px system-ui,sans-serif;letter-spacing:.05em;pointer-events:none";
     const knob = document.createElement("div");
-    knob.style.cssText = "position:absolute;left:4px;top:4px;width:44px;height:44px;border-radius:50%;background:#262626;box-shadow:0 0 0 1px #333 inset";
+    knob.style.cssText = "position:absolute;left:4px;top:4px;width:44px;height:44px;border-radius:50%;background:#3d3d3d;box-shadow:0 0 0 1px #555 inset";
     track.append(label, knob); ov.append(track);
     document.body.append(ov);
 
     // Any touch shows the slider clearly for a few seconds, then it fades back to dim.
-    const show = () => { track.style.opacity = "1"; clearTimeout(hideT); hideT = setTimeout(() => { track.style.opacity = ".35"; }, 4000); };
+    const show = () => { track.style.opacity = "1"; clearTimeout(hideT); hideT = setTimeout(() => { track.style.opacity = ".6"; }, 4000); };
     ov.addEventListener("pointerdown", e => { e.preventDefault(); show(); });
 
     let startX = null, x = 0;
@@ -41,9 +41,14 @@
     knob.addEventListener("pointercancel", end);
     ["click", "touchstart", "touchmove", "wheel", "contextmenu"].forEach(t => ov.addEventListener(t, e => { e.stopPropagation(); if (t !== "touchstart") e.preventDefault(); }, { passive: false }));
     document.addEventListener("keydown", e => { if (e.key === "Escape" && ov.style.display !== "none") off(); });
+    // Power button: when the phone screen comes back on, the page becomes visible again, so light up the slider.
+    const wake = () => { if (document.visibilityState === "visible" && ov.style.display !== "none") show(); };
+    document.addEventListener("visibilitychange", wake);
+    window.addEventListener("pageshow", wake);
+    window.addEventListener("focus", wake);
   }
 
-  function on() { if (!ov) build(); ov.style.display = "block"; ov.firstChild.style.opacity = "1"; clearTimeout(hideT); hideT = setTimeout(() => { ov.firstChild.style.opacity = ".35"; }, 4000); }
+  function on() { if (!ov) build(); ov.style.display = "block"; ov.firstChild.style.opacity = "1"; clearTimeout(hideT); hideT = setTimeout(() => { ov.firstChild.style.opacity = ".6"; }, 4000); }
   function off() { if (ov) ov.style.display = "none"; }
 
   window.Blackout = { on, off, isOn: () => !!ov && ov.style.display !== "none" };
