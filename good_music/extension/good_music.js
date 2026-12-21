@@ -1,13 +1,13 @@
 // Good Music add-on for Firefox (Android or desktop).
 // 1. Shorts: hidden by good_music.css; here we also send any Shorts link straight to the normal player
 //    (so a Short opens as an ordinary video with no swipe-to-next-Short), and drop Shorts tiles the CSS misses.
-// 2. Ads: while YouTube is playing an ad, the video is turned down to AD_VOLUME, then put back afterwards.
+// 2. Ads: while YouTube is playing an ad, the video is turned down to AD_SCALE of its normal volume, then put back afterwards.
 // 3. Black screen: the small ◐ button turns the page black while the music keeps playing; drag the knob to wake.
 // This script only runs on YouTube pages. It makes no network requests and stores nothing.
 (function () {
   "use strict";
-  const VERSION = "0.2.0";
-  const AD_VOLUME = 0.1;          // 10% during ads. Set to 0 to mute ads completely.
+  const VERSION = "0.3.0";
+  const AD_SCALE = 0.05;          // ads play at 5% of whatever the volume was before the ad. Set to 0 to mute ads.
   const CHECK_EVERY_MS = 300;     // how often to check whether an ad is playing
 
   // ---------- Shorts ----------
@@ -50,8 +50,9 @@
     if (!v) return;
     if (adPlaying()) {
       if (savedVolume === null) savedVolume = v.volume;
-      if (v.volume !== AD_VOLUME && (ourVolume === null || v.volume === ourVolume || v.volume > AD_VOLUME)) {
-        v.volume = AD_VOLUME;
+      const target = savedVolume * AD_SCALE;
+      if (Math.abs(v.volume - target) > 0.001 && (ourVolume === null || v.volume === ourVolume || v.volume > target)) {
+        v.volume = target;
         ourVolume = v.volume;
       }
     } else if (savedVolume !== null) {
