@@ -1444,7 +1444,9 @@
       // (Reusing the scanner's camera and changing its size while running made some phones show a stretched,
       // doubled picture, so it's always opened fresh.)
       document.querySelectorAll("video").forEach(el => { const so = el.srcObject; if (so && so.getTracks) { so.getTracks().forEach(t => t.stop()); el.srcObject = null; } });
-      stream = await getCamera({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } },
+      // resizeMode "none": take one of the camera's own frame sizes instead of Chrome cropping/scaling it in software.
+      // That software scaling is what some phones get wrong, showing the picture doubled and turned sideways.
+      stream = await getCamera({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 }, resizeMode: "none" } },
         i => { if (i === 1) say(where, "Waiting for the camera to be free…"); });
       say(where, "");
     } catch (e) { say(v === tpl ? "tpl" : "read", "The camera's being used by something else (" + (e && e.message || e) + "). Close any other Chrome tabs of these phone apps and any camera or video-call app, then tap Record LED patterns again. Phone camera may still work meanwhile.", "bad"); return; }
@@ -1454,9 +1456,25 @@
     v.vid.pause(); v.vid.classList.add("hidden"); v.empty.classList.add("hidden");
     v.vid.parentNode.insertBefore(lv, v.ov);
     v.live = lv; v.stream = stream; v.rec = null; resetLevels(v);
-    lv.addEventListener("resize", () => { if (v.live === lv) drawOv(v); });   // picture size changed: redraw the circles to match
+    // Picture size changed (some phones start the camera at one size, then switch): Chrome can keep drawing the new
+    // frames into the old size, showing the picture doubled and sideways. Hand the camera to the preview again so it
+    // starts fresh at the new size, then redraw the circles to match. At most a few times, so it can't loop.
+    let refreshes = 0;
+    const refresh = () => {
+      if (v.live !== lv || v.rec || refreshes >= 3) return;
+      refreshes++; lv.srcObject = null; lv.srcObject = stream; lv.play().catch(() => {});
+    };
+    lv.addEventListener("resize", () => { if (v.live !== lv) return; drawOv(v); if (lv.videoWidth) setTimeout(refresh, 50); });
     await new Promise(r => { if (lv.videoWidth) r(); else lv.onloadedmetadata = r; });
     await lv.play().catch(() => {});
+    // Also once shortly after starting, and whenever the picture's shape doesn't match what the camera says it sends.
+    setTimeout(() => {
+      if (v.live !== lv) return;
+      const s = stream.getVideoTracks()[0].getSettings() || {};
+      const wrong = s.width && s.height && lv.videoWidth && Math.abs(lv.videoWidth / lv.videoHeight - s.width / s.height) > 0.05
+        && Math.abs(lv.videoWidth / lv.videoHeight - s.height / s.width) > 0.05;
+      if (wrong || refreshes === 0) refresh();
+    }, 600);
     v.ov.classList.remove("hidden");
     if (v === tpl) $("tplLamps").classList.remove("hidden");
     // Use the picked template's circles (Templates page: the current circles if there are any).
@@ -1478,7 +1496,7 @@
         el.style.background = (v === tpl ? showMeter(v, k, val) : judgeLed(v, k, val).on) ? "#facc15" : "#333";
       });
       if (v.rec) liveUI(v).querySelector('[data-live="time"]').textContent = clk((performance.now() - v.recStart) / 1000).replace(/\.\d$/, "");
-      if ("requestVideoFrameCallback" in lv) lv.requestVideoFrameCallback(tick); else requestAnimationFrame(tick);
+      requestAnimationFrame(tick);   // not the video's frame callback: that can stop when the preview is refreshed
     };
     tick();
   }
