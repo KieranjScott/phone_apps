@@ -1,5 +1,5 @@
 {
-  "version": "1.22.6",
-  "summary": "Trip graph explanation moved behind a help button",
-  "built": "2026-12-21 23:05"
+  "version": "1.22.7",
+  "summary": "Removed the dot explanation line under the charging graph",
+  "built": "2026-12-21 23:06"
 }

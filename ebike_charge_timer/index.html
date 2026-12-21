@@ -1536,7 +1536,7 @@ details.loc summary .clab{font-size:15px}
       ? `<div class="note" style="color:var(--amber)"><b>${when(sel.time)}: ${sel.start}% → ${sel.end}% in ${fmt(sel.minutes)}</b>${sel.noUse ? ' · not used' : ''}${graphSel.armed ? '' : ' · tap it again for options'}</div>`
         + (graphSel.armed ? `<div class="row"><button class="btn secondary small" id="graphNoUse">${sel.noUse ? 'Use it again' : "Don't use"}</button>`
           + `<button class="btn secondary small" id="graphDel" style="color:var(--red)">Delete</button></div>` : '')
-      : `<div class="note">${ss.length} charge${ss.length === 1 ? '' : 's'} · filled dot = start, open dot = end · tap one to highlight it.</div>`;
+      : '';   // the Legend and the ? help cover what the marks mean and how tapping works
     box.innerHTML = tog + g + info;
     bindShowNo();
     const cbt = $('cgBottomTog'); if (cbt) cbt.onclick = () => { st.cgBottom = !st.cgBottom; save(); drawChargeGraph(); };
