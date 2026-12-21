@@ -135,9 +135,14 @@ details.loc summary .clab{font-size:15px}
   <section class="card pending" id="pendingCard" hidden>
     <h2>Enter end charge data<span class="h2sub">What does the battery read now?</span></h2>
     <div id="pendingInfo" class="note" style="margin-top:0"></div>
-    <label style="margin-top:8px">Battery now (%)
-      <input type="number" id="endPct" inputmode="decimal" min="0" max="100" step="1">
-    </label>
+    <div class="row" style="margin-top:8px">
+      <label>Battery now (%)
+        <input type="number" id="endPct" inputmode="decimal" min="0" max="100" step="1">
+      </label>
+      <label>Charge time (min)
+        <input type="number" id="endMin" inputmode="decimal" min="1" step="1">
+      </label>
+    </div>
     <button class="btn" id="saveReading">Save reading</button>
     <button class="btn secondary small" id="discardPending">Discard this charge</button>
   </section>
@@ -588,7 +593,10 @@ details.loc summary .clab{font-size:15px}
     if (!p) return;
     const ago = Math.round((Date.now() - p.time) / 60000);
     const agoTxt = ago < 1 ? 'just now' : ago < 60 ? `${ago} min ago` : `${Math.floor(ago / 60)} h ${String(ago % 60).padStart(2, '0')} min ago`;
-    $('pendingInfo').textContent = `Started ${when(p.time)} (${agoTxt}) at ${p.start}%, aiming for ${p.target}%. Charge time ${fmt(p.minutes)}.`;
+    $('pendingInfo').textContent = `Started ${when(p.time)} (${agoTxt}) at ${p.start}%, aiming for ${p.target}%.`;
+    // Charge time box starts at the planned minutes; edit it if the plug ran longer or shorter.
+    // Only fill it once per charge so a re-render doesn't wipe an edit.
+    if ($('endMin').dataset.for !== String(p.time)) { $('endMin').value = Math.round(p.minutes); $('endMin').dataset.for = String(p.time); }
     // The plan's target is what the battery should read now.
     $('endPct').placeholder = `${p.target}% expected`;
   }
@@ -1030,11 +1038,13 @@ details.loc summary .clab{font-size:15px}
     const p = st.pending, e = parseFloat($('endPct').value);
     if (!p || isNaN(e) || e < 0 || e > 100) { toast('Type the battery percentage'); return; }
     if (e <= p.start) { toast(`That's not above the ${p.start}% it started at`); return; }
-    st.sessions.push({ id: st.nextId++, time: p.time, start: p.start, target: p.target, minutes: p.minutes, end: e, tempC: hasT(p.tempC) ? p.tempC : null,
+    const m = parseFloat($('endMin').value);
+    if (isNaN(m) || m <= 0) { toast('Type the charge time in minutes'); return; }
+    st.sessions.push({ id: st.nextId++, time: p.time, start: p.start, target: p.target, minutes: m, end: e, tempC: hasT(p.tempC) ? p.tempC : null,
       lat: hasT(p.lat) ? p.lat : null, lon: hasT(p.lon) ? p.lon : null });
-    st.pending = null; save(); $('endPct').value = ''; renderAll();
+    st.pending = null; save(); $('endPct').value = ''; $('endMin').value = ''; delete $('endMin').dataset.for; renderAll();
     $('startPct').value = e; renderCalc();
-    toast(`Saved: ${p.start}% → ${e}% in ${fmt(p.minutes)}`);
+    toast(`Saved: ${p.start}% → ${e}% in ${fmt(m)}`);
   };
 
   $('discardPending').onclick = () => {
