@@ -1,13 +1,15 @@
 // Good Music add-on for Firefox (Android or desktop).
 // 1. Shorts: hidden by good_music.css; here we also send any Shorts link straight to the normal player
 //    (so a Short opens as an ordinary video with no swipe-to-next-Short), and drop Shorts tiles the CSS misses.
-// 2. Ads: while YouTube is playing an ad, the video is turned down to AD_SCALE of its normal volume, then put back afterwards.
+// 2. Ads: while YouTube is playing an ad, the video is turned down to AD_SCALE of its normal volume and sped up to
+//    AD_SPEED, and the Skip button is tapped as soon as it appears; volume and speed are put back afterwards.
 // 3. Black screen: the small ◐ button turns the page black while the music keeps playing; drag the knob to wake.
 // This script only runs on YouTube pages. It makes no network requests and stores nothing.
 (function () {
   "use strict";
-  const VERSION = "0.3.0";
+  const VERSION = "0.4.0";
   const AD_SCALE = 0.05;          // ads play at 5% of whatever the volume was before the ad. Set to 0 to mute ads.
+  const AD_SPEED = 16;            // ads play 16 times faster (the most browsers allow). Set to 1 for normal speed.
   const CHECK_EVERY_MS = 300;     // how often to check whether an ad is playing
 
   // ---------- Shorts ----------
@@ -36,6 +38,15 @@
   // ---------- Ad volume ----------
   let savedVolume = null;   // the volume before the ad started (null = no ad in progress)
   let ourVolume = null;     // the volume we set, so we can tell if the user changed it during the ad
+  let savedRate = null;     // the playback speed before the ad started
+  // Skip buttons on desktop and mobile YouTube (YouTube renames these now and then, so several are listed).
+  const SKIP_SELECTORS = ".ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-skip-ad-button, " +
+    ".ytp-ad-skip-button-slot button, ytm-skip-ad-button button, .ytm-skip-ad-button, " +
+    ".ytp-ad-skip-button-container button, button[id^='skip-button']";
+  function pressSkip() {
+    const b = document.querySelector(SKIP_SELECTORS);
+    if (b && b.offsetParent !== null) b.click();   // only when it's actually showing
+  }
   function adPlaying() {
     return !!document.querySelector(
       ".html5-video-player.ad-showing, .html5-video-player.ad-interrupting, " +
@@ -55,10 +66,14 @@
         v.volume = target;
         ourVolume = v.volume;
       }
+      if (savedRate === null) savedRate = v.playbackRate || 1;
+      if (v.playbackRate !== AD_SPEED) { try { v.playbackRate = AD_SPEED; } catch (e) { /* speed refused: ignore */ } }
+      pressSkip();
     } else if (savedVolume !== null) {
       // Ad finished: put the volume back (unless the user moved it themselves during the ad).
       if (ourVolume === null || Math.abs(v.volume - ourVolume) < 0.01) v.volume = savedVolume;
-      savedVolume = null; ourVolume = null;
+      if (savedRate !== null && v.playbackRate === AD_SPEED) { try { v.playbackRate = savedRate; } catch (e) { } }
+      savedVolume = null; ourVolume = null; savedRate = null;
     }
   }
   setInterval(checkAds, CHECK_EVERY_MS);
