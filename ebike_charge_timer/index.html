@@ -328,7 +328,7 @@ details.loc summary .clab{font-size:15px}
   <h3>Trips</h3>
   <ol>
     <li>Tap <b>Start a trip</b>. Check the battery % (it's pre-filled with the last reading).</li>
-    <li><b>Location</b> shows where the app thinks you are: a saved place (Home, Work, Library…) if you're within about 300 m of it. Tap the chevron to pick another place, add one, rename it, move it on a map, or change the order of the list. A new place starts where you're standing; the map lets you drag it somewhere else.</li>
+    <li><b>Location</b> shows where the app thinks you are: a saved place (Home, Work, Library…) if you're within about 300 m of it. For privacy each place is stored up to 200 m away from where you put it, in a random direction, so the exact spot is never kept; if two places are in range, the nearest wins. Tap the chevron to pick another place, add one, rename it, move it on a map, or change the order of the list. A new place starts where you're standing; the map lets you drag it somewhere else.</li>
     <li>Tap <b>Start trip</b>. GPS logs the ride. Keep the page showing while you ride (Chrome stops GPS for a hidden page); the screen is kept on. If Chrome is closed during the ride, opening the app again carries on logging.</li>
     <li><b>Black screen</b> (the half-filled circle, top right) turns the page black while GPS logging carries on and the screen stays on. It saves battery on an OLED screen. Touches do nothing while it's black; to wake, drag the dim knob at the bottom to the right.</li>
     <li>When you arrive, tap <b>End trip</b>. Location now shows where you finished, and Distance is filled in from the GPS (change it to the bike's figure if you like). Type the battery % and <b>Save trip</b>. This can wait until later; the trip stays saved on the phone.</li>
@@ -681,8 +681,17 @@ details.loc summary .clab{font-size:15px}
   // ---------- saved places ----------
   // st.locations: [{ id, name, lat, lon }] in the order shown. A trip's start and end are named by the saved place
   // within NEAR_M of where you are; otherwise by the nearest Christchurch suburb (list built into gps_core.js).
-  const NEAR_M = 300, MAX_ACC = 30;
+  // For privacy a place is stored up to BLUR_M away from where it really is, in a random direction (new random
+  // offset each time it's placed or moved), so the saved data never holds the exact spot. NEAR_M allows for that.
+  const NEAR_M = 300, BLUR_M = 200, MAX_ACC = 30;
   const dist = (a, b) => GpsCore.metres([0, a.lat, a.lon], [0, b.lat, b.lon]);
+  function blur(pos) {
+    const r = BLUR_M * Math.sqrt(Math.random()), a = 2 * Math.PI * Math.random();   // even spread over the circle
+    const dLat = r * Math.cos(a) / 111320, dLon = r * Math.sin(a) / (111320 * Math.cos(pos.lat * Math.PI / 180));
+    return { lat: +(pos.lat + dLat).toFixed(5), lon: +(pos.lon + dLon).toFixed(5), blurred: true };
+  }
+  // Places saved before blurring existed get blurred once.
+  if (st.locations.some(l => !l.blurred)) { st.locations.forEach(l => { if (!l.blurred) Object.assign(l, blur(l)); }); save(); }
   function nearest(pos) {
     if (!pos) return null;
     let best = null;
@@ -823,7 +832,7 @@ details.loc summary .clab{font-size:15px}
     const at = l || here || { lat: st.lat, lon: st.lon };
     map.z = 17; Object.values(map.imgs).forEach(i => i.remove()); map.imgs = {};
     requestAnimationFrame(() => mapCentre(at.lat, at.lon));
-    $('locNote').textContent = l ? 'Drag the map so the pin sits on the place.'
+    $('locNote').textContent = l ? `For privacy the pin shows the stored spot, up to ${BLUR_M} m off. Drag only to move the place.`
       : here ? 'Starts where you are. Drag the map if the place is somewhere else.' : 'No GPS position yet: drag the map to the place, or tap Move to where I am now.';
   }
   $('locHere').onclick = async () => {
@@ -836,13 +845,15 @@ details.loc summary .clab{font-size:15px}
     const name = $('locName').value.trim().slice(0, 30);
     if (!name) { toast('Type a name for the place'); return; }
     if (st.locations.some(x => x.name.toLowerCase() === name.toLowerCase() && x.id !== locEdit.id)) { toast('There is already a place with that name'); return; }
-    const pos = mapPos();
+    const pin = mapPos();
     if (locEdit.id) {
       const l = st.locations.find(x => x.id === locEdit.id);
-      Object.assign(l, { name }, pos);
+      // Only a moved pin gets a new blurred spot; a rename keeps the stored one (so it doesn't drift).
+      const moved = dist(pin, l) > 5;
+      Object.assign(l, { name }, moved ? blur(pin) : {});
       renameRefs(locEdit.old, name);
     } else {
-      st.locations.push(Object.assign({ id: st.nextId++, name }, pos));
+      st.locations.push(Object.assign({ id: st.nextId++, name }, blur(pin)));
       if (locEdit.ctx) locEdit.ctx.set(name, true);
     }
     save(); $('locSheet').style.display = 'none'; renderPickers();
