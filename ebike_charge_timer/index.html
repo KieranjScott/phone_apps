@@ -1624,12 +1624,13 @@ details.loc summary .clab{font-size:15px}
     const nBreaks = st.trips.filter(t => t.breaks).length;
     const tog = nBreaks ? `<button class="btn secondary small" id="tgBreaks" style="margin:0 0 6px">${st.tgShowBreaks ? 'Hide' : 'Show'} trips with breaks (${nBreaks})</button>` : '';
     const base = st.trips.filter(t => (st.tgShowBreaks || !t.breaks) && tripKm(t) && t.startBatt > t.endBatt);
-    const W = 340, H = 260, L = 40, Rm = 10, T = 10, B = 34;
+    // Wind and Felt views get a strip above the plot for R², so it never sits on top of any dots or lines.
+    const W = 340, H = 260, L = 40, Rm = 10, T = (st.tgView || 'wind') === 'batt' ? 10 : 24, B = 34;
     let pts = [], xLab = '', yLab = '', help = '', extra = '';
     if (view === 'wind') {
       pts = base.filter(t => t.wind && hasT(t.wind.head)).map(t => ({ t, x: t.wind.head, y: (t.startBatt - t.endBatt) / tripKm(t) }));
       xLab = '← tailwind   km/h   headwind →'; yLab = '% per km';
-      help = 'Each dot is a trip: across is the measured headwind averaged over the ride (left of 0 = tailwind), up is battery % used per km. The dashed line is the straight-line trend, and R² (top right) says how well it fits: near 1 means wind explains most of the difference between trips, near 0 means hardly any. Trips without measured wind aren\'t shown.';
+      help = 'Each dot is a trip: across is the measured headwind averaged over the ride (left of 0 = tailwind), up is battery % used per km. The dashed line is the straight-line trend, and R² (above the chart, on the right) says how well it fits: near 1 means wind explains most of the difference between trips, near 0 means hardly any. Trips without measured wind aren\'t shown.';
     } else if (view === 'batt') {
       pts = base.map(t => ({ t, x: t.startBatt, x2: t.endBatt, y: tripKm(t) / (t.startBatt - t.endBatt) }));
       xLab = 'battery % on the display'; yLab = 'km per 1%';
@@ -1674,7 +1675,7 @@ details.loc summary .clab{font-size:15px}
       if (f) {
         const ya = f.a + f.b * xMin, yb = f.a + f.b * xMax;
         g += `<line x1="${X(xMin)}" y1="${Y(ya)}" x2="${X(xMax)}" y2="${Y(yb)}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="6 4" opacity=".6"/>`;
-        if (f.r2 !== null) g += `<text x="${W - Rm - 4}" y="${T + 14}" text-anchor="end" fill="var(--ink)" font-size="12" font-weight="600">R² = ${f.r2.toFixed(2)}</text>`;
+        if (f.r2 !== null) g += `<text x="${W - Rm}" y="${T - 7}" text-anchor="end" fill="var(--ink)" font-size="12" font-weight="600">R² = ${f.r2.toFixed(2)}</text>`;
         const r2txt = f.r2 !== null ? ` R² = ${f.r2.toFixed(2)} (0 = wind explains none of the spread, 1 = all of it).` : '';
         if (view === 'wind') extra = `Trend: about ${fmtN(f.a)} %/km with no wind, ${f.b >= 0 ? 'plus' : 'minus'} ${Math.abs(f.b * 10).toFixed(2)} %/km for every 10 km/h of headwind.${r2txt}`;
         else extra = f.r2 !== null ? `R² = ${f.r2.toFixed(2)} (how closely your feel follows the measured wind: 0 = not at all, 1 = exactly).` : '';
