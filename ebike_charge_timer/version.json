@@ -1,5 +1,5 @@
 {
-  "version": "1.18.1",
-  "summary": "Charging graph: button to show or hide don't-use charges",
-  "built": "2026-12-21 19:31"
+  "version": "1.18.2",
+  "summary": "Renamed trip labels to Perceived headwind and Pedal effort",
+  "built": "2026-12-21 20:27"
 }

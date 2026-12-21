@@ -83,7 +83,7 @@ details.clist[open] .chev{transform:rotate(90deg)}
 .crow input{flex:1;margin-top:0;font-size:17px;padding:10px}
 /* Assist level: four fixed choices in one compact row */
 .assist{display:flex;align-items:center;gap:8px;margin-top:6px}
-.assist .clab{color:var(--muted);font-size:14px;min-width:68px}
+.assist .clab{color:var(--muted);font-size:14px;min-width:68px;line-height:1.15}
 .aseg{flex:1;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .aseg button{flex:1;min-height:34px;line-height:1.1;background:none;border:0;border-left:1px solid var(--line);color:var(--ink);font:inherit;font-size:15px;cursor:pointer;padding:0}
 .aseg button:first-child{border-left:0}
@@ -175,8 +175,8 @@ details.loc summary .clab{font-size:15px}
       <div class="note" id="windNote"></div>
       <button class="btn secondary small" id="retryWind" hidden>Work out the wind again</button>
       <div class="assist"><span class="clab">Assist</span><div class="aseg" id="c0Seg"></div></div>
-      <div class="assist"><span class="clab">Effort</span><div class="aseg" id="c1Seg"></div></div>
-      <div class="assist"><span class="clab">Headwind</span><div class="aseg hw" id="chSeg"></div></div>
+      <div class="assist"><span class="clab">Pedal<br>effort</span><div class="aseg" id="c1Seg"></div></div>
+      <div class="assist"><span class="clab">Perceived<br>headwind</span><div class="aseg hw" id="chSeg"></div></div>
       <div class="assist"><span class="clab">Terrain</span><div class="aseg" id="ctSeg"></div></div>
       <div class="assist"><span class="clab">Breaks</span><div class="aseg" id="cbSeg"></div></div>
       <label style="margin-top:6px">Extra comment (optional)
@@ -324,7 +324,7 @@ details.loc summary .clab{font-size:15px}
     <li>Tap <b>Start trip</b>. GPS logs the ride. Keep the page showing while you ride (Chrome stops GPS for a hidden page); the screen is kept on. If Chrome is closed during the ride, opening the app again carries on logging.</li>
     <li><b>Black screen</b> (the half-filled circle, top right) turns the page black while GPS logging carries on and the screen stays on. It saves battery on an OLED screen. Touches do nothing while it's black; to wake, drag the dim knob at the bottom to the right.</li>
     <li>When you arrive, tap <b>End trip</b>. Location now shows where you finished, and Distance is filled in from the GPS (change it to the bike's figure if you like). Type the battery % and <b>Save trip</b>. This can wait until later; the trip stays saved on the phone.</li>
-    <li><b>Assist</b>, <b>Effort</b> and <b>Terrain</b> start with whatever you used last time. <b>Headwind</b> (how it felt) starts at None and <b>Breaks</b> at No each time.</li>
+    <li><b>Assist</b>, <b>Pedal effort</b> and <b>Terrain</b> start with whatever you used last time. <b>Perceived headwind</b> (how it felt, typed in by you, separate from the measured wind) starts at None and <b>Breaks</b> at No each time.</li>
   </ol>
   <p>Outdoor temperature is only taken at the start time and start location, because that's the battery's starting temperature, which is likely what matters most for how it performs on the ride.</p>
   <p>The trip is saved with its start and end place names, distance, moving time, average speed, climbing and wind. The raw GPS track is deleted when you save the trip (tap <b>Save GPX</b> first if you want a copy).</p>
@@ -377,8 +377,8 @@ details.loc summary .clab{font-size:15px}
     <label>Temp at start (°C)<input type="number" id="teTemp" inputmode="decimal" step="0.1" placeholder="–"></label>
   </div>
   <div class="assist"><span class="clab">Assist</span><div class="aseg" id="e0Seg"></div></div>
-  <div class="assist"><span class="clab">Effort</span><div class="aseg" id="e1Seg"></div></div>
-  <div class="assist"><span class="clab">Headwind</span><div class="aseg hw" id="ehSeg"></div></div>
+  <div class="assist"><span class="clab">Pedal<br>effort</span><div class="aseg" id="e1Seg"></div></div>
+  <div class="assist"><span class="clab">Perceived<br>headwind</span><div class="aseg hw" id="ehSeg"></div></div>
   <div class="assist"><span class="clab">Terrain</span><div class="aseg" id="etSeg"></div></div>
   <div class="assist"><span class="clab">Breaks</span><div class="aseg" id="ebSeg"></div></div>
   <label style="margin-top:6px">Extra comment (optional)
