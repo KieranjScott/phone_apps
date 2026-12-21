@@ -1,4 +1,4 @@
-// Black screen with slide to wake, shared by the phone apps (gps kgs, E-bike Charge Timer).
+// Black screen with slide to wake, shared by the phone apps (E-bike Charge Timer).
 // The page keeps running underneath (GPS logging carries on, the screen stays on), only the picture goes black.
 // A black screen saves battery on OLED phone screens. Touches can't reach the page while it's black:
 // to wake, drag the dim knob along the bottom to the right. Nothing is stored or sent anywhere.

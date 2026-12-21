@@ -207,12 +207,11 @@
       template_maker: { name: 'Create or Edit Template', ico: '⬚', col: '#7c3aed' },
       captis_pulse_lite_led_reader: { name: 'Captis Pulse Lite LED Reader', ico: '◉', col: '#a16207' },
       ebike_charge_timer: { name: 'E-bike', ico: '⚡', col: '#15803d' },
-      ebike99: { name: 'E-bike 99 (test)', ico: '99', col: '#0e7490' },
-      gps_kgs: { name: 'gps kgs', ico: '⌾', col: '#c2410c' }
+      ebike99: { name: 'E-bike 99 (test)', ico: '99', col: '#0e7490' }
     };
     const DEFAULT_LAYOUT = [
       { id: 'serial', name: 'Serial number reader', apps: ['serial_checker', 'sensus_hri', 'sensus_hri_register', 'template_maker'] },
-      'captis_pulse_lite_led_reader', 'ebike_charge_timer', 'ebike99', 'gps_kgs'
+      'captis_pulse_lite_led_reader', 'ebike_charge_timer', 'ebike99'
     ];
     const S = window.PhoneSettings, $ = id => document.getElementById(id);
     const home = () => S.get('home');

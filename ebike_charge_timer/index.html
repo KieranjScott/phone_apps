@@ -336,7 +336,7 @@ details.loc summary .clab{font-size:15px}
   </ol>
   <p>Outdoor temperature is only taken at the start time and start location, because that's the battery's starting temperature, which is likely what matters most for how it performs on the ride.</p>
   <p>The trip is saved with its start and end place names, distance, moving time, average speed, climbing and wind. The raw GPS track is deleted when you save the trip (tap <b>Save GPX</b> first if you want a copy).</p>
-  <p><b>Wind</b> comes from Weather Underground's personal weather stations (your key goes in Settings), worked out when you end the trip, the same way as gps kgs: the ride is split by time into start, middle and end (fewer for short rides); each part uses up to three nearby stations, ignores an odd one out, works the wind out at each clock 5-minute mark, and splits it into headwind (or tailwind) and crosswind along the route you actually rode. The status says full, partial or none; with none the wind is left blank. Only a rounded location (about 1 km) for each point and the station names are sent, never the track.</p>
+  <p><b>Wind</b> comes from Weather Underground's personal weather stations (your key goes in Settings), worked out when you end the trip, in this way: the ride is split by time into start, middle and end (fewer for short rides); each part uses up to three nearby stations, ignores an odd one out, works the wind out at each clock 5-minute mark, and splits it into headwind (or tailwind) and crosswind along the route you actually rode. The status says full, partial or none; with none the wind is left blank. Only a rounded location (about 1 km) for each point and the station names are sent, never the track.</p>
   <p>The map comes from OpenStreetMap: only the map squares for the area you're looking at are fetched, as pictures.</p>
 </div></div>
 
@@ -429,7 +429,7 @@ details.loc summary .clab{font-size:15px}
 
 <div class="toast" id="toast"><span id="toastMsg"></span><button id="toastUndo" hidden>Undo</button></div>
 
-<script src="../gps_kgs/gps_core.js"></script>
+<script src="gps_core.js"></script>
 <script>
 (() => {
   const KEY = 'chargeTimer.v1';
@@ -445,7 +445,7 @@ details.loc summary .clab{font-size:15px}
     trips: [], trip: null, places: {}, wuKey: '',
     // Saved places for naming a trip's start and end: [{ id, name, lat, lon }], in the order shown.
     locations: [],
-    // Weather Underground wind settings (the same as gps kgs): stations to search, max km to a station, odd-station-out %.
+    // Weather Underground wind settings : stations to search, max km to a station, odd-station-out %.
     wSearch: 5, wMaxKm: 5, wTol: 50,
     // Pedal effort last used (one of three fixed choices, or '' for none); it becomes the next default.
     commentLast: '',
@@ -569,7 +569,7 @@ details.loc summary .clab{font-size:15px}
   }
 
   // ---------- wind for trips ----------
-  // Worked out by gps_kgs/gps_core.js (GpsCore.wuWind), shared with gps kgs, from Weather Underground stations
+  // Worked out by gps_core.js (GpsCore.wuWind), from Weather Underground stations
   // along the recorded track. Safety: replies are read as JSON data only; only plain numbers in sensible ranges and
   // letters-and-digits station IDs are kept; nothing from a reply is put into the page as HTML. The key lives only
   // in this phone's storage.
