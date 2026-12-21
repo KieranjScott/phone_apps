@@ -344,7 +344,7 @@ details.loc summary .clab{font-size:15px}
 <div class="sheet" id="graphs"><div>
   <button class="close" data-close>Close</button>
   <h3>Graphs</h3>
-  <button class="btn" id="showChargeGraph">Charging graph</button>
+  <button class="btn" id="showChargeGraph">Charge curve</button>
   <button class="btn" id="showTripGraph" style="margin-top:10px">Trip graph</button>
 </div></div>
 
@@ -362,7 +362,7 @@ details.loc summary .clab{font-size:15px}
 <div class="sheet" id="chargeGraph"><div>
   <button class="close" data-close>Close</button>
   <button class="close" id="cgHelpBtn" aria-label="Help for this graph" style="margin-right:12px;width:26px;height:26px;border:2px solid var(--blue);border-radius:50%;font-weight:700;line-height:1;padding:0">?</button>
-  <h3>Charging graph</h3>
+  <h3>Charge curve</h3>
   <div class="aseg" id="cgView" style="margin-bottom:8px"></div>
   <div id="chargeGraphBox"></div>
   <div class="note" id="cgHelp" hidden>Green curve: the app's fitted charging curve (what it currently predicts). Each blue line is one logged charge: it starts on the curve at its starting %, then runs for the minutes it really took to its end %. Lines that sit on the curve agree with it; a line ending above the curve charged faster than predicted, below it slower. The tighter the fan of lines, the more consistent the data. Charges that reached 100% are shown dashed and aren't used for learning. The buttons at the top switch between the charge curve, minutes per 1%, or both together. Minutes per 1% (red) uses battery % up the same side: the red steps are the time the app expects for each 1%, and each red bar is one charge, spanning the % it covered, placed across at its average minutes per 1%. Further right means slower charging at that part of the battery. In Both, the red scale runs across the top.  The chevron under the chart opens a separate minutes per 1% graph with battery % along the bottom (green steps = expected, blue bars = each charge). Several shorter charges (around 15% each) fill this in better than one long one. Tap a charge to highlight it; tap it again to mark it "don't use" (grey, dashed, left out of the curve) or delete it. "Don't use" charges are hidden unless you tap Show; shown or not, they never change the curve.</div>
@@ -651,7 +651,7 @@ details.loc summary .clab{font-size:15px}
     });
     h += '</table>';
     if (st.sessions.some(s => s.end >= 100)) h += '<div class="note">* Reached 100%, so not used for learning.</div>';
-    if (st.sessions.some(s => s.noUse)) h += '<div class="note">⊘ Marked "don\'t use" on the charging graph, so not used for learning.</div>';
+    if (st.sessions.some(s => s.noUse)) h += '<div class="note">⊘ Marked "don\'t use" on the charge curve, so not used for learning.</div>';
     h += '<div class="note">Temp is the outdoor temperature when the charge started. Tap it to type or correct it.</div>';
     box.innerHTML = h;
   }
@@ -1445,7 +1445,7 @@ details.loc summary .clab{font-size:15px}
       rTopUse = rMin + nSpan * sc;
       XR = v => X((k0 + (v - rMin) / sc) * step);
     }
-    let g = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;font:11px system-ui" role="img" aria-label="Charging graph">`;
+    let g = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;font:11px system-ui" role="img" aria-label="Charge curve">`;
     for (let p = lo; p <= hi; p += 10) g += `<line x1="${L}" x2="${W - Rm}" y1="${Y(p)}" y2="${Y(p)}" stroke="var(--line)"/><text x="${L - 4}" y="${Y(p) + 4}" text-anchor="end" fill="var(--muted)">${p}%</text>`;
     if (showMain) {
       for (let t = 0; t <= xMax; t += step) g += `<line x1="${X(t)}" x2="${X(t)}" y1="${T}" y2="${H - B}" stroke="var(--line)" stroke-dasharray="2 3"/><text x="${X(t)}" y="${H - B + 14}" text-anchor="middle" fill="var(--muted)">${t >= 60 && step >= 30 ? (t / 60) + ' h' : t}</text>`;
