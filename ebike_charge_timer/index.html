@@ -1470,12 +1470,14 @@ details.loc summary .clab{font-size:15px}
     });
   }
   // Least-squares straight line through points [x, y]; null if fewer than 3 or no spread in x.
+  // r2 is R squared: 0 = the line explains none of the up-and-down spread, 1 = every dot sits on the line
+  // (null if all the dots are at the same height).
   function lineFit(pts) {
     const n = pts.length; if (n < 3) return null;
     const mx = pts.reduce((a, p) => a + p[0], 0) / n, my = pts.reduce((a, p) => a + p[1], 0) / n;
-    let sxx = 0, sxy = 0; pts.forEach(([x, y]) => { sxx += (x - mx) ** 2; sxy += (x - mx) * (y - my); });
+    let sxx = 0, sxy = 0, syy = 0; pts.forEach(([x, y]) => { sxx += (x - mx) ** 2; sxy += (x - mx) * (y - my); syy += (y - my) ** 2; });
     if (sxx < 1e-9) return null;
-    const b = sxy / sxx; return { a: my - b * mx, b };
+    const b = sxy / sxx; return { a: my - b * mx, b, r2: syy < 1e-12 ? null : sxy * sxy / (sxx * syy) };
   }
   const niceStep = span => span > 40 ? 10 : span > 16 ? 5 : span > 6 ? 2 : span > 2.5 ? 1 : span > 1 ? 0.5 : 0.2;
   const fmtN = v => Math.abs(v) >= 10 || Number.isInteger(v) ? String(Math.round(v * 10) / 10) : v.toFixed(1);
@@ -1491,7 +1493,7 @@ details.loc summary .clab{font-size:15px}
     if (view === 'wind') {
       pts = base.filter(t => t.wind && hasT(t.wind.head)).map(t => ({ t, x: t.wind.head, y: (t.startBatt - t.endBatt) / tripKm(t) }));
       xLab = '← tailwind   km/h   headwind →'; yLab = '% per km';
-      help = 'Each dot is a trip: across is the measured headwind averaged over the ride (left of 0 = tailwind), up is battery % used per km. The dashed line is the straight-line trend. Trips without measured wind aren\'t shown.';
+      help = 'Each dot is a trip: across is the measured headwind averaged over the ride (left of 0 = tailwind), up is battery % used per km. The dashed line is the straight-line trend, and R² (top right) says how well it fits: near 1 means wind explains most of the difference between trips, near 0 means hardly any. Trips without measured wind aren\'t shown.';
     } else if (view === 'batt') {
       pts = base.map(t => ({ t, x: t.startBatt, x2: t.endBatt, y: tripKm(t) / (t.startBatt - t.endBatt) }));
       xLab = 'battery % on the display'; yLab = 'km per 1%';
@@ -1536,7 +1538,10 @@ details.loc summary .clab{font-size:15px}
       if (f) {
         const ya = f.a + f.b * xMin, yb = f.a + f.b * xMax;
         g += `<line x1="${X(xMin)}" y1="${Y(ya)}" x2="${X(xMax)}" y2="${Y(yb)}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="6 4" opacity=".6"/>`;
-        if (view === 'wind') extra = `Trend: about ${fmtN(f.a)} %/km with no wind, ${f.b >= 0 ? 'plus' : 'minus'} ${Math.abs(f.b * 10).toFixed(2)} %/km for every 10 km/h of headwind.`;
+        if (f.r2 !== null) g += `<text x="${W - Rm - 4}" y="${T + 14}" text-anchor="end" fill="var(--ink)" font-size="12" font-weight="600">R² = ${f.r2.toFixed(2)}</text>`;
+        const r2txt = f.r2 !== null ? ` R² = ${f.r2.toFixed(2)} (0 = wind explains none of the spread, 1 = all of it).` : '';
+        if (view === 'wind') extra = `Trend: about ${fmtN(f.a)} %/km with no wind, ${f.b >= 0 ? 'plus' : 'minus'} ${Math.abs(f.b * 10).toFixed(2)} %/km for every 10 km/h of headwind.${r2txt}`;
+        else extra = f.r2 !== null ? `R² = ${f.r2.toFixed(2)} (how closely your feel follows the measured wind: 0 = not at all, 1 = exactly).` : '';
       } else extra = 'The trend line appears once there are 3 or more trips with some spread in wind.';
     } else {
       const avg = [];
