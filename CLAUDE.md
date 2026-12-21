@@ -12,7 +12,7 @@ so the number must go up with each change that is pushed.
 
 ## Every app has its own version number
 
-Each app folder (captis_pulse_lite_led_reader, ebike99, ebike_charge_timer, security, sensus_hri,
+Each app folder (captis_pulse_lite_led_reader, ebike_charge_timer, security, sensus_hri,
 sensus_hri_register, serial_checker, template_maker) has its own version, separate from the site's: its own
 `version.json` and `app_version.js`, loaded just before `../version.js`. When a commit changes an app, bump that app with
 `python3 tools/bump_version.py --app FOLDER patch|minor|major "summary"` and commit its `version.json` and `app_version.js`.

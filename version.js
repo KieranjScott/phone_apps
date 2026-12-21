@@ -5,7 +5,7 @@
 // tools/bump_version.py updates the number below and version.json before each commit.
 (function () {
   "use strict";
-  const LOADED = {"version": "1.76.6", "built": "2026-12-22 07:41", "summary": "Removed the gps kgs test app from the home page"};
+  const LOADED = {"version": "1.76.7", "built": "2026-12-22 08:12", "summary": "Removed the E-bike 99 test app"};
   // An app with its own version number (e.g. ebike_charge_timer/app_version.js, loaded just before this file)
   // shows and checks its own version and version.json instead of the site's.
   const APP = window.APP_VERSION || null;

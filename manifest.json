@@ -24,27 +24,5 @@
       "sizes": "any",
       "type": "image/svg+xml"
     }
-  ],
-  "share_target": {
-    "action": "./ebike99/share",
-    "method": "POST",
-    "enctype": "multipart/form-data",
-    "params": {
-      "title": "title",
-      "text": "text",
-      "files": [
-        {
-          "name": "file",
-          "accept": [
-            ".gpx",
-            "application/gpx+xml",
-            "application/xml",
-            "text/xml",
-            "application/octet-stream",
-            "*/*"
-          ]
-        }
-      ]
-    }
-  }
+  ]
 }
