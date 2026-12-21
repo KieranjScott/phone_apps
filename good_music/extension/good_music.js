@@ -3,14 +3,43 @@
 //    (so a Short opens as an ordinary video with no swipe-to-next-Short), and drop Shorts tiles the CSS misses.
 // 2. Ads: while YouTube is playing an ad, the video is turned down to AD_SCALE of its normal volume and sped up to
 //    AD_SPEED, and the Skip button is tapped as soon as it appears; volume and speed are put back afterwards.
+//    A soft singing-bowl chime sounds when an ad is caught, so you can hear it working (CHIME = false turns it off).
 // 3. Black screen: the small ◐ button turns the page black while the music keeps playing; drag the knob to wake.
 // This script only runs on YouTube pages. It makes no network requests and stores nothing.
 (function () {
   "use strict";
-  const VERSION = "0.4.0";
+  const VERSION = "0.5.0";
   const AD_SCALE = 0.05;          // ads play at 5% of whatever the volume was before the ad. Set to 0 to mute ads.
   const AD_SPEED = 16;            // ads play 16 times faster (the most browsers allow). Set to 1 for normal speed.
   const CHECK_EVERY_MS = 300;     // how often to check whether an ad is playing
+  const CHIME = true;             // play a singing-bowl "dong" when an ad is caught
+  const CHIME_VOLUME = 0.25;      // 0 to 1, separate from the video's volume
+  const CHIME_GAP_MS = 20000;     // at most one chime per 20 seconds, so back-to-back ads only chime once
+
+  // ---------- Singing-bowl chime ----------
+  // Made on the spot with the browser's own sound generator (no sound file, nothing downloaded): a low note with
+  // the bowl's uneven overtones, each fading slowly, with a slight wobble from two close tones beating together.
+  let audioCtx = null, lastChime = 0;
+  function chime() {
+    if (!CHIME || Date.now() - lastChime < CHIME_GAP_MS) return;
+    lastChime = Date.now();
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const t = audioCtx.currentTime, out = audioCtx.createGain();
+      out.gain.value = CHIME_VOLUME; out.connect(audioCtx.destination);
+      // [frequency ratio, loudness, seconds to fade]: the fundamental rings longest, high overtones die quickly.
+      [[1, 1, 6], [1.006, 0.6, 6], [2.71, 0.45, 4], [2.72, 0.3, 4], [5.15, 0.2, 2.5], [8.4, 0.1, 1.5]].forEach(function (p) {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = "sine"; o.frequency.value = 196 * p[0];          // 196 Hz = G3, a warm bowl pitch
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(p[1] * 0.3, t + 0.02);   // quick strike
+        g.gain.exponentialRampToValueAtTime(0.0001, t + p[2]);       // long ring-out
+        o.connect(g); g.connect(out); o.start(t); o.stop(t + p[2] + 0.1);
+      });
+    } catch (e) { /* no sound available: carry on silently */ }
+  }
+
 
   // ---------- Shorts ----------
   // Turn /shorts/VIDEOID into /watch?v=VIDEOID (normal player, no endless swipe).
@@ -60,7 +89,7 @@
     const v = mainVideo();
     if (!v) return;
     if (adPlaying()) {
-      if (savedVolume === null) savedVolume = v.volume;
+      if (savedVolume === null) { savedVolume = v.volume; chime(); }   // a new ad has just been caught
       const target = savedVolume * AD_SCALE;
       if (Math.abs(v.volume - target) > 0.001 && (ourVolume === null || v.volume === ourVolume || v.volume > target)) {
         v.volume = target;
