@@ -337,7 +337,16 @@ details.loc summary .clab{font-size:15px}
   <button class="close" data-close>Close</button>
   <h3>Graphs</h3>
   <button class="btn" id="showChargeGraph">Charging graph</button>
-  <button class="btn secondary" disabled>Trip graph (coming later)</button>
+  <button class="btn" id="showTripGraph" style="margin-top:10px">Trip graph</button>
+</div></div>
+
+<!-- Trip graph -->
+<div class="sheet" id="tripGraph"><div>
+  <button class="close" data-close>Close</button>
+  <h3>Trip graph</h3>
+  <div class="aseg" id="tgView" style="margin-bottom:8px"></div>
+  <div id="tripGraphBox"></div>
+  <div class="note" id="tgHelp"></div>
 </div></div>
 
 <!-- Charging graph -->
@@ -992,7 +1001,8 @@ details.loc summary .clab{font-size:15px}
   }
   function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
-  function renderAll() { model = fit(); renderPending(); renderCalc(); renderLearned(); renderLog(); renderTrip(); renderTripLog(); }
+  function renderAll() { model = fit(); renderPending(); renderCalc(); renderLearned(); renderLog(); renderTrip(); renderTripLog();
+    if ($('tripGraph').style.display === 'block') drawTripGraph(); }
 
   // ---------- toast with undo ----------
   let toastTimer, undoFn = null;
@@ -1426,6 +1436,147 @@ details.loc summary .clab{font-size:15px}
   });
   $('openGraphs').onclick = () => { $('graphs').style.display = 'block'; };
   $('showChargeGraph').onclick = () => { $('graphs').style.display = 'none'; graphSel = { id: null, armed: false }; drawChargeGraph(); $('chargeGraph').style.display = 'block'; };
+
+  // ---------- trip graph ----------
+  // Three views of the logged trips, drawn by hand as SVG like the charging graph (no outside library):
+  //  Wind    – battery used per km against the measured headwind (minus = tailwind), with a straight-line trend.
+  //  Battery – each trip as a bar across the battery % it used, at the height of km it got per 1%.
+  //            If the display's % isn't even, bars near the top sit lower or higher than the rest.
+  //  Felt    – the headwind you picked (how it felt) against the headwind the app measured.
+  // Dots are coloured by assist level. Tap a trip to highlight it; tap it again to open it for editing.
+  const TG_VIEWS = [['wind', 'Wind'], ['batt', 'Battery'], ['felt', 'Felt wind']];
+  const ASSIST_COL = { High: 'var(--red)', Norm: 'var(--amber)', Eco: 'var(--green)', Off: 'var(--blue)' };
+  const aCol = t => ASSIST_COL[t.assist] || 'var(--muted)';
+  const tripKm = t => hasT(t.km) && t.km > 0 ? t.km : hasT(t.gpsKm) && t.gpsKm > 0 ? t.gpsKm : null;
+  let tgSel = { id: null, armed: false };
+  function tgViewSeg() {
+    const box = $('tgView'); box.innerHTML = '';
+    TG_VIEWS.forEach(([v, label]) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
+      if (v === (st.tgView || 'wind')) b.className = 'on';
+      b.onclick = () => { st.tgView = v; save(); tgSel = { id: null, armed: false }; drawTripGraph(); };
+      box.append(b);
+    });
+  }
+  // Least-squares straight line through points [x, y]; null if fewer than 3 or no spread in x.
+  function lineFit(pts) {
+    const n = pts.length; if (n < 3) return null;
+    const mx = pts.reduce((a, p) => a + p[0], 0) / n, my = pts.reduce((a, p) => a + p[1], 0) / n;
+    let sxx = 0, sxy = 0; pts.forEach(([x, y]) => { sxx += (x - mx) ** 2; sxy += (x - mx) * (y - my); });
+    if (sxx < 1e-9) return null;
+    const b = sxy / sxx; return { a: my - b * mx, b };
+  }
+  const niceStep = span => span > 40 ? 10 : span > 16 ? 5 : span > 6 ? 2 : span > 2.5 ? 1 : span > 1 ? 0.5 : 0.2;
+  const fmtN = v => Math.abs(v) >= 10 || Number.isInteger(v) ? String(Math.round(v * 10) / 10) : v.toFixed(1);
+
+  function drawTripGraph() {
+    tgViewSeg();
+    const view = st.tgView || 'wind', box = $('tripGraphBox');
+    const nBreaks = st.trips.filter(t => t.breaks).length;
+    const tog = nBreaks ? `<button class="btn secondary small" id="tgBreaks" style="margin:0 0 6px">${st.tgShowBreaks ? 'Hide' : 'Show'} trips with breaks (${nBreaks})</button>` : '';
+    const base = st.trips.filter(t => (st.tgShowBreaks || !t.breaks) && tripKm(t) && t.startBatt > t.endBatt);
+    const W = 340, H = 260, L = 40, Rm = 10, T = 10, B = 34;
+    let pts = [], xLab = '', yLab = '', help = '', extra = '';
+    if (view === 'wind') {
+      pts = base.filter(t => t.wind && hasT(t.wind.head)).map(t => ({ t, x: t.wind.head, y: (t.startBatt - t.endBatt) / tripKm(t) }));
+      xLab = '← tailwind   km/h   headwind →'; yLab = '% per km';
+      help = 'Each dot is a trip: across is the measured headwind averaged over the ride (left of 0 = tailwind), up is battery % used per km. The dashed line is the straight-line trend. Trips without measured wind aren\'t shown.';
+    } else if (view === 'batt') {
+      pts = base.map(t => ({ t, x: t.startBatt, x2: t.endBatt, y: tripKm(t) / (t.startBatt - t.endBatt) }));
+      xLab = 'battery % on the display'; yLab = 'km per 1%';
+      help = 'Each bar is a trip, spanning the battery % it went from and to, at the height of the km it got for each 1%. If the display is even, bars sit at about the same height wherever they are. Bars near 100% sitting lower would mean the top end goes faster. The green line is the average for each % covered by two or more trips.';
+    } else {
+      const lvl = { 'Strong headwind': 2, 'Light headwind': 1, 'No headwind': 0, 'Light tailwind': -1, 'Strong tailwind': -2 };
+      pts = base.filter(t => t.wind && hasT(t.wind.head) && t.headwind in lvl).map(t => ({ t, x: t.wind.head, y: lvl[t.headwind] }));
+      xLab = '← tailwind   measured km/h   headwind →'; yLab = '';
+      help = 'Each dot is a trip: up is the headwind you picked (how it felt), across is what the app measured. If your feel matches the weather stations, the dots climb from bottom left to top right. Only trips with both are shown.';
+    }
+    $('tgHelp').textContent = help;
+    if (!pts.length) {
+      box.innerHTML = tog + `<div class="empty">${st.trips.length ? 'No trips with what this view needs yet.' : 'No trips logged yet. Once you have a few, they will show here.'}</div>`;
+      bindTg(); return;
+    }
+    // Axis ranges
+    let xs = pts.flatMap(p => p.x2 !== undefined ? [p.x, p.x2] : [p.x]), ys = pts.map(p => p.y);
+    let xMin, xMax, yMin, yMax;
+    if (view === 'batt') { xMax = 100; xMin = Math.max(0, Math.floor((Math.min(...xs) - 5) / 10) * 10); }
+    else { const m = Math.max(5, ...xs.map(Math.abs)); const s = niceStep(2 * m); xMax = Math.ceil(m / s) * s; xMin = -xMax; }
+    if (view === 'felt') { yMin = -2.5; yMax = 2.5; }
+    else { const top = Math.max(...ys) * 1.15 || 1; const s = niceStep(top); yMin = 0; yMax = Math.ceil(top / s) * s; }
+    // Battery view runs 100% on the left, down to the right, like the battery drains.
+    const X = view === 'batt' ? v => L + (xMax - v) / (xMax - xMin) * (W - L - Rm) : v => L + (v - xMin) / (xMax - xMin) * (W - L - Rm);
+    const Y = v => T + (yMax - v) / (yMax - yMin) * (H - T - B);
+    let g = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;font:11px system-ui" role="img" aria-label="Trip graph">`;
+    if (view === 'felt') {
+      [['Strong head', 2], ['Light head', 1], ['None', 0], ['Light tail', -1], ['Strong tail', -2]].forEach(([lab, v]) => {
+        g += `<line x1="${L}" x2="${W - Rm}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L + 2}" y="${Y(v) - 3}" fill="var(--muted)" font-size="10">${lab}</text>`;
+      });
+    } else {
+      const s = niceStep(yMax - yMin);
+      for (let v = yMin; v <= yMax + 1e-9; v += s) g += `<line x1="${L}" x2="${W - Rm}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L - 4}" y="${Y(v) + 4}" text-anchor="end" fill="var(--muted)">${fmtN(v)}</text>`;
+      g += `<text x="12" y="${(T + H - B) / 2}" text-anchor="middle" fill="var(--muted)" transform="rotate(-90 12 ${(T + H - B) / 2})">${yLab}</text>`;
+    }
+    const xs2 = view === 'batt' ? 10 : niceStep(xMax - xMin);
+    for (let v = xMin; v <= xMax + 1e-9; v += xs2) g += `<line x1="${X(v)}" x2="${X(v)}" y1="${T}" y2="${H - B}" stroke="var(--line)" stroke-dasharray="${v === 0 && view !== 'batt' ? '0' : '2 3'}"/><text x="${X(v)}" y="${H - B + 14}" text-anchor="middle" fill="var(--muted)">${fmtN(v)}${view === 'batt' ? '%' : ''}</text>`;
+    g += `<text x="${(L + W - Rm) / 2}" y="${H - 4}" text-anchor="middle" fill="var(--muted)">${xLab}</text>`;
+    // Trend / average line
+    if (view === 'wind' || view === 'felt') {
+      const f = lineFit(pts.map(p => [p.x, p.y]));
+      if (f) {
+        const ya = f.a + f.b * xMin, yb = f.a + f.b * xMax;
+        g += `<line x1="${X(xMin)}" y1="${Y(ya)}" x2="${X(xMax)}" y2="${Y(yb)}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="6 4" opacity=".6"/>`;
+        if (view === 'wind') extra = `Trend: about ${fmtN(f.a)} %/km with no wind, ${f.b >= 0 ? 'plus' : 'minus'} ${Math.abs(f.b * 10).toFixed(2)} %/km for every 10 km/h of headwind.`;
+      } else extra = 'The trend line appears once there are 3 or more trips with some spread in wind.';
+    } else {
+      const avg = [];
+      for (let p = xMin; p < 100; p++) {
+        const on = pts.filter(q => q.x2 <= p && q.x >= p + 1);
+        avg.push(on.length >= 2 ? [p + 0.5, on.reduce((a, q) => a + q.y, 0) / on.length] : null);
+      }
+      let d = '', up = false;
+      avg.forEach(a => { if (a) { d += `${up ? 'L' : 'M'}${X(a[0]).toFixed(1)},${Y(a[1]).toFixed(1)}`; up = true; } else up = false; });
+      if (d) g += `<path d="${d}" fill="none" stroke="var(--green)" stroke-width="3" opacity=".8"/>`;
+      const all = pts.reduce((a, p) => a + p.y, 0) / pts.length;
+      extra = `Overall about ${all.toFixed(2)} km per 1% (${(100 * all).toFixed(0)} km from a full battery at that rate).`;
+    }
+    if (!pts.some(p => p.t.id === tgSel.id)) tgSel = { id: null, armed: false };
+    // Felt view: spread dots on the same row a little so they don't hide each other.
+    const jit = p => view === 'felt' ? ((p.t.id * 7919) % 9 - 4) * 0.04 : 0;
+    const one = (p, sel) => {
+      const c = sel ? 'var(--amber)' : aCol(p.t), y = Y(p.y + jit(p));
+      if (view === 'batt') return `<g data-tg="${p.t.id}" style="cursor:pointer"><line x1="${X(p.x)}" x2="${X(p.x2)}" y1="${y}" y2="${y}" stroke="transparent" stroke-width="18"/>`
+        + `<line x1="${X(p.x)}" x2="${X(p.x2)}" y1="${y}" y2="${y}" stroke="${c}" stroke-width="${sel ? 6 : 4}" stroke-linecap="round" opacity="${sel ? 1 : .8}"/></g>`;
+      return `<g data-tg="${p.t.id}" style="cursor:pointer"><circle cx="${X(p.x)}" cy="${y}" r="12" fill="transparent"/>`
+        + `<circle cx="${X(p.x)}" cy="${y}" r="${sel ? 6 : 4.5}" fill="${c}" stroke="var(--card)" stroke-width="1.5"/></g>`;
+    };
+    pts.filter(p => p.t.id !== tgSel.id).forEach(p => { g += one(p, false); });
+    pts.filter(p => p.t.id === tgSel.id).forEach(p => { g += one(p, true); });
+    g += '</svg>';
+    const used = [...new Set(pts.map(p => p.t.assist || ''))];
+    const legend = '<div class="note" style="margin-top:4px">' + ['High', 'Norm', 'Eco', 'Off', ''].filter(a => used.includes(a))
+      .map(a => `<span style="white-space:nowrap;margin-right:10px"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${ASSIST_COL[a] || 'var(--muted)'};vertical-align:-1px"></span> ${a || 'No assist set'}</span>`).join('') + '</div>';
+    const sp = pts.find(p => p.t.id === tgSel.id);
+    let info;
+    if (sp) {
+      const t = sp.t, w = t.wind;
+      info = `<div class="note" style="color:var(--amber)"><b>${when(t.time)} · ${esc(tripLabel(t))}</b><br>${tripKm(t)} km, ${t.startBatt}→${t.endBatt}% (${((t.startBatt - t.endBatt) / tripKm(t)).toFixed(2)} %/km)`
+        + `${w && hasT(w.head) ? (w.head >= 0 ? ` · headwind ${w.head}` : ` · tailwind ${-w.head}`) + ' km/h' : ''}${t.headwind ? ' · felt: ' + esc(t.headwind.toLowerCase()) : ''}`
+        + `${t.assist ? ' · ' + t.assist : ''}${t.terrain === 'Uphill' ? ' · uphill' : ''}${t.breaks ? ' · breaks' : ''}${tgSel.armed ? '' : ' · tap again to open it'}</div>`;
+    } else info = `<div class="note">${pts.length} trip${pts.length === 1 ? '' : 's'}. ${extra}</div>`;
+    box.innerHTML = tog + g + legend + info;
+    bindTg();
+    if (sp && tgSel.armed) { tgSel = { id: sp.t.id, armed: false }; editTrip(sp.t.id); }
+  }
+  function bindTg() { const b = $('tgBreaks'); if (b) b.onclick = () => { st.tgShowBreaks = !st.tgShowBreaks; save(); drawTripGraph(); }; }
+  $('tripGraphBox').addEventListener('click', e => {
+    if (e.target.closest('#tgBreaks')) return;
+    const gEl = e.target.closest('[data-tg]');
+    if (gEl) { const id = gEl.getAttribute('data-tg'); tgSel = String(tgSel.id) === id ? { id: tgSel.id, armed: true } : { id: st.trips.find(t => String(t.id) === id)?.id ?? null, armed: false }; }
+    else if (e.target.closest('svg')) tgSel = { id: null, armed: false };
+    else return;
+    drawTripGraph();
+  });
+  $('showTripGraph').onclick = () => { $('graphs').style.display = 'none'; tgSel = { id: null, armed: false }; drawTripGraph(); $('tripGraph').style.display = 'block'; };
 
   // ---------- sheets ----------
   const open = id => { $(id).style.display = 'block'; };

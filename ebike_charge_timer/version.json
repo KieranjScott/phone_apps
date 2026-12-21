@@ -1,5 +1,5 @@
 {
-  "version": "1.18.3",
-  "summary": "Renamed Pedal effort label to Pedalling",
-  "built": "2026-12-21 20:28"
+  "version": "1.19.0",
+  "summary": "Added trip graph: wind, battery range and felt wind views",
+  "built": "2026-12-21 20:53"
 }
