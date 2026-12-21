@@ -166,10 +166,10 @@ details.loc summary .clab{font-size:15px}
       <div class="note" id="rideSummary"></div>
       <div class="row">
         <label>Battery now (%)
-          <input type="number" id="tripEndBatt" inputmode="decimal" min="0" max="100" step="1" placeholder="e.g. 63">
+          <input type="number" id="tripEndBatt" inputmode="decimal" min="0" max="100" step="1">
         </label>
         <label>Distance (km)
-          <input type="number" id="tripKm" inputmode="decimal" min="0" step="0.1" placeholder="e.g. 14.2">
+          <input type="number" id="tripKm" inputmode="decimal" min="0" step="0.1">
         </label>
       </div>
       <div class="note" id="windNote"></div>
@@ -226,7 +226,7 @@ details.loc summary .clab{font-size:15px}
     <h2>Plan a charge</h2>
     <div class="row">
       <label>Battery now (%)
-        <input type="number" id="startPct" inputmode="decimal" min="0" max="100" step="1" placeholder="e.g. 63">
+        <input type="number" id="startPct" inputmode="decimal" min="0" max="100" step="1">
       </label>
       <label>Target (%)
         <input type="number" id="targetPct" inputmode="decimal" min="1" max="100" step="1">
@@ -244,7 +244,7 @@ details.loc summary .clab{font-size:15px}
   <section class="card">
     <h2>Start a trip</h2>
     <label>Battery now (%)
-      <input type="number" id="tripStartBatt" inputmode="decimal" min="0" max="100" step="1" placeholder="e.g. 90">
+      <input type="number" id="tripStartBatt" inputmode="decimal" min="0" max="100" step="1">
     </label>
     <div class="note" id="battHint"></div>
     <div id="startLocBox"></div>
@@ -393,7 +393,7 @@ details.loc summary .clab{font-size:15px}
   <button class="close" data-close>Close</button>
   <h3 id="locTitle">Place</h3>
   <label>Name
-    <input type="text" id="locName" maxlength="30" placeholder="e.g. Library" style="font-size:17px">
+    <input type="text" id="locName" maxlength="30" placeholder="Name" style="font-size:17px">
   </label>
   <div class="map" id="locMap">
     <div class="tiles" id="locTiles"></div>
@@ -598,7 +598,7 @@ details.loc summary .clab{font-size:15px}
     // Only fill it once per charge so a re-render doesn't wipe an edit.
     if ($('endMin').dataset.for !== String(p.time)) { $('endMin').value = Math.round(p.minutes); $('endMin').dataset.for = String(p.time); }
     // The plan's target is what the battery should read now.
-    $('endPct').placeholder = `${p.target}% expected`;
+    $('endPct').placeholder = `${p.target}`;
   }
 
   function renderLearned() {
@@ -713,7 +713,7 @@ details.loc summary .clab{font-size:15px}
         row.append(b); d.append(row);
       }
       const add = document.createElement('div'); add.className = 'crow';
-      const inp = document.createElement('input'); inp.type = 'text'; inp.maxLength = 30; inp.placeholder = 'Add a place, e.g. Library';
+      const inp = document.createElement('input'); inp.type = 'text'; inp.maxLength = 30; inp.placeholder = 'Add a place';
       const ab = document.createElement('button'); ab.type = 'button'; ab.textContent = 'Add';
       ab.onclick = () => openLoc(null, inp.value.trim(), ctx);
       inp.addEventListener('keydown', e => { if (e.key === 'Enter') ab.click(); });
@@ -922,6 +922,7 @@ details.loc summary .clab{font-size:15px}
     startSel = { name: '', manual: false }; startFix = null;
     const lb = lastBattery();
     $('tripStartBatt').value = lb ? lb.v : '';
+    $('tripStartBatt').placeholder = lb ? lb.v : '';
     $('battHint').textContent = lb ? `Pre-filled with the last reading (${lb.v}% at the end of the last ${lb.from}). Change it if the battery shows something else.` : '';
     renderStartLoc();
     const ask = ++startAsk;
@@ -957,6 +958,7 @@ details.loc summary .clab{font-size:15px}
     $('rideSummary').textContent = s && s.points ? `GPS: ${s.km.toFixed(2)} km, moving ${clock(s.movingS * 1000)}`
       + (hasT(s.avgKmh) ? `, average ${s.avgKmh.toFixed(1)} km/h` : '') + (hasT(s.climbM) ? `, climbed about ${Math.round(s.climbM)} m` : '') + '.'
       : 'No GPS track for this trip, so type the distance from the bike.';
+    $('tripKm').placeholder = s && s.points ? s.km.toFixed(1) : '';
     if (s && s.points && !p.kmFilled && document.activeElement !== $('tripKm')) { $('tripKm').value = s.km.toFixed(1); p.kmFilled = true; save(); }
     const w = p.wind;
     const used = w && w.groups ? w.groups.map(g => g.used.length ? `${g.name} ${g.used.join(', ')}` : `${g.name}: no station`).join('; ') : '';
@@ -1493,7 +1495,7 @@ details.loc summary .clab{font-size:15px}
     else if (p.windState === 'fetching') { p.windState = ''; getWind(); }
   }
 
-  if (!$('startPct').value) { const lb = lastBattery(); if (lb && !st.pending) $('startPct').value = lb.v; }
+  { const lb = lastBattery(); if (lb) $('startPct').placeholder = lb.v; if (!$('startPct').value && lb && !st.pending) $('startPct').value = lb.v; }
   renderAll();
   showView();
   resumePendingTemp();

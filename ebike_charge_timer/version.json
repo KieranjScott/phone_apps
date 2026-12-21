@@ -1,5 +1,5 @@
 {
-  "version": "1.17.0",
-  "summary": "Charge completion shows the planned charge time as an editable box",
-  "built": "2026-12-21 19:27"
+  "version": "1.17.1",
+  "summary": "Hint text shows expected values instead of e.g. examples",
+  "built": "2026-12-21 19:28"
 }
