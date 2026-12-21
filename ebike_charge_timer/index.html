@@ -1460,6 +1460,39 @@ details.loc summary .clab{font-size:15px}
     if (showMain) { lines.filter(l => l.s.id !== graphSel.id).forEach(l => { g += one(l, false); }); }
     if (showRate) bars.filter(b => b.s.id === graphSel.id).forEach(b => { g += bar(b, true); });   // highlighted one drawn on top
     if (showMain) lines.filter(l => l.s.id === graphSel.id).forEach(l => { g += one(l, true); });
+    // Legend: a small "Legend ▸" tab in the bottom-right corner of the chart (a long charge never ends at a low %,
+    // so nothing lands there). Tap it to pop the legend open above it; tap again to close. Remembered.
+    {
+      const items = [];
+      if (showMain) {
+        items.push(['curve', 'var(--green)', 'Fitted charging curve']);
+        items.push(['charge', 'var(--blue)', 'Charge: ● start, ○ end']);
+        items.push(['dash', 'var(--blue)', 'Reached 100% (not learned)']);
+      }
+      if (showRate) {
+        items.push(['steps', 'var(--red)', 'Expected minutes per 1%']);
+        items.push(['vbar', 'var(--red)', 'Charge, average min per 1%']);
+      }
+      if (ss.some(x => x.noUse)) items.push(['dash', 'var(--muted)', "Don't use"]);
+      items.push(['charge', 'var(--amber)', 'Highlighted (tapped)']);
+      const tx = W - Rm - 4, ty = H - B - 6, open = !!st.cgLegend;
+      if (open) {
+        const bw = 172, rh = 16, bh = items.length * rh + 8, bx = W - Rm - bw - 2, by = ty - 14 - bh;
+        g += `<g id="cgLegBox"><rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="6" fill="var(--card)" stroke="var(--line)"/>`;
+        items.forEach(([kind, c, label], i) => {
+          const y = by + 12 + i * rh, x = bx + 8;
+          if (kind === 'curve') g += `<line x1="${x}" x2="${x + 22}" y1="${y}" y2="${y - 4}" stroke="${c}" stroke-width="3"/>`;
+          else if (kind === 'charge') g += `<line x1="${x + 3}" x2="${x + 19}" y1="${y + 2}" y2="${y - 4}" stroke="${c}" stroke-width="2"/><circle cx="${x + 3}" cy="${y + 2}" r="3" fill="${c}"/><circle cx="${x + 19}" cy="${y - 4}" r="3" fill="var(--card)" stroke="${c}" stroke-width="2"/>`;
+          else if (kind === 'dash') g += `<line x1="${x}" x2="${x + 22}" y1="${y - 1}" y2="${y - 1}" stroke="${c}" stroke-width="2" stroke-dasharray="5 4"/>`;
+          else if (kind === 'steps') g += `<path d="M${x},${y + 3}L${x + 7},${y + 3}L${x + 7},${y - 1}L${x + 14},${y - 1}L${x + 14},${y - 5}L${x + 22},${y - 5}" fill="none" stroke="${c}" stroke-width="2"/>`;
+          else if (kind === 'vbar') g += `<line x1="${x + 11}" x2="${x + 11}" y1="${y + 4}" y2="${y - 7}" stroke="${c}" stroke-width="3" stroke-linecap="round" opacity=".8"/>`;
+          g += `<text x="${x + 30}" y="${y + 3}" fill="var(--ink)" font-size="10.5">${label.replace(/'/g, '&#39;')}</text>`;
+        });
+        g += '</g>';
+      }
+      g += `<g id="cgLegTog" style="cursor:pointer"><rect x="${tx - 62}" y="${ty - 13}" width="64" height="20" rx="5" fill="var(--card)" stroke="var(--line)"/>`
+        + `<text x="${tx - 30}" y="${ty + 1}" text-anchor="middle" fill="var(--blue)" font-weight="600">Legend ${open ? '▾' : '▸'}</text></g>`;
+    }
     g += '</svg>';
     // Second, shorter graph: minutes per 1% against battery %. Green = the fitted rate for each 1% step;
     // each charge is a bar from its start % to its end % at the average minutes per 1% it took.
@@ -1526,6 +1559,8 @@ details.loc summary .clab{font-size:15px}
   }
   function bindShowNo() { const b = $('graphShowNo'); if (b) b.onclick = () => { st.showNoUse = !st.showNoUse; save(); drawChargeGraph(); }; }
   $('chargeGraphBox').addEventListener('click', e => {
+    if (e.target.closest('#cgLegTog')) { st.cgLegend = !st.cgLegend; save(); drawChargeGraph(); return; }
+    if (e.target.closest('#cgLegBox')) return;
     if (e.target.closest('#graphDel, #graphNoUse, #graphShowNo, #cgBottomTog')) return;
     const gEl = e.target.closest('[data-cid]');
     if (gEl) {
