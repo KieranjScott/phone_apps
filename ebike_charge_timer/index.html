@@ -143,6 +143,11 @@ details.loc summary .clab{font-size:15px}
         <input type="number" id="endMin" inputmode="decimal" min="1" step="1">
       </label>
     </div>
+    <div class="row">
+      <label>Watt hours (optional, from a power meter)
+        <input type="number" id="endWh" inputmode="decimal" min="0" step="1" placeholder="blank if not measured">
+      </label>
+    </div>
     <button class="btn" id="saveReading">Save reading</button>
     <button class="btn secondary small" id="discardPending">Discard this charge</button>
   </section>
@@ -214,6 +219,7 @@ details.loc summary .clab{font-size:15px}
         <label>Minutes<input type="number" id="addMin" inputmode="decimal" min="1"></label>
         <label>End %<input type="number" id="addEnd" inputmode="decimal" min="0" max="100"></label>
         <label>Temp °C<input type="number" id="addTemp" inputmode="decimal" step="0.1" placeholder="opt."></label>
+        <label>Wh<input type="number" id="addWh" inputmode="decimal" min="0" step="1" placeholder="opt."></label>
       </div>
       <button class="btn secondary" id="addPast">Add to log</button>
     </details>
@@ -311,6 +317,7 @@ details.loc summary .clab{font-size:15px}
     <li>Tap <b>start</b> here so the charge is logged.</li>
     <li>Close the app if you like. The unfinished charge is saved on the phone and survives closing Chrome or restarting the phone.</li>
     <li>Next time you open the app (e.g. before riding to work), the unfinished charge is waiting at the top under <b>Enter end charge data</b>: type what the battery reads (the box shows the % the plan expected). That's one more data point.</li>
+    <li><b>Watt hours</b> is optional. If a plug-in power meter sits between the wall and the charger, type the Wh it shows for this charge. Over months, fewer Wh (or fewer minutes) for the same % jump is a sign the battery is holding less. It shows in the charge log and the CSV export.</li>
   </ol>
   <p>If you've forgotten the details or didn't read the battery, tap <b>Discard this charge</b> (there's an Undo for a few seconds). Only clearing Chrome's site data or using an incognito tab would lose an unfinished charge.</p>
   <p>The app learns a separate charge time for every single 1% step (63→64%, 64→65% and so on), so it can pick up the slowdown as the battery gets fuller. The answer is rounded to the nearest minute.</p>
@@ -629,12 +636,13 @@ details.loc summary .clab{font-size:15px}
   function renderLog() {
     const box = $('log');
     if (!st.sessions.length) { box.innerHTML = '<div class="empty">No charges logged yet.</div>'; return; }
-    let h = '<table><tr><th>Date</th><th>From</th><th>To</th><th>Time</th><th>Temp</th><th></th></tr>';
+    let h = '<table><tr><th>Date</th><th>From</th><th>To</th><th>Time</th><th>Temp</th><th>Wh</th><th></th></tr>';
     [...st.sessions].sort((a, b) => b.time - a.time).forEach(s => {
       const flag = s.noUse ? ' ⊘' : s.end >= 100 ? ' *' : '';
       h += `<tr><td>${new Date(s.time).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</td>
         <td>${s.start}%</td><td>${s.end}%${flag}</td><td>${fmt(s.minutes)}</td>
         <td><button data-temp="${s.id}" style="background:none;border:0;padding:0;font:inherit;color:var(--blue);cursor:pointer">${fmtT(s.tempC)}</button></td>
+        <td>${hasT(s.wh) ? Math.round(s.wh) : '–'}</td>
         <td class="x"><button data-del="${s.id}" aria-label="Delete">×</button></td></tr>`;
     });
     h += '</table>';
@@ -1047,6 +1055,9 @@ details.loc summary .clab{font-size:15px}
     });
   };
 
+  // Optional watt hours put into the battery (read off a plug-in power meter). Blank or nonsense → null.
+  const readWh = el => { const v = parseFloat(el.value); return isNaN(v) || v <= 0 ? null : Math.round(v * 10) / 10; };
+
   $('saveReading').onclick = () => {
     const p = st.pending, e = parseFloat($('endPct').value);
     if (!p || isNaN(e) || e < 0 || e > 100) { toast('Type the battery percentage'); return; }
@@ -1054,8 +1065,8 @@ details.loc summary .clab{font-size:15px}
     const m = parseFloat($('endMin').value);
     if (isNaN(m) || m <= 0) { toast('Type the charge time in minutes'); return; }
     st.sessions.push({ id: st.nextId++, time: p.time, start: p.start, target: p.target, minutes: m, end: e, tempC: hasT(p.tempC) ? p.tempC : null,
-      lat: hasT(p.lat) ? p.lat : null, lon: hasT(p.lon) ? p.lon : null });
-    st.pending = null; save(); $('endPct').value = ''; $('endMin').value = ''; delete $('endMin').dataset.for; renderAll();
+      lat: hasT(p.lat) ? p.lat : null, lon: hasT(p.lon) ? p.lon : null, wh: readWh($('endWh')) });
+    st.pending = null; save(); $('endPct').value = ''; $('endMin').value = ''; $('endWh').value = ''; delete $('endMin').dataset.for; renderAll();
     $('startPct').value = e; renderCalc();
     toast(`Saved: ${p.start}% → ${e}% in ${fmt(m)}`);
   };
@@ -1068,8 +1079,8 @@ details.loc summary .clab{font-size:15px}
   $('addPast').onclick = () => {
     const s = parseFloat($('addStart').value), m = parseFloat($('addMin').value), e = parseFloat($('addEnd').value);
     if ([s, m, e].some(isNaN) || e <= s || m <= 0 || s < 0 || e > 100) { toast('Check the three numbers'); return; }
-    st.sessions.push({ id: st.nextId++, time: Date.now(), start: s, target: e, minutes: m, end: e, tempC: readT($('addTemp')) });
-    save(); ['addStart', 'addMin', 'addEnd', 'addTemp'].forEach(id => $(id).value = ''); renderAll();
+    st.sessions.push({ id: st.nextId++, time: Date.now(), start: s, target: e, minutes: m, end: e, tempC: readT($('addTemp')), wh: readWh($('addWh')) });
+    save(); ['addStart', 'addMin', 'addEnd', 'addTemp', 'addWh'].forEach(id => $(id).value = ''); renderAll();
     toast(`Added: ${s}% → ${e}% in ${fmt(m)}`);
   };
 
@@ -1612,9 +1623,9 @@ details.loc summary .clab{font-size:15px}
 
   // ---------- CSV export / import ----------
   $('exportCsv').onclick = () => {
-    const rows = [['date_time', 'start_pct', 'target_pct', 'minutes', 'end_pct', 'outdoor_temp_c', 'lat_rounded', 'lon_rounded', 'dont_use']];
+    const rows = [['date_time', 'start_pct', 'target_pct', 'minutes', 'end_pct', 'outdoor_temp_c', 'lat_rounded', 'lon_rounded', 'dont_use', 'watt_hours']];
     const o = v => hasT(v) ? v : '';
-    st.sessions.forEach(s => rows.push([new Date(s.time).toISOString(), s.start, s.target, s.minutes, s.end, o(s.tempC), o(s.lat), o(s.lon), s.noUse ? 'yes' : '']));
+    st.sessions.forEach(s => rows.push([new Date(s.time).toISOString(), s.start, s.target, s.minutes, s.end, o(s.tempC), o(s.lat), o(s.lon), s.noUse ? 'yes' : '', o(s.wh)]));
     const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -1647,9 +1658,9 @@ details.loc summary .clab{font-size:15px}
     let added = 0;
     const seen = new Set(st.sessions.map(s => `${s.time}|${s.start}|${s.minutes}|${s.end}`));
     lines.forEach(l => {
-      const [dt, s, t, m, e, tc, la, lo, nu] = l.split(',');
+      const [dt, s, t, m, e, tc, la, lo, nu, wh] = l.split(',');
       const num = x => { const v = parseFloat(x); return isNaN(v) ? null : v; };
-      const rec = { time: Date.parse(dt) || Date.now(), start: +s, target: +t || +e, minutes: +m, end: +e, tempC: num(tc), lat: num(la), lon: num(lo) };
+      const rec = { time: Date.parse(dt) || Date.now(), start: +s, target: +t || +e, minutes: +m, end: +e, tempC: num(tc), lat: num(la), lon: num(lo), wh: num(wh) };
       if ((nu || '').trim().toLowerCase() === 'yes') rec.noUse = true;
       if ([rec.start, rec.minutes, rec.end].some(isNaN)) return;
       const k = `${rec.time}|${rec.start}|${rec.minutes}|${rec.end}`;
