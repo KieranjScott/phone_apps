@@ -144,9 +144,10 @@ details.loc summary .clab{font-size:15px}
       </label>
     </div>
     <div class="row">
-      <label>Watt hours (optional, from a power meter)
-        <input type="number" id="endWh" inputmode="decimal" min="0" step="1" placeholder="blank if not measured">
+      <label>Watt hours (optional)
+        <input type="number" id="endWh" inputmode="decimal" min="0" step="1" placeholder="blank if none">
       </label>
+      <span style="flex:1" aria-hidden="true"></span><!-- keeps Wh the same width as the fields above -->
     </div>
     <button class="btn" id="saveReading">Save reading</button>
     <button class="btn secondary small" id="discardPending">Discard this charge</button>
