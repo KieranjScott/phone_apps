@@ -362,7 +362,7 @@ details.loc summary .clab{font-size:15px}
   <button class="close" data-close>Close</button>
   <h3>Charging graph</h3>
   <div id="chargeGraphBox"></div>
-  <div class="note">Green curve: the app's fitted charging curve (what it currently predicts). Each blue line is one logged charge: it starts on the curve at its starting %, then runs for the minutes it really took to its end %. Lines that sit on the curve agree with it; a line ending above the curve charged faster than predicted, below it slower. The tighter the fan of lines, the more consistent the data. Charges that reached 100% are shown dashed and aren't used for learning. Tap a charge to highlight it; tap it again to mark it "don't use" (grey, dashed, left out of the curve) or delete it. "Don't use" charges are hidden unless you tap Show; shown or not, they never change the curve.</div>
+  <div class="note">Green curve: the app's fitted charging curve (what it currently predicts). Each blue line is one logged charge: it starts on the curve at its starting %, then runs for the minutes it really took to its end %. Lines that sit on the curve agree with it; a line ending above the curve charged faster than predicted, below it slower. The tighter the fan of lines, the more consistent the data. Charges that reached 100% are shown dashed and aren't used for learning. The smaller graph underneath shows the same charges as minutes per 1%: across is battery %, the green steps are the time the app expects for each 1%, and each blue bar is one charge spanning the % it covered at its average minutes per 1%. Higher means slower charging at that part of the battery. Several shorter charges (around 15% each) fill this in better than one long one. Tap a charge to highlight it; tap it again to mark it "don't use" (grey, dashed, left out of the curve) or delete it. "Don't use" charges are hidden unless you tap Show; shown or not, they never change the curve.</div>
 </div></div>
 
 <!-- Edit a logged charge's temperature -->
@@ -1410,6 +1410,31 @@ details.loc summary .clab{font-size:15px}
     lines.filter(l => l.s.id !== graphSel.id).forEach(l => { g += one(l, false); });
     lines.filter(l => l.s.id === graphSel.id).forEach(l => { g += one(l, true); });   // highlighted one drawn on top
     g += '</svg>';
+    // Second, shorter graph: minutes per 1% against battery %. Green = the fitted rate for each 1% step;
+    // each charge is a bar from its start % to its end % at the average minutes per 1% it took.
+    {
+      const H2 = 150, B2 = 30, X2 = p => L + (p - lo) / (hi - lo) * (W - L - Rm);
+      const bars = ss.map(x => ({ s: x, y: x.minutes / (x.end - x.start) }));
+      const rs = []; for (let i = lo; i < hi; i++) rs.push(m.rates[i]);
+      const top = Math.max(...rs, ...bars.map(b => b.y)) * 1.15 || 1, st2 = niceStep(top), yTop = Math.ceil(top / st2) * st2;
+      const Y2 = v => T + (yTop - v) / yTop * (H2 - T - B2);
+      g += `<div class="note" style="margin:10px 0 2px"><b>Minutes per 1%</b></div>`;
+      g += `<svg viewBox="0 0 ${W} ${H2}" width="100%" style="display:block;font:11px system-ui" role="img" aria-label="Minutes per percent graph">`;
+      for (let v = 0; v <= yTop + 1e-9; v += st2) g += `<line x1="${L}" x2="${W - Rm}" y1="${Y2(v)}" y2="${Y2(v)}" stroke="var(--line)"/><text x="${L - 4}" y="${Y2(v) + 4}" text-anchor="end" fill="var(--muted)">${fmtN(v)}</text>`;
+      for (let p = lo; p <= hi; p += 10) g += `<line x1="${X2(p)}" x2="${X2(p)}" y1="${T}" y2="${H2 - B2}" stroke="var(--line)" stroke-dasharray="2 3"/><text x="${X2(p)}" y="${H2 - B2 + 14}" text-anchor="middle" fill="var(--muted)">${p}%</text>`;
+      g += `<text x="${(L + W - Rm) / 2}" y="${H2 - 3}" text-anchor="middle" fill="var(--muted)">battery %</text>`;
+      g += `<text x="12" y="${(T + H2 - B2) / 2}" text-anchor="middle" fill="var(--muted)" transform="rotate(-90 12 ${(T + H2 - B2) / 2})">min per 1%</text>`;
+      let d2 = ''; for (let i = lo; i < hi; i++) d2 += `${d2 ? 'L' : 'M'}${X2(i).toFixed(1)},${Y2(m.rates[i]).toFixed(1)}L${X2(i + 1).toFixed(1)},${Y2(m.rates[i]).toFixed(1)}`;
+      g += `<path d="${d2}" fill="none" stroke="var(--green)" stroke-width="3" opacity=".85"/>`;
+      const bar = (b, sel) => {
+        const full = b.s.end >= 100 || b.s.noUse, c = sel ? 'var(--amber)' : b.s.noUse ? 'var(--muted)' : 'var(--blue)', y = Y2(b.y);
+        return `<g data-cid="${b.s.id}" style="cursor:pointer"><line x1="${X2(b.s.start)}" x2="${X2(b.s.end)}" y1="${y}" y2="${y}" stroke="transparent" stroke-width="16"/>`
+          + `<line x1="${X2(b.s.start)}" x2="${X2(b.s.end)}" y1="${y}" y2="${y}" stroke="${c}" stroke-width="${sel ? 5 : 3}" stroke-linecap="round"${full ? ' stroke-dasharray="5 4"' : ''} opacity="${sel ? 1 : .8}"/></g>`;
+      };
+      bars.filter(b => b.s.id !== graphSel.id).forEach(b => { g += bar(b, false); });
+      bars.filter(b => b.s.id === graphSel.id).forEach(b => { g += bar(b, true); });
+      g += '</svg>';
+    }
     const sel = ss.find(x => x.id === graphSel.id);
     const info = sel
       ? `<div class="note" style="color:var(--amber)"><b>${when(sel.time)}: ${sel.start}% → ${sel.end}% in ${fmt(sel.minutes)}</b>${sel.noUse ? ' · not used' : ''}${graphSel.armed ? '' : ' · tap it again for options'}</div>`
