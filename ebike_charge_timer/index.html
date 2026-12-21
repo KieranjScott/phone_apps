@@ -345,7 +345,7 @@ details.loc summary .clab{font-size:15px}
   <button class="close" data-close>Close</button>
   <h3>Charging graph</h3>
   <div id="chargeGraphBox"></div>
-  <div class="note">Green curve: the app's fitted charging curve (what it currently predicts). Each blue line is one logged charge: it starts on the curve at its starting %, then runs for the minutes it really took to its end %. Lines that sit on the curve agree with it; a line ending above the curve charged faster than predicted, below it slower. The tighter the fan of lines, the more consistent the data. Charges that reached 100% are shown dashed and aren't used for learning. Tap a charge to highlight it; tap it again to mark it "don't use" (grey, dashed, left out of the curve) or delete it.</div>
+  <div class="note">Green curve: the app's fitted charging curve (what it currently predicts). Each blue line is one logged charge: it starts on the curve at its starting %, then runs for the minutes it really took to its end %. Lines that sit on the curve agree with it; a line ending above the curve charged faster than predicted, below it slower. The tighter the fan of lines, the more consistent the data. Charges that reached 100% are shown dashed and aren't used for learning. Tap a charge to highlight it; tap it again to mark it "don't use" (grey, dashed, left out of the curve) or delete it. "Don't use" charges are hidden unless you tap Show; shown or not, they never change the curve.</div>
 </div></div>
 
 <!-- Edit a logged charge's temperature -->
@@ -1354,8 +1354,11 @@ details.loc summary .clab{font-size:15px}
   // Drawn by hand as SVG, no outside library. Text in the SVG is numbers only.
   function drawChargeGraph() {
     const box = $('chargeGraphBox');
-    const ss = st.sessions.filter(x => x.end > x.start && x.minutes > 0);
-    if (!ss.length) { box.innerHTML = '<div class="empty">No charges logged yet. Once you have a few, they will show here.</div>'; return; }
+    const nNo = st.sessions.filter(x => x.noUse).length;
+    const ss = st.sessions.filter(x => x.end > x.start && x.minutes > 0 && (st.showNoUse || !x.noUse));
+    // Button to show or hide the "don't use" charges; they never affect the curve either way.
+    const tog = nNo ? `<button class="btn secondary small" id="graphShowNo" style="margin:0 0 6px">${st.showNoUse ? 'Hide' : 'Show'} "don't use" charges (${nNo})</button>` : '';
+    if (!ss.length) { box.innerHTML = tog + `<div class="empty">${nNo ? 'Only "don\'t use" charges so far.' : 'No charges logged yet. Once you have a few, they will show here.'}</div>`; bindShowNo(); return; }
     const m = fit();
     const cum = [0]; for (let i = 0; i < BANDS; i++) cum.push(cum[i] + m.rates[i]);     // minutes from 0% to each %
     const C = p => { const i = Math.min(Math.floor(p), BANDS - 1); return cum[i] + (p - i) * m.rates[i]; };
@@ -1391,7 +1394,8 @@ details.loc summary .clab{font-size:15px}
         + (graphSel.armed ? `<div class="row"><button class="btn secondary small" id="graphNoUse">${sel.noUse ? 'Use it again' : "Don't use"}</button>`
           + `<button class="btn secondary small" id="graphDel" style="color:var(--red)">Delete</button></div>` : '')
       : `<div class="note">${ss.length} charge${ss.length === 1 ? '' : 's'} · filled dot = start, open dot = end · tap one to highlight it.</div>`;
-    box.innerHTML = g + info;
+    box.innerHTML = tog + g + info;
+    bindShowNo();
     const nu = $('graphNoUse');
     if (nu) nu.onclick = () => {
       const c = st.sessions.find(x => x.id === graphSel.id); if (!c) return;
@@ -1409,8 +1413,9 @@ details.loc summary .clab{font-size:15px}
     };
   }
   let graphSel = { id: null, armed: false };
+  function bindShowNo() { const b = $('graphShowNo'); if (b) b.onclick = () => { st.showNoUse = !st.showNoUse; save(); drawChargeGraph(); }; }
   $('chargeGraphBox').addEventListener('click', e => {
-    if (e.target.closest('#graphDel, #graphNoUse')) return;
+    if (e.target.closest('#graphDel, #graphNoUse, #graphShowNo')) return;
     const gEl = e.target.closest('[data-cid]');
     if (gEl) {
       const id = +gEl.getAttribute('data-cid');
