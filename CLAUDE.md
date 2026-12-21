@@ -18,3 +18,12 @@ sensus_hri_register, serial_checker, template_maker) has its own version, separa
 `python3 tools/bump_version.py --app FOLDER patch|minor|major "summary"` and commit its `version.json` and `app_version.js`.
 The site version (root `version.json` / `version.js`) is only for the home page and shared files (version.js, sw.js,
 camera.js, files.js etc.); bump it as above when those change. A new app gets its own version, starting at 1.1.1.
+
+## Chart legends
+
+Only charts that need a key get a legend (e.g. colours or line styles that aren't obvious); plain charts don't.
+When a chart has one, use the standard pop-up legend: a small "Legend ▸" tab in the chart's bottom-right corner;
+tapping it pops the key up just above the tab, drawn solid over the chart (covering data is fine — you read it and
+close it again); tapping the tab again hides it. The key shows the actual mark styles (lines, dots, dashes), lists
+only what's in the current view, and the open/closed state is remembered. Reference: `legendSvg()` in
+`ebike_charge_timer/index.html`.

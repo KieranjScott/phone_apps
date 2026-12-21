@@ -5,7 +5,7 @@
 // tools/bump_version.py updates the number below and version.json before each commit.
 (function () {
   "use strict";
-  const LOADED = {"version": "1.76.0", "built": "2026-12-21 07:06", "summary": "Shared black screen with slide to wake; Good Music add-on gets it too"};
+  const LOADED = {"version": "1.76.1", "built": "2026-12-21 23:02", "summary": "Standard pop-up chart legend rule added for all apps"};
   // An app with its own version number (e.g. ebike_charge_timer/app_version.js, loaded just before this file)
   // shows and checks its own version and version.json instead of the site's.
   const APP = window.APP_VERSION || null;
