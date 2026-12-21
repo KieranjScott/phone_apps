@@ -1503,6 +1503,8 @@ details.loc summary .clab{font-size:15px}
       items.push(['charge', 'var(--amber)', 'Highlighted (tapped)']);
       g += legendSvg(items, W - Rm, H - B, !!st.cgLegend, 'cgLeg');
     }
+    // Number of charges shown, in the plot's top-left corner (the curve runs bottom-left to top-right, so it's empty).
+    g += `<text x="${L + 6}" y="${T + 14}" fill="var(--muted)" font-size="11.5">${ss.length} charge${ss.length === 1 ? '' : 's'}</text>`;
     g += '</svg>';
     // Second, shorter graph: minutes per 1% against battery %. Green = the fitted rate for each 1% step;
     // each charge is a bar from its start % to its end % at the average minutes per 1% it took.
