@@ -351,10 +351,11 @@ details.loc summary .clab{font-size:15px}
 <!-- Trip graph -->
 <div class="sheet" id="tripGraph"><div>
   <button class="close" data-close>Close</button>
+  <button class="close" id="tgHelpBtn" aria-label="Help for this graph" style="margin-right:12px;width:26px;height:26px;border:2px solid var(--blue);border-radius:50%;font-weight:700;line-height:1;padding:0">?</button>
   <h3>Trip graph</h3>
   <div class="aseg" id="tgView" style="margin-bottom:8px"></div>
   <div id="tripGraphBox"></div>
-  <div class="note" id="tgHelp"></div>
+  <div class="note" id="tgHelp" hidden></div>
 </div></div>
 
 <!-- Charging graph -->
@@ -1639,7 +1640,7 @@ details.loc summary .clab{font-size:15px}
       const lvl = { 'Strong headwind': 2, 'Light headwind': 1, 'No headwind': 0, 'Light tailwind': -1, 'Strong tailwind': -2 };
       pts = base.filter(t => t.wind && hasT(t.wind.head) && t.headwind in lvl).map(t => ({ t, x: t.wind.head, y: lvl[t.headwind] }));
       xLab = '← tailwind   measured km/h   headwind →'; yLab = '';
-      help = 'Each dot is a trip: up is the headwind you picked (how it felt), across is what the app measured. If your feel matches the weather stations, the dots climb from bottom left to top right. Only trips with both are shown.';
+      help = 'Each dot is a trip: up is the headwind you picked (how it felt), across is what the app measured. If your feel matches the weather stations, the dots climb from bottom left to top right; R² (above the chart) says how closely: 0 = not at all, 1 = exactly. Only trips with both are shown.';
     }
     $('tgHelp').textContent = help;
     if (!pts.length) {
@@ -1676,9 +1677,9 @@ details.loc summary .clab{font-size:15px}
         const ya = f.a + f.b * xMin, yb = f.a + f.b * xMax;
         g += `<line x1="${X(xMin)}" y1="${Y(ya)}" x2="${X(xMax)}" y2="${Y(yb)}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="6 4" opacity=".6"/>`;
         if (f.r2 !== null) g += `<text x="${W - Rm}" y="${T - 7}" text-anchor="end" fill="var(--ink)" font-size="12" font-weight="600">R² = ${f.r2.toFixed(2)}</text>`;
-        const r2txt = f.r2 !== null ? ` R² = ${f.r2.toFixed(2)} (0 = wind explains none of the spread, 1 = all of it).` : '';
+        const r2txt = '';   // R² is shown above the chart; what it means is in the ? help
         if (view === 'wind') extra = `Trend: about ${fmtN(f.a)} %/km with no wind, ${f.b >= 0 ? 'plus' : 'minus'} ${Math.abs(f.b * 10).toFixed(2)} %/km for every 10 km/h of headwind.${r2txt}`;
-        else extra = f.r2 !== null ? `R² = ${f.r2.toFixed(2)} (how closely your feel follows the measured wind: 0 = not at all, 1 = exactly).` : '';
+        else extra = '';
       } else extra = 'The trend line appears once there are 3 or more trips with some spread in wind.';
     } else {
       const avg = [];
@@ -1736,7 +1737,8 @@ details.loc summary .clab{font-size:15px}
     else return;
     drawTripGraph();
   });
-  $('showTripGraph').onclick = () => { $('graphs').style.display = 'none'; tgSel = { id: null, armed: false }; drawTripGraph(); $('tripGraph').style.display = 'block'; };
+  $('tgHelpBtn').onclick = () => { $('tgHelp').hidden = !$('tgHelp').hidden; if (!$('tgHelp').hidden) $('tgHelp').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
+  $('showTripGraph').onclick = () => { $('graphs').style.display = 'none'; $('tgHelp').hidden = true; tgSel = { id: null, armed: false }; drawTripGraph(); $('tripGraph').style.display = 'block'; };
 
   // ---------- sheets ----------
   const open = id => { $(id).style.display = 'block'; };
