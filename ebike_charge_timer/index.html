@@ -361,8 +361,9 @@ details.loc summary .clab{font-size:15px}
 <div class="sheet" id="chargeGraph"><div>
   <button class="close" data-close>Close</button>
   <h3>Charging graph</h3>
+  <div class="aseg" id="cgView" style="margin-bottom:8px"></div>
   <div id="chargeGraphBox"></div>
-  <div class="note">Green curve: the app's fitted charging curve (what it currently predicts). Each blue line is one logged charge: it starts on the curve at its starting %, then runs for the minutes it really took to its end %. Lines that sit on the curve agree with it; a line ending above the curve charged faster than predicted, below it slower. The tighter the fan of lines, the more consistent the data. Charges that reached 100% are shown dashed and aren't used for learning. The smaller graph underneath shows the same charges as minutes per 1%: across is battery %, the green steps are the time the app expects for each 1%, and each blue bar is one charge spanning the % it covered at its average minutes per 1%. Higher means slower charging at that part of the battery. Several shorter charges (around 15% each) fill this in better than one long one. Tap a charge to highlight it; tap it again to mark it "don't use" (grey, dashed, left out of the curve) or delete it. "Don't use" charges are hidden unless you tap Show; shown or not, they never change the curve.</div>
+  <div class="note">Green curve: the app's fitted charging curve (what it currently predicts). Each blue line is one logged charge: it starts on the curve at its starting %, then runs for the minutes it really took to its end %. Lines that sit on the curve agree with it; a line ending above the curve charged faster than predicted, below it slower. The tighter the fan of lines, the more consistent the data. Charges that reached 100% are shown dashed and aren't used for learning. The buttons at the top switch between the charging view, minutes per 1%, or both together. Minutes per 1% (red) uses battery % up the same side: the red steps are the time the app expects for each 1%, and each red bar is one charge, spanning the % it covered, placed across at its average minutes per 1%. Further right means slower charging at that part of the battery. In Both, the red scale runs across the top.  The chevron under the chart opens a separate minutes per 1% graph with battery % along the bottom (green steps = expected, blue bars = each charge). Several shorter charges (around 15% each) fill this in better than one long one. Tap a charge to highlight it; tap it again to mark it "don't use" (grey, dashed, left out of the curve) or delete it. "Don't use" charges are hidden unless you tap Show; shown or not, they never change the curve.</div>
 </div></div>
 
 <!-- Edit a logged charge's temperature -->
@@ -1389,16 +1390,48 @@ details.loc summary .clab{font-size:15px}
     const x0 = C(lo);
     const lines = ss.map(x => ({ s: x, xa: C(x.start) - x0, xb: C(x.start) - x0 + x.minutes }));
     const xMax = Math.max(C(hi) - x0, ...lines.map(l => l.xb)) * 1.03;
-    const W = 340, H = 260, L = 40, Rm = 10, T = 10, B = 34;
+    // View: the charging curve (minutes along the bottom), minutes per 1% (its own scale), or both on one chart
+    // with minutes per 1% on a second axis across the top. Battery % up the side is shared.
+    const view = st.cgView || 'main', showMain = view !== 'rate', showRate = view !== 'main';
+    cgViewSeg();
+    const W = 340, H = 260, L = 40, Rm = 10, T = view === 'both' ? 30 : 10, B = 34;
     const X = v => L + v / xMax * (W - L - Rm), Y = p => T + (hi - p) / (hi - lo) * (H - T - B);
     const step = xMax > 300 ? 60 : xMax > 120 ? 30 : 15;
+    // Minutes-per-1% scale: green rate steps (fitted) and one bar per charge at its average minutes per 1%.
+    const bars = ss.map(x => ({ s: x, r: x.minutes / (x.end - x.start) }));
+    const rs = []; for (let i = lo; i < hi; i++) rs.push(m.rates[i]);
+    const rTop0 = Math.max(...rs, ...bars.map(b => b.r)) * 1.1 || 1, rStep = niceStep(rTop0), rTop = Math.ceil(rTop0 / rStep) * rStep;
+    // On its own the scale starts at 0 and fills the width. In Both it covers just the data's range and sits in the
+    // middle 60% of the chart, so the red data lands roughly in the centre, clear of the edges.
+    const rMin = view === 'both' ? Math.max(0, Math.floor(Math.min(...rs, ...bars.map(b => b.r)) / rStep) * rStep) : 0;
+    const rx0 = view === 'both' ? L + 0.2 * (W - L - Rm) : L, rw = view === 'both' ? 0.6 * (W - L - Rm) : W - L - Rm;
+    const XR = v => rx0 + (v - rMin) / (rTop - rMin || 1) * rw;
     let g = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;font:11px system-ui" role="img" aria-label="Charging graph">`;
     for (let p = lo; p <= hi; p += 10) g += `<line x1="${L}" x2="${W - Rm}" y1="${Y(p)}" y2="${Y(p)}" stroke="var(--line)"/><text x="${L - 4}" y="${Y(p) + 4}" text-anchor="end" fill="var(--muted)">${p}%</text>`;
-    for (let t = 0; t <= xMax; t += step) g += `<line x1="${X(t)}" x2="${X(t)}" y1="${T}" y2="${H - B}" stroke="var(--line)" stroke-dasharray="2 3"/><text x="${X(t)}" y="${H - B + 14}" text-anchor="middle" fill="var(--muted)">${t >= 60 && step >= 30 ? (t / 60) + ' h' : t}</text>`;
-    g += `<text x="${(L + W - Rm) / 2}" y="${H - 4}" text-anchor="middle" fill="var(--muted)">minutes of charging${step >= 30 ? ' (h = hours)' : ''}</text>`;
-    let d = ''; for (let p = lo; p <= hi; p += 0.5) d += `${d ? 'L' : 'M'}${X(C(p) - x0).toFixed(1)},${Y(p).toFixed(1)}`;
-    g += `<path d="${d}" fill="none" stroke="var(--green)" stroke-width="3" opacity=".85"/>`;
-    // Tap a charge (dot, line, open dot) to highlight it; tap it again to get the Delete option.
+    if (showMain) {
+      for (let t = 0; t <= xMax; t += step) g += `<line x1="${X(t)}" x2="${X(t)}" y1="${T}" y2="${H - B}" stroke="var(--line)" stroke-dasharray="2 3"/><text x="${X(t)}" y="${H - B + 14}" text-anchor="middle" fill="var(--muted)">${t >= 60 && step >= 30 ? (t / 60) + ' h' : t}</text>`;
+      g += `<text x="${(L + W - Rm) / 2}" y="${H - 4}" text-anchor="middle" fill="var(--muted)">minutes of charging${step >= 30 ? ' (h = hours)' : ''}</text>`;
+    }
+    if (showRate) {
+      // Rate axis: along the bottom on its own, along the top when both are shown.
+      const top = view === 'both', ay = top ? T : H - B, ty = top ? T - 5 : H - B + 14;
+      for (let v = rMin; v <= rTop + 1e-9; v += rStep) {
+        if (!top) g += `<line x1="${XR(v)}" x2="${XR(v)}" y1="${T}" y2="${H - B}" stroke="var(--line)" stroke-dasharray="2 3"/>`;
+        else g += `<line x1="${XR(v)}" x2="${XR(v)}" y1="${ay - 3}" y2="${ay}" stroke="var(--red)"/>`;
+        g += `<text x="${XR(v)}" y="${ty}" text-anchor="middle" fill="var(--red)">${fmtN(v)}</text>`;
+      }
+      if (top) g += `<line x1="${XR(rMin)}" x2="${XR(rTop)}" y1="${T}" y2="${T}" stroke="var(--red)" opacity=".5"/><text x="${(L + W - Rm) / 2}" y="10" text-anchor="middle" fill="var(--red)">minutes per 1%</text>`;
+      else g += `<text x="${(L + W - Rm) / 2}" y="${H - 4}" text-anchor="middle" fill="var(--red)">minutes per 1%</text>`;
+    }
+    if (showMain) {
+      let d = ''; for (let p = lo; p <= hi; p += 0.5) d += `${d ? 'L' : 'M'}${X(C(p) - x0).toFixed(1)},${Y(p).toFixed(1)}`;
+      g += `<path d="${d}" fill="none" stroke="var(--green)" stroke-width="3" opacity=".85"/>`;
+    }
+    if (showRate) {
+      let d2 = ''; for (let i = lo; i < hi; i++) d2 += `${d2 ? 'L' : 'M'}${XR(m.rates[i]).toFixed(1)},${Y(i).toFixed(1)}L${XR(m.rates[i]).toFixed(1)},${Y(i + 1).toFixed(1)}`;
+      g += `<path d="${d2}" fill="none" stroke="var(--red)" stroke-width="${view === 'both' ? 2 : 3}" opacity=".85"/>`;
+    }
+    // Tap a charge (dot, line, open dot, or its minutes-per-1% bar) to highlight it; tap it again to get the options.
     if (!ss.some(x => x.id === graphSel.id)) graphSel = { id: null, armed: false };
     const one = (l, sel) => {
       const full = l.s.end >= 100 || l.s.noUse, c = sel ? 'var(--amber)' : l.s.noUse ? 'var(--muted)' : 'var(--blue)', w = sel ? 3.5 : 2;
@@ -1407,18 +1440,26 @@ details.loc summary .clab{font-size:15px}
         + `<line x1="${X(l.xa)}" y1="${Y(l.s.start)}" x2="${X(l.xb)}" y2="${Y(l.s.end)}" stroke="${c}" stroke-width="${w}"${full ? ' stroke-dasharray="5 4"' : ''}/>`
         + `<circle cx="${X(l.xa)}" cy="${Y(l.s.start)}" r="${sel ? 4.5 : 3}" fill="${c}"/><circle cx="${X(l.xb)}" cy="${Y(l.s.end)}" r="${sel ? 5 : 3.5}" fill="var(--card)" stroke="${c}" stroke-width="2"/></g>`;
     };
-    lines.filter(l => l.s.id !== graphSel.id).forEach(l => { g += one(l, false); });
-    lines.filter(l => l.s.id === graphSel.id).forEach(l => { g += one(l, true); });   // highlighted one drawn on top
+    const bar = (b, sel) => {
+      const full = b.s.end >= 100 || b.s.noUse, c = sel ? 'var(--amber)' : b.s.noUse ? 'var(--muted)' : 'var(--red)', x = XR(b.r);
+      return `<g data-cid="${b.s.id}" style="cursor:pointer"><line x1="${x}" x2="${x}" y1="${Y(b.s.start)}" y2="${Y(b.s.end)}" stroke="transparent" stroke-width="16"/>`
+        + `<line x1="${x}" x2="${x}" y1="${Y(b.s.start)}" y2="${Y(b.s.end)}" stroke="${c}" stroke-width="${sel ? 5 : 3}" stroke-linecap="round"${full ? ' stroke-dasharray="5 4"' : ''} opacity="${sel ? 1 : view === 'both' ? .55 : .8}"/></g>`;
+    };
+    if (showRate) { bars.filter(b => b.s.id !== graphSel.id).forEach(b => { g += bar(b, false); }); }
+    if (showMain) { lines.filter(l => l.s.id !== graphSel.id).forEach(l => { g += one(l, false); }); }
+    if (showRate) bars.filter(b => b.s.id === graphSel.id).forEach(b => { g += bar(b, true); });   // highlighted one drawn on top
+    if (showMain) lines.filter(l => l.s.id === graphSel.id).forEach(l => { g += one(l, true); });
     g += '</svg>';
     // Second, shorter graph: minutes per 1% against battery %. Green = the fitted rate for each 1% step;
     // each charge is a bar from its start % to its end % at the average minutes per 1% it took.
     {
-      const H2 = 150, B2 = 30, X2 = p => L + (p - lo) / (hi - lo) * (W - L - Rm);
+      const T = 10, H2 = 150, B2 = 30, X2 = p => L + (p - lo) / (hi - lo) * (W - L - Rm);
       const bars = ss.map(x => ({ s: x, y: x.minutes / (x.end - x.start) }));
       const rs = []; for (let i = lo; i < hi; i++) rs.push(m.rates[i]);
       const top = Math.max(...rs, ...bars.map(b => b.y)) * 1.15 || 1, st2 = niceStep(top), yTop = Math.ceil(top / st2) * st2;
       const Y2 = v => T + (yTop - v) / yTop * (H2 - T - B2);
-      g += `<div class="note" style="margin:10px 0 2px"><b>Minutes per 1%</b></div>`;
+      g += `<button type="button" id="cgBottomTog" class="note" style="display:block;width:100%;text-align:left;margin:10px 0 2px;background:none;border:0;padding:4px 0;font:inherit;color:var(--ink);cursor:pointer"><b>${st.cgBottom ? '▾' : '▸'} Minutes per 1% by battery %</b></button>`;
+      if (st.cgBottom) {
       g += `<svg viewBox="0 0 ${W} ${H2}" width="100%" style="display:block;font:11px system-ui" role="img" aria-label="Minutes per percent graph">`;
       for (let v = 0; v <= yTop + 1e-9; v += st2) g += `<line x1="${L}" x2="${W - Rm}" y1="${Y2(v)}" y2="${Y2(v)}" stroke="var(--line)"/><text x="${L - 4}" y="${Y2(v) + 4}" text-anchor="end" fill="var(--muted)">${fmtN(v)}</text>`;
       for (let p = lo; p <= hi; p += 10) g += `<line x1="${X2(p)}" x2="${X2(p)}" y1="${T}" y2="${H2 - B2}" stroke="var(--line)" stroke-dasharray="2 3"/><text x="${X2(p)}" y="${H2 - B2 + 14}" text-anchor="middle" fill="var(--muted)">${p}%</text>`;
@@ -1434,6 +1475,7 @@ details.loc summary .clab{font-size:15px}
       bars.filter(b => b.s.id !== graphSel.id).forEach(b => { g += bar(b, false); });
       bars.filter(b => b.s.id === graphSel.id).forEach(b => { g += bar(b, true); });
       g += '</svg>';
+      }
     }
     const sel = ss.find(x => x.id === graphSel.id);
     const info = sel
@@ -1443,6 +1485,7 @@ details.loc summary .clab{font-size:15px}
       : `<div class="note">${ss.length} charge${ss.length === 1 ? '' : 's'} · filled dot = start, open dot = end · tap one to highlight it.</div>`;
     box.innerHTML = tog + g + info;
     bindShowNo();
+    const cbt = $('cgBottomTog'); if (cbt) cbt.onclick = () => { st.cgBottom = !st.cgBottom; save(); drawChargeGraph(); };
     const nu = $('graphNoUse');
     if (nu) nu.onclick = () => {
       const c = st.sessions.find(x => x.id === graphSel.id); if (!c) return;
@@ -1460,9 +1503,19 @@ details.loc summary .clab{font-size:15px}
     };
   }
   let graphSel = { id: null, armed: false };
+  const CG_VIEWS = [['main', 'Charging'], ['rate', 'Min per 1%'], ['both', 'Both']];
+  function cgViewSeg() {
+    const box = $('cgView'); box.innerHTML = '';
+    CG_VIEWS.forEach(([v, label]) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
+      if (v === (st.cgView || 'main')) b.className = 'on';
+      b.onclick = () => { st.cgView = v; save(); drawChargeGraph(); };
+      box.append(b);
+    });
+  }
   function bindShowNo() { const b = $('graphShowNo'); if (b) b.onclick = () => { st.showNoUse = !st.showNoUse; save(); drawChargeGraph(); }; }
   $('chargeGraphBox').addEventListener('click', e => {
-    if (e.target.closest('#graphDel, #graphNoUse, #graphShowNo')) return;
+    if (e.target.closest('#graphDel, #graphNoUse, #graphShowNo, #cgBottomTog')) return;
     const gEl = e.target.closest('[data-cid]');
     if (gEl) {
       const id = +gEl.getAttribute('data-cid');

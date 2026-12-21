@@ -1,5 +1,5 @@
 {
-  "version": "1.21.0",
-  "summary": "Minutes per 1% graph added under the charging graph",
-  "built": "2026-12-21 22:53"
+  "version": "1.22.0",
+  "summary": "Charging graph: minutes per 1% view, both view, collapsible bottom graph",
+  "built": "2026-12-21 22:58"
 }
