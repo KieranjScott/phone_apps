@@ -56,7 +56,8 @@ Each change to the add-on needs a higher version in `manifest.json` and a fresh 
 ### 3. Limits on searching
 - **Search window:** 60 seconds to find a song. If none is picked, a countdown shows until searching is allowed again.
 - **Wait after picking a song:** until that song finishes, then searching opens again straight away.
-  Ask: what if the song turns out to be the wrong one?
+- **Wrong song:** a 20 second grace period. Backing out within the first 20 seconds of the song (ads not counted) returns
+  to searching with whatever was left of the 60 seconds, so it gives no extra search time.
 - **Wait after a failed search:** 2.5 minutes, as its own setting.
 - **Suggested videos** are locked during the wait too, otherwise they are a way around it.
 
@@ -64,6 +65,9 @@ Each change to the add-on needs a higher version in `manifest.json` and a fresh 
 - **Block "compilation shorts":** long videos made of 30-second clips of many songs.
   - Longest video allowed: 6 minutes (big hits average about 3.5). The odd long song will be blocked too.
   - Words in the title, such as "compilation", "mix" or "shorts".
+  - Many chapters, or a long list of timestamps in the description. A normal song video rarely has any.
+    Ask: how many before it's blocked?
+  - Listening to the audio for song changes was considered, but is too heavy for a phone add-on.
 - **Community block lists:** none found just for compilations, but there are lists for AI-made videos and content farms
   (AiSList, bokblock-lists). A copy built into the add-on would avoid any outside connection. Left out for now.
 - **Favourites list**, so a known song doesn't need a search (like "Watch it again" in YouTube Kids).
