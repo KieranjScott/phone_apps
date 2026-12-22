@@ -69,17 +69,20 @@ The numbers are agreed starting values, each with its own setting behind the PIN
     YouTube's choice.
   - When on: the next song must pass the same checks (6 minutes, no compilations, no Shorts), or it's skipped. Searching
     opens once the picked song finishes, and stays open while autoplay carries on.
-- **Auto-dim** (music for playing games, without the pull of the screen), a setting. Starts switched off.
+- **Game mode (auto-dim)**: music while playing games, without a bright phone in view. A setting. Starts switched off.
   - Its normal position (on or off for each profile) is set behind the PIN.
   - **Anyone can switch it on without the PIN**, from the quick settings (section 6). **Switching it off needs the PIN.**
     It stays on until then, even if the page is reloaded or Firefox is closed.
   - A song plays at normal brightness for 15 seconds (its own setting), then the picture fades until almost nothing can be
-    seen. The music carries on, and the picture comes back when the song ends. Ads don't count towards the 15 seconds.
+    seen. The music carries on, and the picture comes back when the music ends. Ads don't count towards the 15 seconds.
   - Done with a nearly black cover over the page, because an add-on can't change the phone's own brightness.
   - Tapping doesn't brighten it, but shows a faint pause button for a few seconds. Unlike the black screen button, there's
     no slide to wake; the PIN brightens it early.
   - Dimmed time counts with black screen time in the listening summary.
-  - Ask: with a playlist or autoplay, does each new song get its 15 seconds, or does it stay dim until the music stops?
+  - With a playlist or autoplay, only the first song gets its 15 seconds. It then stays dim until the music stops.
+  - **No touching the phone:** a playlist must play from start to end by itself. Keep the screen awake between songs so the
+    phone doesn't lock, and answer YouTube's "Continue watching?" pause automatically. To test on the phone with a playlist
+    of an hour or more.
 - **Bedtime cutoff:** 9 pm, as a setting with an on/off switch. Late phone use, music included, is linked to less sleep.
   - Picture warnings on the screen 30, 15 and 5 minutes before: a clock face with the time left shaded in, shrinking each
     time. Each shows for a few seconds, doesn't stop the music, and also shows over the black screen.
@@ -138,11 +141,11 @@ The numbers are agreed starting values, each with its own setting behind the PIN
 
 ### 6. Settings and Help menu
 - Two small buttons on the page: a **cog** for the PIN settings and a second icon (sliders) for the quick settings.
-- **Quick settings**, no PIN: switch auto-dim on (its off position shows a padlock and asks for the PIN), profile picture,
+- **Quick settings**, no PIN: switch game mode on (its off position shows a padlock and asks for the PIN), profile picture,
   colour scheme, own listening summary, and Help.
 - **Settings**, behind a PIN, so they can be changed without a new version or signing: search window, wait after a failed
   search, longest video, shortest average chapter, compilation blocking on/off, AI slop filter on/off, autoplay on/off,
-  number of autoplay songs, auto-dim on/off and its delay, bedtime and morning
+  number of autoplay songs, game mode on/off and its delay, bedtime and morning
   times, and viewing the log.
 - **Profiles**, three to start with and more can be added, each with a name that can be changed. The names are typed in on the phone the first time it's opened,
   so they aren't in this public repository.
