@@ -354,6 +354,7 @@ details.loc summary .clab{font-size:15px}
     <li>When you arrive, tap <b>End trip</b>. Location now shows where you finished, and Distance is filled in from the GPS (change it to the bike's figure if you like). Type the battery % and <b>Save trip</b>. This can wait until later; the trip stays saved on the phone.</li>
     <li><b>Assist</b>, <b>Pedalling</b> and <b>Terrain</b> start with whatever you used last time. <b>Perceived headwind</b> (how it felt, typed in by you, separate from the measured wind) flashes on None until you tap a choice; tap None if there was none. If you don't tap, the trip is saved with no perceived headwind recorded. <b>Breaks</b> starts at No each time.</li>
   </ol>
+  <p><b>GPS incomplete</b>: if the app was closed (or GPS was lost) for more than 5% of the trip, distance, speed and climbing are left blank instead of guessed, and the trip isn't used in the graphs. The battery, times and places are still saved. To use it anyway, tap the trip in the log, type the bike's distance and set <b>Use in graphs</b> to Yes.</p>
   <p>Outdoor temperature is only taken at the start time and start location, because that's the battery's starting temperature, which is likely what matters most for how it performs on the ride.</p>
   <p>The trip is saved with its start and end place names, distance, moving time, average speed, climbing and wind. The raw GPS track is deleted when you save the trip (tap <b>Save GPX</b> first if you want a copy).</p>
   <p><b>Wind</b> comes from Weather Underground's personal weather stations (your key goes in Settings), worked out when you end the trip, in this way: the ride is split by time into start, middle and end (fewer for short rides); each part uses up to three nearby stations, ignores an odd one out, works the wind out at each clock 5-minute mark, and splits it into headwind (or tailwind) and crosswind along the route you actually rode. The status says full, partial or none; with none the wind is left blank. Only a rounded location (about 1 km) for each point and the station names are sent, never the track.</p>
@@ -421,6 +422,7 @@ details.loc summary .clab{font-size:15px}
   <div class="assist"><span class="clab">Perceived<br>headwind</span><div class="aseg hw" id="ehSeg"></div></div>
   <div class="assist"><span class="clab">Terrain</span><div class="aseg" id="etSeg"></div></div>
   <div class="assist"><span class="clab">Breaks</span><div class="aseg" id="ebSeg"></div></div>
+  <div class="assist"><span class="clab">Use in<br>graphs</span><div class="aseg" id="euSeg"></div></div>
   <label style="margin-top:6px">Extra comment (optional)
     <input type="text" id="te2" maxlength="80" placeholder="Up to 80 characters" style="font-size:17px">
   </label>
@@ -705,6 +707,7 @@ details.loc summary .clab{font-size:15px}
   // For privacy a place is stored up to BLUR_M away from where it really is, in a random direction (new random
   // offset each time it's placed or moved), so the saved data never holds the exact spot. NEAR_M allows for that.
   const NEAR_M = 300, BLUR_M = 200, MAX_ACC = 30;
+  const GAP_MAX = 0.05;          // GPS missing for more than this share of a trip: marked GPS incomplete and not used
   const dist = (a, b) => GpsCore.metres([0, a.lat, a.lon], [0, b.lat, b.lon]);
   function blur(pos) {
     const r = BLUR_M * Math.sqrt(Math.random()), a = 2 * Math.PI * Math.random();   // even spread over the circle
@@ -1009,11 +1012,13 @@ details.loc summary .clab{font-size:15px}
     if (!ended) { renderRide(); return; }
     renderEndLoc();
     const s = p.summary;
-    $('rideSummary').textContent = s && s.points ? `GPS: ${s.km.toFixed(2)} km, moving ${clock(s.movingS * 1000)}`
+    const usable = s && s.points && !s.incomplete;
+    $('rideSummary').textContent = s && s.incomplete ? `GPS incomplete: missing for ${fmt(s.missMin)} of ${fmt((p.endTime - p.time) / 60000)}. Distance, speed and climbing are left blank, and this trip won't be used in the graphs. You can type the bike's distance.`
+      : usable ? `GPS: ${s.km.toFixed(2)} km, moving ${clock(s.movingS * 1000)}`
       + (hasT(s.avgKmh) ? `, average ${s.avgKmh.toFixed(1)} km/h` : '') + (hasT(s.climbM) ? `, climbed about ${Math.round(s.climbM)} m` : '') + '.'
       : 'No GPS track for this trip, so type the distance from the bike.';
-    $('tripKm').placeholder = s && s.points ? s.km.toFixed(1) : '';
-    if (s && s.points && !p.kmFilled && document.activeElement !== $('tripKm')) { $('tripKm').value = s.km.toFixed(1); p.kmFilled = true; save(); }
+    $('tripKm').placeholder = usable ? s.km.toFixed(1) : '';
+    if (usable && !p.kmFilled && document.activeElement !== $('tripKm')) { $('tripKm').value = s.km.toFixed(1); p.kmFilled = true; save(); }
     const w = p.wind;
     const used = w && w.groups ? w.groups.map(g => g.used.length ? `${g.name} ${g.used.join(', ')}` : `${g.name}: no station`).join('; ') : '';
     $('windNote').textContent = p.windState === 'fetching' ? 'Working out the wind over your ride…'
@@ -1038,7 +1043,7 @@ details.loc summary .clab{font-size:15px}
       const w = t.wind;
       const wTxt = w && hasT(w.speed) ? `${w.speed}${hasT(w.head) ? (w.head >= 0 ? ' · head ' + w.head : ' · tail ' + (-w.head)) : ''}` : '–';
       h += `<tr data-edittrip="${t.id}" style="cursor:pointer"><td>${new Date(t.time).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</td>
-        <td>${esc(tripLabel(t))}${t.assist || (t.headwind && t.headwind !== 'No headwind') || t.terrain === 'Uphill' || t.breaks || t.comment || t.note ? `<div class="note" style="margin-top:2px">${esc([t.assist ? 'Assist ' + t.assist : '', t.headwind && t.headwind !== 'No headwind' ? t.headwind : '', t.terrain === 'Uphill' ? 'Uphill' : '', t.breaks ? 'Breaks' : '', t.comment, t.note].filter(Boolean).join(' · '))}</div>` : ''}</td><td>${hasT(t.km) ? t.km : '–'}</td><td>${t.startBatt}→${t.endBatt}%</td><td>${perKm}</td>
+        <td>${esc(tripLabel(t))}${t.gpsIncomplete || t.noUse || t.assist || (t.headwind && t.headwind !== 'No headwind') || t.terrain === 'Uphill' || t.breaks || t.comment || t.note ? `<div class="note" style="margin-top:2px">${esc([t.gpsIncomplete ? 'GPS incomplete' : '', t.noUse ? 'Not used in graphs' : '', t.assist ? 'Assist ' + t.assist : '', t.headwind && t.headwind !== 'No headwind' ? t.headwind : '', t.terrain === 'Uphill' ? 'Uphill' : '', t.breaks ? 'Breaks' : '', t.comment, t.note].filter(Boolean).join(' · '))}</div>` : ''}</td><td>${hasT(t.km) ? t.km : '–'}</td><td>${t.startBatt}→${t.endBatt}%</td><td>${perKm}</td>
         <td>${wTxt}</td><td>${fmtT(t.tempC)}</td><td class="x"><button data-deltrip="${t.id}" aria-label="Delete">×</button></td></tr>`;
     });
     box.innerHTML = h + '</table></div><div class="note">Wind is averaged over the ride. "head" is the part blowing in your face, "tail" the part behind you. Temp is at the start. Tap a trip to change or correct it.</div>';
@@ -1198,19 +1203,28 @@ details.loc summary .clab{font-size:15px}
     const p = st.trip; if (!p || p.endTime) return;
     const time = p.time;
     stopRec();
-    p.endTime = Date.now();
+    const endTime = Date.now();       // stored only once the last position is in, so closing the app here loses nothing
     let g = good(), last = g[g.length - 1];
-    if (!last) {     // no good fix during the ride: one last try for where you are
+    const stale = () => !last || endTime - last[0] > 15000;
+    if (stale()) {   // no recent good fix (e.g. the app was closed during the ride): find where you are now
+      $('endTrip').disabled = true; $('endTrip').textContent = 'Finding where you are…';
       const f = await locate();
-      if (f && f.acc <= MAX_ACC && track) { track.pts.push([f.t, f.lat, f.lon, f.acc, f.alt, null]); saveTrack(); g = good(); last = g[g.length - 1]; }
+      $('endTrip').disabled = false; $('endTrip').textContent = 'End trip';
+      if (f && f.acc <= MAX_ACC && track && st.trip && st.trip.time === time) { track.pts.push([Math.max(f.t, last ? last[0] + 1 : 0), f.lat, f.lon, f.acc, f.alt, null]); saveTrack(); g = good(); last = g[g.length - 1]; }
     }
-    const q = st.trip; if (!q || q.time !== time) return;
+    const q = st.trip; if (!q || q.time !== time || q.endTime) return;
+    q.endTime = endTime;
+    if (last && endTime - last[0] > 60000) last = null;    // an old position isn't where the trip ended: leave it blank
     q.ePos = last ? { lat: last[1], lon: last[2], acc: last[3] } : null;
     if (q.ePos) { q.eLat = r2(q.ePos.lat); q.eLon = r2(q.ePos.lon); }
     if (!q.sPos && g.length) q.sPos = { lat: g[0][1], lon: g[0][2], acc: g[0][3] };
     if (!q.toManual) { const n = nearest(q.ePos); q.to = n ? n.loc.name : ''; }
     const s = GpsCore.summarise(track ? track.pts : [], MAX_ACC);
     q.summary = { km: s.km, movingS: s.movingS, avgKmh: s.avgKmh, climbM: s.climbM, descentM: s.descentM, points: s.points };
+    const miss = GpsCore.missing(track ? track.pts : [], q.time, q.endTime, MAX_ACC);
+    q.summary.missMin = Math.round(miss.ms / 6000) / 10;
+    // Too much missing: no distance, speed or climbing rather than wrong ones, and the trip stays out of the graphs.
+    if (miss.share > GAP_MAX) Object.assign(q.summary, { incomplete: true, km: null, movingS: null, avgKmh: null, climbM: null, descentM: null });
     save(); renderTrip(); getWind();
   };
   $('retryWind').onclick = getWind;
@@ -1222,13 +1236,15 @@ details.loc summary .clab{font-size:15px}
     if (e > p.startBatt) { toast(`That's above the ${p.startBatt}% you started with`); return; }
     if (!isNaN(km) && km < 0) { toast('Check the distance'); return; }
     if (p.windState === 'fetching') { toast('Still working out the wind — a moment'); return; }
-    const s = p.summary || {};
+    const s = p.summary || {}, gps = s.points && !s.incomplete;
     const t = { id: p.id, time: p.time, endTime: p.endTime, from: p.from || suburb(p.sPos), to: p.to || suburb(p.ePos),
       startBatt: p.startBatt, endBatt: e, km: isNaN(km) ? null : Math.round(km * 10) / 10, tempC: hasT(p.tempC) ? p.tempC : null,
       sLat: p.sLat, sLon: p.sLon, eLat: p.eLat, eLon: p.eLon, wind: p.wind || null,
-      gpsKm: s.points ? Math.round(s.km * 100) / 100 : null, movingMin: s.points ? Math.round(s.movingS / 6) / 10 : null,
+      gpsKm: gps ? Math.round(s.km * 100) / 100 : null, movingMin: gps ? Math.round(s.movingS / 6) / 10 : null,
       avgKmh: r1(s.avgKmh), climbM: hasT(s.climbM) ? Math.round(s.climbM) : null, descentM: hasT(s.descentM) ? Math.round(s.descentM) : null,
       assist: curA(), headwind: curH(), terrain: curT(), breaks: !!p.breaks, comment: curC1(), note: $('c2').value.trim().slice(0, 80) };
+    if (hasT(s.missMin)) t.gpsMissMin = s.missMin;
+    if (s.incomplete) { t.gpsIncomplete = true; t.noUse = true; }
     st.trips.push(t);
     st.commentLast = curC1();
     st.assistLast = curA();       // the next trip starts with the same effort, assist level
@@ -1368,27 +1384,28 @@ details.loc summary .clab{font-size:15px}
   $('c2').oninput = () => { if (st.trip) { st.trip.c2 = $('c2').value.slice(0, 80); save(); } };
 
   // ---------- journeys: edit a logged one ----------
-  let editing = null, editC1 = '', editA = '', editB = false, editT = 'Flat', editH = '';
+  let editing = null, editC1 = '', editA = '', editB = false, editU = true, editT = 'Flat', editH = '';
   const renderE1 = effortSeg('e1Seg', () => editC1, v => { editC1 = v; });
   const renderEA = assistSeg('e0Seg', () => editA, v => { editA = v; });
   const renderEB = yesNo('ebSeg', () => editB, v => { editB = v; });
+  const renderEU = yesNo('euSeg', () => editU, v => { editU = v; });
   const renderET = terrainSeg('etSeg', () => editT, v => { editT = v; });
   const renderEH = headwindSeg('ehSeg', () => editH, v => { editH = v; });
   function editTrip(id) {
     const t = st.trips.find(x => x.id == id); if (!t) return;
     editing = t.id; editC1 = typeof t.comment === 'string' ? t.comment : '';
     editA = typeof t.assist === 'string' ? t.assist : '';
-    editB = !!t.breaks;
+    editB = !!t.breaks; editU = !t.noUse;
     editH = typeof t.headwind === 'string' ? t.headwind : '';   // older journeys: not recorded, none lit
     editT = typeof t.terrain === 'string' && t.terrain ? t.terrain : 'Flat';
-    $('teInfo').textContent = `Began ${when(t.time)}, ended ${when(t.endTime)}.`;
+    $('teInfo').textContent = `Began ${when(t.time)}, ended ${when(t.endTime)}.${t.gpsIncomplete ? ` GPS incomplete${hasT(t.gpsMissMin) ? `: missing for ${fmt(t.gpsMissMin)}` : ''}.` : ''}`;
     const old = 'from' in t || 'to' in t;
     $('teFrom').value = old ? t.from || '' : t.kind === 'hw' ? 'Home' : t.kind === 'wh' ? 'Work' : (t.name || '');
     $('teTo').value = old ? t.to || '' : t.kind === 'hw' ? 'Work' : t.kind === 'wh' ? 'Home' : '';
     $('teStart').value = t.startBatt; $('teEnd').value = t.endBatt;
     $('teKm').value = hasT(t.km) ? t.km : ''; $('teTemp').value = hasT(t.tempC) ? t.tempC : '';
     $('te2').value = t.note || '';
-    renderEA(); renderEH(); renderET(); renderEB(); renderE1(); open('tripEdit');
+    renderEA(); renderEH(); renderET(); renderEB(); renderEU(); renderE1(); open('tripEdit');
   }
   $('teSave').onclick = () => {
     const t = st.trips.find(x => x.id == editing); if (!t) return;
@@ -1404,7 +1421,7 @@ details.loc summary .clab{font-size:15px}
     t.from = $('teFrom').value.trim().slice(0, 30); t.to = $('teTo').value.trim().slice(0, 30);
     t.startBatt = s0; t.endBatt = e; t.km = km === null ? null : Math.round(km * 10) / 10;
     t.tempC = tc === null ? null : Math.round(tc * 10) / 10;
-    t.assist = editA; if (editH) t.headwind = editH; t.terrain = editT; t.breaks = editB; t.comment = editC1; t.note = $('te2').value.trim().slice(0, 80);
+    t.assist = editA; if (editH) t.headwind = editH; t.terrain = editT; t.breaks = editB; t.noUse = !editU; t.comment = editC1; t.note = $('te2').value.trim().slice(0, 80);
     save(); $('tripEdit').style.display = 'none'; renderAll();
     toast('Journey updated', () => { Object.assign(t, old); save(); renderAll(); });
   };
@@ -1658,9 +1675,10 @@ details.loc summary .clab{font-size:15px}
   function drawTripGraph() {
     tgViewSeg();
     const view = st.tgView || 'wind', box = $('tripGraphBox');
-    const nBreaks = st.trips.filter(t => t.breaks).length;
+    const nBreaks = st.trips.filter(t => t.breaks && !t.noUse).length;
+    const nOut = st.trips.filter(t => t.noUse).length;
     const tog = nBreaks ? `<button class="btn secondary small" id="tgBreaks" style="margin:0 0 6px">${st.tgShowBreaks ? 'Hide' : 'Show'} trips with breaks (${nBreaks})</button>` : '';
-    const base = st.trips.filter(t => (st.tgShowBreaks || !t.breaks) && tripKm(t) && t.startBatt > t.endBatt);
+    const base = st.trips.filter(t => !t.noUse && (st.tgShowBreaks || !t.breaks) && tripKm(t) && t.startBatt > t.endBatt);
     // Wind and Felt views get a strip above the plot for R², so it never sits on top of any dots or lines.
     const W = 340, H = 260, L = 40, Rm = 10, T = (st.tgView || 'wind') === 'batt' ? 10 : 24, B = 34;
     let pts = [], xLab = '', yLab = '', help = '', extra = '';
@@ -1757,7 +1775,7 @@ details.loc summary .clab{font-size:15px}
       info = `<div class="note" style="color:var(--amber)"><b>${when(t.time)} · ${esc(tripLabel(t))}</b><br>${tripKm(t)} km, ${t.startBatt}→${t.endBatt}% (${((t.startBatt - t.endBatt) / tripKm(t)).toFixed(2)} %/km)`
         + `${w && hasT(w.head) ? (w.head >= 0 ? ` · headwind ${w.head}` : ` · tailwind ${-w.head}`) + ' km/h' : ''}${t.headwind ? ' · felt: ' + esc(t.headwind.toLowerCase()) : ''}`
         + `${t.assist ? ' · ' + t.assist : ''}${t.terrain === 'Uphill' ? ' · uphill' : ''}${t.breaks ? ' · breaks' : ''}${tgSel.armed ? '' : ' · tap again to open it'}</div>`;
-    } else info = `<div class="note">${pts.length} trip${pts.length === 1 ? '' : 's'}. ${extra}</div>`;
+    } else info = `<div class="note">${pts.length} trip${pts.length === 1 ? '' : 's'}. ${extra}${nOut ? ` ${nOut} not used (see Use in graphs on the trip).` : ''}</div>`;
     box.innerHTML = tog + g + legend + info;
     bindTg();
     if (sp && tgSel.armed) { tgSel = { id: sp.t.id, armed: false }; editTrip(sp.t.id); }
@@ -1872,13 +1890,13 @@ details.loc summary .clab{font-size:15px}
     const o = v => hasT(v) ? v : '';
     const rows = [['start_time', 'end_time', 'trip', 'start_pct', 'end_pct', 'km', 'outdoor_temp_c', 'start_lat', 'start_lon', 'end_lat', 'end_lon',
       'wind_source', 'wind_avg_kmh', 'wind_from_deg', 'trip_bearing_deg', 'headwind_kmh', 'crosswind_kmh', 'wind_readings', 'stations_used', 'stations_ignored', 'assist', 'headwind_felt', 'terrain', 'breaks', 'pedal_effort', 'extra_comment',
-      'from', 'to', 'wind_status', 'gps_km', 'moving_min', 'avg_moving_kmh', 'climb_m', 'descent_m']];
+      'from', 'to', 'wind_status', 'gps_km', 'moving_min', 'avg_moving_kmh', 'climb_m', 'descent_m', 'gps_status', 'gps_missing_min', 'dont_use']];
     const q = s => '"' + String(s || '').replace(/"/g, '""') + '"';
     st.trips.forEach(t => { const w = t.wind || {};
       rows.push([new Date(t.time).toISOString(), new Date(t.endTime).toISOString(), '"' + tripLabel(t).replace(/"/g, '""') + '"',
         t.startBatt, t.endBatt, o(t.km), o(t.tempC), o(t.sLat), o(t.sLon), o(t.eLat), o(t.eLon),
         w.src || '', o(w.speed), o(w.dir), o(w.bearing), o(w.head), o(w.cross), o(hasT(w.marksWithWind) ? w.marksWithWind : w.n), (w.stations || []).join(' '), (w.ignored || []).join(' '), t.assist || '', t.headwind || '', t.terrain || '', t.breaks ? 'yes' : 'no', q(t.comment), q(t.note),
-        q(t.from), q(t.to), w.status || '', o(t.gpsKm), o(t.movingMin), o(t.avgKmh), o(t.climbM), o(t.descentM)]); });
+        q(t.from), q(t.to), w.status || '', o(t.gpsKm), o(t.movingMin), o(t.avgKmh), o(t.climbM), o(t.descentM), t.gpsIncomplete ? 'incomplete' : hasT(t.gpsMissMin) ? 'complete' : '', o(t.gpsMissMin), t.noUse ? 'yes' : '']); });
     const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);

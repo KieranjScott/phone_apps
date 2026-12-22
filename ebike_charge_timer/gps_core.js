@@ -92,6 +92,16 @@
   // ignored while stopped, and only counted once it has moved more than 3 m from the last turning point,
   // so the up-and-down wobble doesn't add fake climb.
   const SMOOTH_S = 60, DEAD_BAND_M = 3, MOVING_MS = 1.0;
+  // How much of the trip has no good GPS: the total of every stretch of GAP_S or longer without a good fix,
+  // including before the first one and after the last one.
+  const GAP_S = 30;
+  function missing(pts, start, end, maxAcc = 30) {
+    const ts = [start, ...(pts || []).filter(x => x[3] <= maxAcc).map(x => Math.min(end, Math.max(start, x[0]))), end];
+    let ms = 0;
+    for (let i = 1; i < ts.length; i++) if (ts[i] - ts[i - 1] >= GAP_S * 1000) ms += ts[i] - ts[i - 1];
+    return { ms, share: end > start ? ms / (end - start) : 0 };
+  }
+
   function summarise(pts, maxAcc = 30) {
     const p = (pts || []).filter(x => x[3] <= maxAcc);
     const out = { km: 0, movingS: 0, avgKmh: null, climbM: null, descentM: null, from: null, to: null, points: p.length };
@@ -99,14 +109,16 @@
     out.from = suburbOf(p[0][1], p[0][2]); out.to = suburbOf(p[p.length - 1][1], p[p.length - 1][2]);
 
     const moving = [false];
+    let loggedKm = 0;      // distance without the straight lines across gaps, so a gap can't push the average speed up
     for (let i = 1; i < p.length; i++) {
       const d = metres(p[i - 1], p[i]), dt = (p[i][0] - p[i - 1][0]) / 1000;
       out.km += d / 1000;
+      if (dt < GAP_S) loggedKm += d / 1000;
       const sp = p[i][5] != null ? p[i][5] : dt > 0 ? d / dt : 0;
       moving[i] = sp >= MOVING_MS;
-      if (moving[i] && dt > 0 && dt < 30) out.movingS += dt;
+      if (moving[i] && dt > 0 && dt < GAP_S) out.movingS += dt;
     }
-    if (out.movingS > 0) out.avgKmh = out.km / (out.movingS / 3600);
+    if (out.movingS > 0) out.avgKmh = loggedKm / (out.movingS / 3600);
 
     // Heights: centred moving average over SMOOTH_S seconds.
     const h = p.map(x => x[4]);
@@ -304,5 +316,5 @@
     };
   }
 
-  window.GpsCore = { createRecorder, summarise, suburbOf, metres, bearing, wuWind, WIND_DEFAULTS };
+  window.GpsCore = { createRecorder, summarise, missing, suburbOf, metres, bearing, wuWind, WIND_DEFAULTS };
 })();
