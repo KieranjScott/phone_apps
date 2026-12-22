@@ -1,4 +1,4 @@
 // The E-bike app has its own version number, separate from the rest of phone_apps.
 // ../version.js shows this version and checks this folder's version.json for updates.
 // Bump it with: python3 tools/bump_version.py --app ebike_charge_timer patch|minor|major "summary"
-window.APP_VERSION = { loaded: {"version": "1.25.2", "built": "2026-12-22 14:32", "summary": "The charge button now says Start charging"}, base: new URL(".", document.currentScript.src).href };
+window.APP_VERSION = { loaded: {"version": "1.26.0", "built": "2026-12-22 19:37", "summary": "Settings can now sign in to Polar and check for rides"}, base: new URL(".", document.currentScript.src).href };

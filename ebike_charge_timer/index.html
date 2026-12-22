@@ -6,7 +6,7 @@
 <!-- Security: this page may connect only to this site, the Open-Meteo weather service (temperature, for locations
      rounded to about 1 km) and Weather Underground's data API (station wind for trips, only when the owner has pasted a key). Data only.
      Map pictures for placing saved places come from OpenStreetMap's tile server (images only). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://api.weather.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://api.weather.com https://polarremote.com https://www.polaraccesslink.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>E-bike</title>
 <style>
@@ -306,6 +306,19 @@ details.loc summary .clab{font-size:15px}
     <input type="number" id="setWTol" inputmode="numeric" min="0" max="200" step="5"></label>
   <div class="note">Standard settings: 5 stations, 5 km, 50%. Changes apply the next time the wind is worked out.</div>
 
+  <h3 style="margin-top:18px" id="polarHead">Polar watch</h3>
+  <label>Client ID
+    <input type="password" id="setPolarId" autocomplete="off" spellcheck="false" placeholder="paste the Client ID" style="font-size:16px;display:block;width:100%;box-sizing:border-box">
+  </label>
+  <label style="margin-top:8px">Client secret
+    <input type="password" id="setPolarSecret" autocomplete="off" spellcheck="false" placeholder="paste the Client secret" style="font-size:16px;display:block;width:100%;box-sizing:border-box">
+  </label>
+  <button class="btn secondary" id="polarConnect">Connect to Polar</button>
+  <button class="btn secondary" id="polarCheck" hidden>Check for rides</button>
+  <button class="btn secondary" id="polarForget" hidden>Forget Polar on this phone</button>
+  <div class="note" id="polarState" role="status" style="font-weight:600"></div>
+  <div class="note">Connect opens Polar's own sign-in page, so this app never sees your Polar password. The ID, secret and sign-in are kept only on this phone and aren't in any export. Polar only shares rides synced after you connect.</div>
+
   <h3 style="margin-top:18px">Data</h3>
   <button class="btn secondary" id="exportCsv">Export charge log (CSV)</button>
   <button class="btn secondary" id="exportTrips">Export journey log (CSV)</button>
@@ -437,6 +450,7 @@ details.loc summary .clab{font-size:15px}
 <div class="toast" id="toast"><span id="toastMsg"></span><button id="toastUndo" hidden>Undo</button></div>
 
 <script src="gps_core.js"></script>
+<script src="polar.js"></script>
 <script>
 (() => {
   const KEY = 'chargeTimer.v1';
@@ -1771,7 +1785,7 @@ details.loc summary .clab{font-size:15px}
   $('openSettings').onclick = () => {
     $('setTarget').value = st.target; $('setGuess').value = st.guess;
     $('setAutoTemp').checked = !!st.autoTemp; $('setGps').checked = !!st.useGps; $('setLat').value = st.lat; $('setLon').value = st.lon;
-    $('setWUKey').value = st.wuKey; showKeyState();
+    $('setWUKey').value = st.wuKey; showKeyState(); fillSettingsPolar();
     $('setWSearch').value = st.wSearch; $('setWMaxKm').value = st.wMaxKm; $('setWTol').value = st.wTol;
     open('settings');
   };
@@ -1781,6 +1795,54 @@ details.loc summary .clab{font-size:15px}
   $('setWMaxKm').onchange = () => { st.wMaxKm = clampNum($('setWMaxKm').value, 0.5, 50, 5); $('setWMaxKm').value = st.wMaxKm; save(); };
   $('setWTol').onchange = () => { st.wTol = clampNum($('setWTol').value, 0, 200, 50); $('setWTol').value = st.wTol; save(); };
   $('setWUKey').onchange = () => { st.wuKey = $('setWUKey').value.trim().slice(0, 100); save(); showKeyState(); };
+
+  // ---------- Polar watch: sign in and check which rides Polar shares ----------
+  let polarBusy = false;
+  function showPolar(msg) {
+    const p = PolarLink.load();
+    $('polarConnect').textContent = p.token ? 'Sign in to Polar again' : 'Connect to Polar';
+    $('polarCheck').hidden = !p.token; $('polarForget').hidden = !(p.id || p.secret || p.token);
+    [$('polarConnect'), $('polarCheck'), $('polarForget')].forEach(b => { b.disabled = polarBusy; });
+    $('polarState').textContent = msg || (p.token ? 'Signed in to Polar on this phone.' : 'Not connected yet.');
+  }
+  function fillSettingsPolar() { const p = PolarLink.load(); $('setPolarId').value = p.id || ''; $('setPolarSecret').value = p.secret || ''; if (!polarBusy) showPolar(); }
+  function keepPolarKeys() {
+    const p = PolarLink.load(), id = $('setPolarId').value.trim().slice(0, 200), secret = $('setPolarSecret').value.trim().slice(0, 200);
+    if (id !== (p.id || '') || secret !== (p.secret || '')) { p.id = id; p.secret = secret; delete p.token; delete p.linked; PolarLink.store(p); showPolar(); }
+    return id && secret;
+  }
+  $('setPolarId').onchange = $('setPolarSecret').onchange = keepPolarKeys;
+  async function polarRun(first, job) {
+    if (polarBusy) return;
+    polarBusy = true; showPolar(first);
+    let msg;
+    try { msg = await job(); } catch (e) { msg = e.kind ? e.message : 'Something went wrong talking to Polar. Try again.'; }
+    polarBusy = false; showPolar(msg);
+  }
+  async function polarSummary() {
+    const l = await PolarLink.rides();
+    if (!l.length) return 'Connected. No rides to share yet: Polar only shares ones synced from now on.';
+    const r = l[0], bits = [r.start.replace('T', ' ')];
+    if (hasT(r.min)) bits.push(r.min + ' min');
+    if (hasT(r.km)) bits.push(r.km.toFixed(1) + ' km');
+    bits.push(hasT(r.hr) ? 'average heart rate ' + Math.round(r.hr) : 'no heart rate', r.route ? 'GPS track included' : 'no GPS track');
+    return `Connected. ${l.length} ride${l.length === 1 ? '' : 's'} available. Newest: ${bits.join(', ')}.`;
+  }
+  $('polarConnect').onclick = () => {
+    if (!keepPolarKeys()) { showPolar('Paste the Client ID and the Client secret first.'); return; }
+    if (st.trip && !st.trip.endTime) { showPolar('A trip is being recorded. End it first, because signing in leaves this page.'); return; }
+    location.href = PolarLink.signInUrl();
+  };
+  $('polarCheck').onclick = () => polarRun('Asking Polar…', polarSummary);
+  $('polarForget').onclick = () => { PolarLink.forget(); fillSettingsPolar(); showPolar('Removed from this phone.'); };
+  function polarReturn() {
+    const back = PolarLink.takeReturn(); if (!back) return;
+    $('openSettings').onclick();
+    $('polarHead').scrollIntoView();
+    if (back.error) showPolar(back.error);
+    else polarRun('Finishing the sign-in…', async () => { await PolarLink.finish(back.code); return polarSummary(); });
+  }
+
   $('setAutoTemp').onchange = () => { st.autoTemp = $('setAutoTemp').checked; save(); };
   $('setGps').onchange = () => { st.useGps = $('setGps').checked; save(); };
   $('setLat').onchange = () => { const v = parseFloat($('setLat').value); if (v >= -90 && v <= 90) { st.lat = v; save(); } };
@@ -1880,6 +1942,7 @@ details.loc summary .clab{font-size:15px}
   showView();
   resumePendingTemp();
   resumeTrip();
+  polarReturn();
   // Coming back to the app after it was in the background: refresh the "… ago" times.
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
