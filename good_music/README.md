@@ -113,6 +113,11 @@ The numbers are agreed starting values, each with its own setting behind the PIN
 - **Was it switched off?** Good Music can't record while it's off, so compare its log afterwards with Firefox's history, or
   with YouTube's own history if signed in. Videos missing from the log suggest it was off.
 - Limits: private tabs leave no history, and history can be deleted, so this is a clue rather than proof.
+- **Volume tracking** (track only for now, no cap).
+  - Good Music can only see the volume of YouTube's own player, not the phone's volume buttons, so its figure would probably
+    sit at 100% all the time. It would go in the log, but isn't a real measure of loudness.
+  - Better on a Samsung: Settings → Digital Wellbeing → **Volume monitor** → three dots → Use volume monitor. It tracks
+    headphone volume by day and week, for the whole phone rather than per profile. No programming needed.
 
 ### 6. Settings and Help menu
 - A small **cog button** on the page opens one panel.
