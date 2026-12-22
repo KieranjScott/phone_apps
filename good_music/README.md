@@ -81,7 +81,7 @@ The numbers are agreed starting values, each with its own setting behind the PIN
   - Listening to the audio for song changes was considered, but is too heavy for a phone add-on.
 - **Community block lists:** none found just for compilations, but there are lists for AI-made videos and content farms
   (AiSList, bokblock-lists). A copy built into the add-on would avoid any outside connection. Left out for now.
-- **Playlists**, kept on the phone, so a known song doesn't need a search (replaces the earlier favourites list idea).
+- **Playlists**, kept on the phone, so a known song doesn't need a search.
   - Several playlists, each with a name; create, rename and delete them, and add, remove and reorder songs.
   - Each entry stores the song name and artist, plus the YouTube video link so exactly the same video plays again.
   - **A playlist plays right through even when autoplay is off**, because the songs were chosen on purpose. It stops at the
@@ -89,7 +89,13 @@ The numbers are agreed starting values, each with its own setting behind the PIN
   - Opening, editing or playing a playlist works at any time, including during a search wait.
   - Songs are added with a button on search results and on the song that's playing. Adding from search results uses up the
     same 60 seconds. The usual checks (6 minutes, no compilations, no Shorts) apply before a song can be added.
-  - Ask: while a playlist plays, does searching open after each song or only when the whole list ends?
+  - While a playlist plays, searching opens after each song, not only when the whole list ends.
+- **Favourites**, a list that builds itself from successful searches: each song found by searching and played to the end is
+  added once, with its name, artist, video link and number of plays.
+  - Sort by most played, or filter by artist or song name (type a few letters).
+  - Play a song straight from the list, add it to a playlist, or remove it.
+  - Works during a search wait, like playlists. Looking through it doesn't use the 60 seconds.
+  - Ask: can someone jump to another favourite or playlist song before the current one finishes?
 - **Approved videos only** mode, with searching off (also from YouTube Kids).
 
 ### 5. Record of use
@@ -107,5 +113,5 @@ The numbers are agreed starting values, each with its own setting behind the PIN
 
 ### Before building
 - Build these together where possible, so there is only one new round of Mozilla signing.
-- Settings, playlists and the log would be the first things Good Music stores; the "stores nothing" and "runs only on
+- Settings, playlists, favourites and the log would be the first things Good Music stores; the "stores nothing" and "runs only on
   YouTube pages" wording above and in `manifest.json` must be updated when that changes.
