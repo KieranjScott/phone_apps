@@ -114,7 +114,13 @@ The numbers are agreed starting values, each with its own setting behind the PIN
   - Each profile keeps its own playlists, favourites, log and settings, so the limits can differ from person to person.
   - Changing profile needs the PIN, otherwise switching would be a way around the limits.
   - Adding or deleting a profile needs the PIN too. A new profile starts with the limits on.
-  - **Profile picture:** a photo from the phone or a simple built-in icon, kept on the phone only.
+  - **Profile picture**, kept on the phone only. Three ways to choose one:
+    - Take a photo, with the front or back camera.
+    - Pick a photo already on the phone.
+    - Pick one of 20 built-in icons, all original drawings made for Good Music (no known characters): pair of pandas,
+      axolotl, cat in headphones, frog, capybara, fox, bunny, raven on a stack of books, octopus, butterfly, mushroom,
+      cactus, moon and stars, ringed planet, rainbow cloud, strawberry, bubble tea, vinyl record, guitar, roller skate.
+    - To test: app pinning may stop the camera or photo picker opening, so photos may need choosing before pinning.
   - **Colour scheme:** each profile picks its own colours for Good Music's buttons, menus, playlists, favourites and
     countdown screen. YouTube's own pages keep their normal look.
   - Changing your own picture and colours doesn't need the PIN.
