@@ -109,6 +109,12 @@ The numbers are agreed starting values, each with its own setting behind the PIN
 - **Settings**, behind a PIN, so they can be changed without a new version or signing: search window, wait after a failed
   search, longest video, shortest average chapter, compilation blocking on/off, autoplay on/off,
   number of autoplay songs, and viewing the log.
+- **Three profiles**, each with a name that can be changed. The names are typed in on the phone the first time it's opened,
+  so they aren't in this public repository.
+  - Each profile keeps its own playlists, favourites, log and settings, so the limits can differ from person to person.
+  - Changing profile needs the PIN, otherwise switching would be a way around the limits.
+  - The current profile's name shows on the page.
+  - Ask: which profiles have the limits switched on to start with?
 - **Help**, open to anyone: a short explanation of each rule.
 
 ### Before building
