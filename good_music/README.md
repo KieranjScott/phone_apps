@@ -69,6 +69,14 @@ The numbers are agreed starting values, each with its own setting behind the PIN
     YouTube's choice.
   - When on: the next song must pass the same checks (6 minutes, no compilations, no Shorts), or it's skipped. Searching
     opens once the picked song finishes, and stays open while autoplay carries on.
+- **Auto-dim** (music for playing games, without the pull of the screen), a setting behind the PIN. Starts switched off.
+  - A song plays at normal brightness for 15 seconds (its own setting), then the picture fades until almost nothing can be
+    seen. The music carries on, and the picture comes back when the song ends. Ads don't count towards the 15 seconds.
+  - Done with a nearly black cover over the page, because an add-on can't change the phone's own brightness.
+  - Tapping doesn't brighten it, but shows a faint pause button for a few seconds. Unlike the black screen button, there's
+    no slide to wake; the PIN brightens it early.
+  - Dimmed time counts with black screen time in the listening summary.
+  - Ask: with a playlist or autoplay, does each new song get its 15 seconds, or does it stay dim until the music stops?
 - **Bedtime cutoff:** 9 pm, as a setting with an on/off switch. Late phone use, music included, is linked to less sleep.
   - Picture warnings on the screen 30, 15 and 5 minutes before: a clock face with the time left shaded in, shrinking each
     time. Each shows for a few seconds, doesn't stop the music, and also shows over the black screen.
@@ -129,7 +137,8 @@ The numbers are agreed starting values, each with its own setting behind the PIN
 - A small **cog button** on the page opens one panel.
 - **Settings**, behind a PIN, so they can be changed without a new version or signing: search window, wait after a failed
   search, longest video, shortest average chapter, compilation blocking on/off, AI slop filter on/off, autoplay on/off,
-  number of autoplay songs, bedtime and morning times, and viewing the log.
+  number of autoplay songs, auto-dim on/off and its delay, bedtime and morning
+  times, and viewing the log.
 - **Profiles**, three to start with and more can be added, each with a name that can be changed. The names are typed in on the phone the first time it's opened,
   so they aren't in this public repository.
   - Each profile keeps its own playlists, favourites, log and settings, so the limits can differ from person to person.
