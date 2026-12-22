@@ -69,7 +69,10 @@ The numbers are agreed starting values, each with its own setting behind the PIN
     YouTube's choice.
   - When on: the next song must pass the same checks (6 minutes, no compilations, no Shorts), or it's skipped. Searching
     opens once the picked song finishes, and stays open while autoplay carries on.
-- **Auto-dim** (music for playing games, without the pull of the screen), a setting behind the PIN. Starts switched off.
+- **Auto-dim** (music for playing games, without the pull of the screen), a setting. Starts switched off.
+  - Its normal position (on or off for each profile) is set behind the PIN.
+  - **Anyone can switch it on without the PIN**, from the quick settings (section 6). **Switching it off needs the PIN.**
+    It stays on until then, even if the page is reloaded or Firefox is closed.
   - A song plays at normal brightness for 15 seconds (its own setting), then the picture fades until almost nothing can be
     seen. The music carries on, and the picture comes back when the song ends. Ads don't count towards the 15 seconds.
   - Done with a nearly black cover over the page, because an add-on can't change the phone's own brightness.
@@ -134,7 +137,9 @@ The numbers are agreed starting values, each with its own setting behind the PIN
     headphone volume by day and week, for the whole phone rather than per profile. No programming needed.
 
 ### 6. Settings and Help menu
-- A small **cog button** on the page opens one panel.
+- Two small buttons on the page: a **cog** for the PIN settings and a second icon (sliders) for the quick settings.
+- **Quick settings**, no PIN: switch auto-dim on (its off position shows a padlock and asks for the PIN), profile picture,
+  colour scheme, own listening summary, and Help.
 - **Settings**, behind a PIN, so they can be changed without a new version or signing: search window, wait after a failed
   search, longest video, shortest average chapter, compilation blocking on/off, AI slop filter on/off, autoplay on/off,
   number of autoplay songs, auto-dim on/off and its delay, bedtime and morning
