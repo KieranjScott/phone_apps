@@ -1,5 +1,5 @@
 {
-  "version": "1.27.0",
-  "summary": "Trips with GPS gaps are marked incomplete, not used in graphs",
-  "built": "2026-12-22 20:01"
+  "version": "1.28.0",
+  "summary": "Trip graphs ignore short trips, with the limit set in Settings",
+  "built": "2026-12-22 20:02"
 }

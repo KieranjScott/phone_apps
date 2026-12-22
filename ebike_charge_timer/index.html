@@ -306,6 +306,11 @@ details.loc summary .clab{font-size:15px}
     <input type="number" id="setWTol" inputmode="numeric" min="0" max="200" step="5"></label>
   <div class="note">Standard settings: 5 stations, 5 km, 50%. Changes apply the next time the wind is worked out.</div>
 
+  <h3 style="margin-top:18px">Trip graphs</h3>
+  <label>Ignore trips shorter than (km)
+    <input type="number" id="setMinKm" inputmode="decimal" min="0" max="50" step="0.1"></label>
+  <div class="note">Shorter trips stay in the journey log but aren't used in the trip graphs. 0 uses them all. Changing it applies to every trip straight away.</div>
+
   <h3 style="margin-top:18px" id="polarHead">Polar watch</h3>
   <label>Client ID
     <input type="password" id="setPolarId" autocomplete="off" spellcheck="false" placeholder="paste the Client ID" style="font-size:16px;display:block;width:100%;box-sizing:border-box">
@@ -355,6 +360,7 @@ details.loc summary .clab{font-size:15px}
     <li><b>Assist</b>, <b>Pedalling</b> and <b>Terrain</b> start with whatever you used last time. <b>Perceived headwind</b> (how it felt, typed in by you, separate from the measured wind) flashes on None until you tap a choice; tap None if there was none. If you don't tap, the trip is saved with no perceived headwind recorded. <b>Breaks</b> starts at No each time.</li>
   </ol>
   <p><b>GPS incomplete</b>: if the app was closed (or GPS was lost) for more than 5% of the trip, distance, speed and climbing are left blank instead of guessed, and the trip isn't used in the graphs. The battery, times and places are still saved. To use it anyway, tap the trip in the log, type the bike's distance and set <b>Use in graphs</b> to Yes.</p>
+  <p><b>Short trips</b> (under 1.5 km unless you change it in Settings) stay in the log but aren't used in the trip graphs.</p>
   <p>Outdoor temperature is only taken at the start time and start location, because that's the battery's starting temperature, which is likely what matters most for how it performs on the ride.</p>
   <p>The trip is saved with its start and end place names, distance, moving time, average speed, climbing and wind. The raw GPS track is deleted when you save the trip (tap <b>Save GPX</b> first if you want a copy).</p>
   <p><b>Wind</b> comes from Weather Underground's personal weather stations (your key goes in Settings), worked out when you end the trip, in this way: the ride is split by time into start, middle and end (fewer for short rides); each part uses up to three nearby stations, ignores an odd one out, works the wind out at each clock 5-minute mark, and splits it into headwind (or tailwind) and crosswind along the route you actually rode. The status says full, partial or none; with none the wind is left blank. Only a rounded location (about 1 km) for each point and the station names are sent, never the track.</p>
@@ -470,6 +476,8 @@ details.loc summary .clab{font-size:15px}
     locations: [],
     // Weather Underground wind settings : stations to search, max km to a station, odd-station-out %.
     wSearch: 5, wMaxKm: 5, wTol: 50,
+    // Trips shorter than this (km) are left out of the trip graphs; 0 = use them all.
+    minKm: 1.5,
     // Pedal effort last used (one of three fixed choices, or '' for none); it becomes the next default.
     commentLast: '',
     // Assist level used on the ride: one of four fixed choices; the last one used is the next default.
@@ -1043,7 +1051,7 @@ details.loc summary .clab{font-size:15px}
       const w = t.wind;
       const wTxt = w && hasT(w.speed) ? `${w.speed}${hasT(w.head) ? (w.head >= 0 ? ' · head ' + w.head : ' · tail ' + (-w.head)) : ''}` : '–';
       h += `<tr data-edittrip="${t.id}" style="cursor:pointer"><td>${new Date(t.time).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</td>
-        <td>${esc(tripLabel(t))}${t.gpsIncomplete || t.noUse || t.assist || (t.headwind && t.headwind !== 'No headwind') || t.terrain === 'Uphill' || t.breaks || t.comment || t.note ? `<div class="note" style="margin-top:2px">${esc([t.gpsIncomplete ? 'GPS incomplete' : '', t.noUse ? 'Not used in graphs' : '', t.assist ? 'Assist ' + t.assist : '', t.headwind && t.headwind !== 'No headwind' ? t.headwind : '', t.terrain === 'Uphill' ? 'Uphill' : '', t.breaks ? 'Breaks' : '', t.comment, t.note].filter(Boolean).join(' · '))}</div>` : ''}</td><td>${hasT(t.km) ? t.km : '–'}</td><td>${t.startBatt}→${t.endBatt}%</td><td>${perKm}</td>
+        <td>${esc(tripLabel(t))}${t.gpsIncomplete || t.noUse || tooShort(t) || t.assist || (t.headwind && t.headwind !== 'No headwind') || t.terrain === 'Uphill' || t.breaks || t.comment || t.note ? `<div class="note" style="margin-top:2px">${esc([t.gpsIncomplete ? 'GPS incomplete' : '', t.noUse ? 'Not used in graphs' : tooShort(t) ? `Under ${st.minKm} km, not used in graphs` : '', t.assist ? 'Assist ' + t.assist : '', t.headwind && t.headwind !== 'No headwind' ? t.headwind : '', t.terrain === 'Uphill' ? 'Uphill' : '', t.breaks ? 'Breaks' : '', t.comment, t.note].filter(Boolean).join(' · '))}</div>` : ''}</td><td>${hasT(t.km) ? t.km : '–'}</td><td>${t.startBatt}→${t.endBatt}%</td><td>${perKm}</td>
         <td>${wTxt}</td><td>${fmtT(t.tempC)}</td><td class="x"><button data-deltrip="${t.id}" aria-label="Delete">×</button></td></tr>`;
     });
     box.innerHTML = h + '</table></div><div class="note">Wind is averaged over the ride. "head" is the part blowing in your face, "tail" the part behind you. Temp is at the start. Tap a trip to change or correct it.</div>';
@@ -1669,16 +1677,17 @@ details.loc summary .clab{font-size:15px}
     if (sxx < 1e-9) return null;
     const b = sxy / sxx; return { a: my - b * mx, b, r2: syy < 1e-12 ? null : sxy * sxy / (sxx * syy) };
   }
+  const tooShort = t => tripKm(t) !== null && tripKm(t) < st.minKm;
   const niceStep = span => span > 40 ? 10 : span > 16 ? 5 : span > 6 ? 2 : span > 2.5 ? 1 : span > 1 ? 0.5 : 0.2;
   const fmtN = v => Math.abs(v) >= 10 || Number.isInteger(v) ? String(Math.round(v * 10) / 10) : v.toFixed(1);
 
   function drawTripGraph() {
     tgViewSeg();
     const view = st.tgView || 'wind', box = $('tripGraphBox');
-    const nBreaks = st.trips.filter(t => t.breaks && !t.noUse).length;
-    const nOut = st.trips.filter(t => t.noUse).length;
+    const nBreaks = st.trips.filter(t => t.breaks && !t.noUse && !tooShort(t)).length;
+    const nOut = st.trips.filter(t => t.noUse).length, nShort = st.trips.filter(t => !t.noUse && tooShort(t)).length;
     const tog = nBreaks ? `<button class="btn secondary small" id="tgBreaks" style="margin:0 0 6px">${st.tgShowBreaks ? 'Hide' : 'Show'} trips with breaks (${nBreaks})</button>` : '';
-    const base = st.trips.filter(t => !t.noUse && (st.tgShowBreaks || !t.breaks) && tripKm(t) && t.startBatt > t.endBatt);
+    const base = st.trips.filter(t => !t.noUse && !tooShort(t) && (st.tgShowBreaks || !t.breaks) && tripKm(t) && t.startBatt > t.endBatt);
     // Wind and Felt views get a strip above the plot for R², so it never sits on top of any dots or lines.
     const W = 340, H = 260, L = 40, Rm = 10, T = (st.tgView || 'wind') === 'batt' ? 10 : 24, B = 34;
     let pts = [], xLab = '', yLab = '', help = '', extra = '';
@@ -1775,7 +1784,7 @@ details.loc summary .clab{font-size:15px}
       info = `<div class="note" style="color:var(--amber)"><b>${when(t.time)} · ${esc(tripLabel(t))}</b><br>${tripKm(t)} km, ${t.startBatt}→${t.endBatt}% (${((t.startBatt - t.endBatt) / tripKm(t)).toFixed(2)} %/km)`
         + `${w && hasT(w.head) ? (w.head >= 0 ? ` · headwind ${w.head}` : ` · tailwind ${-w.head}`) + ' km/h' : ''}${t.headwind ? ' · felt: ' + esc(t.headwind.toLowerCase()) : ''}`
         + `${t.assist ? ' · ' + t.assist : ''}${t.terrain === 'Uphill' ? ' · uphill' : ''}${t.breaks ? ' · breaks' : ''}${tgSel.armed ? '' : ' · tap again to open it'}</div>`;
-    } else info = `<div class="note">${pts.length} trip${pts.length === 1 ? '' : 's'}. ${extra}${nOut ? ` ${nOut} not used (see Use in graphs on the trip).` : ''}</div>`;
+    } else info = `<div class="note">${pts.length} trip${pts.length === 1 ? '' : 's'}. ${extra}${nOut ? ` ${nOut} not used (see Use in graphs on the trip).` : ''}${nShort ? ` ${nShort} under ${st.minKm} km ignored.` : ''}</div>`;
     box.innerHTML = tog + g + legend + info;
     bindTg();
     if (sp && tgSel.armed) { tgSel = { id: sp.t.id, armed: false }; editTrip(sp.t.id); }
@@ -1804,7 +1813,7 @@ details.loc summary .clab{font-size:15px}
     $('setTarget').value = st.target; $('setGuess').value = st.guess;
     $('setAutoTemp').checked = !!st.autoTemp; $('setGps').checked = !!st.useGps; $('setLat').value = st.lat; $('setLon').value = st.lon;
     $('setWUKey').value = st.wuKey; showKeyState(); fillSettingsPolar();
-    $('setWSearch').value = st.wSearch; $('setWMaxKm').value = st.wMaxKm; $('setWTol').value = st.wTol;
+    $('setWSearch').value = st.wSearch; $('setWMaxKm').value = st.wMaxKm; $('setWTol').value = st.wTol; $('setMinKm').value = st.minKm;
     open('settings');
   };
   function showKeyState() { $('wuKeyState').textContent = st.wuKey.trim() ? 'A key is saved on this phone.' : 'No key saved yet, so trips have no wind.'; }
@@ -1812,6 +1821,7 @@ details.loc summary .clab{font-size:15px}
   $('setWSearch').onchange = () => { st.wSearch = Math.round(clampNum($('setWSearch').value, 1, 10, 5)); $('setWSearch').value = st.wSearch; save(); };
   $('setWMaxKm').onchange = () => { st.wMaxKm = clampNum($('setWMaxKm').value, 0.5, 50, 5); $('setWMaxKm').value = st.wMaxKm; save(); };
   $('setWTol').onchange = () => { st.wTol = clampNum($('setWTol').value, 0, 200, 50); $('setWTol').value = st.wTol; save(); };
+  $('setMinKm').onchange = () => { st.minKm = clampNum($('setMinKm').value, 0, 50, 1.5); $('setMinKm').value = st.minKm; save(); renderAll(); };
   $('setWUKey').onchange = () => { st.wuKey = $('setWUKey').value.trim().slice(0, 100); save(); showKeyState(); };
 
   // ---------- Polar watch: sign in and check which rides Polar shares ----------
