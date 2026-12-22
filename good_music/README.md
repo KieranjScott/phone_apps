@@ -60,7 +60,8 @@ The numbers are agreed starting values, each with its own setting behind the PIN
   searching again; the wait still lasts the rest of that song's length.
 - **Wait after a failed search:** 2.5 minutes, as its own setting.
 - **Suggested videos** are locked during the wait too, otherwise they are a way around it.
-- **Autoplay on/off** (YouTube starting the next song by itself), as a setting. Ask: which to start with?
+- **Autoplay on/off** (YouTube starting the next song by itself), as a setting. Starts switched on,
+  with no limit on the number of songs.
   - For: music carries on without anyone looking at the screen; works well with the black screen button.
   - Against: there's no natural end, which research links to longer screen time and harder stopping, and the songs are
     YouTube's choice.
@@ -104,5 +105,5 @@ The numbers are agreed starting values, each with its own setting behind the PIN
 
 ### Before building
 - Build these together where possible, so there is only one new round of Mozilla signing.
-- Settings, favourites and the log would be the first things Good Music stores; the "stores nothing" and "runs only on
+- Settings, playlists and the log would be the first things Good Music stores; the "stores nothing" and "runs only on
   YouTube pages" wording above and in `manifest.json` must be updated when that changes.
