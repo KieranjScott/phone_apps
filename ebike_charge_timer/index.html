@@ -89,6 +89,10 @@ details.clist[open] .chev{transform:rotate(90deg)}
 .aseg button:first-child{border-left:0}
 .aseg.hw button{font-size:13px;white-space:pre-line}
 .aseg button.on{background:var(--green);color:#fff;font-weight:700}
+/* Suggested but not chosen yet: flashes until something in the row is tapped */
+.aseg button.ask{animation:askflash 1.2s ease-in-out infinite}
+@keyframes askflash{0%,100%{background:none;color:var(--ink)}50%{background:var(--green);color:#fff}}
+@media (prefers-reduced-motion:reduce){.aseg button.ask{animation:none;outline:2px dashed var(--green);outline-offset:-3px}}
 .crow button{background:var(--green);color:#fff;border:0;border-radius:10px;padding:0 14px;font:inherit;font-weight:600;cursor:pointer}
 .h2sub{display:block;text-transform:none;letter-spacing:0;font-size:16px;color:var(--ink);margin-top:4px}
 #newBtns .btn{margin-top:0}
@@ -332,7 +336,7 @@ details.loc summary .clab{font-size:15px}
     <li>Tap <b>Start trip</b>. GPS logs the ride. Keep the page showing while you ride (Chrome stops GPS for a hidden page); the screen is kept on. If Chrome is closed during the ride, opening the app again carries on logging.</li>
     <li><b>Black screen</b> (the half-filled circle, top right) turns the page black while GPS logging carries on and the screen stays on. It saves battery on an OLED screen. Touches do nothing while it's black; to wake, drag the dim knob at the bottom to the right.</li>
     <li>When you arrive, tap <b>End trip</b>. Location now shows where you finished, and Distance is filled in from the GPS (change it to the bike's figure if you like). Type the battery % and <b>Save trip</b>. This can wait until later; the trip stays saved on the phone.</li>
-    <li><b>Assist</b>, <b>Pedalling</b> and <b>Terrain</b> start with whatever you used last time. <b>Perceived headwind</b> (how it felt, typed in by you, separate from the measured wind) starts at None and <b>Breaks</b> at No each time.</li>
+    <li><b>Assist</b>, <b>Pedalling</b> and <b>Terrain</b> start with whatever you used last time. <b>Perceived headwind</b> (how it felt, typed in by you, separate from the measured wind) flashes on None until you tap a choice; tap None if there was none. If you don't tap, the trip is saved with no perceived headwind recorded. <b>Breaks</b> starts at No each time.</li>
   </ol>
   <p>Outdoor temperature is only taken at the start time and start location, because that's the battery's starting temperature, which is likely what matters most for how it performs on the ride.</p>
   <p>The trip is saved with its start and end place names, distance, moving time, average speed, climbing and wind. The raw GPS track is deleted when you save the trip (tap <b>Save GPX</b> first if you want a copy).</p>
@@ -1298,23 +1302,25 @@ details.loc summary .clab{font-size:15px}
   }
   const renderT0 = terrainSeg('ctSeg', curT, v => { if (st.trip) { st.trip.terrain = v; save(); } });
 
-  // Headwind as it felt on the ride: five fixed choices. Starts at No headwind on every journey (not carried over).
+  // Headwind as it felt on the ride: five fixed choices, not carried over between journeys.
+  // None flashes until a choice is tapped; if nothing is tapped, '' is saved (not recorded), as no data beats wrong data.
   const HEADWIND = [['Strong\nhead', 'Strong headwind'], ['Light\nhead', 'Light headwind'], ['None', 'No headwind'],
     ['Light\ntail', 'Light tailwind'], ['Strong\ntail', 'Strong tailwind']];
-  function curH() { const p = st.trip; return p && typeof p.headwind === 'string' ? p.headwind : 'No headwind'; }
-  function headwindSeg(id, get, set) {
+  function curH() { const p = st.trip; return p && typeof p.headwind === 'string' ? p.headwind : ''; }
+  function headwindSeg(id, get, set, ask) {
     function render() {
       const cur = get(), box = $(id); box.innerHTML = '';
       HEADWIND.forEach(([label, v]) => {
         const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.setAttribute('aria-label', v);
         if (v === cur) b.className = 'on';
+        else if (ask && !cur && v === 'No headwind') b.className = 'ask';
         b.onclick = () => { set(v); render(); };
         box.append(b);
       });
     }
     return render;
   }
-  const renderH0 = headwindSeg('chSeg', curH, v => { if (st.trip) { st.trip.headwind = v; save(); } });
+  const renderH0 = headwindSeg('chSeg', curH, v => { if (st.trip) { st.trip.headwind = v; save(); } }, true);
 
   // Breaks: did the ride have extra stops or pauses? So those journeys can be filtered out later.
   // Starts at No on every journey (not carried over).
