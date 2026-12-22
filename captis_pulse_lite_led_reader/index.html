@@ -401,7 +401,7 @@
   <ul>
     <li><b>Allow one misread flash</b> (off unless you turn it on). <b>On:</b> the app makes a small guess, so it could now and then name a fault that isn't there. The result says when it did this; check those by eye or record again. <b>Off:</b> if the camera gets one flash's length wrong, a real fault can be missed and the result may say "Probably healthy (check the odd pattern)". Either way, <b>Module failed to boot</b> (2 long, 1 short) always has to match exactly, because 3 flashes are too few to guess from.</li>
     <li><b>Passing too soon</b>: a pass means no fault within the set time (3 minutes to start with) of cellular going solid. No cellular registration only shows after cellular goes off, so if cellular is still on when the video ends, a pass could come before that fault has had a chance to show. Record for longer if you need to be sure.</li>
-    <li><b>Reading at 2× or 4×</b> can miss the rapid activation flashes, and the result then says "Activation not seen". The speed stays as you set it, so put it back to 1× for a proper reading.</li>
+    <li><b>Reading at 2× or 4×</b> can miss the rapid activation flashes, and the result then says "Activation not seen". If the camera blurs them into one flash of about 2 seconds, it still counts as activation when cellular goes solid afterwards. The speed stays as you set it, so put it back to 1× for a proper reading.</li>
     <li><b>Trigger levels</b>: if a trigger line is too close to a light's resting level, the light can be read as on when it's off. Check the graph if a result looks odd, and move the line.</li>
     <li><b>Reloading the page</b> clears the reading on screen, so save it first.</li>
   </ul>
@@ -1273,9 +1273,24 @@
     // Cellular's glow on the Status circle can look like Status solid (a magnet reboot): it goes on and off with cellular.
     const glow = b => b.code === "SOLID" && cells.some(c => Math.abs(c.start - b.start) < 0.5 && Math.abs(c.end - b.end) < 0.5);
     // The rapid flashes are the surest sign of activation; only without them use another activation pattern.
-    const act = bursts.find(b => b.led === "stat" && /^R/.test(b.code)) || bursts.find(b => b.led === "stat" && b.match && b.match.kind === "activation" && !glow(b));
+    let act = bursts.find(b => b.led === "stat" && /^R/.test(b.code)) || bursts.find(b => b.led === "stat" && b.match && b.match.kind === "activation" && !glow(b));
+    // The camera can blur the rapid flashes into one flash about as long as the whole burst (20 at 10 Hz = 2 s). Count a lone
+    // status flash of about that length (within 40%) if cellular is off during it and first goes solid soon after.
+    if (!act && s.rapidHz > 0) {
+      const want = s.activationCount / s.rapidHz;
+      act = bursts.find(b => {
+        if (b.led !== "stat" || b.match || b.open || b.pulses.length !== 1 || b.pulses[0].type === "SOLID") return false;
+        const d = b.end - b.start, next = cells.find(c => c.end > b.start);
+        return d >= want * 0.6 && d <= want * 1.4 && next && next.start >= b.end && next.start - b.start <= s.cellOnMax;
+      }) || null;
+      if (act) {
+        act.blurred = true; act.desc = "rapid flashes, blurred together";
+        act.match = s.patterns.find(p => p.led === "stat" && p.kind === "activation" && /^R/i.test(String(p.code).trim())) || { name: "Magnet wake", kind: "activation", meaning: "Activation has started" };
+      }
+    }
     const t0 = act ? act.start : null;
     if (act && /^R/.test(act.code)) notes.push(`Activation flashes seen at ${fmtT(t0)} (${act.pulses.length} rapid pulses${act.pulses.length === S().activationCount ? "" : `; expected ${S().activationCount}, the camera may not catch them all`}).`);
+    else if (act && act.blurred) notes.push(`Activation seen at ${fmtT(t0)}: the rapid flashes were blurred together into one ${fmtT(act.end - act.start)} flash.`);
     else if (act) notes.push(`${act.match.name} seen at ${fmtT(t0)}.`);
     else notes.push("Activation flashes not seen: timings below are from the start of the video.");
     const base = t0 == null ? 0 : t0;
