@@ -35,7 +35,7 @@ Each change to the add-on needs a higher version in `manifest.json` and a fresh 
 
 ## Ideas for the next version (listed 22 Dec 2026 — nothing here is built yet)
 
-"Ask" marks a point still to be decided. Times are starting values, each with its own setting.
+The numbers are agreed starting values, each with its own setting behind the PIN.
 
 ### 1. Lock the phone to Good Music (phone settings, no programming)
 - **App pinning** keeps the phone on Firefox until the phone's PIN is entered.
@@ -58,6 +58,8 @@ Each change to the add-on needs a higher version in `manifest.json` and a fresh 
 - **Wait after picking a song:** until that song finishes, then searching opens again straight away.
 - **Wrong song:** a 20 second grace period. Backing out within the first 20 seconds of the song (ads not counted) returns
   to searching with whatever was left of the 60 seconds, so it gives no extra search time.
+- **Three strikes:** the third time a song is backed out of in one 60-second search, it counts as a failed search and the
+  2.5 minute wait starts.
 - **Wait after a failed search:** 2.5 minutes, as its own setting.
 - **Suggested videos** are locked during the wait too, otherwise they are a way around it.
 
@@ -65,8 +67,7 @@ Each change to the add-on needs a higher version in `manifest.json` and a fresh 
 - **Block "compilation shorts":** long videos made of 30-second clips of many songs.
   - Longest video allowed: 6 minutes (big hits average about 3.5). The odd long song will be blocked too.
   - Words in the title, such as "compilation", "mix" or "shorts".
-  - Many chapters, or a long list of timestamps in the description. A normal song video rarely has any.
-    Ask: how many before it's blocked?
+  - Five or more chapters, or five or more timestamps in the description. A normal song video rarely has any.
   - Listening to the audio for song changes was considered, but is too heavy for a phone add-on.
 - **Community block lists:** none found just for compilations, but there are lists for AI-made videos and content farms
   (AiSList, bokblock-lists). A copy built into the add-on would avoid any outside connection. Left out for now.
@@ -81,7 +82,9 @@ Each change to the add-on needs a higher version in `manifest.json` and a fresh 
 
 ### 6. Settings and Help menu
 - A small **cog button** on the page opens one panel.
-- **Settings**, behind a PIN: the times above, longest video, compilation blocking on/off, and viewing the log.
+- **Settings**, behind a PIN, so they can be changed without a new version or signing: search window, wait after a failed
+  search, grace period, number of strikes, longest video, number of chapters, compilation blocking on/off, and viewing
+  the log.
 - **Help**, open to anyone: a short explanation of each rule.
 
 ### Before building
