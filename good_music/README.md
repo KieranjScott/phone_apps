@@ -56,14 +56,8 @@ The numbers are agreed starting values, each with its own setting behind the PIN
 ### 3. Limits on searching
 - **Search window:** 60 seconds to find a song. If none is picked, a countdown shows until searching is allowed again.
 - **Wait after picking a song:** until that song finishes, then searching opens again straight away.
-- **Wrong song:** a 20 second grace period. Backing out within the first 20 seconds of the song (ads not counted) returns
-  to searching with whatever was left of the 60 seconds, so it gives no extra search time.
-- **Three strikes within an hour:** each song backed out of is a strike, and strikes carry over from one search to the
-  next, even if songs are played to the end in between. Each strike drops off 60 minutes after it happened (real time,
-  whether or not the phone is in use). Three strikes in any 60 minutes start the 2.5 minute wait, and the count goes
-  back to zero after that wait.
-  - Each strike shows a message on the screen: "Strike one, two to go", "Strike two, one to go", "Strike three, no more"
-    (then the countdown). The count shown is the strikes still standing from the last hour.
+- **No backing out:** whatever is picked is the pick, to encourage choosing with intent. Leaving a song early doesn't open
+  searching again; the wait still lasts the rest of that song's length.
 - **Wait after a failed search:** 2.5 minutes, as its own setting.
 - **Suggested videos** are locked during the wait too, otherwise they are a way around it.
 
@@ -90,7 +84,7 @@ The numbers are agreed starting values, each with its own setting behind the PIN
 ### 6. Settings and Help menu
 - A small **cog button** on the page opens one panel.
 - **Settings**, behind a PIN, so they can be changed without a new version or signing: search window, wait after a failed
-  search, grace period, number of strikes, how long a strike lasts, longest video, shortest average chapter, compilation blocking on/off, and viewing
+  search, longest video, shortest average chapter, compilation blocking on/off, and viewing
   the log.
 - **Help**, open to anyone: a short explanation of each rule.
 
