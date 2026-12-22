@@ -1,4 +1,4 @@
-/* Good Music: hide Shorts on YouTube (mobile site m.youtube.com and desktop www.youtube.com). */
+/* Good Music on YouTube's own pages (mobile site m.youtube.com and desktop www.youtube.com). */
 
 /* Shorts shelves and Shorts tiles in home, search and watch-next lists */
 ytm-reel-shelf-renderer,
@@ -30,18 +30,77 @@ yt-chip-cloud-chip-renderer:has(a[href*="shorts"]) {
   display: none !important;
 }
 
-/* Small badge so you can see the add-on is running (fades out after a few seconds) */
-#good-music-badge {
-  position: fixed; left: 8px; bottom: 64px; z-index: 2147483647;
-  background: rgba(29, 78, 216, 0.92); color: #fff;
-  font: 600 12px/1.3 system-ui, sans-serif; padding: 4px 8px; border-radius: 8px;
-  pointer-events: none; transition: opacity 0.6s;
+/* Videos the settings don't allow */
+[data-gm-hide] { display: none !important; }
+
+/* Hidden for a moment while Good Music checks whether a page may be open */
+html.gm-wait body { visibility: hidden !important; }
+
+/* With the search limits on: no suggestions, comments or search box around a song, and no menus to wander off with */
+html.gm-limits.gm-watch ytm-item-section-renderer,
+html.gm-limits.gm-watch ytm-comments-entry-point-header-renderer,
+html.gm-limits.gm-watch ytm-engagement-panel-section-list-renderer,
+html.gm-limits.gm-watch ytm-mobile-topbar-renderer,
+html.gm-limits.gm-watch #related, html.gm-limits.gm-watch #secondary,
+html.gm-limits.gm-watch ytd-comments, html.gm-limits.gm-watch #masthead-container,
+html.gm-limits ytm-pivot-bar-renderer, html.gm-limits ytd-mini-guide-renderer, html.gm-limits tp-yt-app-drawer,
+html.gm-limits .ytp-endscreen-content, html.gm-limits .ytp-ce-element, html.gm-limits .ytp-autonav-endscreen,
+html.gm-limits .ytp-next-button, html.gm-limits .ytp-prev-button,
+html.gm-limits .ytp-suggested-action, html.gm-limits .ytp-pause-overlay,
+html.gm-limits ytm-watch-next-end-screen-renderer, html.gm-limits ytm-autonav-bar, html.gm-limits .autonav-endscreen {
+  display: none !important;
 }
 
-/* Black screen button (the black cover itself is styled from good_music.js) */
-#good-music-black-btn {
-  position: fixed; right: 8px; bottom: 120px; z-index: 2147483646;
-  width: 40px; height: 40px; border-radius: 50%; border: 0;
-  background: rgba(0, 0, 0, 0.55); color: #fff; display: flex; align-items: center; justify-content: center;
-  padding: 0; opacity: 0.6;
-}
+/* ---------- Good Music's own bits ---------- */
+#gm-root, #gm-root * { box-sizing: border-box; font-family: "Trebuchet MS", "Nunito", Roboto, system-ui, sans-serif; }
+#gm-root { --gm-bg: #ffc4dc; --gm-card: #fffafc; --gm-ink: #5c2447; --gm-sub: #80506d; --gm-main: #c9336f; --gm-onmain: #fff; --gm-extra: #8f62e0; --gm-line: transparent; --gm-r: 24px; }
+#gm-root button { font: 600 16px/1.2 "Trebuchet MS", Roboto, system-ui, sans-serif; cursor: pointer; border: 0; margin: 0; -webkit-tap-highlight-color: transparent; }
+#gm-root button:focus-visible { outline: 3px solid var(--gm-extra); outline-offset: 2px; }
+#gm-root [hidden] { display: none !important; }
+html.gm-has-bar body { padding-bottom: 72px !important; }
+
+#gm-bar { position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 2147483000; display: flex; align-items: center; gap: 6px;
+  min-height: 56px; padding: 6px 8px 6px 18px; border-radius: min(28px, var(--gm-r)); background: linear-gradient(var(--gm-card), var(--gm-card)), var(--gm-bg); color: var(--gm-ink);
+  border: 2px solid var(--gm-line); box-shadow: 0 4px 18px rgba(0,0,0,.35); }
+#gm-bar-text { flex: 1; min-width: 0; font-size: 16px; font-weight: 700; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+#gm-bar-btns { display: flex; gap: 4px; }
+#gm-bar-btns button { width: 44px; height: 44px; border-radius: min(22px, var(--gm-r)); background: transparent; color: var(--gm-ink); display: grid; place-items: center; padding: 0; }
+#gm-bar-btns button:last-child { background: var(--gm-main); color: var(--gm-onmain); }
+#gm-bar.gm-hurry { background: var(--gm-main); color: var(--gm-onmain); }
+#gm-bar.gm-hurry button:last-child { background: var(--gm-card); color: var(--gm-ink); }
+
+[data-gm] { position: relative; }
+.gm-tile-add { position: absolute; right: 8px; bottom: 8px; z-index: 5; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
+  background: rgba(20,14,32,.82); color: #fff; display: grid; place-items: center; }
+
+#gm-note { position: fixed; left: 50%; bottom: 80px; transform: translateX(-50%); z-index: 2147483200; width: max-content; max-width: min(92vw, 420px);
+  padding: 14px 20px; border-radius: min(26px, var(--gm-r)); background: var(--gm-card); color: var(--gm-ink); border: 2px solid var(--gm-line); font-size: 17px; font-weight: 700; line-height: 1.35; box-shadow: 0 6px 24px rgba(0,0,0,.4); }
+#gm-badge { position: fixed; left: 12px; bottom: 76px; z-index: 2147482000; padding: 4px 10px; border-radius: 10px; background: var(--gm-main); color: var(--gm-onmain); font-size: 13px; font-weight: 600; pointer-events: none; }
+#gm-tap { position: fixed; left: 50%; top: 42%; transform: translate(-50%,-50%); z-index: 2147483040; padding: 22px 38px; border-radius: 40px; background: var(--gm-main); color: var(--gm-onmain); font-size: 22px !important; box-shadow: 0 6px 24px rgba(0,0,0,.5); }
+
+.gm-sheet { position: fixed; inset: 0; z-index: 2147483500; background: rgba(0,0,0,.6); display: grid; place-items: center; padding: 16px; }
+.gm-sheet-box { width: min(100%, 380px); max-height: 80vh; overflow: auto; padding: 22px; border-radius: var(--gm-r); background: linear-gradient(var(--gm-card), var(--gm-card)), var(--gm-bg); color: var(--gm-ink); border: 2px solid var(--gm-line); display: flex; flex-direction: column; gap: 12px; }
+.gm-sheet-box h2 { margin: 0; font-size: 21px; color: var(--gm-ink); }
+.gm-sheet-box input { width: 100%; min-height: 48px; padding: 10px 14px; border: 2px solid var(--gm-sub); border-radius: min(16px, var(--gm-r)); background: transparent; color: var(--gm-ink); font-size: 18px; }
+.gm-sheet-box input::placeholder { color: var(--gm-sub); opacity: 1; }
+.gm-btn { min-height: 48px; padding: 10px 20px; border-radius: min(24px, var(--gm-r)); background: var(--gm-main); color: var(--gm-onmain); }
+.gm-btn.gm-plain { background: transparent; color: var(--gm-ink); }
+.gm-row { display: flex; gap: 8px; justify-content: flex-end; }
+.gm-msg { margin: 0; min-height: 1.3em; font-size: 15px; font-weight: 700; color: var(--gm-ink); }
+
+/* Game mode: nearly black, over everything on the page */
+#gm-dim { position: fixed; inset: 0; z-index: 2147483100; background: #000; opacity: 0; pointer-events: none; transition: opacity 3s; display: flex; align-items: center; justify-content: center; gap: 40px; touch-action: none; }
+#gm-dim.gm-on { opacity: .97; pointer-events: auto; }
+#gm-dim button { width: 84px; height: 84px; border-radius: 50%; background: #1c1c1c; color: #8a8a8a; display: grid; place-items: center; opacity: 0; transition: opacity .3s; }
+#gm-dim.gm-show button { opacity: 1; }
+
+/* Black screen */
+#gm-black { position: fixed; inset: 0; background: #000; z-index: 2147483300; display: none; touch-action: none; user-select: none; }
+.gm-track { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); width: min(80vw, 320px); height: 52px; border-radius: 26px; background: #161616; border: 1px solid #2e2e2e; opacity: .6; transition: opacity .4s; }
+.gm-track-label { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #6c6c6c; font-weight: 600; font-size: 15px; letter-spacing: .05em; pointer-events: none; }
+.gm-knob { position: absolute; left: 4px; top: 4px; width: 44px; height: 44px; border-radius: 50%; background: #3d3d3d; box-shadow: 0 0 0 1px #555 inset; }
+
+/* Bedtime warning: shows over the dimmed and black screens too */
+#gm-bed { position: fixed; left: 50%; top: 14vh; transform: translateX(-50%); z-index: 2147483400; padding: 22px 28px; border-radius: var(--gm-r); background: var(--gm-card); color: var(--gm-ink); border: 2px solid var(--gm-line); font-size: 19px; font-weight: 700; display: grid; justify-items: center; gap: 14px; pointer-events: none; }
+.gm-face { width: 110px; height: 110px; border-radius: 50%; border: 6px solid var(--gm-ink); background: conic-gradient(var(--gm-main) 0 var(--gm-turn), transparent var(--gm-turn)); }
+@media (prefers-reduced-motion: reduce) { #gm-dim { transition: none; } }

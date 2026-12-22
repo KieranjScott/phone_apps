@@ -1,35 +1,26 @@
 {
   "manifest_version": 2,
   "name": "Good Music",
-  "version": "0.5.1",
-  "description": "YouTube without Shorts, with ads turned down, and a black screen button. Runs only on YouTube pages; sends and loads nothing.",
+  "version": "0.6.0",
+  "description": "Music on YouTube without the endless scrolling: no Shorts, quiet ads, search limits, playlists, game mode and a bedtime. Everything stays on the phone.",
+  "icons": { "48": "icons/raven.svg", "96": "icons/raven.svg" },
   "browser_specific_settings": {
     "gecko": {
       "id": "good_music@kieranjscott.github.io",
       "strict_min_version": "142.0",
-      "data_collection_permissions": {
-        "required": [
-          "none"
-        ]
-      }
+      "data_collection_permissions": { "required": ["none"] }
     },
-    "gecko_android": {
-      "strict_min_version": "142.0"
-    }
+    "gecko_android": { "strict_min_version": "142.0" }
   },
+  "permissions": ["storage", "tabs"],
+  "background": { "scripts": ["core.js", "background.js"] },
+  "browser_action": { "default_title": "Good Music", "default_icon": "icons/raven.svg" },
+  "options_ui": { "page": "app.html", "open_in_tab": true },
   "content_scripts": [
     {
-      "matches": [
-        "*://m.youtube.com/*",
-        "*://www.youtube.com/*",
-        "*://music.youtube.com/*"
-      ],
-      "js": [
-        "good_music.js"
-      ],
-      "css": [
-        "good_music.css"
-      ],
+      "matches": ["*://m.youtube.com/*", "*://www.youtube.com/*"],
+      "js": ["core.js", "themes.js", "good_music.js"],
+      "css": ["good_music.css"],
       "run_at": "document_start"
     }
   ]

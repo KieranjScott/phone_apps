@@ -1,192 +1,102 @@
 # Good Music
 
-A filtered way to watch music on YouTube from the phone: Shorts kept out and ad volume turned down.
+Music on YouTube from the phone, without the endless scrolling. A Firefox add-on, for Firefox on Android (and on a computer).
+Everything it stores stays on the phone, it makes no outside connections and it uses no outside code.
 
-## Proof of concept (v0.5.1): a Firefox add-on
+**Version 0.6.0** is built and packaged but **not yet signed, or tested on real YouTube pages**: see "To test on the phone" below.
+Programming time for 0.6.0: **20 minutes** (22 December 2026, 11:24 pm to 11:43 pm), by Claude, from the go-ahead to the
+finished package, including drawing, testing and this page.
 
-Files in `extension/`; the ready-to-install package is `good_music.xpi`
-(on the site: https://kieranjscott.github.io/phone_apps/good_music/good_music.xpi).
+## What it does
 
-What it does, only on youtube.com pages:
-- Hides Shorts shelves, Shorts tiles, the Shorts tab and the Shorts filter chip.
-- Any Shorts link opens in the normal player instead (no swipe to the next Short).
-- While an ad plays, turns the video down to 5% of its normal volume (`AD_SCALE`; 0 = mute), speeds it up 16× (`AD_SPEED`) and taps Skip as soon as it appears, then puts volume and speed back. A soft singing-bowl chime (made by the browser, no sound file) sounds when an ad is caught — `CHIME = false` turns it off.
-- A small half-filled circle button (right side) turns the page black while the music keeps playing, for battery saving on an OLED screen; drag the dim knob at the bottom to the right to wake.
-- Shows a small "Good Music v0.5.1" badge for 3 seconds so you can see it's running.
+**On YouTube's pages**
+- Hides Shorts, and opens any Shorts link as a normal video.
+- Turns ads down to 5% volume, speeds them up 16x and taps Skip, with a soft chime when one is caught.
+- Hides videos that aren't allowed (below), and hides suggestions, comments and the search box around a song.
+- Shows a bar along the bottom: the countdown while searching; add to playlist, game mode, black screen and home while playing.
 
-It makes no network requests, stores nothing, and uses no outside code.
+**Searching** (each number is a setting)
+- 60 seconds to pick a song, counted from when the results appear. Nothing picked: a 2.5 minute wait.
+- What's picked is what's heard. Searching opens again when the song finishes. Leaving early means waiting out the rest of it,
+  and skipping ahead or speeding up doesn't work.
+- Playlists and favourites work during a wait.
 
-## Getting it signed by Mozilla (chosen route — no unsigned add-ons)
+**What can't be played**
+- Videos over 6 minutes, live streams, and compilations: a word such as "compilation" or "mix" in the title (a single song's
+  "Radio Mix" is fine), or 3 or more timestamps in the description averaging 30 seconds or less each.
+- Channels on the AI slop list. Single channels can be allowed in Settings.
 
-Regular Firefox only installs add-ons signed by Mozilla. Signing as an unlisted ("On your own") add-on is free,
-private (not listed in the add-on store) and usually automatic within minutes.
-1. On a computer, download `good_music.xpi` from the link above.
-2. Go to https://addons.mozilla.org/developers/ and sign in (create a free Mozilla account if needed).
-3. Submit a New Add-on → choose **On your own** → upload `good_music.xpi` → answer the questions (no source code upload needed; the code isn't minified).
-4. When signing finishes, download the signed `.xpi` and put it in this folder as `good_music_signed.xpi`.
+**Playing**
+- Autoplay: up to 5 songs from YouTube's suggestions, each passing the same checks. Then the music stops.
+- Playlists: named, editable, and play right through even with autoplay off. Stored with song, artist and video link.
+- Favourites: songs that were searched for and played to the end collect by themselves. Sort by most played, artist, song or
+  latest, or type to filter.
+- Game mode: 15 seconds bright, then nearly black until the music ends. Anyone can switch it on; only the PIN switches it off.
+- Black screen: the half-filled circle. Slide to wake.
+- Bedtime: at 9 pm the song finishes and everything closes until 7 am, with clock-face warnings 30, 15 and 5 minutes before.
 
-## Installing the signed copy on Android (regular Firefox)
-1. Download `good_music_signed.xpi` on the phone.
-2. Firefox → Settings → About Firefox → tap the Firefox logo 5 times (unlocks hidden menu items).
-3. Settings → **Install extension from file** → pick the file → **Add**.
-4. Open m.youtube.com — the blue badge appears bottom-left for 3 seconds.
+**Profiles**: three to start with, more can be added. Each has its own playlists, favourites, listening summary, log, settings,
+picture (either camera, a photo, or one of 20 icons) and theme. Changing profile needs the PIN.
 
-Each change to the add-on needs a higher version in `manifest.json` and a fresh signing.
+**Themes**: Cherry blossom, Blueprint, Classic, Starry night, Summer sky, Neon city, Lo-fi rainy window, Concert lights, Vampire
+dusk, Armageddon, My room. All artwork is original and drawn by `art_source/make_art.py`.
 
-## Ideas for the next version (listed 22 Dec 2026 — nothing here is built yet)
+**Listening**: time each day, longest time in a row, how much was with the screen dark, and the week's most played songs.
 
-The numbers are agreed starting values, each with its own setting behind the PIN.
+**Firefox itself**: any other website goes back to Good Music, and private tabs close. Both can be switched off for a profile.
 
-### 1. Lock the phone to Good Music (phone settings, no programming)
-- **App pinning** keeps the phone on Firefox until the phone's PIN is entered.
-  - Once: Settings → Security and privacy → More security settings → **Pin app** on, and turn on asking for the PIN to unpin.
-  - Each time: open YouTube in Firefox → recent apps → tap the Firefox icon → **Pin this app**.
-  - To unpin: hold Back and Recents together, then enter the PIN.
-- **Screen lock** still works as normal while pinned. A longer screen timeout helps; a playing video usually keeps the
-  screen on. To test: does it return to Firefox, still pinned, after unlocking?
-- A guest profile was considered, but is probably not available on a work phone.
+**The log** (PIN): searches, songs, blocks, wrong PINs, setting changes. If Good Music starts without Firefox starting, it notes
+that it may have been switched off and on again: a clue, not proof.
 
-### 2. Lock Firefox to YouTube
-- **YouTube only:** any other website goes straight back to m.youtube.com.
-- **No private tabs:** close a private tab as soon as it opens. Needs "Run in private browsing" switched on for Good Music
-  (Firefox → Settings → Add-ons → Good Music).
-- Both need the add-on to ask Firefox for more access than it has now (it currently runs only on YouTube pages).
-- **Known gap:** Good Music can't stop itself being switched off in Firefox's add-ons menu.
+## Signing, then installing on the phone
 
-### 3. Limits on searching
-- **Search window:** 60 seconds to find a song. If none is picked, a countdown shows until searching is allowed again.
-- **Wait after picking a song:** until that song finishes, then searching opens again straight away.
-- **No backing out:** whatever is picked is the pick, to encourage choosing with intent. Leaving a song early doesn't open
-  searching again; the wait still lasts the rest of that song's length.
-- **Wait after a failed search:** 2.5 minutes, as its own setting.
-- **Suggested videos** are locked during the wait too, otherwise they are a way around it.
-- **Autoplay on/off** (YouTube starting the next song by itself), as a setting. Starts switched on.
-  - **Number of songs that can autoplay**, its own setting behind the PIN, because each song leads to the next and they can
-    drift into stranger and stranger videos. Starts at 5. The music then stops until another song or playlist is picked,
-    which starts the count again. Playlists aren't counted.
-  - For: music carries on without anyone looking at the screen; works well with the black screen button.
-  - Against: there's no natural end, which research links to longer screen time and harder stopping, and the songs are
-    YouTube's choice.
-  - When on: the next song must pass the same checks (6 minutes, no compilations, no Shorts), or it's skipped. Searching
-    opens once the picked song finishes, and stays open while autoplay carries on.
-- **Game mode (auto-dim)**: music while playing games, without a bright phone in view. A setting. Starts switched off.
-  - Its normal position (on or off for each profile) is set behind the PIN.
-  - **Anyone can switch it on without the PIN**, from the quick settings (section 6). **Switching it off needs the PIN.**
-    It stays on until then, even if the page is reloaded or Firefox is closed.
-  - A song plays at normal brightness for 15 seconds (its own setting), then the picture fades until almost nothing can be
-    seen. The music carries on, and the picture comes back when the music ends. Ads don't count towards the 15 seconds.
-  - Done with a nearly black cover over the page, because an add-on can't change the phone's own brightness.
-  - Tapping doesn't brighten it, but shows a faint pause button for a few seconds. Unlike the black screen button, there's
-    no slide to wake; the PIN brightens it early.
-  - Dimmed time counts with black screen time in the listening summary.
-  - With a playlist or autoplay, only the first song gets its 15 seconds. It then stays dim until the music stops.
-  - **No touching the phone:** a playlist must play from start to end by itself. Keep the screen awake between songs so the
-    phone doesn't lock, and answer YouTube's "Continue watching?" pause automatically. To test on the phone with a playlist
-    of an hour or more.
-- **Bedtime cutoff:** 9 pm, as a setting with an on/off switch. Late phone use, music included, is linked to less sleep.
-  - Picture warnings on the screen 30, 15 and 5 minutes before: a clock face with the time left shaded in, shrinking each
-    time. Each shows for a few seconds, doesn't stop the music, and also shows over the black screen.
-  - At 9 pm the song that's playing finishes, then a good night screen shows. No searching, autoplay, playlists or
-    favourites until morning (7 am to start with, also a setting). The PIN opens it early.
+Regular Firefox only installs add-ons signed by Mozilla. Each change needs a higher version in `manifest.json` and a fresh signing.
+1. On a computer, download https://kieranjscott.github.io/phone_apps/good_music/good_music.xpi
+2. Go to https://addons.mozilla.org/developers/ → Good Music → **Upload new version** → choose the file. No source code upload is
+   needed: nothing is minified.
+3. When it's approved, download the signed `.xpi` and get it onto the phone.
+4. Firefox on the phone → Settings → About Firefox → tap the logo 5 times. Then Settings → **Install extension from file** → pick
+   it → allow it to **access browser tabs** (needed for YouTube only and for closing private tabs).
+5. Settings → Extensions → Good Music → switch on **Run in private browsing**. Without it, private tabs can't be closed.
+6. Settings → Site permissions → Autoplay → **Allow audio and video**. Without it, songs may need a tap to start.
+7. Open YouTube. Good Music asks for the names and a PIN. Write the PIN down: if it's forgotten, the add-on has to be removed, and
+   that deletes the playlists and everything else.
 
-### 4. Better content
-- **Block "compilation shorts":** long videos made of 30-second clips of many songs.
-  - Longest video allowed: 6 minutes (big hits average about 3.5). The odd long song will be blocked too.
-  - Words in the title, such as "compilation", "mix" or "shorts".
-  - Average time per chapter: video length ÷ number of chapters (or timestamps in the description). An average of
-    30 seconds or less is blocked, e.g. 12 chapters in 6 minutes = 30 seconds each. Only checked with 3 or more chapters.
-    Set low so a single song with its verses and choruses marked as chapters isn't blocked by mistake. To watch for:
-    compilations with clips a little over 30 seconds get through; raise the number if that happens.
-  - Listening to the audio for song changes was considered, but is too heavy for a phone add-on.
-- **AI slop filter on/off**, as a setting. Starts switched on. Hides videos from channels on a community list of AI-made
-  channels and content farms (AiSList, bokblock-lists), in search results, suggestions and autoplay.
-  - The list is a copy built into the add-on, so Good Music still makes no outside connections. It only gets newer
-    entries with a new version. Check each list's licence before including it.
-  - Channels blocked by mistake can be allowed in Settings.
-  - Made-by-people virtual singers such as Hatsune Miku aren't AI slop: check their channels aren't on the list.
-  - No community list was found just for compilations, so those rely on the checks above.
-- **Playlists**, kept on the phone, so a known song doesn't need a search.
-  - Several playlists, each with a name; create, rename and delete them, and add, remove and reorder songs.
-  - Each entry stores the song name and artist, plus the YouTube video link so exactly the same video plays again.
-  - **A playlist plays right through even when autoplay is off**, because the songs were chosen on purpose. It stops at the
-    end of the list.
-  - Opening, editing or playing a playlist works at any time, including during a search wait.
-  - Songs are added with a button on search results and on the song that's playing. Adding from search results uses up the
-    same 60 seconds. The usual checks (6 minutes, no compilations, no Shorts) apply before a song can be added.
-  - While a playlist plays, searching opens after each song, not only when the whole list ends.
-- **Favourites**, a list that builds itself from successful searches: each song found by searching and played to the end is
-  added once, with its name, artist, video link and number of plays.
-  - Sort by most played, or filter by artist or song name (type a few letters).
-  - Play a song straight from the list, add it to a playlist, or remove it.
-  - Works during a search wait, like playlists. Looking through it doesn't use the 60 seconds.
-  - Each song must finish before another can be started from favourites or a playlist, the same rule as for searches.
-- **Approved videos only** mode, with searching off (also from YouTube Kids).
+Until step 7 is finished it only hides Shorts and handles ads, as before.
 
-### 5. Record of use
-- **Log** each search and song with its time, kept on the phone only.
-- **Was it switched off?** Good Music can't record while it's off, so compare its log afterwards with Firefox's history, or
-  with YouTube's own history if signed in. Videos missing from the log suggest it was off.
-- Limits: private tabs leave no history, and history can be deleted, so this is a clue rather than proof.
-- **Listening summary**, one per profile, open to that person without the PIN, so they can keep an eye on it themselves.
-  - For each day: total listening time added up, and the longest time in a row. A break of 5 minutes or more ends a run.
-  - How much of the day's total was with the black screen on, so music without looking at the screen shows separately.
-  - A week at a glance as a simple bar for each day, plus the week's most played songs.
-  - Only counts time while music is playing in Good Music, not other apps. Viewing only; it can't be edited or cleared
-    without the PIN.
-- **Volume tracking** (track only for now, no cap).
-  - Good Music can only see the volume of YouTube's own player, not the phone's volume buttons, so its figure would probably
-    sit at 100% all the time. It would go in the log, but isn't a real measure of loudness.
-  - Better on a Samsung: Settings → Digital Wellbeing → **Volume monitor** → three dots → Use volume monitor. It tracks
-    headphone volume by day and week, for the whole phone rather than per profile. No programming needed.
+**If Firefox is used for anything else on this phone:** switch "YouTube only" off in that person's profile, or other websites won't open.
 
-### 6. Settings and Help menu
-- Two small buttons on the page: a **cog** for the PIN settings and a second icon (sliders) for the quick settings.
-- **Quick settings**, no PIN: switch game mode on (its off position shows a padlock and asks for the PIN), profile picture,
-  colour scheme, own listening summary, and Help.
-- **Settings**, behind a PIN, so they can be changed without a new version or signing: search window, wait after a failed
-  search, longest video, shortest average chapter, compilation blocking on/off, AI slop filter on/off, autoplay on/off,
-  number of autoplay songs, game mode on/off and its delay, bedtime and morning
-  times, and viewing the log.
-- **Profiles**, three to start with and more can be added, each with a name that can be changed. The names are typed in on the phone the first time it's opened,
-  so they aren't in this public repository.
-  - Each profile keeps its own playlists, favourites, log and settings, so the limits can differ from person to person.
-    To begin with every profile has the same settings, with all the limits on.
-  - Changing profile needs the PIN, otherwise switching would be a way around the limits.
-  - Adding or deleting a profile needs the PIN too. A new profile starts with the limits on.
-  - **Profile picture**, kept on the phone only. Three ways to choose one:
-    - Take a photo, with the front or back camera.
-    - Pick a photo already on the phone.
-    - Pick one of 20 built-in icons, all original drawings made for Good Music (no known characters): pair of pandas,
-      axolotl, cat in headphones, frog, capybara, fox, bunny, raven on a stack of books, octopus, butterfly, mushroom,
-      music note character, moon and stars, ringed planet, rainbow cloud, strawberry, bubble tea, vinyl record, guitar, roller skate.
-      Drawn as one set in a playful caricature style, with the raven and the music note as Good Music's own characters.
-    - To test: app pinning may stop the camera or photo picker opening, so photos may need choosing before pinning.
-  - **Colour scheme:** each profile picks its own colours for Good Music's buttons, menus, playlists, favourites and
-    countdown screen. YouTube's own pages keep their normal look.
-  - Changing your own picture and colours doesn't need the PIN.
-  - The current profile's picture and name show on the page.
-- **Help**, open to anyone: a short explanation of each rule.
+## Locking the phone to Firefox (app pinning, in the phone's own settings)
+- Once: Settings → Security and privacy → More security settings → **Pin app** on, and turn on asking for the PIN to unpin.
+- Each time: open YouTube in Firefox → recent apps → tap the Firefox icon → **Pin this app**. To unpin, hold Back and Recents together.
+- The screen still locks as normal while pinned. Pinning may stop the camera or photo picker, so choose profile pictures first.
 
-### 7. Look and feel: anime-inspired
-- For Good Music's own screens: menus, playlists, favourites, summary, countdown, bedtime warnings and good night screen.
-  YouTube's own pages keep their normal look.
-- **Shapes:** soft rounded cards, pill-shaped buttons and speech-bubble messages instead of plain rectangles.
-- **Backgrounds:** a colour gradient with a very faint drawn scene behind it, light enough that text stays easy to read.
-- **Themes**, chosen as each profile's colour scheme:
-  - Cherry blossom: pinks and lilac, drifting petals, a branch in the corner.
-  - Starry night: deep blue and violet, shooting stars, rooftops along the bottom.
-  - Summer sky: bright blue, huge white clouds, a line of sea.
-  - Neon city: dark purple with pink and turquoise signs, wet street reflections.
-  - Plain: simple boxes and no pictures.
-- **Small touches:** comic-style speed lines behind the countdown, halftone dots on cards, sparkles when a favourite is added,
-  and the raven and music note characters with big expressive eyes and exaggerated faces (sleepy raven on the good night
-  screen, impatient one on the countdown).
-- The 20 icons are drawn in the same style. Everything is original; no characters or artwork from real shows.
-- **Kept calm on purpose:** movement is slow and brief, with no rewards, streaks or flashing, so the look is nice to use but
-  doesn't pull anyone back to the screen. Game mode and the black screen stay plain and dark.
-- All drawn in code inside the add-on: no downloads or outside connections.
+## To test on the phone
+The rules and screens pass their tests, but those use a stand-in for YouTube. These depend on YouTube's real pages:
+- Too-long and blocked videos disappear from the results, and the add button sits in a sensible place.
+- Suggestions are hidden around a song, and the song's title and length are read correctly.
+- The next song starts by itself (autoplay and playlists), including with the screen dimmed.
+- An hour-long playlist runs without a touch: the screen stays awake, and "Continue watching?" is answered.
+- Other websites and private tabs are caught.
 
-### Before building
-- Build these together where possible, so there is only one new round of Mozilla signing.
-- Settings, playlists, favourites and the log would be the first things Good Music stores; the "stores nothing" and "runs only on
-  YouTube pages" wording above and in `manifest.json` must be updated when that changes.
+## Known gaps
+- Good Music can't stop itself being switched off in Firefox's extensions menu.
+- A song added to a playlist from the search results is checked by title, length and channel only. Its description is checked when
+  it plays, and it's skipped if it turns out to be a compilation.
+- Compilations with clips a little over 30 seconds get through if they're under 6 minutes and the title doesn't give them away.
+- It sees only YouTube's own volume, not the phone's. The log notes it, but Samsung's Settings → Digital Wellbeing → **Volume
+  monitor** is a real measure.
+- The AI slop list only gets newer with a new version.
+
+## Ideas for later
+- Approved videos only, with searching off.
+- Filtering by a community list of compilation channels, if one turns up.
+
+## Files
+- `extension/`: `core.js` (the rules), `background.js` (decides and stores), `good_music.js` and `.css` (YouTube's pages),
+  `app.html`, `.js` and `.css` (Good Music's own screens), `themes.js`, `art/`, `icons/`, `data/slop_channels.txt`.
+- `python3 good_music/build.py` makes `good_music.xpi`.
+- `node good_music/tests/test_rules.js` and `python3 good_music/tests/test_browser.py` run the tests.
+
+**AI slop list:** AiSList community blocklist, https://aisloplist.com, licence CC BY-NC 4.0 (non-commercial, with credit), copied
+22 December 2026 with comments removed. The other list considered, bokblock-lists, has no licence, so it isn't included.

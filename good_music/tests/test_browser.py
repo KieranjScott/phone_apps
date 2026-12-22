@@ -1,0 +1,212 @@
+"""Runs the whole add-on against a stand-in YouTube page (Chromium with a pretend Firefox add-on system).
+   python3 good_music/tests/test_browser.py [folder for screenshots]
+It checks Good Music's own behaviour. It can't check that real YouTube pages still look the way the code expects."""
+import asyncio, datetime, json, pathlib, subprocess, sys, tempfile
+from urllib.parse import urlparse, parse_qs
+from playwright.async_api import async_playwright
+EXT = pathlib.Path(__file__).resolve().parent.parent / "extension"
+SHOTS = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else None
+tmp = pathlib.Path(tempfile.mkdtemp())
+subprocess.run(["ffmpeg","-v","error","-f","lavfi","-i","testsrc=size=320x180:rate=10","-f","lavfi","-i","sine=440","-t","6","-c:v","libvpx","-c:a","libvorbis",str(tmp/"v.webm")], check=True)
+VID = (tmp/"v.webm").read_bytes()
+SONGS = {  # id: title, channel, handle, seconds as YouTube reports them, description
+ "good0000001": ("Star Band - Blue Night (Official Video)","Star Band","@starband",6,"A song"),
+ "good0000002": ("Second Tune","Star Band - Topic","@starband",6,""),
+ "good0000003": ("Third Tune","Other","@other",6,""),
+ "long0000001": ("Very Long Song","Other","@other",900,""),
+ "comp0000001": ("Hits","Clips","@clips",300,"\n".join(f"{i//2}:{i%2*30:02d} Song {i}" for i in range(10))),
+ "slop0000001": ("Robot Song","Bot","@SLOP_HANDLE",200,""),
+ "mixx0000001": ("Pop Mix 2026","Other","@other",200,""),
+}
+def tile(i):
+    t,c,h,s,_ = SONGS[i]
+    return f"<ytm-video-with-context-renderer style='display:block;padding:10px;min-height:90px;background:#fff;margin:6px'><a href='/watch?v={i}'><h3>{t}</h3><ytm-thumbnail-overlay-time-status-renderer>{s//60}:{s%60:02d}</ytm-thumbnail-overlay-time-status-renderer></a><a href='/{h}'><span class='ytm-badge-and-byline-item-byline'>{c}</span></a></ytm-video-with-context-renderer>"
+def yt(url):
+    u = urlparse(url); q = parse_qs(u.query)
+    if u.path == "/watch":
+        return f"""<html><head><meta name=viewport content='width=device-width'><title>x - YouTube</title></head><body style='margin:0;background:#eee'><ytm-mobile-topbar-renderer>YouTube bar</ytm-mobile-topbar-renderer>
+        <div id=movie_player class=html5-video-player><video class=html5-main-video style='width:100%' playsinline></video></div><ytm-item-section-renderer style='display:block'>{''.join(map(tile,['mixx0000001','long0000001','good0000002','good0000003']))}</ytm-item-section-renderer>
+        <script>const S={json.dumps(SONGS)};let id={json.dumps(q['v'][0])};const p=document.getElementById('movie_player'),v=p.firstChild;
+        p.getPlayerResponse=()=>({{videoDetails:{{videoId:id,title:S[id][0],author:S[id][1],channelId:'UCx',lengthSeconds:String(S[id][3]),shortDescription:S[id][4]}},microformat:{{playerMicroformatRenderer:{{ownerProfileUrl:'http://www.youtube.com/'+S[id][2]}}}}}});
+        p.loadVideoById=(n)=>{{id=n;window.loads=(window.loads||0)+1;v.src='/v.webm?'+n;v.play()}};v.src='/v.webm';v.play().catch(()=>{{}});</script></body></html>"""
+    return f"<html><head><meta name=viewport content='width=device-width'></head><body style='margin:0;background:#eee'><ytm-mobile-topbar-renderer>YouTube bar</ytm-mobile-topbar-renderer>{''.join(tile(i) for i in SONGS)}<ytm-reel-shelf-renderer>SHORTS</ytm-reel-shelf-renderer></body></html>"
+
+BG = """window.__s={};const L=()=>({f:[],addListener(x){this.f.push(x)}});window.browser={runtime:{getURL:p=>'https://gm.test/'+p,getManifest:()=>({version:'0.6.0'}),onStartup:L(),onInstalled:L(),onMessage:L()},
+extension:{isAllowedIncognitoAccess:async()=>false},browserAction:{onClicked:L()},
+storage:{local:{get:async k=>{const o={};for(const x of [].concat(k))if(x in __s)o[x]=JSON.parse(__s[x]);return o},set:async o=>{for(const k in o)__s[k]=JSON.stringify(o[k])},remove:async k=>{for(const x of [].concat(k))delete __s[x]}}},
+tabs:{create:async()=>{},query:async()=>[],update:async(id,o)=>{__tab('update',id,o.url)},remove:async id=>{__tab('remove',id,'')},onCreated:L(),onUpdated:L()}};"""
+PAGE = """window.browser={runtime:{getManifest:()=>({version:'0.6.0'}),getURL:p=>'https://gm.test/'+p,sendMessage:async m=>JSON.parse(await __send(JSON.stringify(m)))}};"""
+
+async def main():
+    ok = 0
+    def check(name, cond):
+        nonlocal ok
+        if not cond: raise SystemExit("FAILED: " + name)
+        ok += 1; print("  ok", name)
+    slop = next(l for l in (EXT/"data/slop_channels.txt").read_text().splitlines() if l.startswith("@") and l.isascii() and l[1:].isalnum())
+    SONGS["slop0000001"] = SONGS["slop0000001"][:2] + (slop,) + SONGS["slop0000001"][3:]
+    async with async_playwright() as p:
+        b = await p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
+        off = 12 - datetime.datetime.now(datetime.timezone.utc).hour   # run as if it's about noon, so bedtime doesn't get in the way
+        tz = f"Etc/GMT{-off:+d}" if off else "Etc/GMT"
+        bgc = await b.new_context(timezone_id=tz); bg = await bgc.new_page()
+        ctx = await b.new_context(timezone_id=tz, viewport={"width":390,"height":780}, device_scale_factor=2)
+        tabs, removed, errors = {}, [], []
+        async def tabop(_s, op, i, url):
+            if op == "remove": removed.append(i); return
+            async def go():
+                try: await tabs[i].goto(url)
+                except Exception as e:
+                    if "interrupted" not in str(e) and "ERR_ABORTED" not in str(e): print("nav", e)
+            asyncio.get_event_loop().create_task(go())
+        await bgc.expose_binding("__tab", tabop)
+        async def files(route):
+            f = EXT/urlparse(route.request.url).path.lstrip("/")
+            await route.fulfill(path=str(f)) if f.is_file() else await route.fulfill(body="<html></html>", content_type="text/html")
+        async def youtube(route):
+            u = route.request.url
+            if "v.webm" in u: await route.fulfill(body=VID, content_type="video/webm")
+            else: await route.fulfill(body=yt(u), content_type="text/html")
+        for c in (bgc, ctx): await c.route("https://gm.test/**", files)
+        await ctx.route("https://m.youtube.com/**", youtube)
+        await bg.add_init_script(BG); bg.on("pageerror", lambda e: (errors.append("bg " + str(e)), print("BG ERROR", e)))
+        await bg.goto("https://gm.test/blank")
+        for f in ("core.js","background.js"): await bg.add_script_tag(path=str(EXT/f))
+        async def send(src, m):
+            i = next(k for k,v in tabs.items() if v == src["page"])
+            return await bg.evaluate("async([m,i])=>JSON.stringify(await browser.runtime.onMessage.f[0](JSON.parse(m),{tab:{id:i}})??null)", [m, i])
+        await ctx.expose_binding("__send", send)
+        css = json.dumps((EXT/"good_music.css").read_text())
+        content = "\n".join((EXT/f).read_text() for f in ("core.js","themes.js","good_music.js"))
+        await ctx.add_init_script(PAGE + "if(location.hostname.endsWith('youtube.com')){const go=()=>{const s=document.createElement('style');s.textContent="+css+";document.documentElement.append(s);\n"+content+"\n};if(document.documentElement)go();else new MutationObserver((_,o)=>{if(document.documentElement){o.disconnect();go()}}).observe(document,{childList:true});}")
+        async def tab(i, url):
+            pg = await ctx.new_page(); tabs[i] = pg
+            pg.on("pageerror", lambda e: (errors.append(str(e)), print("PAGE ERROR", e)))
+            await pg.goto(url); return pg
+        n = 0
+        async def shot(pg, name):
+            if SHOTS: SHOTS.mkdir(exist_ok=True, parents=True); await pg.wait_for_timeout(350); await pg.screenshot(path=str(SHOTS/f"{name}.png"))
+        async def bgm(m, i=1): return json.loads(await bg.evaluate("async([m,i])=>JSON.stringify(await browser.runtime.onMessage.f[0](m,{tab:{id:i}})??null)", [m, i]))
+        async def st(): return (await bgm({"m":"view"}))["st"]
+        async def until(f, secs=12, what=""):
+            for _ in range(int(secs*5)):
+                if await f(): return True
+                await asyncio.sleep(.2)
+            print("timed out:", what, await st(), [t.url for t in tabs.values()]); return False
+        A = await tab(1, "https://gm.test/app.html")
+        on_app = lambda: A.url.startswith("https://gm.test/app.html")
+
+        print("Setting up")
+        await A.wait_for_selector("text=Who's listening?"); await shot(A, "01_setup")
+        await A.get_by_label("Name 1").fill("Ava"); await A.get_by_label("Name 2").fill("Ben")
+        await A.get_by_label("PIN", exact=True).fill("2468"); await A.get_by_label("PIN again").fill("2467"); await A.get_by_text("Start Good Music").click()
+        check("different PINs are refused", await A.get_by_text("don't match").is_visible())
+        await A.get_by_label("PIN again").fill("2468"); await A.get_by_text("Start Good Music").click()
+        await A.wait_for_selector("text=What would you like to hear?"); await shot(A, "02_search")
+        check("PIN isn't stored readable", "2468" not in await bg.evaluate("JSON.stringify(__s)"))
+        check("settings can't be changed without the PIN", (await bgm({"m":"set","set":{"limits":False}})).get("error") == "locked")
+        check("wrong PIN refused", not (await bgm({"m":"unlock","pin":"1111"}))["ok"])
+        await bgm({"m":"unlock","pin":"2468"}); await bgm({"m":"set","set":{"searchSecs":15,"failWaitSecs":5,"bedtime":False}}); await bgm({"m":"lock"})
+
+        print("Searching")
+        await A.goto("https://m.youtube.com/"); check("YouTube's home page goes to Good Music", await until(lambda: aio(on_app())))
+        await A.get_by_label("Song or artist").fill("blue night"); await A.locator(".card .btn", has_text="Search").click()
+        await A.wait_for_url("**/results**"); await A.wait_for_selector("#gm-bar"); await A.wait_for_timeout(1800)
+        vis = lambda i: A.locator(f"ytm-video-with-context-renderer:has(a[href='/watch?v={i}'])").is_visible()
+        check("good songs show", await vis("good0000001"))
+        for i in ("long0000001","slop0000001","mixx0000001"): check(i[:4] + " is hidden", not await vis(i))
+        check("Shorts are hidden", not await A.get_by_text("SHORTS").is_visible())
+        check("countdown shows", "to pick a song" in await A.locator("#gm-bar-text").inner_text()); await shot(A, "03_results")
+        await A.locator("ytm-video-with-context-renderer:has(a[href='/watch?v=good0000002']) .gm-tile-add").click()
+        await A.get_by_placeholder("New playlist name").fill("Game night"); await shot(A, "04_add"); await A.get_by_text("Make and add").click()
+        await A.wait_for_selector("text=Added to Game night")
+        await A.locator("a[href='/watch?v=comp0000001']").click()
+        check("a compilation is found out when opened, and it's back to the results", await until(lambda: aio("/results" in A.url), 8))
+        check("with a message", await A.wait_for_selector("text=lots of clips") is not None)
+        check("search clock wasn't restarted", (await st())["k"] == "searching")
+        check("search runs out into a wait", await until(lambda: kind(st, "waiting"), 20) and await until(lambda: aio(on_app())))
+        await A.wait_for_selector("text=No song picked in time"); await shot(A, "05_wait")
+        check("no searching during the wait", (await bgm({"m":"search","q":"x"})).get("setup") and (await st())["k"] == "waiting")
+        check("search opens again", await until(lambda: kind(st, "idle"), 8))
+
+        print("Playing, autoplay and favourites")
+        await bgm({"m":"unlock","pin":"2468"}); await bgm({"m":"set","set":{"searchSecs":60,"autoplayMax":1}})
+        await A.wait_for_selector("text=What would you like to hear?")
+        await A.get_by_label("Song or artist").fill("blue night"); await A.get_by_label("Song or artist").press("Enter"); await A.wait_for_url("**/results**"); await A.wait_for_selector("#gm-bar")
+        await A.locator("a[href='/watch?v=good0000001']").click(); await A.wait_for_url("**/watch**"); await A.wait_for_timeout(1800)
+        check("suggestions are hidden", not await A.locator("ytm-item-section-renderer").is_visible())
+        check("title is tidied", "Blue Night · Star Band" in await A.locator("#gm-bar-text").inner_text()); await shot(A, "06_playing")
+        await A.evaluate("document.querySelector('video').currentTime=5.8"); await A.wait_for_timeout(300)
+        check("can't skip to the end", await A.evaluate("document.querySelector('video').currentTime") < 5)
+        B = await tab(2, "https://m.youtube.com/results?search_query=x")
+        check("a second tab can't search meanwhile", await until(lambda: aio(B.url.startswith("https://gm.test")))); await B.wait_for_selector("text=isn't finished"); await shot(B, "07_not_finished"); await B.close(); del tabs[2]
+        check("autoplay goes on to an allowed song, without leaving the page", await until(lambda: field(st, "vid", "good0000002"), 12) and await A.evaluate("window.loads") == 1)
+        check("autoplay stops at the limit", await until(lambda: kind(st, "idle"), 14) and await until(lambda: aio(on_app())))
+        F = (await bgm({"m":"lists"}))["favs"]
+        check("only the searched-for song became a favourite", list(F) == ["good0000001"] and F["good0000001"]["title"] == "Blue Night" and F["good0000001"]["plays"] == 1)
+
+        print("Leaving early")
+        await A.wait_for_selector("text=What would you like to hear?"); await A.get_by_label("Song or artist").fill("x"); await A.get_by_label("Song or artist").press("Enter"); await A.wait_for_url("**/results**"); await A.wait_for_selector("#gm-bar")
+        await A.locator("a[href='/watch?v=good0000003']").click(); await A.wait_for_url("**/watch**"); await A.wait_for_timeout(2500)
+        await A.get_by_label("Good Music home").click(); await A.wait_for_selector("text=isn't finished")
+        check("still locked after leaving", not (await bgm({"m":"view"}))["canSearch"])
+        check("opens once the song's time is up", await until(lambda: kind(st, "idle"), 60))
+        check("a song left early isn't a favourite", "good0000003" not in (await bgm({"m":"lists"}))["favs"])
+
+        print("Playlist and game mode")
+        lid = (await bgm({"m":"lists"}))["playlists"][0]["id"]
+        await bgm({"m":"listAdd","id":lid,"v":{"id":"good0000003","title":"Third Tune","artist":"Other","secs":6}})
+        check("the same song isn't added twice", "already" in (await bgm({"m":"listAdd","id":lid,"v":{"id":"good0000003","title":"T","artist":"O","secs":6}}))["error"])
+        await bgm({"m":"unlock","pin":"2468"}); await bgm({"m":"set","set":{"autoplay":False,"gameDelay":2}}); await bgm({"m":"lock"})
+        await A.get_by_role("button", name="Playlists").first.click(); await A.wait_for_selector("text=Game night"); await shot(A, "08_playlists")
+        await A.get_by_label("Quick settings").click(); await A.wait_for_selector("text=Colours"); await shot(A, "09_quick"); await A.get_by_role("switch").click(); await A.wait_for_timeout(400)
+        check("game mode goes on without the PIN", (await bgm({"m":"view"}))["game"]); check("but not off", (await bgm({"m":"gameOff"})).get("error") == "locked"); await A.get_by_label("Close").click()
+        await A.get_by_label("Play Game night").click(); await A.wait_for_url("**/watch**"); await A.wait_for_timeout(1300)
+        check("bright at first", not await A.evaluate("!!document.querySelector('#gm-dim.gm-on')"))
+        check("then dims", await until(lambda: A.evaluate("!!document.querySelector('#gm-dim.gm-on')"), 5)); await A.wait_for_timeout(1000)
+        check("the next song starts by itself with autoplay off", await until(lambda: field(st, "vid", "good0000003"), 10)); await A.wait_for_timeout(1500)
+        check("and stays dim", await A.evaluate("!!document.querySelector('#gm-dim.gm-on')"))
+        await A.mouse.click(195, 200); await shot(A, "10_dimmed"); await A.get_by_label("Brighten with the PIN").click(); await A.get_by_label("PIN", exact=True).fill("2468"); await A.get_by_text("OK", exact=True).click(); await A.wait_for_timeout(700)
+        check("the PIN brightens it", not await A.evaluate("!!document.querySelector('#gm-dim.gm-on')"))
+        check("the playlist stops at its end", await until(lambda: kind(st, "idle"), 14) and await until(lambda: aio(on_app())))
+        d = list((await bgm({"m":"stats"}))["days"].values())[0]
+        check(f"listening was counted ({d['total']:.0f}s, {d['dark']:.0f}s dark)", 20 < d["total"] < 45 and 3 < d["dark"] < d["total"])
+
+        print("Bedtime, profiles and tabs")
+        await bgm({"m":"unlock","pin":"2468"}); await bgm({"m":"gameOff"})
+        now = await bg.evaluate("[new Date().getHours(),new Date().getMinutes()]"); hm = lambda m: f"{m//60%24:02d}:{m%60:02d}"; base = now[0]*60+now[1]
+        await bgm({"m":"set","set":{"bedtime":True,"bedAt":hm(base+15),"wakeAt":hm(base+200)}}); await A.reload(); await A.wait_for_selector("text=Nearly bedtime", timeout=70000); await shot(A, "11_warning"); await A.get_by_label("Close").click()
+        await bgm({"m":"set","set":{"bedAt":hm(base-60),"wakeAt":hm(base+200)}}); await A.wait_for_selector("text=Good night!"); await shot(A, "12_night")
+        await A.goto("https://m.youtube.com/watch?v=good0000001"); check("nothing plays after bedtime", await until(lambda: aio(on_app())))
+        await bgm({"m":"bedOk","on":True}); check("the PIN opens it", not (await bgm({"m":"view"}))["bed"])
+        await bgm({"m":"set","set":{"bedtime":False}})
+        ps = await bgm({"m":"profiles"}); await bgm({"m":"profileGo","id":ps[1]["id"]}); L = await bgm({"m":"lists"})
+        check("the other profile is separate", L["playlists"] == [] and L["favs"] == {}); await bgm({"m":"profileGo","id":ps[0]["id"]})
+        bgtab = lambda url, inc=False: bg.evaluate("([u,i])=>browser.tabs.onUpdated.f[0](1,{url:u},{id:1,url:u,incognito:i})", [url, inc])
+        await A.goto("about:blank"); await bgtab("https://www.example.com/"); check("another website goes to Good Music", await until(lambda: aio(on_app()))); await A.wait_for_selector("text=Only YouTube is open here")
+        await bg.evaluate("browser.tabs.onCreated.f[0]({id:9,url:'about:privatebrowsing',incognito:true})"); check("private tabs are closed", await until(lambda: aio(9 in removed)))
+
+        print("Screens")
+        await A.get_by_role("button", name="Favourites").first.click(); await A.wait_for_selector("text=Blue Night"); await shot(A, "13_favourites")
+        await A.get_by_role("button", name="Listening").click(); await A.wait_for_selector("text=This week"); await shot(A, "14_listening")
+        await A.get_by_label("PIN settings").click(); await A.get_by_label("PIN", exact=True).fill("2468"); await A.get_by_text("OK", exact=True).click(); await A.wait_for_selector("text=Longest video")
+        if SHOTS: await A.screenshot(path=str(SHOTS/"15_settings.png"), full_page=True)
+        await A.get_by_label("Longest video").fill("8"); await A.get_by_label("Longest video").press("Tab"); await A.wait_for_timeout(400); check("a setting saves", (await bgm({"m":"view"}))["set"]["maxMins"] == 8)
+        await A.get_by_text("See the log").click(); await A.wait_for_selector(".log li"); await shot(A, "16_log"); log = await A.locator(".log").inner_text()
+        for w in ("Searched for: blue night","Picked: Blue Night by Star Band","Finished: Blue Night","Search ended with no song picked","Left before the end: Third Tune","Private tab closed","Sent back from another website: www.example.com","Blocked (compilation)"): check("log: " + w, w in log)
+        await A.get_by_label("Close", exact=True).click(); await A.get_by_text("Done", exact=True).click(); await A.wait_for_timeout(500)
+        check("leaving the settings locks them", (await bgm({"m":"set","set":{}})).get("error") == "locked")
+        wide = []
+        for t in await A.evaluate("GM.THEMES"):
+            await bgm({"m":"look","theme":t}); await A.reload(); await A.get_by_role("button", name="Playlists").first.click(); await A.wait_for_selector("text=Game night"); await shot(A, "theme_" + t)
+            if await A.evaluate("document.documentElement.scrollWidth>innerWidth"): wide.append(t)
+        check("no theme is wider than the screen", not wide)
+        for _ in range(5): r = await bgm({"m":"unlock","pin":"0000"})
+        check("five wrong PINs mean a wait", r["wait"] > 30 and not (await bgm({"m":"unlock","pin":"2468"}))["ok"])
+        await bg.evaluate("__s"); check("no errors: " + "; ".join(errors[:5]), not errors)
+        await b.close()
+    print(ok, "checks passed")
+async def aio(x): return x
+async def kind(st, k): return (await st())["k"] == k
+async def field(st, k, v): return (await st()).get(k) == v
+asyncio.run(main())

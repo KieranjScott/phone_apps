@@ -1,62 +1,90 @@
-// Good Music add-on for Firefox (Android or desktop).
-// 1. Shorts: hidden by good_music.css; here we also send any Shorts link straight to the normal player
-//    (so a Short opens as an ordinary video with no swipe-to-next-Short), and drop Shorts tiles the CSS misses.
-// 2. Ads: while YouTube is playing an ad, the video is turned down to AD_SCALE of its normal volume and sped up to
-//    AD_SPEED, and the Skip button is tapped as soon as it appears; volume and speed are put back afterwards.
-//    A soft singing-bowl chime sounds when an ad is caught, so you can hear it working (CHIME = false turns it off).
-// 3. Black screen: the small ◐ button turns the page black while the music keeps playing; drag the knob to wake.
-// This script only runs on YouTube pages. It makes no network requests and stores nothing.
+// Good Music on YouTube's own pages (Firefox, Android or desktop). It:
+// 1. Hides Shorts (with good_music.css) and videos the settings don't allow, and opens any Shorts link in the normal player.
+// 2. Turns ads down to 5%, speeds them up 16x and taps Skip.
+// 3. Shows the bar at the bottom: countdown while searching, buttons while a song plays.
+// 4. Plays the next song (autoplay or playlist), dims the picture in game mode, gives bedtime warnings and counts listening.
+// The rules are in core.js and the decisions are made in background.js. It makes no connections of its own.
 (function () {
   "use strict";
-  const VERSION = "0.5.1";
+  const VERSION = browser.runtime.getManifest().version;
   const AD_SCALE = 0.05;          // ads play at 5% of whatever the volume was before the ad. Set to 0 to mute ads.
   const AD_SPEED = 16;            // ads play 16 times faster (the most browsers allow). Set to 1 for normal speed.
-  const CHECK_EVERY_MS = 300;     // how often to check whether an ad is playing
-  const CHIME = true;             // play a singing-bowl "dong" when an ad is caught
-  const CHIME_VOLUME = 0.25;      // 0 to 1, separate from the video's volume
-  const CHIME_GAP_MS = 20000;     // at most one chime per 20 seconds, so back-to-back ads only chime once
+  const CHIME_VOLUME = 0.25, CHIME_GAP_MS = 20000;
+  const html = document.documentElement;
+  const send = function (m) { return browser.runtime.sendMessage(m).catch(function () { return {}; }); };
 
-  // ---------- Singing-bowl chime ----------
-  // Made on the spot with the browser's own sound generator (no sound file, nothing downloaded): a low note with
-  // the bowl's uneven overtones, each fading slowly, with a slight wobble from two close tones beating together.
+  let V = { setup: false };       // the latest answer from background.js
+  let skew = 0;
+  let vid = "";                   // the video this page is meant to be playing
+  let leaving = false;            // this page is on its way to somewhere else
+
+  // ---------- Small helpers ----------
+  function h(tag, props) {
+    const e = document.createElement(tag);
+    for (const k in props || {}) {
+      if (k === "on") for (const n in props.on) e.addEventListener(n, props.on[n]);
+      else if (k === "text") e.textContent = props.text;
+      else if (props[k] !== null && props[k] !== undefined) e.setAttribute(k, props[k]);
+    }
+    for (let i = 2; i < arguments.length; i++) if (arguments[i]) e.append(arguments[i]);
+    return e;
+  }
+  function icon(d, size) {
+    const NS = "http://www.w3.org/2000/svg", s = document.createElementNS(NS, "svg"), p = document.createElementNS(NS, "path");
+    s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("width", size || 24); s.setAttribute("height", size || 24); s.setAttribute("aria-hidden", "true");
+    p.setAttribute("d", d); p.setAttribute("fill", "none"); p.setAttribute("stroke", "currentColor"); p.setAttribute("stroke-width", "2.2");
+    p.setAttribute("stroke-linecap", "round"); p.setAttribute("stroke-linejoin", "round");
+    s.append(p); return s;
+  }
+  const I = { home: "M3 11l9-8 9 8M6 9.500V20h12V9.500", add: "M4 6h12M4 11h8M4 16h6M17 11v9M12.500 15.500h9", game: "M7 8h10a5 5 0 0 1 5 5c0 5-4 5-5.500 2h-9C6 18 2 18 2 13a5 5 0 0 1 5-5zM8 10.500v4M6 12.500h4M16 11.500h.01M18 13.500h.01",
+    black: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 3v18M9 5v14M6 7v10", pause: "M8 5v14M16 5v14", play: "M7 4l13 8-13 8z", lock: "M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3" };
+  const wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+
+  // ---------- Everything Good Music draws sits in one box, moved into the player when it goes full screen ----------
+  const root = h("div", { id: "gm-root" });
+  function place() {
+    const f = document.fullscreenElement;
+    if (f && f.tagName !== "VIDEO") { if (root.parentNode !== f) f.append(root); }
+    else if (root.parentNode !== html) html.append(root);
+  }
+  place();
+  document.addEventListener("fullscreenchange", place);
+  let noteT = 0;
+  function note(text, ms) {
+    if (!text) return;
+    const old = document.getElementById("gm-note"); if (old) old.remove();
+    root.append(h("div", { id: "gm-note", role: "status", text: text }));
+    clearTimeout(noteT); noteT = setTimeout(function () { const n = document.getElementById("gm-note"); if (n) n.remove(); }, ms || 5000);
+  }
+
+  // ---------- Singing-bowl chime when an ad is caught (made by the browser, no sound file) ----------
   let audioCtx = null, lastChime = 0;
   function chime() {
-    if (!CHIME || Date.now() - lastChime < CHIME_GAP_MS) return;
+    if ((V.set && !V.set.chime) || Date.now() - lastChime < CHIME_GAP_MS) return;
     lastChime = Date.now();
     try {
       audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
       if (audioCtx.state === "suspended") audioCtx.resume();
       const t = audioCtx.currentTime, out = audioCtx.createGain();
       out.gain.value = CHIME_VOLUME; out.connect(audioCtx.destination);
-      // [frequency ratio, loudness, seconds to fade]: the fundamental rings longest, high overtones die quickly.
       [[1, 1, 6], [1.006, 0.6, 6], [2.71, 0.45, 4], [2.72, 0.3, 4], [5.15, 0.2, 2.5], [8.4, 0.1, 1.5]].forEach(function (p) {
         const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-        o.type = "sine"; o.frequency.value = 196 * p[0];          // 196 Hz = G3, a warm bowl pitch
+        o.type = "sine"; o.frequency.value = 196 * p[0];
         g.gain.setValueAtTime(0.0001, t);
-        g.gain.exponentialRampToValueAtTime(p[1] * 0.3, t + 0.02);   // quick strike
-        g.gain.exponentialRampToValueAtTime(0.0001, t + p[2]);       // long ring-out
+        g.gain.exponentialRampToValueAtTime(p[1] * 0.3, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + p[2]);
         o.connect(g); g.connect(out); o.start(t); o.stop(t + p[2] + 0.1);
       });
     } catch (e) { /* no sound available: carry on silently */ }
   }
 
-
-  // ---------- Shorts ----------
-  // Turn /shorts/VIDEOID into /watch?v=VIDEOID (normal player, no endless swipe).
+  // ---------- Shorts: any Shorts link opens as a normal video ----------
   function shortsToWatch(url) {
     const m = /^\/shorts\/([A-Za-z0-9_-]{6,})/.exec(url.pathname);
     return m ? url.origin + "/watch?v=" + m[1] : null;
   }
-  function redirectIfShorts() {
-    const to = shortsToWatch(location);
-    if (to) location.replace(to);
-  }
-  redirectIfShorts();
-  // YouTube is a single-page app, so watch for page changes without a reload.
-  window.addEventListener("yt-navigate-start", redirectIfShorts, true);
-  window.addEventListener("yt-navigate-finish", redirectIfShorts, true);
-  window.addEventListener("popstate", redirectIfShorts, true);
-  // Catch taps on any Shorts link that slipped past the CSS.
+  function redirectIfShorts() { const to = shortsToWatch(location); if (to) location.replace(to); return !!to; }
+  if (redirectIfShorts()) return;
   document.addEventListener("click", function (e) {
     const a = e.target && e.target.closest && e.target.closest('a[href*="/shorts/"]');
     if (!a) return;
@@ -64,119 +92,362 @@
     if (to) { e.preventDefault(); e.stopPropagation(); location.assign(to); }
   }, true);
 
-  // ---------- Ad volume ----------
-  let savedVolume = null;   // the volume before the ad started (null = no ad in progress)
-  let ourVolume = null;     // the volume we set, so we can tell if the user changed it during the ad
-  let savedRate = null;     // the playback speed before the ad started
-  // Skip buttons on desktop and mobile YouTube (YouTube renames these now and then, so several are listed).
+  // ---------- YouTube's player ----------
   const SKIP_SELECTORS = ".ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-skip-ad-button, " +
     ".ytp-ad-skip-button-slot button, ytm-skip-ad-button button, .ytm-skip-ad-button, " +
     ".ytp-ad-skip-button-container button, button[id^='skip-button']";
-  function pressSkip() {
-    const b = document.querySelector(SKIP_SELECTORS);
-    if (b && b.offsetParent !== null) b.click();   // only when it's actually showing
-  }
   function adPlaying() {
-    return !!document.querySelector(
-      ".html5-video-player.ad-showing, .html5-video-player.ad-interrupting, " +
-      "ytm-companion-ad-renderer .ad-showing, .ytp-ad-player-overlay, .ytp-ad-player-overlay-layout"
-    );
+    return !!document.querySelector(".html5-video-player.ad-showing, .html5-video-player.ad-interrupting, " +
+      "ytm-companion-ad-renderer .ad-showing, .ytp-ad-player-overlay, .ytp-ad-player-overlay-layout");
   }
-  function mainVideo() {
-    return document.querySelector(".html5-video-player video, video.html5-main-video, video");
+  function mainVideo() { return document.querySelector(".html5-video-player video, video.html5-main-video, video"); }
+  function player() {   // the page's own player object, which knows the title, length and description
+    const el = document.getElementById("movie_player") || document.querySelector(".html5-video-player");
+    return el ? el.wrappedJSObject || el : null;
   }
+  function playerInfo() {
+    try {
+      const r = player().getPlayerResponse(), d = r && r.videoDetails;
+      if (!d || !d.videoId) return null;
+      let handle = "";
+      try { handle = (/\/(@[^/?]+)/.exec(decodeURIComponent(r.microformat.playerMicroformatRenderer.ownerProfileUrl)) || [])[1] || ""; } catch (e) { }
+      const secs = +d.lengthSeconds || 0;
+      return { id: String(d.videoId), title: String(d.title || ""), author: String(d.author || ""), channelId: String(d.channelId || ""), handle: handle,
+        secs: secs, live: !!d.isLive, stamps: GM.countStamps(String(d.shortDescription || ""), secs), chapters: 0 };
+    } catch (e) { return null; }
+  }
+  function infoFromPage(v) {   // a rougher version for when the player won't say
+    const t = document.querySelector(".slim-video-information-title, ytm-slim-video-metadata-section-renderer h2, ytd-watch-metadata h1, h1");
+    const c = document.querySelector("ytm-slim-owner-renderer a[href*='/@'], ytd-video-owner-renderer a[href*='/@'], a[href^='/@']");
+    return { id: vid, title: (t && t.textContent.trim()) || document.title.replace(/ - YouTube$/, ""), author: c ? c.textContent.trim().split("\n")[0] : "",
+      handle: c ? (/\/(@[^/?]+)/.exec(decodeURIComponent(c.getAttribute("href"))) || [])[1] || "" : "",
+      secs: v && isFinite(v.duration) ? v.duration : 0, live: !!v && v.duration === Infinity, stamps: 0, chapters: 0 };
+  }
+
+  // ---------- Ads: quieter, faster, skipped ----------
+  let savedVolume = null, ourVolume = null, savedRate = null;
   function checkAds() {
     const v = mainVideo();
     if (!v) return;
     if (adPlaying()) {
-      if (savedVolume === null) { savedVolume = v.volume; chime(); }   // a new ad has just been caught
+      if (savedVolume === null) { savedVolume = v.volume; chime(); }
       const target = savedVolume * AD_SCALE;
-      if (Math.abs(v.volume - target) > 0.001 && (ourVolume === null || v.volume === ourVolume || v.volume > target)) {
-        v.volume = target;
-        ourVolume = v.volume;
-      }
+      if (Math.abs(v.volume - target) > 0.001 && (ourVolume === null || v.volume === ourVolume || v.volume > target)) { v.volume = target; ourVolume = v.volume; }
       if (savedRate === null) savedRate = v.playbackRate || 1;
-      if (v.playbackRate !== AD_SPEED) { try { v.playbackRate = AD_SPEED; } catch (e) { /* speed refused: ignore */ } }
-      pressSkip();
+      if (v.playbackRate !== AD_SPEED) { try { v.playbackRate = AD_SPEED; } catch (e) { /* speed refused */ } }
+      const b = document.querySelector(SKIP_SELECTORS);
+      if (b && b.offsetParent !== null) b.click();
     } else if (savedVolume !== null) {
-      // Ad finished: put the volume back (unless the user moved it themselves during the ad).
       if (ourVolume === null || Math.abs(v.volume - ourVolume) < 0.01) v.volume = savedVolume;
       if (savedRate !== null && v.playbackRate === AD_SPEED) { try { v.playbackRate = savedRate; } catch (e) { } }
       savedVolume = null; ourVolume = null; savedRate = null;
     }
   }
-  setInterval(checkAds, CHECK_EVERY_MS);
+  setInterval(checkAds, 300);
 
+  // ---------- Video tiles in search results and suggestions ----------
+  const TILE = "ytm-video-with-context-renderer, ytm-compact-video-renderer, ytm-rich-item-renderer, ytm-media-item, ytd-video-renderer, " +
+    "ytd-rich-item-renderer, ytd-compact-video-renderer, ytd-grid-video-renderer, yt-lockup-view-model, ytm-playlist-video-renderer";
+  function text(el, sel) { const x = el.querySelector(sel); return x ? x.textContent.trim() : ""; }
+  function readTile(el) {
+    const a = el.querySelector('a[href*="/watch?"]');
+    if (!a) return null;
+    const u = new URL(a.getAttribute("href"), location.href), id = u.searchParams.get("v");
+    if (!id) return null;
+    let secs = 0, live = false;
+    el.querySelectorAll("[class*='time-status'], [class*='badge-shape'], badge-shape, ytm-thumbnail-overlay-time-status-renderer").forEach(function (b) {
+      if (!secs) secs = GM.toSecs(b.textContent);
+      if (/^\s*live\s*$/i.test(b.textContent)) live = true;
+    });
+    const c = el.querySelector('a[href*="/@"]'), hm = c && /\/(@[^/?]+)/.exec(decodeURIComponent(c.getAttribute("href")));
+    return { id: id, secs: secs, live: live, handle: hm ? hm[1] : "", mix: /^RD/.test(u.searchParams.get("list") || ""),
+      title: text(el, "h3, h4, #video-title, .media-item-headline, [class*='metadata-view-model'] [class*='title']") || a.getAttribute("aria-label") || "",
+      author: text(el, "ytd-channel-name, .ytm-badge-and-byline-item-byline, [class*='byline'], [class*='metadata-row']").split("\n")[0].trim() };
+  }
+  function tiles() { return Array.from(document.querySelectorAll(TILE)).filter(function (el) { return !el.parentElement.closest(TILE); }); }
+  function candidates() {
+    const seen = {}, out = [];
+    tiles().forEach(function (el) { const t = readTile(el); if (t && !t.mix && !seen[t.id] && t.id !== vid) { seen[t.id] = 1; out.push(t); } });
+    return out.slice(0, 40);
+  }
+  let filtering = false;
+  async function filterTiles() {
+    if (filtering || !V.setup) return;
+    const todo = [];
+    tiles().forEach(function (el) {
+      const t = readTile(el);
+      if (!t) return;
+      const mark = t.id + "|" + t.secs + "|" + t.title.length;
+      if (el.getAttribute("data-gm") !== mark) { el.setAttribute("data-gm", mark); todo.push([el, t]); }
+    });
+    if (!todo.length) return;
+    filtering = true;
+    const why = await send({ m: "tiles", v: todo.map(function (x) { return x[1]; }) });
+    todo.forEach(function (x, i) {
+      const el = x[0], bad = (Array.isArray(why) && why[i]) || (x[1].mix && V.set.compilation);
+      if (bad) el.setAttribute("data-gm-hide", ""); else el.removeAttribute("data-gm-hide");
+      const old = el.querySelector(".gm-tile-add"); if (old) old.remove();
+      if (!bad) {
+        const b = h("button", { class: "gm-tile-add", type: "button", "aria-label": "Add to a playlist" }, icon(I.add, 20));
+        b.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); addSheet(readTile(el) || x[1]); }, true);
+        el.append(b);
+      }
+    });
+    filtering = false;
+  }
+
+  // ---------- Pop-up sheets: add to a playlist, enter the PIN ----------
+  function sheet(title) {
+    const box = h("div", { class: "gm-sheet-box", role: "dialog", "aria-label": title }, h("h2", { text: title }));
+    const s = h("div", { class: "gm-sheet" }, box);
+    s.addEventListener("click", function (e) { if (e.target === s) s.remove(); });
+    root.append(s);
+    return { box: box, close: function () { s.remove(); } };
+  }
+  function btn(label, fn, cls) { return h("button", { type: "button", class: "gm-btn " + (cls || ""), text: label, on: { click: fn } }); }
+  async function addSheet(v) {
+    V = Object.assign(V, await send({ m: "view" }));
+    const s = sheet("Add to a playlist");
+    const add = async function (id) { const r = await send({ m: "listAdd", id: id, v: v }); s.close(); note(r.ok || r.error); };
+    (V.lists || []).forEach(function (l) { s.box.append(btn(l.name, function () { add(l.id); }, "gm-wide")); });
+    const inp = h("input", { type: "text", placeholder: "New playlist name", "aria-label": "New playlist name", maxlength: 40 });
+    s.box.append(inp, h("div", { class: "gm-row" }, btn("Cancel", s.close, "gm-plain"), btn("Make and add", async function () {
+      const r = await send({ m: "listNew", name: inp.value }); if (r.id) add(r.id); else note(r.error);
+    })));
+  }
+  function pinSheet(title, act) {
+    const s = sheet(title), inp = h("input", { type: "password", inputmode: "numeric", autocomplete: "off", maxlength: 8, "aria-label": "PIN" }), msg = h("p", { class: "gm-msg", role: "alert" });
+    const go = async function () {
+      const r = await act(inp.value); inp.value = "";
+      if (r.ok) s.close(); else msg.textContent = r.wait ? "Too many tries. Wait " + r.wait + " seconds." : "That's not the PIN.";
+    };
+    inp.addEventListener("keydown", function (e) { e.stopPropagation(); if (e.key === "Enter") go(); });
+    s.box.append(inp, msg, h("div", { class: "gm-row" }, btn("Cancel", s.close, "gm-plain"), btn("OK", go)));
+    inp.focus();
+  }
+
+  // ---------- The bar along the bottom ----------
+  const barText = h("div", { id: "gm-bar-text" }), barBtns = h("div", { id: "gm-bar-btns" }), bar = h("div", { id: "gm-bar" }, barText, barBtns);
+  let barKind = "";
+  function barButton(name, d, fn) { return h("button", { type: "button", "aria-label": name, title: name, on: { click: function (e) { e.preventDefault(); e.stopPropagation(); fn(); } } }, icon(d)); }
+  function goHome() { leaving = true; send({ m: "app" }); }
+  function drawBar() {
+    const kind = !V.setup ? "" : GM.pageKind(location.href).kind;
+    const want = kind === "watch" || kind === "browse" ? kind + (V.game ? "g" : "") : "";
+    if (want !== barKind) {
+      barKind = want; barBtns.textContent = ""; bar.remove();
+      if (want) root.append(bar);
+      if (kind === "watch") {
+        barBtns.append(barButton("Add this song to a playlist", I.add, function () { addSheet(playerInfo() || infoFromPage(mainVideo())); }));
+        if (!V.game) barBtns.append(barButton("Game mode: dim the picture", I.game, async function () {
+          V = Object.assign(V, await send({ m: "gameOn" })); note("Game mode is on. The PIN switches it off."); drawBar();
+        }));
+        barBtns.append(barButton("Black screen", I.black, black));
+      }
+      if (want) barBtns.append(barButton("Good Music home", I.home, goHome));
+    }
+    html.classList.toggle("gm-has-bar", !!want);
+    if (kind === "browse") {
+      const st = V.st || {};
+      const left = st.until - (Date.now() + skew);
+      barText.textContent = st.k !== "searching" ? "Good Music" : left > 0 ? GM.clock(Math.min(left, V.set.searchSecs * 1000)) + " to pick a song" : "Time's up";
+      bar.classList.toggle("gm-hurry", st.k === "searching" && left < 15000);
+    } else if (kind === "watch") { barText.textContent = V.st && V.st.title ? V.st.title + (V.st.artist ? " \u00b7 " + V.st.artist : "") : "Good Music"; bar.classList.remove("gm-hurry"); }
+  }
 
   // ---------- Black screen with slide to wake ----------
-  // Same as the phone apps' blackout.js: the page keeps playing underneath, only the picture goes black.
-  // Saves battery on an OLED screen. Touches can't reach YouTube while it's black.
-  let ov = null, hideT = 0;
+  let blackEl = null, blackT = 0;
+  const isBlack = function () { return !!blackEl && blackEl.style.display !== "none"; };
+  function black() {
+    if (!blackEl) buildBlack();
+    blackEl.style.display = "block"; blackEl.gmShow();
+  }
   function buildBlack() {
-    ov = document.createElement("div");
-    ov.id = "good-music-black";
-    ov.style.cssText = "position:fixed;inset:0;background:#000;z-index:2147483647;display:none;touch-action:none;user-select:none;-webkit-user-select:none";
-    const track = document.createElement("div");
-    track.style.cssText = "position:absolute;left:50%;bottom:28px;transform:translateX(-50%);width:min(80vw,320px);height:52px;border-radius:26px;background:#161616;border:1px solid #2e2e2e;opacity:.6;transition:opacity .4s";
-    const label = document.createElement("div");
-    label.textContent = "slide to wake  \u203A";
-    label.style.cssText = "position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#5c5c5c;font:600 15px system-ui,sans-serif;letter-spacing:.05em;pointer-events:none";
-    const knob = document.createElement("div");
-    knob.style.cssText = "position:absolute;left:4px;top:4px;width:44px;height:44px;border-radius:50%;background:#3d3d3d;box-shadow:0 0 0 1px #555 inset";
-    track.append(label, knob); ov.append(track); document.body.append(ov);
-    const show = function () { track.style.opacity = "1"; clearTimeout(hideT); hideT = setTimeout(function () { track.style.opacity = ".6"; }, 4000); };
-    ov.addEventListener("pointerdown", function (e) { e.preventDefault(); show(); });
+    const label = h("div", { class: "gm-track-label", text: "slide to wake  \u203A" }), knob = h("div", { class: "gm-knob" }), track = h("div", { class: "gm-track" }, label, knob);
+    blackEl = h("div", { id: "gm-black" }, track); root.append(blackEl);
+    const show = blackEl.gmShow = function () { track.style.opacity = "1"; clearTimeout(blackT); blackT = setTimeout(function () { track.style.opacity = ".6"; }, 4000); };
+    blackEl.addEventListener("pointerdown", function (e) { e.preventDefault(); show(); });
     let startX = null, x = 0;
     const max = function () { return track.clientWidth - knob.offsetWidth - 8; };
-    const place = function (v) { x = Math.max(0, Math.min(max(), v)); knob.style.left = (4 + x) + "px"; label.style.opacity = String(1 - x / max()); };
+    const put = function (v) { x = Math.max(0, Math.min(max(), v)); knob.style.left = (4 + x) + "px"; label.style.opacity = String(1 - x / max()); };
     knob.addEventListener("pointerdown", function (e) { e.preventDefault(); e.stopPropagation(); show(); startX = e.clientX - x; knob.style.transition = "none"; knob.setPointerCapture(e.pointerId); });
-    knob.addEventListener("pointermove", function (e) { if (startX !== null) { place(e.clientX - startX); show(); } });
-    const end = function () { if (startX === null) return; startX = null; if (x >= max() * 0.85) ov.style.display = "none"; knob.style.transition = "left .25s"; place(0); };
-    knob.addEventListener("pointerup", end);
-    knob.addEventListener("pointercancel", end);
-    ["click", "touchstart", "touchmove", "wheel", "contextmenu"].forEach(function (t) {
-      ov.addEventListener(t, function (e) { e.stopPropagation(); if (t !== "touchstart") e.preventDefault(); }, { passive: false });
+    knob.addEventListener("pointermove", function (e) { if (startX !== null) { put(e.clientX - startX); show(); } });
+    const end = function () { if (startX === null) return; startX = null; if (x >= max() * 0.85) blackEl.style.display = "none"; knob.style.transition = "left .25s"; put(0); };
+    knob.addEventListener("pointerup", end); knob.addEventListener("pointercancel", end);
+    swallow(blackEl);
+    const wake = function () { if (document.visibilityState === "visible" && isBlack()) show(); };
+    document.addEventListener("visibilitychange", wake); window.addEventListener("pageshow", wake); window.addEventListener("focus", wake);
+  }
+  function swallow(el) {   // keep touches from reaching YouTube underneath
+    ["touchstart", "touchmove", "wheel", "contextmenu", "dblclick"].forEach(function (t) {
+      el.addEventListener(t, function (e) { e.stopPropagation(); if (t !== "touchstart") e.preventDefault(); }, { passive: false });
     });
-    ov._show = show;
-    // Power button: when the phone screen comes back on, the page becomes visible again, so light up the slider.
-    const wake = function () { if (document.visibilityState === "visible" && ov.style.display !== "none") show(); };
-    document.addEventListener("visibilitychange", wake);
-    window.addEventListener("pageshow", wake);
-    window.addEventListener("focus", wake);
   }
-  function blackButton() {
-    if (!document.body) return setTimeout(blackButton, 200);
-    if (document.getElementById("good-music-black-btn")) return;
-    const b = document.createElement("button");
-    b.id = "good-music-black-btn";
-    b.type = "button";
-    b.setAttribute("aria-label", "Black screen");
-    const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
-    svg.setAttribute("width", "22"); svg.setAttribute("height", "22"); svg.setAttribute("viewBox", "0 0 20 20");
-    const c = document.createElementNS(NS, "circle");
-    c.setAttribute("cx", "10"); c.setAttribute("cy", "10"); c.setAttribute("r", "8");
-    c.setAttribute("fill", "none"); c.setAttribute("stroke", "#fff"); c.setAttribute("stroke-width", "2");
-    const h = document.createElementNS(NS, "path");
-    h.setAttribute("d", "M10 2a8 8 0 0 0 0 16z"); h.setAttribute("fill", "#fff");
-    svg.append(c, h); b.append(svg);
-    b.addEventListener("click", function (e) {
-      e.preventDefault(); e.stopPropagation();
-      if (!ov) buildBlack();
-      ov.style.display = "block"; ov._show();
-    }, true);
-    document.body.appendChild(b);
-  }
-  blackButton();
 
-  // ---------- Badge: shows the add-on is running ----------
-  function badge() {
-    if (!document.body) return setTimeout(badge, 200);
-    const b = document.createElement("div");
-    b.id = "good-music-badge";
-    b.textContent = "Good Music v" + VERSION;
-    document.body.appendChild(b);
-    setTimeout(function () { b.style.opacity = "0"; }, 3000);
-    setTimeout(function () { b.remove(); }, 4000);
+  // ---------- Game mode: the picture fades to nearly black after a few seconds ----------
+  let dimEl = null, dimT = 0, brightSecs = 0;
+  const isDim = function () { return !!dimEl && dimEl.classList.contains("gm-on"); };
+  function setDim(on) {
+    if (on === isDim()) return;
+    if (!on) { dimEl.classList.remove("gm-on", "gm-show"); return; }
+    if (document.fullscreenElement && document.fullscreenElement.tagName === "VIDEO") document.exitFullscreen().catch(function () { });
+    if (!dimEl) {
+      const pause = h("button", { type: "button", "aria-label": "Pause or play" }, icon(I.pause, 44));
+      const bright = h("button", { type: "button", "aria-label": "Brighten with the PIN" }, icon(I.lock, 30));
+      dimEl = h("div", { id: "gm-dim" }, pause, bright); root.append(dimEl);
+      dimEl.addEventListener("click", function () { dimEl.classList.add("gm-show"); clearTimeout(dimT); dimT = setTimeout(function () { dimEl.classList.remove("gm-show"); }, 4000); });
+      const only = function (fn) { return function () { if (dimEl.classList.contains("gm-show")) fn(); }; };
+      pause.addEventListener("click", only(function () { const v = mainVideo(); if (!v) return; if (v.paused) v.play(); else v.pause(); pause.replaceChildren(icon(v.paused ? I.play : I.pause, 44)); }));
+      bright.addEventListener("click", only(function () { pinSheet("Brighten the picture", async function (pin) { const r = await send({ m: "bright", pin: pin }); if (r.view) V = Object.assign(V, r.view); return r; }); }));
+      swallow(dimEl);
+    }
+    requestAnimationFrame(function () { dimEl.classList.add("gm-on"); });
   }
-  badge();
+
+  // ---------- Bedtime warnings: a clock face with the time left shaded in ----------
+  let warned = "";
+  function bedWarn() {
+    const now = Date.now() + skew, left = V.bedOk ? 0 : GM.bedWarning(now, V.set), key = left + GM.dayKey(now);
+    if (!left || warned === key) return;
+    warned = key;
+    const face = h("div", { class: "gm-face" }), w = h("div", { id: "gm-bed", role: "status" }, face, h("div", { text: left + " minutes until bedtime" }));
+    face.style.setProperty("--gm-turn", left * 6 + "deg");
+    root.append(w); setTimeout(function () { w.remove(); }, 10000);
+  }
+
+  // ---------- Keeping the phone awake between songs ----------
+  let awake = null;
+  async function keepAwake(on) {
+    try {
+      if (on && !awake && document.visibilityState === "visible" && navigator.wakeLock) {
+        awake = await navigator.wakeLock.request("screen");
+        awake.addEventListener("release", function () { awake = null; });
+      } else if (!on && awake) { const a = awake; awake = null; a.release(); }
+    } catch (e) { awake = null; }
+  }
+
+  // ---------- Playing a song ----------
+  let checked = false, finishing = false, farthest = 0, started = false, sinceNew = 0, secs = 0, checkTries = 0;
+  function newVideo(id) {
+    vid = id; checked = false; finishing = false; farthest = 0; started = false; sinceNew = 0; checkTries = 0;
+    const t = document.getElementById("gm-tap"); if (t) t.remove();
+  }
+  document.addEventListener("seeking", function (e) {   // no skipping ahead to end the song early
+    const v = e.target;
+    if (v !== mainVideo() || !vid || !V.set || !V.set.limits || adPlaying() || !started) return;
+    if (v.currentTime > farthest + 3) v.currentTime = farthest;
+  }, true);
+  document.addEventListener("ended", function (e) { if (e.target === mainVideo() && !adPlaying() && started) finish(); }, true);
+  async function finish() {
+    if (finishing || !vid || leaving) return;
+    finishing = true;
+    const v = mainVideo(); if (v) v.pause();   // before YouTube can move on by itself
+    await beat();
+    next(await send({ m: "finished", vid: vid, candidates: candidates() }));
+  }
+  async function next(r) {
+    if (r.go) { leaving = true; return; }
+    if (r.stay) { setDim(false); return; }
+    if (!r.play) return;
+    newVideo(r.play);
+    V = Object.assign(V, await send({ m: "view" })); drawBar();
+    if (r.skipped) note("Skipped one that isn't allowed.");
+    // Ask YouTube's player for the next song without leaving the page, so it can start by itself. If that fails, open its page.
+    const want = r.play;
+    try { player().loadVideoById(want); } catch (e) { /* handled just below */ }
+    await wait(6000);
+    if (vid !== want || leaving) return;
+    const i = playerInfo(), vi = mainVideo();
+    if (!(i && i.id === want) || (vi && vi.paused && !started && !adPlaying())) location.assign(location.origin + "/watch?v=" + encodeURIComponent(want));
+  }
+  function stillThere() {   // answer YouTube's "Continue watching?"
+    document.querySelectorAll("yt-confirm-dialog-renderer, ytm-confirm-dialog-renderer, ytm-popup-container, .dialog-container, tp-yt-paper-dialog, dialog").forEach(function (d) {
+      if (d.offsetParent === null && getComputedStyle(d).position !== "fixed") return;
+      if (!/continue watching|still watching|video paused/i.test(d.textContent)) return;
+      const b = Array.from(d.querySelectorAll("button")).find(function (x) { return /^\s*(yes|continue|ok)/i.test(x.textContent || x.getAttribute("aria-label") || ""); });
+      if (b) { b.click(); const v = mainVideo(); setTimeout(function () { if (v && v.paused) v.play().catch(function () { }); }, 500); }
+    });
+  }
+  let lastTick = Date.now();
+  async function tick() {
+    const now = Date.now(), gap = Math.min(2, (now - lastTick) / 1000); lastTick = now;
+    if (!V.setup || leaving || !vid || GM.pageKind(location.href).kind !== "watch") return;
+    const v = mainVideo(), ad = adPlaying();
+    sinceNew += gap;
+    if (!v) return;
+    const playing = !v.paused && !v.ended && v.readyState > 2;
+    if (!checked && checkTries >= 0) {
+      const i = playerInfo(); checkTries++;
+      const d = i && i.id === vid ? i : checkTries > 32 && !ad && v.duration > 0 ? infoFromPage(v) : null;
+      if (d && (d.secs || d.live)) {
+        checked = true; started = false; farthest = 0; sinceNew = 0;   // the right video is loaded: start counting now
+        const r = await send({ m: "details", v: d, candidates: candidates() });
+        if (r.go) { leaving = true; v.pause(); return; }
+        if (r.play || r.skipped) { v.pause(); next(r); return; }
+        note(r.note);
+        V = Object.assign(V, await send({ m: "view" }));
+      }
+    }
+    if (ad) return;
+    if (playing) {
+      if (v.currentTime > 0) started = true;
+      farthest = Math.max(farthest, v.currentTime);
+      secs += gap;
+      if (V.set.limits && v.playbackRate > 1) v.playbackRate = 1;
+      const t = document.getElementById("gm-tap"); if (t) t.remove();
+      if (V.game && !(V.st && V.st.bright)) {
+        brightSecs += gap;
+        if ((V.st && V.st.n > 0) || brightSecs >= V.set.gameDelay) setDim(true);
+      } else setDim(false);
+    } else {
+      stillThere();
+      if (!started && sinceNew > 5 && !document.getElementById("gm-tap")) {   // Firefox wouldn't let it start by itself
+        root.append(h("button", { id: "gm-tap", type: "button", text: "Tap to play", on: { click: function () { v.play().catch(function () { }); } } }));
+      }
+    }
+    if (checked && started && isFinite(v.duration) && v.duration > 1 && v.currentTime >= v.duration - 0.6) finish();
+  }
+  setInterval(tick, 250);
+  setInterval(function () { if (V.setup) { drawBar(); bedWarn(); filterTiles(); } }, 1000);
+
+  // ---------- Checking in with background.js ----------
+  async function beat() {
+    if (!V.setup || leaving) return;
+    const v = mainVideo(), s = secs; secs = 0;
+    const r = await send({ m: "beat", url: location.href, vid: vid, pos: v ? v.currentTime : 0, dur: v && isFinite(v.duration) ? v.duration : 0,
+      vol: v ? v.volume : 0, ad: adPlaying(), secs: s, dark: isBlack() || isDim() });
+    if (!r || !r.setup) return;
+    take(r);
+  }
+  function take(r) {
+    if (r.go) { leaving = true; const v = mainVideo(); if (v) v.pause(); return; }
+    V = r; skew = (r.now || Date.now()) - Date.now();
+    gmPaint(root, r.theme);
+    html.classList.toggle("gm-limits", !!(r.set && r.set.limits));
+    html.classList.toggle("gm-watch", GM.pageKind(location.href).kind === "watch");
+    keepAwake(GM.pageKind(location.href).kind === "watch" && (r.game || (r.st && (r.st.src === "list" || r.st.src === "auto"))));
+    drawBar();
+  }
+  setInterval(function () { if (!finishing) beat(); }, 4000);
+
+  let href = "";
+  async function moved() {   // YouTube changes pages without reloading, so keep an eye on the address
+    if (location.href === href) return;
+    href = location.href;
+    if (redirectIfShorts()) return;
+    const k = GM.pageKind(href);
+    if (k.kind === "watch" && k.vid === vid && V.setup) return;
+    if (k.kind === "watch") { newVideo(k.vid); if (!V.st || V.st.vid !== k.vid) brightSecs = 0; } else { vid = ""; setDim(false); }
+    html.classList.add("gm-wait");
+    const r = await send({ m: "page", url: href });
+    if (r && r.setup) { take(r); note(r.note); }
+    if (!leaving) html.classList.remove("gm-wait");
+  }
+  setTimeout(function () { html.classList.remove("gm-wait"); }, 6000);
+  moved();
+  setInterval(moved, 250);
+  window.addEventListener("pageshow", function (e) { if (e.persisted) { leaving = false; finishing = false; href = ""; moved(); } });
+
+  // A small sign for 3 seconds that the add-on is running
+  setTimeout(function () { if (!leaving) { const b = h("div", { id: "gm-badge", text: "Good Music v" + VERSION }); root.append(b); setTimeout(function () { b.remove(); }, 3000); } }, 1200);
 })();

@@ -216,6 +216,15 @@
     <li><b>Condition:</b> the same as above. Only data may come in, never code or instructions; replies are parsed as JSON only; just plain numbers in sensible ranges, timestamps and letters-and-digits station IDs are kept; nothing from a reply is run or placed into the page as HTML.</li>
     <li><b>Scope:</b> the gps kgs page and <code>api.weather.com</code> only.</li>
   </ul>
+  <h3>Approval record: Good Music add-on, seeing which sites are open (built in Good Music 0.6.0)</h3>
+  <ul>
+    <li><b>Approved by:</b> Kieran Scott (owner), for his own use, 22 December 2026.</li>
+    <li><b>What was approved:</b> the Good Music add-on for Firefox (<code>good_music/</code>, separate from the web apps) seeing the addresses of Firefox's open tabs.</li>
+    <li><b>Purpose:</b> to send any website other than YouTube back to Good Music, and to close private tabs. Each has its own switch behind a PIN.</li>
+    <li><b>What it can and can't do:</b> it uses Firefox's "access browser tabs" permission, which gives tab addresses and titles only. It can't read or change what is on other websites; it can only do that on YouTube.</li>
+    <li><b>Condition of approval:</b> nothing is sent anywhere. The add-on makes no outside connections; its profiles, playlists, log (including the names of websites sent back) and PIN (stored scrambled, not readable) stay in Firefox's storage on the phone.</li>
+    <li><b>Outside data included:</b> a copied list of YouTube channel names (AiSList, CC BY-NC 4.0). It is only compared with channel names, never run as code.</li>
+  </ul>
   <a class="top" href="#">Back to top</a>
 </section>
 
