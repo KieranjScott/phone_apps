@@ -167,6 +167,25 @@ The numbers are agreed starting values, each with its own setting behind the PIN
   - The current profile's picture and name show on the page.
 - **Help**, open to anyone: a short explanation of each rule.
 
+### 7. Look and feel: anime-inspired
+- For Good Music's own screens: menus, playlists, favourites, summary, countdown, bedtime warnings and good night screen.
+  YouTube's own pages keep their normal look.
+- **Shapes:** soft rounded cards, pill-shaped buttons and speech-bubble messages instead of plain rectangles.
+- **Backgrounds:** a colour gradient with a very faint drawn scene behind it, light enough that text stays easy to read.
+- **Themes**, chosen as each profile's colour scheme:
+  - Cherry blossom: pinks and lilac, drifting petals, a branch in the corner.
+  - Starry night: deep blue and violet, shooting stars, rooftops along the bottom.
+  - Summer sky: bright blue, huge white clouds, a line of sea.
+  - Neon city: dark purple with pink and turquoise signs, wet street reflections.
+  - Plain: simple boxes and no pictures.
+- **Small touches:** comic-style speed lines behind the countdown, halftone dots on cards, sparkles when a favourite is added,
+  and the raven and music note characters with big expressive eyes and exaggerated faces (sleepy raven on the good night
+  screen, impatient one on the countdown).
+- The 20 icons are drawn in the same style. Everything is original; no characters or artwork from real shows.
+- **Kept calm on purpose:** movement is slow and brief, with no rewards, streaks or flashing, so the look is nice to use but
+  doesn't pull anyone back to the screen. Game mode and the black screen stay plain and dark.
+- All drawn in code inside the add-on: no downloads or outside connections.
+
 ### Before building
 - Build these together where possible, so there is only one new round of Mozilla signing.
 - Settings, playlists, favourites and the log would be the first things Good Music stores; the "stores nothing" and "runs only on
