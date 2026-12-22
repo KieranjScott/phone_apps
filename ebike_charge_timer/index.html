@@ -8,7 +8,7 @@
      Map pictures for placing saved places come from OpenStreetMap's tile server (images only). -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://api.weather.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<title>E-bike Charge Timer</title>
+<title>E-bike</title>
 <style>
 :root{
   --bg:#f4f5f7; --card:#ffffff; --ink:#1b1f24; --muted:#636b74; --line:#d9dde2;
@@ -40,6 +40,9 @@ input[type=number],input[type=text]{width:100%;margin-top:4px;padding:12px;font-
 .btn.secondary{background:transparent;color:var(--green);border:2px solid var(--green)}
 .btn.small{display:inline-block;width:auto;padding:8px 12px;font-size:14px;margin-top:8px}
 .btn:disabled{opacity:.45}
+/* The two square buttons on the home screen: big icon above the words */
+.btn.sq{flex:1 1 0;min-width:0;aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-size:19px}
+.btn.sq svg{width:58%;height:auto}
 .pending{background:var(--amber-soft);border-color:var(--amber)}
 .pending h2{color:var(--amber)}
 details{border-top:1px solid var(--line);padding-top:10px;margin-top:6px}
@@ -123,7 +126,7 @@ details.loc summary .clab{font-size:15px}
 <body>
 <header>
   <div><a href="../" id="homeLink">‹ Home</a><button id="backBtn" hidden>‹ Back</button></div>
-  <h1>E-bike Charge Timer</h1>
+  <h1>E-bike</h1>
   <div class="right">
     <button data-blackout aria-label="Black screen"><svg width="20" height="20" viewBox="0 0 20 20" style="vertical-align:-4px"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 2a8 8 0 0 0 0 16z" fill="currentColor"/></svg></button>
     <button id="openSettings" aria-label="Settings">⚙</button>
@@ -199,8 +202,8 @@ details.loc summary .clab{font-size:15px}
   </section>
 
   <div class="row" id="newBtns">
-    <button class="btn" id="goCharge">Plan a charge</button>
-    <button class="btn" id="goTrip">Start a trip</button>
+    <button class="btn sq" id="goCharge"><svg viewBox="0 0 64 44" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="50" height="28" rx="5"/><path d="M60 17v10"/><path d="M31 12.5l-9 11h7l-2 8 9-11h-7z" fill="currentColor" stroke-width="1.5"/></svg>Plan a charge</button>
+    <button class="btn sq" id="goTrip"><svg viewBox="0 0 64 44" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14" cy="30" r="11"/><circle cx="50" cy="30" r="11"/><path d="M14 30l9-17h19l-13 17zM29 30l-8-21M17 9h8M50 30L41 6h7"/></svg>Start a trip</button>
   </div>
 
   <!-- Learning / logs -->
@@ -1233,7 +1236,7 @@ details.loc summary .clab{font-size:15px}
     if (!track || !track.pts.length) { toast('No GPS track for this trip'); return; }
     const iso = t => new Date(t).toISOString();
     const pts = track.pts.map(p => `   <trkpt lat="${p[1]}" lon="${p[2]}">${p[4] != null ? `<ele>${p[4]}</ele>` : ''}<time>${iso(p[0])}</time></trkpt>`).join('\n');
-    const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="E-bike Charge Timer" xmlns="http://www.topografix.com/GPX/1/1">\n <trk><name>Trip ${iso(track.time)}</name><trkseg>\n${pts}\n </trkseg></trk>\n</gpx>\n`;
+    const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="E-bike" xmlns="http://www.topografix.com/GPX/1/1">\n <trk><name>Trip ${iso(track.time)}</name><trkseg>\n${pts}\n </trkseg></trk>\n</gpx>\n`;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([gpx], { type: 'application/gpx+xml' }));
     const d = new Date(track.time), z = n => String(n).padStart(2, '0');

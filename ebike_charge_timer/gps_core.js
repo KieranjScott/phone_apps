@@ -1,4 +1,4 @@
-// gps_core.js: the GPS part of the E-bike Charge Timer (first built in the gps kgs test app, now removed), kept apart from the screen code.
+// gps_core.js: the GPS part of the E-bike app (first built in the gps kgs test app, now removed), kept apart from the screen code.
 // Nothing here touches the page. The only network use is wuWind(), which asks Weather Underground (api.weather.com)
 // for station wind after a ride (approved by Kieran Scott, 20 Dec 2026; see the security notes). Replies are read as data only.
 //
