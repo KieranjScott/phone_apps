@@ -62,6 +62,8 @@ The numbers are agreed starting values, each with its own setting behind the PIN
   next, even if songs are played to the end in between. Each strike drops off 60 minutes after it happened (real time,
   whether or not the phone is in use). Three strikes in any 60 minutes start the 2.5 minute wait, and the count goes
   back to zero after that wait.
+  - Each strike shows a message on the screen: "Strike one, two to go", "Strike two, one to go", "Strike three, no more"
+    (then the countdown). The count shown is the strikes still standing from the last hour.
 - **Wait after a failed search:** 2.5 minutes, as its own setting.
 - **Suggested videos** are locked during the wait too, otherwise they are a way around it.
 
