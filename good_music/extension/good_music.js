@@ -315,7 +315,7 @@
     root.append(w); setTimeout(function () { w.remove(); }, 10000);
   }
 
-  // ---------- Keeping the phone awake between songs ----------
+  // ---------- Keeping the phone awake between songs, only at the places saved in Settings ----------
   let awake = null;
   async function keepAwake(on) {
     try {
@@ -343,7 +343,23 @@
     finishing = true;
     const v = mainVideo(); if (v) v.pause();   // before YouTube can move on by itself
     await beat();
-    next(await send({ m: "finished", vid: vid, candidates: candidates() }));
+    const r = await send({ m: "finished", vid: vid, candidates: candidates() });
+    // Out and about (not at a saved place) with nobody touching the phone: stop here, so the screen can lock.
+    // Firefox keeps the screen on by itself while a video plays, so stopping the music is the only way.
+    if (r.play && !V.near && Date.now() - touched > UNTOUCHED_MS) hold(r); else next(r);
+  }
+  const UNTOUCHED_MS = 120000;
+  let touched = Date.now();
+  ["pointerdown", "keydown"].forEach(function (t) { window.addEventListener(t, function () { touched = Date.now(); }, true); });
+  function hold(r) {
+    setDim(false);
+    const old = document.getElementById("gm-tap"); if (old) old.remove();
+    root.append(h("button", { id: "gm-tap", type: "button", text: "Tap for the next song", on: { click: async function () {
+      document.getElementById("gm-tap").remove();
+      const a = await send({ m: "resume", vid: r.play });
+      if (a.go) leaving = true; else next(r);
+    } } }));
+    note("Stopped so the phone can lock. It plays on by itself only at the places saved in Settings.", 15000);
   }
   async function next(r) {
     if (r.go) { leaving = true; return; }
@@ -425,7 +441,7 @@
     gmPaint(root, r.theme);
     html.classList.toggle("gm-limits", !!(r.set && r.set.limits));
     html.classList.toggle("gm-watch", GM.pageKind(location.href).kind === "watch");
-    keepAwake(GM.pageKind(location.href).kind === "watch" && (r.game || (r.st && (r.st.src === "list" || r.st.src === "auto"))));
+    keepAwake(r.near && GM.pageKind(location.href).kind === "watch" && (r.game || (r.st && (r.st.src === "list" || r.st.src === "auto"))));
     drawBar();
   }
   setInterval(function () { if (!finishing) beat(); }, 4000);

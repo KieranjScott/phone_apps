@@ -258,7 +258,7 @@
     page = "settings"; live = null;
     const P = await send({ m: "profiles" });
     if (P.error) { page = ""; return draw(); }
-    const S = V.set;
+    const S = V.set, W = await send({ m: "places" });
     const put = async function (o) { const r = await send({ m: "set", set: o }); if (r.error) { page = ""; note("The PIN is needed again."); return draw(); } V = r; const y = scrollY; await settings(); scrollTo(0, y); };
     const on = function (k, label, helpText) { return sw(label, helpText, S[k], function () { put({ [k]: !S[k] }); }); };
     const num = function (k, label, helpText, scale) { const c = scale || 1; return h("label", { class: "num" }, h("span", {}, label, h("small", { text: helpText })), h("input", { type: "number", inputmode: "decimal", step: "any", min: GM.RANGES[k][0] / c, max: GM.RANGES[k][1] / c, value: S[k] / c, onchange: function (e) { if (e.target.value !== "") put({ [k]: e.target.value * c }); } })); };
@@ -280,6 +280,19 @@
         btn("Allow a channel", function () { ask("Allow a channel", "The channel's @name", "@", async function (k) { const r = await send({ m: "allow", key: k }); if (r.error) return r; V = r; settings(); }, "Allow"); }, "quiet")].filter(Boolean)),
       card("Autoplay", [on("autoplay", "Autoplay", "Carry on with songs YouTube suggests."), num("autoplayMax", "Songs that can autoplay", "Then the music stops until something is picked.")]),
       card("Game mode", [on("gameDefault", "On to start with", "Game mode's normal position for this profile."), num("gameDelay", "Bright time", "Seconds before the picture dims.")]),
+      card("Keeping the screen awake", [h("p", { class: "soft", text: "With a playlist, autoplay or game mode, Good Music stops the phone locking between songs, but only within " + W.radius + " metres of a place saved here. Anywhere else the music stops after a song if nobody has touched the phone for 2 minutes, so the phone locks as normal if it's lost. Places are shared by all profiles and stay on this phone." }),
+        W.places.length ? h("div", {}, W.places.map(function (n, i) { return h("div", { class: "song" }, h("div", { class: "grow" }, h("b", { text: n })), small("Remove " + n, "bin", function () { sure("Remove " + n + "?", "The phone will lock as normal there.", "Remove", async function () { await send({ m: "placeDel", idx: i }); settings(); }); })); })) : h("p", { text: "No places yet, so the phone is left to lock everywhere. Add home first." }),
+        btn("Add where I am now", function () {
+          ask("Add where you are now", "Name for this place", W.places.length ? "" : "Home", function (n) {
+            return new Promise(function (done) {
+              if (!n.trim()) { done({ error: "Give it a name." }); return; }
+              navigator.geolocation.getCurrentPosition(async function (p) {
+                const r = await send({ m: "placeAdd", name: n, lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy });
+                done(r); if (!r.error) settings();
+              }, function (e) { done({ error: e.code === 1 ? "Location is blocked. Allow it for Firefox in the phone's settings." : "The phone couldn't tell where it is. Try again near a window." }); }, { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 });
+            });
+          }, "Save this place");
+        }, "quiet")]),
       card("Bedtime", [on("bedtime", "Bedtime cutoff", "Warnings show 30, 15 and 5 minutes before."), clockIn("bedAt", "Music stops at"), clockIn("wakeAt", "Opens again at"), V.bedOk ? btn("Put bedtime back on for tonight", async function () { V = await send({ m: "bedOk", on: false }); settings(); }, "quiet") : V.bed ? btn("Open until morning", async function () { V = await send({ m: "bedOk", on: true }); settings(); }, "quiet") : null].filter(Boolean)),
       card("Firefox on this phone", [on("youtubeOnly", "YouTube only", "Any other website goes straight back to Good Music."), on("noPrivate", "Close private tabs", "They close as soon as they open."),
         V.priv === false ? h("p", {}, h("b", { text: "One thing to switch on: " }), "Firefox isn't letting Good Music see private tabs, so it can't close them. In Firefox open Settings, Extensions, Good Music and switch on \u201cRun in private browsing\u201d.") : null, on("chime", "Chime when an ad is caught", "A soft singing bowl.")].filter(Boolean)),

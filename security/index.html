@@ -223,6 +223,7 @@
     <li><b>Purpose:</b> to send any website other than YouTube back to Good Music, and to close private tabs. Each has its own switch behind a PIN.</li>
     <li><b>What it can and can't do:</b> it uses Firefox's "access browser tabs" permission, which gives tab addresses and titles only. It can't read or change what is on other websites; it can only do that on YouTube.</li>
     <li><b>Condition of approval:</b> nothing is sent anywhere. The add-on makes no outside connections; its profiles, playlists, log (including the names of websites sent back) and PIN (stored scrambled, not readable) stay in Firefox's storage on the phone.</li>
+    <li><b>Location (added in 0.6.1, approved by Kieran Scott, 22 December 2026):</b> while music plays, the phone's position is compared on the phone with places saved behind the PIN, about every 5 minutes. Within 100 m of one, the screen may be kept awake between songs. Anywhere else the music stops after a song if the phone hasn't been touched for 2 minutes, so a lost phone locks. Only the saved places are kept (to about 10 m); the phone's position is never stored, logged or sent.</li>
     <li><b>Outside data included:</b> a copied list of YouTube channel names (AiSList, CC BY-NC 4.0). It is only compared with channel names, never run as code.</li>
   </ul>
   <a class="top" href="#">Back to top</a>

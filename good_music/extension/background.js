@@ -47,6 +47,18 @@ function newProfile(name, i) {
 }
 const cur = function () { return P[meta.current]; };
 const stats = function () { return S[meta.current]; };
+const RADIUS = 100;              // metres
+let near = false, nearAt = 0;    // is the phone at one of the saved places? Checked while music plays, at most every 5 minutes.
+function checkNear(force) {
+  if (!meta.places || !meta.places.length) { near = false; return; }
+  if (!force && Date.now() - nearAt < 5 * 60000) return;
+  nearAt = Date.now();
+  try {
+    navigator.geolocation.getCurrentPosition(function (p) {
+      near = GM.isNear({ lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy }, meta.places, RADIUS);
+    }, function () { near = false; }, { enableHighAccuracy: true, maximumAge: force ? 0 : 120000, timeout: 30000 });
+  } catch (e) { near = false; }
+}
 const saveMeta = function () { return store.set({ meta: meta }); };
 const saveP = function (id) { id = id || meta.current; return store.set({ ["p:" + id]: P[id] }); };
 const saveS = function (id) { id = id || meta.current; return store.set({ ["s:" + id]: S[id] }); };
@@ -123,7 +135,7 @@ function view() {
   const now = Date.now();
   if (!meta.setup) return { setup: false, now: now };
   const p = cur(), st = stats().st;
-  return { setup: true, now: now, id: p.id, name: p.name, avatar: p.avatar, theme: p.theme, set: p.settings, st: st, game: p.game,
+  return { setup: true, now: now, id: p.id, name: p.name, avatar: p.avatar, theme: p.theme, set: p.settings, st: st, near: near, game: p.game,
     bed: bedNow(), bedOk: p.bedOk > now, canSearch: GM.canSearch(st, p.settings), canStart: GM.canStart(st, p.settings), unlocked: unlocked(),
     lists: p.playlists.map(function (l) { return { id: l.id, name: l.name, n: l.songs.length }; }) };
 }
@@ -164,6 +176,7 @@ function beat(m, tabId) {
   if (pg.kind === "watch") {
     const mine = st.k === "playing" && st.vid === m.vid;
     if (mine) {
+      checkNear(false);
       st.endsAt = now + Math.max(5, (m.dur > 0 && !m.ad ? m.dur - m.pos : 180)) * 1000;
       if (!m.ad && m.dur > 0) { st.pos = m.pos; st.vol = Math.round(m.vol * 100); }
       if (m.secs > 0) {
@@ -213,18 +226,19 @@ function finished(m, tabId) {
     saveP();
   }
   const r = GM.afterSong(Object.assign({}, st, { bedOk: p.bedOk }), p.settings, now, st.src === "list" ? list(st.list) : null, m.candidates || [], isSlop);
-  setSt(r.st);
+  setSt(r.st); upNext = r.play ? r.st : null;
   if (r.play) return { play: r.play.id, title: r.st.title };
   if (!p.settings.limits && !bedNow()) return { stay: true };
   return toApp(tabId);
 }
+let upNext = null;   // the song that comes next, in case the music was stopped to let the phone lock
 const takeToast = function () { const t = toast; toast = ""; return t; };
 
 const SETTING = { limits: "search limits", searchSecs: "time to find a song (seconds)", failWaitSecs: "wait when nothing's picked (seconds)", maxMins: "longest video (minutes)",
   compilation: "block compilations", chapterSecs: "shortest average chapter (seconds)", words: "compilation words", slop: "AI slop filter", autoplay: "autoplay",
   autoplayMax: "songs that can autoplay", gameDefault: "game mode on to start with", gameDelay: "bright time (seconds)", bedtime: "bedtime cutoff", bedAt: "music stops at",
   wakeAt: "opens again at", youtubeOnly: "YouTube only", noPrivate: "close private tabs", chime: "ad chime" };
-const NEED_PIN = ["set", "profileAdd", "profileDel", "profileName", "profileGo", "newPin", "bedOk", "clear", "allow", "theLog"];
+const NEED_PIN = ["set", "profileAdd", "profileDel", "profileName", "profileGo", "newPin", "bedOk", "clear", "allow", "theLog", "places", "placeAdd", "placeDel"];
 async function handle(m, sender) {
   await ready;
   const tabId = sender.tab ? sender.tab.id : -1, now = Date.now();
@@ -255,6 +269,10 @@ async function handle(m, sender) {
     case "details": return details(m, tabId);
     case "finished": return finished(m, tabId);
     case "tiles": return m.v.map(function (v) { return GM.checkVideo(v, p.settings, isSlop); });
+    case "resume": {
+      if (bedNow() || !upNext || upNext.vid !== m.vid) return toApp(tabId);
+      setSt(Object.assign({}, upNext, { endsAt: now + 45000 })); return {};
+    }
     case "bright": {   // brighten a dimmed picture until the music stops
       const r = await tryPin(m.pin);
       if (r.ok && stats().st.k === "playing") { stats().st.bright = true; saveS(); log("Dimmed picture brightened with the PIN"); }
@@ -352,6 +370,15 @@ async function handle(m, sender) {
       meta.ids = meta.ids.filter(function (x) { return x !== m.id; }); delete P[m.id]; delete S[m.id]; delete LOG[m.id];
       await saveMeta(); await store.remove(["p:" + m.id, "s:" + m.id, "l:" + m.id]); return {};
     case "newPin": if (!(await makePin(m.pin))) return { error: "The PIN needs 4 to 8 numbers." }; await saveMeta(); log("PIN changed"); return {};
+    case "places": return { places: (meta.places || []).map(function (x) { return x.name; }), radius: RADIUS };
+    case "placeAdd": {
+      const n = String(m.name || "").trim().slice(0, 30), lat = Number(m.lat), lon = Number(m.lon);
+      if (!n) return { error: "Give it a name." };
+      if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180) || !(m.acc <= 100)) return { error: "The phone isn't sure enough where it is. Try again near a window." };
+      meta.places = (meta.places || []).concat({ name: n, lat: Math.round(lat * 1e4) / 1e4, lon: Math.round(lon * 1e4) / 1e4 });   // to about 10 m
+      await saveMeta(); log("Place added for keeping the screen awake", n); checkNear(true); return {};
+    }
+    case "placeDel": { const x = (meta.places || []).splice(m.idx, 1)[0]; await saveMeta(); if (x) log("Place removed", x.name); nearAt = 0; near = false; checkNear(true); return {}; }
     case "theLog": return LOG[meta.current].slice(-400).reverse();
     case "clear":
       if (m.what === "log") { LOG[meta.current] = []; log("Log cleared"); }

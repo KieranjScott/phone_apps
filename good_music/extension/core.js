@@ -223,12 +223,22 @@ var GM = (function () {
     if (p === "/results") return { kind: "browse", query: u.searchParams.get("search_query") || "" };
     return { kind: "browse" };
   }
+  // ---------- Places where the screen may be kept awake ----------
+  function metres(a, b) {   // distance between two {lat, lon} points
+    const r = Math.PI / 180, x = (b.lon - a.lon) * r * Math.cos((a.lat + b.lat) / 2 * r), y = (b.lat - a.lat) * r;
+    return Math.sqrt(x * x + y * y) * 6371000;
+  }
+  // Up to 50 m is allowed for the phone not knowing exactly where it is. A very rough position doesn't count at all.
+  function isNear(pos, places, radius) {
+    if (!pos || !(pos.acc <= 200)) return false;
+    return places.some(function (p) { return metres(pos, p) <= radius + Math.min(50, pos.acc); });
+  }
   function clock(ms) {
     const t = Math.max(0, Math.ceil(ms / 1000));
     return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0");
   }
 
   return { DEFAULTS, RANGES, THEMES, ICONS, REASONS, cleanSettings, dayKey, nextTime, isBed, bedWarning, toSecs, countStamps, badWord,
-    checkVideo, tidy, idle, advance, canSearch, canStart, startSearch, searchLoaded, startSong, afterSong, addListening, hostOk, pageKind, clock };
+    checkVideo, tidy, idle, advance, canSearch, canStart, startSearch, searchLoaded, startSong, afterSong, addListening, hostOk, pageKind, metres, isNear, clock };
 })();
 if (typeof module !== "undefined") module.exports = GM;

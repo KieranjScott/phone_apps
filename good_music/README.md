@@ -3,8 +3,8 @@
 Music on YouTube from the phone, without the endless scrolling. A Firefox add-on, for Firefox on Android (and on a computer).
 Everything it stores stays on the phone, it makes no outside connections and it uses no outside code.
 
-**Version 0.6.0** is built and packaged but **not yet signed, or tested on real YouTube pages**: see "To test on the phone" below.
-Programming time for 0.6.0: **20 minutes** (22 December 2026, 11:24 pm to 11:43 pm), by Claude, from the go-ahead to the
+**Version 0.6.1** is built and packaged but **not yet signed, or tested on real YouTube pages**: see "To test on the phone" below.
+Programming time for 0.6.1: **28 minutes** (22 December 2026, 11:24 pm to 11:51 pm), by Claude, from the go-ahead to the
 finished package, including drawing, testing and this page.
 
 ## What it does
@@ -35,6 +35,14 @@ finished package, including drawing, testing and this page.
 - Black screen: the half-filled circle. Slide to wake.
 - Bedtime: at 9 pm the song finishes and everything closes until 7 am, with clock-face warnings 30, 15 and 5 minutes before.
 
+**Keeping the screen awake, only at saved places**
+- With a playlist, autoplay or game mode, Good Music stops the phone locking between songs only within 100 m of a saved place.
+  Places are added in the PIN settings while standing there ("Add where I am now"), and are shared by all profiles.
+- Anywhere else, the music stops after a song if nobody has touched the phone for 2 minutes, so a lost phone locks. Firefox keeps
+  the screen on by itself while a video plays, so stopping the music is the only way. The longest it can stay open untouched
+  is the rest of the song (6 minutes at most) plus the phone's own screen timeout.
+- Up to 50 m extra is allowed for the phone's position being rough. If the position is unknown or very rough, it counts as away.
+
 **Profiles**: three to start with, more can be added. Each has its own playlists, favourites, listening summary, log, settings,
 picture (either camera, a photo, or one of 20 icons) and theme. Changing profile needs the PIN.
 
@@ -56,11 +64,15 @@ Regular Firefox only installs add-ons signed by Mozilla. Each change needs a hig
    needed: nothing is minified.
 3. When it's approved, download the signed `.xpi` and get it onto the phone.
 4. Firefox on the phone → Settings → About Firefox → tap the logo 5 times. Then Settings → **Install extension from file** → pick
-   it → allow it to **access browser tabs** (needed for YouTube only and for closing private tabs).
+   it → allow it to **access browser tabs** (needed for YouTube only and for closing
+   private tabs) and **access your location** (needed for the saved places).
 5. Settings → Extensions → Good Music → switch on **Run in private browsing**. Without it, private tabs can't be closed.
 6. Settings → Site permissions → Autoplay → **Allow audio and video**. Without it, songs may need a tap to start.
 7. Open YouTube. Good Music asks for the names and a PIN. Write the PIN down: if it's forgotten, the add-on has to be removed, and
    that deletes the playlists and everything else.
+
+8. At home, open the PIN settings (cog) → Keeping the screen awake → **Add where I am now**, and allow location for Firefox.
+   Until a place is saved, everywhere counts as away, so a playlist stops after a song nobody has touched.
 
 Until step 7 is finished it only hides Shorts and handles ads, as before.
 
@@ -78,6 +90,7 @@ The rules and screens pass their tests, but those use a stand-in for YouTube. Th
 - The next song starts by itself (autoplay and playlists), including with the screen dimmed.
 - An hour-long playlist runs without a touch: the screen stays awake, and "Continue watching?" is answered.
 - Other websites and private tabs are caught.
+- Away from saved places, the phone locks after the music stops. At home, the saved place is recognised indoors.
 
 ## Known gaps
 - Good Music can't stop itself being switched off in Firefox's extensions menu.
