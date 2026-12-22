@@ -190,6 +190,8 @@
   /* Read lights sits on the picture too, once there's a video (the record controls are there while the camera's open). */
   #readBtn { position:absolute; right:6px; bottom:6px; z-index:2; flex:none; min-height:46px; padding:0 18px; border-radius:23px; border:1px solid rgba(255,255,255,0.5); }
   .viewer:has(#readVid.hidden) #readBtn { display:none; }
+  /* While the camera's open, the Record / Phone camera / Use a video buttons go away so the picture moves up the screen. */
+  #vRead:has(#readLiveBar:not(.hidden)) .row:has(> #readLive), #vTpl:has(#tplLiveBar:not(.hidden)) .row:has(> #tplLive) { display:none; }
   .tplrow { display:flex; align-items:center; gap:10px; margin:0 0 8px; font-size:0.9rem; }
   .tplrow select { flex:1; min-width:0; min-height:40px; }
   #recSetBtn { position:absolute; top:6px; right:6px; z-index:2; padding:0 10px; font-size:1.2rem; line-height:1; flex:none; }

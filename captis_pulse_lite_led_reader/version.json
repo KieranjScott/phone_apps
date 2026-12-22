@@ -1,5 +1,5 @@
 {
-  "version": "1.6.0",
-  "summary": "Read lights button moved onto the picture, bottom right corner",
-  "built": "2026-12-22 17:12"
+  "version": "1.6.1",
+  "summary": "Camera buttons hide while recording, so the picture sits higher",
+  "built": "2026-12-22 17:25"
 }
