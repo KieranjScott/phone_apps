@@ -328,7 +328,7 @@
     <label class="btn" style="flex-direction:column;line-height:1.15">Phone camera<small style="font-size:0.7em;font-weight:400">(HiRes but slower)</small><input type="file" accept="video/*" capture="environment" id="readRec"></label>
     <label class="btn">Use a video<input type="file" accept="video/*" id="readFile"></label>
   </div>
-  <p class="muted" style="margin:4px 0 8px">Start recording, then use the magnet. Keep recording until about 2 minutes after the cellular light goes off.</p>
+  <p class="muted" style="margin:4px 0 8px">Start recording, then use the magnet. For a pass, keep recording until about 3 minutes after the cellular light comes on.</p>
   <div class="viewer"><div class="vwrap" id="readWrap"><div class="empty" id="readEmpty">No video yet.</div><video id="readVid" playsinline muted preload="auto" class="hidden"></video><canvas id="readOv" class="hidden"></canvas></div><div class="livebar hidden" id="readLiveBar">
     <div class="lrow"><button type="button" class="nf" data-live="cancel">Close</button><span class="nf livet" data-live="time">0:00</span></div>
     <div class="lrow lbot"><span class="lamp"><i data-lamp="stat"></i>Status</span><button type="button" class="shutter nf" data-live="rec" aria-label="Start recording"></button><span class="lamp"><i data-lamp="cell"></i>Cell</span></div>
@@ -366,7 +366,7 @@
 <dialog id="help">
   <h2>Help</h2>
   <ul>
-    <li><b>● Record LED patterns</b> records inside the app, with your template's two circles over the live picture and dots that light when each LED is seen on, so you can line the device up first. <b>Phone camera</b> uses the phone's own camera app instead (no circles). For an activation reading, recording stops by itself after 8 minutes; change that with the <b>⚙</b> on the picture, or in Settings (0 = no limit), or tap the square to stop sooner. If the cellular light was already on before the activation flashes (say, from trying the device earlier), that's noted but isn't a fault, and only what happens after the flashes is judged. Healthy means: activation flashes, then cellular on solid for up to 5 minutes, then off, then 2 minutes with no fault pattern (both times are under Timing limits). How long cellular was solid is shown with the result and saved in the CSV file.</li>
+    <li><b>● Record LED patterns</b> records inside the app, with your template's two circles over the live picture and dots that light when each LED is seen on, so you can line the device up first. <b>Phone camera</b> uses the phone's own camera app instead (no circles). For an activation reading, recording stops by itself after 8 minutes; change that with the <b>⚙</b> on the picture, or in Settings (0 = no limit), or tap the square to stop sooner. If the cellular light was already on before the activation flashes (say, from trying the device earlier), that's noted but isn't a fault, and only what happens after the flashes is judged. Healthy means: activation flashes, then cellular comes on solid, and no fault pattern shows on Status within 3 minutes of that (change the 3 minutes with the same <b>⚙</b>). Cellular can still be on or already off by then. How long cellular was solid is shown with the result and saved in the CSV file.</li>
     <li><b>Templates</b>: put the phone in your 3D-printed frame and record a short video (up to about 60 seconds) while the LEDs flash. Tap <b>Find LEDs</b>: the app watches for the spots where yellow light goes on and off, and marks the left one as <b style="color:var(--cell)">Cellular</b> and the right one as <b style="color:var(--stat)">Status</b> (or matches them to the template you picked).</li>
     <li>Check the circles. Drag one, or pick it with the Cellular/Status buttons and tap or nudge it into place. ⇄ swaps them. Use the slider to find a frame where the LEDs are lit. Tap a marker or its name (or <b>✎ Adjust</b> at the top right of the picture): it flashes and a panel opens over the picture with arrows to move it, and buttons to make a marker a circle (○) or a rectangle (▭) and set its size, or width (W) and height (H), in video pixels; tap a number and type the size you want. The numbers for both LEDs show along the bottom of the panel, and <b>Copy to other LED</b> makes the other one the same. ⇅ moves the panel to the other end of the picture if it covers a marker.</li>
     <li><b>▶ Test</b> plays the video and lights the two dots under it whenever the app sees each LED on.</li>
@@ -483,7 +483,7 @@
     shortHz: "2 (300 ms on, 200 ms off)", longMax: "long flashes are 500 ms on", longHz: "1 (500 ms on, 500 ms off)",
     solidMin: "reboot: status solid 5 s", burstGap: "1 s pause between groups", cellSolidMax: "up to 36000 (10 h)"
   };
-  const PAT_VER = 6;
+  const PAT_VER = 7;
   const HIST_MAX = 20;   // how many earlier versions of the settings are kept
   // Bring saved settings up to the current defaults: a pattern or timing still at its old default is updated,
   // one you changed is kept as you set it, and new patterns are added.
@@ -513,6 +513,8 @@
       s.patterns.forEach(p => { if (p.name === "Low battery" && p.desc === "No cellular, then 2 long status flashes (500 ms on, 500 ms off), about 1 s pause, 2 short (300 ms on, 200 ms off). The short flashes may be 0.2 s or 0.3 s; both count") p.desc = lb.desc; });
       delete s.wakeWindow;
     }
+    // Version 7: a pass is timed from cellular going solid (passMin), not from it going off.
+    if (ver < 7) { delete s.passWait; delete s.cellHealthyMax; }
     s.patVer = PAT_VER;
     return s;
   }
@@ -534,8 +536,7 @@
     ["cellOnMax", "Activation → cellular on: latest (s)", 120],
     ["cellSolidMin", "Cellular solid: shortest (s)", 10],
     ["cellSolidMax", "Cellular solid: longest (s)", 900],
-    ["cellHealthyMax", "Healthy: cellular solid for no longer than (s)", 300],
-    ["passWait", "Pass: quiet time after cellular goes off (s)", 120]
+    ["passMin", "Pass: no fault within this long of cellular going solid (minutes)", 3]
   ];
   const REC_FIELDS = [["recMax", "Stop recording after (minutes)", 8]];   // activation readings only; 0 = no limit
   function defaults() {
@@ -1258,16 +1259,14 @@
     const odd = bursts.filter(b => b.led === "stat" && b !== act && !(b.match && b.match.kind !== "fault"));
     if (odd.length) notes.push(`Status pattern${odd.length > 1 ? "s" : ""} not in Settings: ${odd.map(b => `${b.desc} at ${fmtT(b.start)}`).join("; ")}.`);
     if (solids.length) {
-      const last = solids[solids.length - 1], long = Math.max(...solids.map(c => c.end - c.start));
-      const lens = `Cellular solid for ${solids.map(c => fmtT(c.end - c.start)).join(", then ")}`;
-      const tooLong = long > s.cellHealthyMax ? ` That's longer than the healthy limit of ${fmtT(s.cellHealthyMax)}.` : "";
-      if (last.open) return { kind: "warn", title: "Still connecting", sub: `${lens} and still on when the video ended.${tooLong} Record for longer.`, notes };
-      if (tooLong) return { kind: "warn", title: "Cellular on too long", sub: `${lens}.${tooLong} No fault pattern was seen.`, notes };
-      // Healthy only counts from activation: without the flashes, this could be an earlier connection finishing.
-      if (!act) return { kind: "warn", title: "Activation not seen", sub: `${lens}, then off, with no fault pattern. But the activation flashes weren't seen, so this can't be counted as healthy.`, notes };
-      const quiet = dur - last.end;
-      if (quiet >= s.passWait) return { kind: odd.length ? "warn" : "ok", title: odd.length ? "Probably healthy (check the odd pattern)" : "Healthy (pass)", sub: `${lens}, then off for ${fmtT(quiet)} with no fault pattern.`, notes };
-      return { kind: "warn", title: "Looks healthy so far", sub: `${lens}, then off, but the video ends ${fmtT(quiet)} after that; a pass needs ${fmtT(s.passWait)}.`, notes };
+      // Pass: no fault pattern within passMin minutes of cellular going solid (after activation), whether or not it's
+      // still on by then. (A fault seen at any time has already been returned above.)
+      const last = solids[solids.length - 1], need = s.passMin * 60, clear = dur - solids[0].start;
+      const lens = `Cellular solid for ${solids.map(c => fmtT(c.end - c.start)).join(", then ")}${last.open ? " (still on when the video ended)" : ""}`;
+      // The clock only counts from activation: without the flashes, this could be an earlier connection.
+      if (!act) return { kind: "warn", title: "Activation not seen", sub: `${lens}, with no fault pattern. But the activation flashes weren't seen, so this can't be counted as healthy.`, notes };
+      if (clear >= need) return { kind: odd.length ? "warn" : "ok", title: odd.length ? "Probably healthy (check the odd pattern)" : "Healthy (pass)", sub: `${lens}. No fault pattern within ${fmtT(need)} of cellular going solid.`, notes };
+      return { kind: "warn", title: last.open ? "Still connecting, no fault so far" : "No fault so far", sub: `${lens}. The video ends ${fmtT(clear)} after cellular went solid; a pass needs ${fmtT(need)} with no fault pattern.`, notes };
     }
     const thru = early.find(c => c.end > act.start);
     if (thru && thru.open) return { kind: "warn", title: "Still connecting", sub: "The cellular light was already on before activation and was still on when the video ended. Record for longer.", notes };
@@ -1423,7 +1422,7 @@
   // The ⚙ on the preview picture: just the settings that matter while recording.
   $("recSetBtn").addEventListener("click", () => {
     const g = $("recSetGrid"); g.innerHTML = "";
-    [["recMax", "Maximum video length (minutes)"], ["cellHealthyMax", "Healthy: cellular solid for no longer than (s)"], ["passWait", "Healthy: quiet time after cellular goes off (s)"]].forEach(f => numField(g, f, "rset_"));
+    [["recMax", "Maximum video length (minutes)"], ["passMin", "Pass: no fault within this long of cellular going solid (minutes)"]].forEach(f => numField(g, f, "rset_"));
     $("recSettings").showModal();
   });
   $("setClose").addEventListener("click", () => $("settings").close());
@@ -1604,7 +1603,7 @@
     v.recLimit = v === rd ? Math.min(+S().recMax * 60 || 0, 86400) : 0;   // seconds
     if (v.recLimit) v.recTimer = setTimeout(() => { if (v.rec === r && r.state !== "inactive") r.stop(); }, v.recLimit * 1000);
     btn.classList.add("rec"); btn.setAttribute("aria-label", "Stop recording");
-    say(v === tpl ? "tpl" : "read", v === tpl ? "Recording. Tap the square to stop (up to about 60 seconds is plenty)." : "Recording. Use the magnet now. " + (v.recLimit ? `It stops by itself after ${fmtT(v.recLimit)} (change this with the ⚙ on the picture), or tap the square to stop sooner.` : "Tap the square to stop about 2 minutes after the cellular light goes off."));
+    say(v === tpl ? "tpl" : "read", v === tpl ? "Recording. Tap the square to stop (up to about 60 seconds is plenty)." : "Recording. Use the magnet now. " + (v.recLimit ? `It stops by itself after ${fmtT(v.recLimit)} (change this with the ⚙ on the picture), or tap the square to stop sooner.` : `Tap the square to stop, at least ${fmtT(S().passMin * 60)} after the cellular light comes on for a pass.`));
   }
   [tpl, rd].forEach(v => {
     $((v === tpl ? "tpl" : "read") + "Live").addEventListener("click", () => openLive(v));
