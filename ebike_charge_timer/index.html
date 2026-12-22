@@ -202,7 +202,7 @@ details.loc summary .clab{font-size:15px}
   </section>
 
   <div class="row" id="newBtns">
-    <button class="btn sq" id="goCharge"><svg viewBox="0 0 64 44" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="50" height="28" rx="5"/><path d="M60 17v10"/><path d="M31 12.5l-9 11h7l-2 8 9-11h-7z" fill="currentColor" stroke-width="1.5"/></svg>Plan a charge</button>
+    <button class="btn sq" id="goCharge"><svg viewBox="0 0 64 44" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="50" height="28" rx="5"/><path d="M60 17v10"/><path d="M31 12.5l-9 11h7l-2 8 9-11h-7z" fill="currentColor" stroke-width="1.5"/></svg>Start a charge</button>
     <button class="btn sq" id="goTrip"><svg viewBox="0 0 64 44" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14" cy="30" r="11"/><circle cx="50" cy="30" r="11"/><path d="M14 30l9-17h19l-13 17zM29 30l-8-21M17 9h8M50 30L41 6h7"/></svg>Start a trip</button>
   </div>
 
@@ -234,10 +234,10 @@ details.loc summary .clab{font-size:15px}
   </section>
   </div>
 
-  <!-- Page: plan a charge -->
+  <!-- Page: start a charge -->
   <div id="viewCharge" hidden>
   <section class="card">
-    <h2>Plan a charge</h2>
+    <h2>Start a charge</h2>
     <div class="row">
       <label>Battery now (%)
         <input type="number" id="startPct" inputmode="decimal" min="0" max="100" step="1">
@@ -319,7 +319,7 @@ details.loc summary .clab{font-size:15px}
   <button class="close" data-close>Close</button>
   <h3>How it works</h3>
   <ol>
-    <li>Tap <b>Plan a charge</b> and type the battery percentage now. The target starts at 90% and then remembers whatever you typed last time.</li>
+    <li>Tap <b>Start a charge</b> and type the battery percentage now. The target starts at 90% and then remembers whatever you typed last time.</li>
     <li>The app shows how long to charge.</li>
     <li>In the Ikuü app, set the plug's countdown to that time and switch it on.</li>
     <li>Tap <b>start</b> here so the charge is logged.</li>
@@ -663,7 +663,7 @@ details.loc summary .clab{font-size:15px}
     box.innerHTML = h;
   }
 
-  // ---------- pages: home, plan a charge, start a trip ----------
+  // ---------- pages: home, start a charge, start a trip ----------
   // The two pages are opened from the buttons on the home page; the phone's back gesture comes back home.
   function showView() {
     const v = location.hash === '#charge' ? 'charge' : location.hash === '#trip' && !st.trip ? 'trip' : 'home';
