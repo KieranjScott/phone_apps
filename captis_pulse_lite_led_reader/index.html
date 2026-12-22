@@ -403,6 +403,7 @@
     <li><b>Passing too soon</b>: a pass means no fault within the set time (3 minutes to start with) of cellular going solid. No cellular registration only shows after cellular goes off, so if cellular is still on when the video ends, a pass could come before that fault has had a chance to show. Record for longer if you need to be sure.</li>
     <li><b>Reading at 2× or 4×</b> can miss the rapid activation flashes, and the result then says "Activation not seen". If the camera blurs them into one flash of about 2 seconds, it still counts as activation when cellular goes solid afterwards. The speed stays as you set it, so put it back to 1× for a proper reading.</li>
     <li><b>Trigger levels</b>: if a trigger line is too close to a light's resting level, the light can be read as on when it's off. Check the graph if a result looks odd, and move the line.</li>
+    <li><b>Anomalies</b>: each result lists anything out of the ordinary, such as blurred activation flashes or an odd status flash as the video ends. The same list goes in the last column of the CSV file ("None" if there were none).</li>
     <li><b>Reloading the page</b> clears the reading on screen, so save it first.</li>
   </ul>
   <h3 style="margin:14px 0 4px">To do</h3>
@@ -1267,7 +1268,13 @@
     if (code === "SOLID") return "solid";
     return code.split(" ").map(t => `${t.slice(1)} ${NAMES[t[0]] || t[0]}`).join(", ");
   }
+  // The verdict, plus its anomalies: anything out of the ordinary in the reading, shown in the results and saved to the CSV.
   function judge(bursts, dur, s) {
+    const anoms = [], v = judgeWith(bursts, dur, s, anoms);
+    v.anoms = anoms;
+    return v;
+  }
+  function judgeWith(bursts, dur, s, anoms) {
     const notes = [];
     const cells = bursts.filter(b => b.led === "cell" && b.code === "SOLID");
     // Cellular's glow on the Status circle can look like Status solid (a magnet reboot): it goes on and off with cellular.
@@ -1290,9 +1297,9 @@
     }
     const t0 = act ? act.start : null;
     if (act && /^R/.test(act.code)) notes.push(`Activation flashes seen at ${fmtT(t0)} (${act.pulses.length} rapid pulses${act.pulses.length === S().activationCount ? "" : `; expected ${S().activationCount}, the camera may not catch them all`}).`);
-    else if (act && act.blurred) notes.push(`Activation seen at ${fmtT(t0)}: the rapid flashes were blurred together into one ${fmtT(act.end - act.start)} flash.`);
+    else if (act && act.blurred) anoms.push(`Activation seen at ${fmtT(t0)}: the rapid flashes were blurred together into one ${fmtT(act.end - act.start)} flash.`);
     else if (act) notes.push(`${act.match.name} seen at ${fmtT(t0)}.`);
-    else notes.push("Activation flashes not seen: timings below are from the start of the video.");
+    else anoms.push("Activation flashes not seen: timings are from the start of the video.");
     const base = t0 == null ? 0 : t0;
     // Patterns with "at magnet wake" / "later" versions go by sequence: before the cellular light first goes solid
     // the device is still in its wake and self-test stage; once cellular has come on, it's at the connection stage.
@@ -1302,7 +1309,7 @@
     early.forEach(c => {
       c.early = true;   // left out of the CSV's "LED response"
       const thru = c.end > act.start;
-      notes.push(`Cellular was already on before activation (${c.start < 0.5 ? "from the start of the video" : "from " + fmtT(c.start)}, ${c.open ? "still on when the video ended" : "off at " + fmtT(c.end)}): left over from earlier use, not a fault${thru ? "" : ", and not counted"}.`);
+      anoms.push(`Cellular was already on before activation (${c.start < 0.5 ? "from the start of the video" : "from " + fmtT(c.start)}, ${c.open ? "still on when the video ended" : "off at " + fmtT(c.end)}): left over from earlier use, not a fault${thru ? "" : ", and not counted"}.`);
     });
     bursts.forEach(b => {
       const m = b.match; b.label = m ? m.name : null; b.means = m ? m.meaning : "";
@@ -1316,15 +1323,19 @@
       notes.push(`Cellular solid ${i ? "again " : ""}at ${fmtT(b.start)} for ${fmtT(len)}${b.open ? " (still on when the video ended)" : ""}.`);
       if (i === 0 && t0 != null) {
         const after = b.start - base;
-        if (after < s.cellOnMin || after > s.cellOnMax) notes.push(`Cellular came on ${Math.round(after)} s after activation (expected ${s.cellOnMin}–${s.cellOnMax} s).`);
+        if (after < s.cellOnMin || after > s.cellOnMax) anoms.push(`Cellular came on ${Math.round(after)} s after activation (expected ${s.cellOnMin}–${s.cellOnMax} s).`);
       }
-      if (!b.open && i === 0 && (len < s.cellSolidMin || len > s.cellSolidMax)) notes.push(`That's outside the expected ${s.cellSolidMin} s – ${fmtT(s.cellSolidMax)}.`);
+      if (!b.open && i === 0 && (len < s.cellSolidMin || len > s.cellSolidMax)) anoms.push(`Cellular was solid for ${fmtT(len)}, outside the expected ${s.cellSolidMin} s – ${fmtT(s.cellSolidMax)}.`);
     });
-    bursts.filter(b => b.misread).forEach(b => notes.push(`One flash misread: ${b.desc} at ${fmtT(b.start)} was taken as ${describe(b.match.code.toUpperCase().trim())} (${b.label || b.match.name}). Turn this off in Settings, under "Allow one misread flash".`));
+    bursts.filter(b => b.misread).forEach(b => anoms.push(`One flash misread: ${b.desc} at ${fmtT(b.start)} was taken as ${describe(b.match.code.toUpperCase().trim())} (${b.label || b.match.name}). Turn this off in Settings, under "Allow one misread flash".`));
+    const odd = bursts.filter(b => b.led === "stat" && b !== act && !(b.match && b.match.kind !== "fault"));
+    odd.forEach(b => {
+      if (b.match) return;   // a known fault: that's the result itself, not an anomaly
+      const atEnd = b.open || dur - b.end < 1, off = atEnd && solids.some(c => Math.abs(c.end - b.start) < 1);
+      anoms.push(`Status pattern not in Settings: ${b.desc} at ${fmtT(b.start)}${atEnd ? `, just as the video ended${off ? " and cellular went off" : ""}. It could be the start of a fault pattern, or the phone moving: record for about 15 s after cellular goes off to be sure` : ""}.`);
+    });
     const fault = bursts.find(b => b.match && b.match.kind === "fault");
     if (fault) return { kind: "bad", title: fault.label, sub: `${fault.means || ""} (seen at ${fmtT(fault.start)}: ${fault.desc}).`, notes };
-    const odd = bursts.filter(b => b.led === "stat" && b !== act && !(b.match && b.match.kind !== "fault"));
-    if (odd.length) notes.push(`Status pattern${odd.length > 1 ? "s" : ""} not in Settings: ${odd.map(b => `${b.desc} at ${fmtT(b.start)}`).join("; ")}.`);
     if (solids.length) {
       // Pass: no fault pattern within passMin minutes of cellular going solid (after activation), whether or not it's
       // still on by then. (A fault seen at any time has already been returned above.)
@@ -1359,7 +1370,14 @@
     const sm = document.createElement("small"); sm.textContent = v.sub; el.append(sm);
     const ul = document.createElement("ul"); ul.className = "notes";
     v.notes.forEach(n => { const li = document.createElement("li"); li.textContent = n; ul.append(li); });
-    el.append(ul);
+    if (v.notes.length) el.append(ul);
+    const ah = document.createElement("small"); ah.id = "anomHead"; ah.style.marginTop = "10px";
+    const ab = document.createElement("b"); ab.textContent = v.anoms.length ? `⚠ Anomalies (${v.anoms.length})` : "Anomalies: none"; ah.append(ab); el.append(ah);
+    if (v.anoms.length) {
+      const al = document.createElement("ul"); al.className = "notes"; al.id = "anomList";
+      v.anoms.forEach(n => { const li = document.createElement("li"); li.textContent = n; al.append(li); });
+      el.append(al);
+    }
     // Patterns table
     const bt = $("burstTable"); bt.innerHTML = "";
     addRow(bt, ["Time", "LED", "Pattern seen", "Lasts", "Freq.", "Means"], true);
@@ -1783,7 +1801,7 @@
   // read the printed serial from a photo, read a QR code, or type it. Works whether or not the reading found anything.
   const CSV_NAME = "Captis LED readings.csv";
   // Column A serial number, then what the LEDs did, the summary result and its short description, then when and how it was read.
-  const CSV_HEAD = ["Serial Number", "LED response", "Result", "Description", "Date", "Time", "All LED patterns", "Template", "Video", "Cellular solid (s)"];
+  const CSV_HEAD = ["Serial Number", "LED response", "Result", "Description", "Date", "Time", "All LED patterns", "Template", "Video", "Cellular solid (s)", "Anomalies"];
   const F = window.PhoneFiles;
   let lastResult = null, snFrame = null, snMode = "barcode", snStream = null, snScanning = false, snTorch = false;
   const sn = { s: 1, x: 0, y: 0, a: 0 };   // photo view: image point p shows at (x, y) + rotate(a) of p*s
@@ -2290,7 +2308,9 @@
       `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`, `${p(now.getHours())}:${p(now.getMinutes())}:${p(now.getSeconds())}`, all,
       r ? ($("resPick").value || $("readPick").value || "") : "", r ? (rd.videoName || "") : "",
       // How long cellular was solid after activation, in seconds ("+" = still on when the video ended).
-      r ? r.bursts.filter(b => b.led === "cell" && b.code === "SOLID" && !b.early).map(b => Math.round(b.end - b.start) + (b.open ? "+" : "")).join("; ") : ""];
+      r ? r.bursts.filter(b => b.led === "cell" && b.code === "SOLID" && !b.early).map(b => Math.round(b.end - b.start) + (b.open ? "+" : "")).join("; ") : "",
+      // Anything out of the ordinary, or "None"; blank when there was no reading.
+      v ? (v.anoms.length ? v.anoms.join(" | ") : "None") : ""];
   }
   // Accept and use: the serial number goes with this device's LED reading. If a reading is already showing and not yet
   // saved, the row is saved now; otherwise the number is held and the row is saved as soon as the reading finishes.
@@ -2522,6 +2542,14 @@
   }
   $("snCardClose").addEventListener("click", () => { $("snCard").classList.add("hidden"); showHeld(); });
   function clearReads() { Object.keys(snReads).forEach(k => delete snReads[k]); snAccepted = new Set(); snBase = ""; renderReads(); }
+  // A file started before the last columns ("Cellular solid (s)", then "Anomalies") were added: put their headings on.
+  function upgradeHead(text) {
+    for (let n = CSV_HEAD.length - 1; n >= CSV_HEAD.length - 2; n--) {
+      const old = CSV_HEAD.slice(0, n).map(csvCell).join(",");
+      if (text.startsWith(old) && /^\r?\n/.test(text.slice(old.length))) return CSV_HEAD.map(csvCell).join(",") + text.slice(old.length);
+    }
+    return text;
+  }
   async function saveRow(serial) {
     const line = resultRow(serial).map(csvCell).join(",") + "\r\n";
     try {
@@ -2531,9 +2559,7 @@
         let text = await (await h.getFile()).text();
         if (!text.trim()) text = CSV_HEAD.map(csvCell).join(",") + "\r\n";
         else if (!/\n$/.test(text)) text += "\r\n";
-        // A file started before the "Cellular solid (s)" column was added: put its heading on.
-        const oldHead = CSV_HEAD.slice(0, -1).map(csvCell).join(",");
-        if (/^\r?\n/.test(text.slice(oldHead.length)) && text.startsWith(oldHead)) text = oldHead + "," + csvCell(CSV_HEAD[CSV_HEAD.length - 1]) + text.slice(oldHead.length);
+        text = upgradeHead(text);
         await F.write(h, text + line, "text/csv");
         say("read", `Saved ${serial}${lastResult ? ": " + lastResult.verdict.title : " (no reading)"} to ${h.name}.`, "ok");
       } else {
