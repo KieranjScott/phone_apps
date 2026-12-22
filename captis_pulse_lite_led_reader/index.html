@@ -397,6 +397,14 @@
     <li><b>⚙ Settings</b>: the light patterns, their names and meanings, pulse lengths and frequencies, and the timing limits. Each setting shows the manufacturer's value under it for reference, and each pattern shows the manufacturer's version and whether yours differs. <b>Recent changes</b> keeps your last 20 changes: add a comment to any of them, and tap <b>Restore</b> to go back to how things were before it. Export and import them (with your templates) as a file.</li>
     <li><a href="../security/">Security self-assessment by Claude.ai</a></li>
   </ul>
+  <h3 style="margin:14px 0 4px">Risks and limits</h3>
+  <ul>
+    <li><b>Allow one misread flash</b> (off unless you turn it on). <b>On:</b> the app makes a small guess, so it could now and then name a fault that isn't there. The result says when it did this; check those by eye or record again. <b>Off:</b> if the camera gets one flash's length wrong, a real fault can be missed and the result may say "Probably healthy (check the odd pattern)". Either way, <b>Module failed to boot</b> (2 long, 1 short) always has to match exactly, because 3 flashes are too few to guess from.</li>
+    <li><b>Passing too soon</b>: a pass means no fault within the set time (3 minutes to start with) of cellular going solid. No cellular registration only shows after cellular goes off, so if cellular is still on when the video ends, a pass could come before that fault has had a chance to show. Record for longer if you need to be sure.</li>
+    <li><b>Reading at 2× or 4×</b> can miss the rapid activation flashes, and the result then says "Activation not seen". The speed stays as you set it, so put it back to 1× for a proper reading.</li>
+    <li><b>Trigger levels</b>: if a trigger line is too close to a light's resting level, the light can be read as on when it's off. Check the graph if a result looks odd, and move the line.</li>
+    <li><b>Reloading the page</b> clears the reading on screen, so save it first.</li>
+  </ul>
   <h3 style="margin:14px 0 4px">To do</h3>
   <ul>
     <li>Low battery (2 long, 2 short): find the exact flash lengths for its two versions, at magnet wake (before the cellular light first goes solid, below 2.5 V) and at connection start (during or after cellular solid, below 3.0 V). The short flashes may be 0.2 s in one and 0.3 s in the other; the app accepts both for now.</li>
