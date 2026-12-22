@@ -69,6 +69,11 @@ The numbers are agreed starting values, each with its own setting behind the PIN
     YouTube's choice.
   - When on: the next song must pass the same checks (6 minutes, no compilations, no Shorts), or it's skipped. Searching
     opens once the picked song finishes, and stays open while autoplay carries on.
+- **Bedtime cutoff:** 9 pm, as a setting with an on/off switch. Late phone use, music included, is linked to less sleep.
+  - Picture warnings on the screen 30, 15 and 5 minutes before: a clock face with the time left shaded in, shrinking each
+    time. Each shows for a few seconds, doesn't stop the music, and also shows over the black screen.
+  - At 9 pm the song that's playing finishes, then a good night screen shows. No searching, autoplay, playlists or
+    favourites until morning (7 am to start with, also a setting). The PIN opens it early.
 
 ### 4. Better content
 - **Block "compilation shorts":** long videos made of 30-second clips of many songs.
@@ -113,7 +118,7 @@ The numbers are agreed starting values, each with its own setting behind the PIN
 - A small **cog button** on the page opens one panel.
 - **Settings**, behind a PIN, so they can be changed without a new version or signing: search window, wait after a failed
   search, longest video, shortest average chapter, compilation blocking on/off, AI slop filter on/off, autoplay on/off,
-  number of autoplay songs, and viewing the log.
+  number of autoplay songs, bedtime and morning times, and viewing the log.
 - **Profiles**, three to start with and more can be added, each with a name that can be changed. The names are typed in on the phone the first time it's opened,
   so they aren't in this public repository.
   - Each profile keeps its own playlists, favourites, log and settings, so the limits can differ from person to person.
