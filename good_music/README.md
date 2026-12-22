@@ -79,8 +79,13 @@ The numbers are agreed starting values, each with its own setting behind the PIN
     Set low so a single song with its verses and choruses marked as chapters isn't blocked by mistake. To watch for:
     compilations with clips a little over 30 seconds get through; raise the number if that happens.
   - Listening to the audio for song changes was considered, but is too heavy for a phone add-on.
-- **Community block lists:** none found just for compilations, but there are lists for AI-made videos and content farms
-  (AiSList, bokblock-lists). A copy built into the add-on would avoid any outside connection. Left out for now.
+- **AI slop filter on/off**, as a setting. Starts switched on. Hides videos from channels on a community list of AI-made
+  channels and content farms (AiSList, bokblock-lists), in search results, suggestions and autoplay.
+  - The list is a copy built into the add-on, so Good Music still makes no outside connections. It only gets newer
+    entries with a new version. Check each list's licence before including it.
+  - Channels blocked by mistake can be allowed in Settings.
+  - Made-by-people virtual singers such as Hatsune Miku aren't AI slop: check their channels aren't on the list.
+  - No community list was found just for compilations, so those rely on the checks above.
 - **Playlists**, kept on the phone, so a known song doesn't need a search.
   - Several playlists, each with a name; create, rename and delete them, and add, remove and reorder songs.
   - Each entry stores the song name and artist, plus the YouTube video link so exactly the same video plays again.
@@ -95,7 +100,7 @@ The numbers are agreed starting values, each with its own setting behind the PIN
   - Sort by most played, or filter by artist or song name (type a few letters).
   - Play a song straight from the list, add it to a playlist, or remove it.
   - Works during a search wait, like playlists. Looking through it doesn't use the 60 seconds.
-  - Ask: can someone jump to another favourite or playlist song before the current one finishes?
+  - Each song must finish before another can be started from favourites or a playlist, the same rule as for searches.
 - **Approved videos only** mode, with searching off (also from YouTube Kids).
 
 ### 5. Record of use
@@ -107,7 +112,7 @@ The numbers are agreed starting values, each with its own setting behind the PIN
 ### 6. Settings and Help menu
 - A small **cog button** on the page opens one panel.
 - **Settings**, behind a PIN, so they can be changed without a new version or signing: search window, wait after a failed
-  search, longest video, shortest average chapter, compilation blocking on/off, autoplay on/off,
+  search, longest video, shortest average chapter, compilation blocking on/off, AI slop filter on/off, autoplay on/off,
   number of autoplay songs, and viewing the log.
 - **Profiles**, three to start with and more can be added, each with a name that can be changed. The names are typed in on the phone the first time it's opened,
   so they aren't in this public repository.
@@ -120,8 +125,8 @@ The numbers are agreed starting values, each with its own setting behind the PIN
     - Pick a photo already on the phone.
     - Pick one of 20 built-in icons, all original drawings made for Good Music (no known characters): pair of pandas,
       axolotl, cat in headphones, frog, capybara, fox, bunny, raven on a stack of books, octopus, butterfly, mushroom,
-      cactus, moon and stars, ringed planet, rainbow cloud, strawberry, bubble tea, vinyl record, guitar, roller skate.
-      Drawn as one set in a playful caricature style, with the raven as Good Music's own character.
+      music note character, moon and stars, ringed planet, rainbow cloud, strawberry, bubble tea, vinyl record, guitar, roller skate.
+      Drawn as one set in a playful caricature style, with the raven and the music note as Good Music's own characters.
     - To test: app pinning may stop the camera or photo picker opening, so photos may need choosing before pinning.
   - **Colour scheme:** each profile picks its own colours for Good Music's buttons, menus, playlists, favourites and
     countdown screen. YouTube's own pages keep their normal look.
