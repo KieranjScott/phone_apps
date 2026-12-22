@@ -174,20 +174,27 @@
   .status.ok { border-color:var(--ok); color:var(--ok); }
   .status.bad { border-color:var(--bad); color:var(--bad); }
   progress { width:100%; height:14px; }
-  .livebar { display:flex; align-items:center; justify-content:space-between; gap:6px; margin:8px 0; }
-  .livebar .livet { flex:none; min-width:3.2em; text-align:right; }
+  /* Record controls sit on the live picture, so they can't scroll off the screen. Only the buttons take touches. */
+  .livebar { position:absolute; inset:0; z-index:2; display:flex; flex-direction:column; justify-content:space-between; padding:6px; pointer-events:none; line-height:1.2; }
+  .livebar.hidden { display:none; }
+  .livebar .lrow { display:flex; align-items:center; gap:8px; }
+  .livebar .lbot { justify-content:center; gap:10px; }
+  .livebar button { pointer-events:auto; }
   .livebar .lamp { font-size:0.85rem; gap:4px; }
-  .livebar .lamp i { width:20px; height:20px; }
-  .livebar > button:first-child { padding:0 10px; }
-  /* Record / Stop: a labelled button, red "● Record" before, dark "■ Stop" while recording */
+  .livebar .lamp i { width:18px; height:18px; }
+  .livebar .lamp, .livebar .livet { background:rgba(0,0,0,0.6); color:#fff; border-radius:16px; padding:5px 9px; }
+  .livebar .livet { flex:none; font-size:0.85rem; }
+  .livebar [data-live="cancel"], #recSetBtn { min-height:38px; padding:0 12px; border-radius:19px; border:1px solid rgba(255,255,255,0.5); background:rgba(0,0,0,0.6); color:#fff; font-weight:600; }
+  #recSetBtn { position:absolute; top:6px; right:6px; z-index:2; padding:0 10px; font-size:1.2rem; line-height:1; flex:none; }
+  .viewer:has(.shutter.rec) #recSetBtn { display:none; }
+  #shapePanel { z-index:3; }
   .shutter { flex:none; min-width:96px; min-height:50px; border-radius:25px; padding:0 12px; gap:7px; border:2px solid #991b1b; background:#dc2626; color:#fff; font-size:1.05rem; }
   .shutter::before { content:""; flex:none; width:14px; height:14px; border-radius:7px; background:#fff; }
   .shutter::after { content:"Record"; }
   .shutter.rec { background:#1f2937; border-color:#dc2626; }
   .shutter.rec::before { border-radius:2px; background:#ef4444; }
   .shutter.rec::after { content:"Stop"; }
-  .livebar:has(.shutter.rec) .livet { color:#dc2626; font-weight:700; }
-  .livebar:has(.shutter.rec) .livet::before { content:"● "; animation:recblink 1s steps(2) infinite; }
+  .livebar:has(.shutter.rec) .livet { color:#fca5a5; font-weight:700; }
   @keyframes recblink { 50% { opacity:0; } }
   .livet { min-width:44px; text-align:right; font-variant-numeric:tabular-nums; font-weight:600; }
   .verdict { font-size:1.15rem; font-weight:700; padding:12px; border-radius:12px; border:2px solid var(--line); margin:10px 0; }
@@ -263,14 +270,10 @@
       <div class="r"><button type="button" class="c on" data-led="cell">Cellular</button><button type="button" class="s" data-led="stat">Status</button><span id="shapeSeg" style="display:inline-flex;gap:4px"><button type="button" class="sh on" data-shape="circle" aria-label="Circle">○</button><button type="button" class="sh" data-shape="rect" aria-label="Rectangle">▭</button></span><button type="button" id="shapeMove" class="grow" aria-label="Move this panel to the other end of the picture">⇅</button><button type="button" id="shapeClose" aria-label="Close">✕</button></div>
       <div class="r"><button type="button" class="nb" data-nudge="-1,0" aria-label="Left">←</button><button type="button" class="nb" data-nudge="0,-1" aria-label="Up">↑</button><button type="button" class="nb" data-nudge="0,1" aria-label="Down">↓</button><button type="button" class="nb" data-nudge="1,0" aria-label="Right">→</button><span class="dim grow" id="rowD">Size <input type="number" id="dimD" min="2" inputmode="numeric" enterkeyhint="done" aria-label="Circle size in pixels"></span><span class="dim grow hidden" id="rowW">W <input type="number" id="dimW" min="2" inputmode="numeric" enterkeyhint="done" aria-label="Rectangle width in pixels"></span><span class="dim hidden" id="rowH">H <input type="number" id="dimH" min="2" inputmode="numeric" enterkeyhint="done" aria-label="Rectangle height in pixels"></span></div>
       <div class="r"><span class="sum" id="shapeSum"></span><button type="button" id="sameBtn">Copy to other LED</button></div>
-    </div></div></div>
-  <div class="livebar hidden" id="tplLiveBar">
-    <button type="button" class="nf" data-live="cancel">Close</button>
-    <span class="lamp"><i data-lamp="stat"></i>Status</span>
-    <button type="button" class="shutter nf" data-live="rec" aria-label="Start recording"></button>
-    <span class="lamp"><i data-lamp="cell"></i>Cell</span>
-    <span class="nf livet" data-live="time">0:00</span>
-  </div>
+    </div></div><div class="livebar hidden" id="tplLiveBar">
+    <div class="lrow"><button type="button" class="nf" data-live="cancel">Close</button><span class="nf livet" data-live="time">0:00</span></div>
+    <div class="lrow lbot"><span class="lamp"><i data-lamp="stat"></i>Status</span><button type="button" class="shutter nf" data-live="rec" aria-label="Start recording"></button><span class="lamp"><i data-lamp="cell"></i>Cell</span></div>
+  </div></div>
   <input type="range" id="tplScrub" min="0" max="1000" value="0" aria-label="Move through the video" class="hidden">
   <div class="row">
     <button id="findBtn" class="primary" disabled>Find LEDs</button>
@@ -326,14 +329,10 @@
     <label class="btn">Use a video<input type="file" accept="video/*" id="readFile"></label>
   </div>
   <p class="muted" style="margin:4px 0 8px">Start recording, then use the magnet. Keep recording until about 2 minutes after the cellular light goes off.</p>
-  <div class="viewer"><div class="vwrap" id="readWrap"><div class="empty" id="readEmpty">No video yet.</div><video id="readVid" playsinline muted preload="auto" class="hidden"></video><canvas id="readOv" class="hidden"></canvas></div></div>
-  <div class="livebar hidden" id="readLiveBar">
-    <button type="button" class="nf" data-live="cancel">Close</button>
-    <span class="lamp"><i data-lamp="stat"></i>Status</span>
-    <button type="button" class="shutter nf" data-live="rec" aria-label="Start recording"></button>
-    <span class="lamp"><i data-lamp="cell"></i>Cell</span>
-    <span class="nf livet" data-live="time">0:00</span>
-  </div>
+  <div class="viewer"><div class="vwrap" id="readWrap"><div class="empty" id="readEmpty">No video yet.</div><video id="readVid" playsinline muted preload="auto" class="hidden"></video><canvas id="readOv" class="hidden"></canvas></div><div class="livebar hidden" id="readLiveBar">
+    <div class="lrow"><button type="button" class="nf" data-live="cancel">Close</button><span class="nf livet" data-live="time">0:00</span></div>
+    <div class="lrow lbot"><span class="lamp"><i data-lamp="stat"></i>Status</span><button type="button" class="shutter nf" data-live="rec" aria-label="Start recording"></button><span class="lamp"><i data-lamp="cell"></i>Cell</span></div>
+  </div><button type="button" id="recSetBtn" aria-label="Recording settings" title="Recording settings">⚙</button></div>
   <div class="row">
     <select id="speedPick" class="nf" style="width:auto" aria-label="Reading speed">
       <option value="1">Read at 1× (most accurate)</option>
@@ -367,7 +366,7 @@
 <dialog id="help">
   <h2>Help</h2>
   <ul>
-    <li><b>● Record LED patterns</b> records inside the app, with your template's two circles over the live picture and dots that light when each LED is seen on, so you can line the device up first. <b>Phone camera</b> uses the phone's own camera app instead (no circles).</li>
+    <li><b>● Record LED patterns</b> records inside the app, with your template's two circles over the live picture and dots that light when each LED is seen on, so you can line the device up first. <b>Phone camera</b> uses the phone's own camera app instead (no circles). For an activation reading, recording stops by itself after 8 minutes; change that with the <b>⚙</b> on the picture, or in Settings (0 = no limit), or tap the square to stop sooner. If the cellular light was already on before the activation flashes (say, from trying the device earlier), that's noted but isn't a fault, and only what happens after the flashes is judged. Healthy means: activation flashes, then cellular on solid for up to 5 minutes, then off, then 2 minutes with no fault pattern (both times are under Timing limits). How long cellular was solid is shown with the result and saved in the CSV file.</li>
     <li><b>Templates</b>: put the phone in your 3D-printed frame and record a short video (up to about 60 seconds) while the LEDs flash. Tap <b>Find LEDs</b>: the app watches for the spots where yellow light goes on and off, and marks the left one as <b style="color:var(--cell)">Cellular</b> and the right one as <b style="color:var(--stat)">Status</b> (or matches them to the template you picked).</li>
     <li>Check the circles. Drag one, or pick it with the Cellular/Status buttons and tap or nudge it into place. ⇄ swaps them. Use the slider to find a frame where the LEDs are lit. Tap a marker or its name (or <b>✎ Adjust</b> at the top right of the picture): it flashes and a panel opens over the picture with arrows to move it, and buttons to make a marker a circle (○) or a rectangle (▭) and set its size, or width (W) and height (H), in video pixels; tap a number and type the size you want. The numbers for both LEDs show along the bottom of the panel, and <b>Copy to other LED</b> makes the other one the same. ⇅ moves the panel to the other end of the picture if it covers a marker.</li>
     <li><b>▶ Test</b> plays the video and lights the two dots under it whenever the app sees each LED on.</li>
@@ -386,6 +385,13 @@
   <form method="dialog" style="display:flex;justify-content:flex-end"><button class="primary">Close</button></form>
 </dialog>
 
+<dialog id="recSettings">
+  <h2>Recording settings</h2>
+  <div class="fgrid" id="recSetGrid"></div>
+  <p class="muted" style="margin:8px 0">Recording stops by itself at the maximum (0 = no limit). These are also in the main Settings.</p>
+  <form method="dialog" style="display:flex;justify-content:flex-end"><button class="primary">Done</button></form>
+</dialog>
+
 <dialog id="settings">
  <div class="sbody">
   <div class="stop"><button type="button" id="setClose">‹ Back</button><h1>Settings</h1><span class="spacer"></span></div>
@@ -397,6 +403,11 @@
   <section class="card">
     <h2>Timing limits</h2>
     <div class="fgrid" id="limitGrid"></div>
+  </section>
+  <section class="card">
+    <h2>Recording</h2>
+    <div class="fgrid" id="recGrid"></div>
+    <p class="muted" style="margin:6px 0 0">Record LED patterns stops by itself after this long. You can still stop it sooner. 0 = no limit.</p>
   </section>
   <section class="card">
     <h2>Serial number requirements</h2>
@@ -523,11 +534,13 @@
     ["cellOnMax", "Activation → cellular on: latest (s)", 120],
     ["cellSolidMin", "Cellular solid: shortest (s)", 10],
     ["cellSolidMax", "Cellular solid: longest (s)", 900],
+    ["cellHealthyMax", "Healthy: cellular solid for no longer than (s)", 300],
     ["passWait", "Pass: quiet time after cellular goes off (s)", 120]
   ];
+  const REC_FIELDS = [["recMax", "Stop recording after (minutes)", 8]];   // activation readings only; 0 = no limit
   function defaults() {
     const s = {};
-    [...TIME_FIELDS, ...LIMIT_FIELDS].forEach(([k, , v]) => s[k] = v);
+    [...TIME_FIELDS, ...LIMIT_FIELDS, ...REC_FIELDS].forEach(([k, , v]) => s[k] = v);
     s.patterns = DEFAULT_PATTERNS.map(p => ({ ...p }));
     s.patVer = PAT_VER;
     return s;
@@ -558,7 +571,7 @@
   // A few words saying what changed between two versions of the settings.
   function changeWords(a, b) {
     const out = [];
-    [...TIME_FIELDS, ...LIMIT_FIELDS].forEach(([k, label]) => { if (a[k] !== b[k]) out.push(`${label.replace(/ \(.*\)$/, "")}: ${a[k]} → ${b[k]}`); });
+    [...TIME_FIELDS, ...LIMIT_FIELDS, ...REC_FIELDS].forEach(([k, label]) => { if (a[k] !== b[k]) out.push(`${label.replace(/ \(.*\)$/, "")}: ${a[k]} → ${b[k]}`); });
     const A = a.patterns || [], B = b.patterns || [];
     if (B.length > A.length) out.push(`Added pattern "${B[B.length - 1].name}"`);
     else if (B.length < A.length) { const gone = A.find(p => !B.some(q => q.name === p.name)); out.push(`Deleted pattern "${gone ? gone.name : "?"}"`); }
@@ -1102,18 +1115,24 @@
   });
 
   // Score each turn: how strongly its two circles flash. If two turns are close (the LEDs land on each other's spots),
-  // prefer the one where the Status LED lights first, since activation starts with the rapid status pulses.
+  // prefer the one where the Status circle does the flashing (cellular only goes on solid, and may already be on before
+  // activation). With no clear flashing, prefer the one where Status lights first, if both light at all.
   function pickTurn(cands, T) {
     const info = V => {
-      const so = [...V].sort((a, b) => a - b), lo = so[Math.floor(0.05 * so.length)], hi = so[Math.floor(0.95 * (so.length - 1))], rng = hi - lo;
+      const so = [...V].sort((a, b) => a - b), lo = so[Math.floor(0.05 * so.length)], hi = brightest(so), rng = hi - lo;
       let first = Infinity; if (rng > 25) for (let i = 0; i < V.length; i++) if (V[i] > lo + rng / 2) { first = T[i]; break; }
-      return { rng, first };
+      let ups = 0, on = false; if (rng > 25) V.forEach(x => { if (!on && x > lo + rng * 0.6) { on = true; ups++; } else if (on && x < lo + rng * 0.4) on = false; });
+      return { rng, first, ups };
     };
-    cands.forEach(c => { const a = info(c.C), b = info(c.S); c.score = a.rng + b.rng; c.statFirst = b.first < a.first; });
+    cands.forEach(c => { const a = info(c.C), b = info(c.S); c.score = a.rng + b.rng; c.statFlashes = b.ups >= 4 && b.ups > a.ups; c.statFirst = b.first < a.first && a.first < Infinity; });
     const top = Math.max(...cands.map(c => c.score));
     const close = cands.filter(c => c.score >= top * 0.75);
-    return close.find(c => c.statFirst) || close.find(c => c.score === top) || cands[0];
+    return close.find(c => c.statFlashes) || close.find(c => c.statFirst) || close.find(c => c.score === top) || cands[0];
   }
+
+  // The LED's "on" brightness: a few readings below the very brightest, so a stray glitch doesn't count. It's a fixed few
+  // rather than a percentage: in a long video the rapid flashes are well under 1% of the readings and would be missed.
+  function brightest(sorted) { return sorted[sorted.length - 1 - Math.min(4, Math.floor(sorted.length * 0.005))]; }
 
   // Turn the brightness of each LED over time into pulses, group pulses into patterns, and work out the condition.
   function analyse(T, C, St, dur, trig) {
@@ -1123,7 +1142,7 @@
     const leds = {};
     [["cell", C], ["stat", St]].forEach(([k, V]) => {
       const sorted = [...V].sort((a, b) => a - b), q = p => sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))];
-      const lo = q(0.05), hi = q(0.995), range = hi - lo;
+      const lo = q(0.01), hi = brightest(sorted), range = hi - lo;
       // A trigger set in the template is used as is; otherwise halfway between the darkest and brightest.
       const fixed = trig && trig[k] != null;
       const thr = fixed ? trig[k] : lo + range * 0.5, hys = fixed ? 3 : range * 0.1;
@@ -1198,7 +1217,11 @@
   }
   function judge(bursts, dur, s) {
     const notes = [];
-    const act = bursts.find(b => b.led === "stat" && (/^R/.test(b.code) || (b.match && b.match.kind === "activation")));
+    const cells = bursts.filter(b => b.led === "cell" && b.code === "SOLID");
+    // Cellular's glow on the Status circle can look like Status solid (a magnet reboot): it goes on and off with cellular.
+    const glow = b => b.code === "SOLID" && cells.some(c => Math.abs(c.start - b.start) < 0.5 && Math.abs(c.end - b.end) < 0.5);
+    // The rapid flashes are the surest sign of activation; only without them use another activation pattern.
+    const act = bursts.find(b => b.led === "stat" && /^R/.test(b.code)) || bursts.find(b => b.led === "stat" && b.match && b.match.kind === "activation" && !glow(b));
     const t0 = act ? act.start : null;
     if (act && /^R/.test(act.code)) notes.push(`Activation flashes seen at ${fmtT(t0)} (${act.pulses.length} rapid pulses${act.pulses.length === S().activationCount ? "" : `; expected ${S().activationCount}, the camera may not catch them all`}).`);
     else if (act) notes.push(`${act.match.name} seen at ${fmtT(t0)}.`);
@@ -1206,15 +1229,21 @@
     const base = t0 == null ? 0 : t0;
     // Patterns with "at magnet wake" / "later" versions go by sequence: before the cellular light first goes solid
     // the device is still in its wake and self-test stage; once cellular has come on, it's at the connection stage.
-    const firstCell = bursts.find(b => b.led === "cell" && b.code === "SOLID");
+    // Cellular that was already on before activation is left over from earlier use: it's noted, but isn't a fault and
+    // doesn't count as this activation's connection.
+    const early = act ? cells.filter(c => c.start < act.start) : [], solids = cells.filter(c => !early.includes(c));
+    early.forEach(c => {
+      c.early = true;   // left out of the CSV's "LED response"
+      const thru = c.end > act.start;
+      notes.push(`Cellular was already on before activation (${c.start < 0.5 ? "from the start of the video" : "from " + fmtT(c.start)}, ${c.open ? "still on when the video ended" : "off at " + fmtT(c.end)}): left over from earlier use, not a fault${thru ? "" : ", and not counted"}.`);
+    });
     bursts.forEach(b => {
       const m = b.match; b.label = m ? m.name : null; b.means = m ? m.meaning : "";
       if (!m || !(m.wakeName || m.laterName) || b === act) return;
-      const wake = !firstCell || b.start < firstCell.start;
+      const wake = !(act && b.start < act.start ? early : solids).some(c => c.start <= b.start);
       b.label = (wake ? m.wakeName : m.laterName) || m.name;
       b.means = (wake ? m.wakeMeaning : m.laterMeaning) || m.meaning || "";
     });
-    const solids = bursts.filter(b => b.led === "cell" && b.code === "SOLID");
     solids.forEach((b, i) => {
       const len = b.end - b.start;
       notes.push(`Cellular solid ${i ? "again " : ""}at ${fmtT(b.start)} for ${fmtT(len)}${b.open ? " (still on when the video ended)" : ""}.`);
@@ -1229,14 +1258,22 @@
     const odd = bursts.filter(b => b.led === "stat" && b !== act && !(b.match && b.match.kind !== "fault"));
     if (odd.length) notes.push(`Status pattern${odd.length > 1 ? "s" : ""} not in Settings: ${odd.map(b => `${b.desc} at ${fmtT(b.start)}`).join("; ")}.`);
     if (solids.length) {
-      const last = solids[solids.length - 1];
-      if (last.open) return { kind: "warn", title: "Still connecting", sub: "The cellular light was still on when the video ended. Record for longer.", notes };
+      const last = solids[solids.length - 1], long = Math.max(...solids.map(c => c.end - c.start));
+      const lens = `Cellular solid for ${solids.map(c => fmtT(c.end - c.start)).join(", then ")}`;
+      const tooLong = long > s.cellHealthyMax ? ` That's longer than the healthy limit of ${fmtT(s.cellHealthyMax)}.` : "";
+      if (last.open) return { kind: "warn", title: "Still connecting", sub: `${lens} and still on when the video ended.${tooLong} Record for longer.`, notes };
+      if (tooLong) return { kind: "warn", title: "Cellular on too long", sub: `${lens}.${tooLong} No fault pattern was seen.`, notes };
+      // Healthy only counts from activation: without the flashes, this could be an earlier connection finishing.
+      if (!act) return { kind: "warn", title: "Activation not seen", sub: `${lens}, then off, with no fault pattern. But the activation flashes weren't seen, so this can't be counted as healthy.`, notes };
       const quiet = dur - last.end;
-      if (quiet >= s.passWait) return { kind: odd.length ? "warn" : "ok", title: odd.length ? "Probably healthy (check the odd pattern)" : "Healthy (pass)", sub: `Cellular came on and went off, then ${fmtT(quiet)} with no fault pattern.`, notes };
-      return { kind: "warn", title: "Looks healthy so far", sub: `Cellular came on and went off, but the video ends ${fmtT(quiet)} after that; a pass needs ${fmtT(s.passWait)}.`, notes };
+      if (quiet >= s.passWait) return { kind: odd.length ? "warn" : "ok", title: odd.length ? "Probably healthy (check the odd pattern)" : "Healthy (pass)", sub: `${lens}, then off for ${fmtT(quiet)} with no fault pattern.`, notes };
+      return { kind: "warn", title: "Looks healthy so far", sub: `${lens}, then off, but the video ends ${fmtT(quiet)} after that; a pass needs ${fmtT(s.passWait)}.`, notes };
     }
+    const thru = early.find(c => c.end > act.start);
+    if (thru && thru.open) return { kind: "warn", title: "Still connecting", sub: "The cellular light was already on before activation and was still on when the video ended. Record for longer.", notes };
     const since = dur - base;
     if (since < s.cellOnMax) return { kind: "warn", title: "No cellular light yet", sub: `The video ends ${fmtT(since)} after ${t0 == null ? "it starts" : "activation"}; the cellular light can take up to ${fmtT(s.cellOnMax)}. Record for longer.`, notes };
+    if (thru) return { kind: "warn", title: "Not clear: cellular was already on", sub: "The cellular light was on before activation, went off afterwards and didn't come on again. No fault pattern was seen. Try another activation.", notes };
     return { kind: "bad", title: "No cellular light", sub: `The cellular light never came on within ${fmtT(s.cellOnMax)} and no known fault pattern was seen.`, notes };
   }
   function fmtT(t) {
@@ -1294,10 +1331,10 @@
   }
 
   // ---------- Settings screen ----------
-  function numField(grid, [k, label]) {
-    const l = document.createElement("label"); l.textContent = label; l.htmlFor = "set_" + k;
-    const m = document.createElement("small"); m.className = "mfr"; m.textContent = "Manufacturer: " + (MFR[k] || "not given"); l.append(m);
-    const i = document.createElement("input"); i.type = "number"; i.step = "any"; i.min = "0"; i.id = "set_" + k; i.value = S()[k];
+  function numField(grid, [k, label], pre = "set_") {
+    const l = document.createElement("label"); l.textContent = label; l.htmlFor = pre + k;
+    const m = document.createElement("small"); m.className = "mfr"; m.textContent = "Manufacturer: " + (MFR[k] || "not given"); if (pre === "set_" && !REC_FIELDS.some(f => f[0] === k)) l.append(m);
+    const i = document.createElement("input"); i.type = "number"; i.step = "any"; i.min = "0"; i.id = pre + k; i.value = S()[k];
     i.addEventListener("change", () => { const v = parseFloat(i.value); if (isFinite(v) && v >= 0) { S()[k] = v; persist(); } else i.value = S()[k]; });
     grid.append(l, i);
   }
@@ -1323,6 +1360,7 @@
     TIME_FIELDS.forEach(f => numField($("timeGrid"), f));
     $("set_snBefore").checked = !!S().snBefore; $("set_snAfter").checked = !!S().snAfter;
     LIMIT_FIELDS.forEach(f => numField($("limitGrid"), f));
+    $("recGrid").innerHTML = ""; REC_FIELDS.forEach(f => numField($("recGrid"), f));
     const box = $("patList"); box.innerHTML = "";
     S().patterns.forEach((p, idx) => {
       const d = document.createElement("div"); d.className = "pat";
@@ -1382,6 +1420,12 @@
     }, 150);
   });
   $("setBtn").addEventListener("click", () => { renderSettings(); $("settings").showModal(); });
+  // The ⚙ on the preview picture: just the settings that matter while recording.
+  $("recSetBtn").addEventListener("click", () => {
+    const g = $("recSetGrid"); g.innerHTML = "";
+    [["recMax", "Maximum video length (minutes)"], ["cellHealthyMax", "Healthy: cellular solid for no longer than (s)"], ["passWait", "Healthy: quiet time after cellular goes off (s)"]].forEach(f => numField(g, f, "rset_"));
+    $("recSettings").showModal();
+  });
   $("setClose").addEventListener("click", () => $("settings").close());
   $("patAdd").addEventListener("click", () => { S().patterns.push({ name: "New pattern", led: "stat", code: "", kind: "fault", desc: "", meaning: "" }); patIdx = S().patterns.length - 1; persist(); renderSettings(); });
   $("expBtn").addEventListener("click", async () => {
@@ -1484,8 +1528,9 @@
     const trk = stream.getVideoTracks()[0], set = trk.getSettings() || {}, fps = set.frameRate;
     // Which camera and picture size Chrome actually gave (shown in the message, to help track down picture problems).
     const camInfo = ` ${set.width || "?"}×${set.height || "?"} from "${trk.label || "camera"}", picture ${lv.videoWidth}×${lv.videoHeight}.`;
-    say(v === tpl ? "tpl" : "read", (v.pos ? (v.q ? `The camera is turned ${turnWords(v.q)} from the template's video, so the circles were turned to match (↻ turns them again). ` : "") + "Line the LEDs up inside the circles, " : "No template picked, so no circles. ") + "then tap the red button to record." + (fps ? ` Camera: ${Math.round(fps)} frames a second,` : " Camera:") + camInfo);
+    say(v === tpl ? "tpl" : "read", (v.pos ? (v.q ? `The camera is turned ${turnWords(v.q)} from the template's video, so the circles were turned to match (↻ turns them again). ` : "") + "Line the LEDs up inside the circles, " : "No template picked, so no circles. ") + "then tap the red button on the picture to record." + (fps ? ` Camera: ${Math.round(fps)} frames a second,` : " Camera:") + camInfo);
     liveUI(v).classList.remove("hidden");
+    v.ov.closest(".viewer").scrollIntoView({ block: "nearest", behavior: "smooth" });
     if (window.PhoneCamera && v === rd && !v.focusSet && (v.focusSet = true)) PhoneCamera.tapToFocus(v.ov, () => v.stream ? v.stream.getVideoTracks()[0] : null, (x, y) => { const b = v.ov.getBoundingClientRect(); return { x: (x - b.left) / b.width, y: (y - b.top) / b.height }; }, v.ov.parentNode);
     // Light the two dots whenever each LED looks on, so you can see the circles are in the right place.
     const lamps = liveUI(v).querySelectorAll("[data-lamp]");
@@ -1495,7 +1540,7 @@
         const k = el.dataset.lamp, val = ledLevel(lv, v.pos[k]);
         el.style.background = (v === tpl ? showMeter(v, k, val) : judgeLed(v, k, val).on) ? "#facc15" : "#333";
       });
-      if (v.rec) liveUI(v).querySelector('[data-live="time"]').textContent = clk((performance.now() - v.recStart) / 1000).replace(/\.\d$/, "");
+      if (v.rec) liveUI(v).querySelector('[data-live="time"]').textContent = clk((performance.now() - v.recStart) / 1000).replace(/\.\d$/, "") + (v.recLimit ? " / " + clk(v.recLimit).replace(/\.\d$/, "") : "");
       requestAnimationFrame(tick);   // not the video's frame callback: that can stop when the preview is refreshed
     };
     tick();
@@ -1545,6 +1590,7 @@
     const r = new MediaRecorder(recStream, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 6000000 });
     r.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
     r.onstop = () => {
+      clearTimeout(v.recTimer);
       stopCopy();
       v.rec = null; btn.classList.remove("rec"); btn.setAttribute("aria-label", "Start recording");
       if (v.discard) { v.discard = false; return; }
@@ -1554,8 +1600,11 @@
     };
     r.start(1000);
     v.rec = r; v.recStart = performance.now(); v.discard = false;
+    // Activation readings stop by themselves after the time set in Settings (0 = no limit).
+    v.recLimit = v === rd ? Math.min(+S().recMax * 60 || 0, 86400) : 0;   // seconds
+    if (v.recLimit) v.recTimer = setTimeout(() => { if (v.rec === r && r.state !== "inactive") r.stop(); }, v.recLimit * 1000);
     btn.classList.add("rec"); btn.setAttribute("aria-label", "Stop recording");
-    say(v === tpl ? "tpl" : "read", v === tpl ? "Recording. Tap the square to stop (up to about 60 seconds is plenty)." : "Recording. Use the magnet now. Tap the square to stop about 2 minutes after the cellular light goes off.");
+    say(v === tpl ? "tpl" : "read", v === tpl ? "Recording. Tap the square to stop (up to about 60 seconds is plenty)." : "Recording. Use the magnet now. " + (v.recLimit ? `It stops by itself after ${fmtT(v.recLimit)} (change this with the ⚙ on the picture), or tap the square to stop sooner.` : "Tap the square to stop about 2 minutes after the cellular light goes off."));
   }
   [tpl, rd].forEach(v => {
     $((v === tpl ? "tpl" : "read") + "Live").addEventListener("click", () => openLive(v));
@@ -1571,7 +1620,7 @@
   // read the printed serial from a photo, read a QR code, or type it. Works whether or not the reading found anything.
   const CSV_NAME = "Captis LED readings.csv";
   // Column A serial number, then what the LEDs did, the summary result and its short description, then when and how it was read.
-  const CSV_HEAD = ["Serial Number", "LED response", "Result", "Description", "Date", "Time", "All LED patterns", "Template", "Video"];
+  const CSV_HEAD = ["Serial Number", "LED response", "Result", "Description", "Date", "Time", "All LED patterns", "Template", "Video", "Cellular solid (s)"];
   const F = window.PhoneFiles;
   let lastResult = null, snFrame = null, snMode = "barcode", snStream = null, snScanning = false, snTorch = false;
   const sn = { s: 1, x: 0, y: 0, a: 0 };   // photo view: image point p shows at (x, y) + rotate(a) of p*s
@@ -2068,7 +2117,7 @@
     // The LED response that decided the result, e.g. "2 long, 2 short" or "Cellular solid 52 s" (not every flash).
     let leds = "Not read", desc = "", all = "";
     if (r) {
-      const fault = r.bursts.find(b => b.match && b.match.kind === "fault"), cell = r.bursts.filter(b => b.led === "cell" && b.code === "SOLID");
+      const fault = r.bursts.find(b => b.match && b.match.kind === "fault"), cell = r.bursts.filter(b => b.led === "cell" && b.code === "SOLID" && !b.early);
       leds = fault ? fault.desc : cell.length ? cell.map(b => "Cellular solid " + fmtT(b.end - b.start)).join(", ") : r.bursts.length ? "No cellular light" : "No flashes seen";
       desc = fault ? (fault.means || fault.match.meaning || "") : v.sub;
       // Everything seen, in order, for the columns to the right.
@@ -2076,7 +2125,9 @@
     }
     return [serial, leds, v ? v.title : "No result", desc,
       `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`, `${p(now.getHours())}:${p(now.getMinutes())}:${p(now.getSeconds())}`, all,
-      r ? ($("resPick").value || $("readPick").value || "") : "", r ? (rd.videoName || "") : ""];
+      r ? ($("resPick").value || $("readPick").value || "") : "", r ? (rd.videoName || "") : "",
+      // How long cellular was solid after activation, in seconds ("+" = still on when the video ended).
+      r ? r.bursts.filter(b => b.led === "cell" && b.code === "SOLID" && !b.early).map(b => Math.round(b.end - b.start) + (b.open ? "+" : "")).join("; ") : ""];
   }
   // Accept and use: the serial number goes with this device's LED reading. If a reading is already showing and not yet
   // saved, the row is saved now; otherwise the number is held and the row is saved as soon as the reading finishes.
@@ -2317,6 +2368,9 @@
         let text = await (await h.getFile()).text();
         if (!text.trim()) text = CSV_HEAD.map(csvCell).join(",") + "\r\n";
         else if (!/\n$/.test(text)) text += "\r\n";
+        // A file started before the "Cellular solid (s)" column was added: put its heading on.
+        const oldHead = CSV_HEAD.slice(0, -1).map(csvCell).join(",");
+        if (/^\r?\n/.test(text.slice(oldHead.length)) && text.startsWith(oldHead)) text = oldHead + "," + csvCell(CSV_HEAD[CSV_HEAD.length - 1]) + text.slice(oldHead.length);
         await F.write(h, text + line, "text/csv");
         say("read", `Saved ${serial}${lastResult ? ": " + lastResult.verdict.title : " (no reading)"} to ${h.name}.`, "ok");
       } else {
