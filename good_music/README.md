@@ -32,3 +32,55 @@ private (not listed in the add-on store) and usually automatic within minutes.
 4. Open m.youtube.com — the blue badge appears bottom-left for 3 seconds.
 
 Each change to the add-on needs a higher version in `manifest.json` and a fresh signing.
+
+## Ideas for the next version (listed 22 Dec 2026 — nothing here is built yet)
+
+"Ask" marks a point still to be decided. Times are starting values, each with its own setting.
+
+### 1. Lock the phone to Good Music (phone settings, no programming)
+- **App pinning** keeps the phone on Firefox until the phone's PIN is entered.
+  - Once: Settings → Security and privacy → More security settings → **Pin app** on, and turn on asking for the PIN to unpin.
+  - Each time: open YouTube in Firefox → recent apps → tap the Firefox icon → **Pin this app**.
+  - To unpin: hold Back and Recents together, then enter the PIN.
+- **Screen lock** still works as normal while pinned. A longer screen timeout helps; a playing video usually keeps the
+  screen on. To test: does it return to Firefox, still pinned, after unlocking?
+- A guest profile was considered, but is probably not available on a work phone.
+
+### 2. Lock Firefox to YouTube
+- **YouTube only:** any other website goes straight back to m.youtube.com.
+- **No private tabs:** close a private tab as soon as it opens. Needs "Run in private browsing" switched on for Good Music
+  (Firefox → Settings → Add-ons → Good Music).
+- Both need the add-on to ask Firefox for more access than it has now (it currently runs only on YouTube pages).
+- **Known gap:** Good Music can't stop itself being switched off in Firefox's add-ons menu.
+
+### 3. Limits on searching
+- **Search window:** 60 seconds to find a song. If none is picked, a countdown shows until searching is allowed again.
+- **Wait after picking a song:** 3 minutes before the next search.
+- **Wait after a failed search:** its own setting. Ask: how long? (3 minutes to start with.)
+- **Whole song played:** if the song is shorter than the wait and is played to the end, searching opens again straight away.
+- **Suggested videos** are locked during the wait too, otherwise they are a way around it.
+
+### 4. Better content
+- **Block "compilation shorts":** long videos made of 30-second clips of many songs.
+  - Longest video allowed. Ask: 10 minutes?
+  - Words in the title, such as "compilation", "mix" or "shorts".
+- **Community block lists:** none found just for compilations, but there are lists for AI-made videos and content farms
+  (AiSList, bokblock-lists). A copy built into the add-on would avoid any outside connection. Left out for now.
+- **Favourites list**, so a known song doesn't need a search (like "Watch it again" in YouTube Kids).
+- **Approved videos only** mode, with searching off (also from YouTube Kids).
+
+### 5. Record of use
+- **Log** each search and song with its time, kept on the phone only.
+- **Was it switched off?** Good Music can't record while it's off, so compare its log afterwards with Firefox's history, or
+  with YouTube's own history if signed in. Videos missing from the log suggest it was off.
+- Limits: private tabs leave no history, and history can be deleted, so this is a clue rather than proof.
+
+### 6. Settings and Help menu
+- A small **cog button** on the page opens one panel.
+- **Settings**, behind a PIN: the times above, longest video, compilation blocking on/off, and viewing the log.
+- **Help**, open to anyone: a short explanation of each rule.
+
+### Before building
+- Build these together where possible, so there is only one new round of Mozilla signing.
+- Settings, favourites and the log would be the first things Good Music stores; the "stores nothing" and "runs only on
+  YouTube pages" wording above and in `manifest.json` must be updated when that changes.
