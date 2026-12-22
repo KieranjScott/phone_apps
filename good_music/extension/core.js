@@ -132,12 +132,12 @@ var GM = (function () {
 
   // ---------- Where things are up to: idle, searching, waiting or playing ----------
   // idle      nothing going on; a search or a song can be started
-  // searching {until, fresh, last}      YouTube's search pages are open until "until"
+  // searching {until, fresh, last}      YouTube's search pages are open until "until"; fresh = not touched yet, so no clock running
   // waiting   {until}                   no search until then; playlists and favourites still work
   // playing   {vid, src, endsAt, free}  src: pick, fav, list or auto; free = the chosen song has finished
   function idle() { return { k: "idle" }; }
   function advance(st, s, now) {   // moves on anything whose time is up; returns [state, event or ""]
-    if (st.k === "searching" && now >= st.until) {
+    if (st.k === "searching" && !st.fresh && now >= st.until) {
       const until = st.until + s.failWaitSecs * 1000;
       return now >= until ? [idle(), "failed"] : [{ k: "waiting", until: until }, "failed"];
     }
@@ -153,12 +153,12 @@ var GM = (function () {
     return !s.limits || st.k !== "playing" || !!st.free;
   }
   function startSearch(s, now, url) {
-    // The clock starts when the results page has loaded; 20 seconds' grace in case it's slow.
-    return { k: "searching", until: now + s.searchSecs * 1000 + 20000, fresh: true, last: url };
+    // The clock starts at the first touch on YouTube's page, so a phone that's been put down doesn't use up the time.
+    return { k: "searching", until: 0, fresh: true, last: url };
   }
-  function searchLoaded(st, s, now) {
+  function searchTouched(st, s, now) {
     if (st.k !== "searching" || !st.fresh) return st;
-    return Object.assign({}, st, { fresh: false, until: Math.min(st.until, now + s.searchSecs * 1000) });
+    return Object.assign({}, st, { fresh: false, until: now + s.searchSecs * 1000 });
   }
   function startSong(vid, src, now, extra) {
     return Object.assign({ k: "playing", vid: vid, src: src, endsAt: now + 45000, free: false, n: 0, pos: 0, chain: [vid] }, extra || {});
@@ -233,12 +233,28 @@ var GM = (function () {
     if (!pos || !(pos.acc <= 200)) return false;
     return places.some(function (p) { return metres(pos, p) <= radius + Math.min(50, pos.acc); });
   }
+  // ---------- Signing after the PIN ----------
+  const SIGN_W = 300, SIGN_H = 140, SIGN_DAYS = 7;
+  // Returns the strokes if they are a real scribble (not empty, a dot or a tiny mark), or null.
+  function cleanSign(strokes) {
+    if (!Array.isArray(strokes) || !strokes.length || strokes.length > 100) return null;
+    let points = 0, ink = 0;
+    for (const s of strokes) {
+      if (!Array.isArray(s) || s.length < 2 || s.length % 2) return null;
+      points += s.length / 2;
+      for (let i = 0; i < s.length; i++) if (!Number.isInteger(s[i]) || s[i] < 0 || s[i] > (i % 2 ? SIGN_H : SIGN_W)) return null;
+      for (let i = 2; i < s.length; i += 2) ink += Math.hypot(s[i] - s[i - 2], s[i + 1] - s[i - 1]);
+    }
+    return points <= 5000 && ink >= 60 ? strokes : null;
+  }
+  function recentSigns(signs, now) { return signs.filter(function (x) { return now - x.t < SIGN_DAYS * 24 * 60 * MIN; }).slice(-300); }
   function clock(ms) {
     const t = Math.max(0, Math.ceil(ms / 1000));
     return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0");
   }
 
   return { DEFAULTS, RANGES, THEMES, ICONS, REASONS, cleanSettings, dayKey, nextTime, isBed, bedWarning, toSecs, countStamps, badWord,
-    checkVideo, tidy, idle, advance, canSearch, canStart, startSearch, searchLoaded, startSong, afterSong, addListening, hostOk, pageKind, metres, isNear, clock };
+    checkVideo, tidy, idle, advance, canSearch, canStart, startSearch, searchTouched, startSong, afterSong, addListening, hostOk, pageKind, metres, isNear, clock,
+    SIGN_W, SIGN_H, SIGN_DAYS, cleanSign, recentSigns };
 })();
 if (typeof module !== "undefined") module.exports = GM;

@@ -101,3 +101,8 @@ nav button[aria-current=page] { background: var(--gm-main); color: var(--gm-onma
 .face { width: 110px; height: 110px; border-radius: 50%; margin: 0 auto; border: 6px solid var(--gm-ink); background: conic-gradient(var(--gm-main) 0 var(--turn), transparent var(--turn)); }
 body[data-theme=blueprint] { font-family: ui-monospace, "Roboto Mono", "DejaVu Sans Mono", monospace; font-size: 16px; }
 body[data-theme=blueprint] .go, body[data-theme=blueprint] .round, body[data-theme=blueprint] .pic { border-radius: 0; }
+
+/* The box for signing after the PIN */
+.gm-pad { display: block; width: 100%; height: auto; border: 2px dashed var(--gm-sub); border-radius: min(16px, var(--gm-r)); color: var(--gm-ink); touch-action: none; user-select: none; cursor: crosshair; }
+.signed { padding: 14px 0; border-top: 1px solid color-mix(in srgb, var(--gm-sub) 40%, transparent); } .signed:first-child { border-top: 0; padding-top: 0; }
+.signed svg { display: block; width: 200px; max-width: 100%; margin: 6px 0; }

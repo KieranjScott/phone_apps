@@ -13,8 +13,8 @@ t("live", () => assert.equal(GM.checkVideo(v({ live: true, secs: 0 }), S, no), "
 t("stamps", () => { assert.equal(GM.countStamps("0:00 One\n0:30 Two\n1:00 Three\nat 1:00 again", 300), 3); assert.equal(GM.countStamps("out 12/12/2026 at 10:30:00", 300), 0); assert.equal(GM.countStamps("1:02:03 end\n0:10 start", 4000), 2); assert.equal(GM.countStamps("0:00 0:20 0:40", 60), 3); });
 t("tidy", () => { assert.deepEqual(GM.tidy("Band - Tune (Official Video)", "BandVEVO"), { title: "Tune", artist: "Band" }); assert.deepEqual(GM.tidy("Tune", "Band - Topic"), { title: "Tune", artist: "Band" }); });
 t("search window then wait then idle", () => {
-  let st = GM.startSearch(S, T, "u"); st = GM.searchLoaded(st, S, T + 5 * sec); assert.equal(st.until, T + 65 * sec);
-  assert.equal(GM.searchLoaded(st, S, T + 30 * sec).until, T + 65 * sec, "a second results page gives no extra time");
+  let st = GM.startSearch(S, T, "u"); assert.equal(GM.advance(st, S, T + 600 * sec)[0].k, "searching", "no clock until the first touch"); st = GM.searchTouched(st, S, T + 5 * sec); assert.equal(st.until, T + 65 * sec);
+  assert.equal(GM.searchTouched(st, S, T + 30 * sec).until, T + 65 * sec, "touching again gives no extra time");
   assert.equal(GM.advance(st, S, T + 64 * sec)[0].k, "searching");
   const w = GM.advance(st, S, T + 66 * sec); assert.equal(w[1], "failed"); assert.equal(w[0].k, "waiting"); assert.equal(w[0].until, T + 215 * sec);
   assert.equal(GM.canSearch(w[0], S), false); assert.equal(GM.canStart(w[0], S), true);
@@ -40,4 +40,7 @@ t("places", () => { const home = { lat: -43.5, lon: 172.7 }, at = (m, acc) => ({
   assert.ok(Math.abs(GM.metres(home, at(100, 0)) - 100) < 1); assert.ok(Math.abs(GM.metres(home, { lat: -43.5, lon: 172.71 }) - 807) < 5);
   assert.ok(GM.isNear(at(90, 10), [home], 100)); assert.ok(!GM.isNear(at(160, 10), [home], 100)); assert.ok(!GM.isNear(at(170, 200), [home], 100)); assert.ok(!GM.isNear(at(0, 900), [home], 100), "too rough"); assert.ok(!GM.isNear(at(0, 5), [], 100)); assert.ok(!GM.isNear(null, [home], 100)); });
 t("settings are kept sensible", () => { const c = GM.cleanSettings({ searchSecs: "abc", maxMins: -5, bedAt: "99:99", limits: "yes", failWaitSecs: 1e9 }); assert.equal(c.searchSecs, 60); assert.equal(c.maxMins, 0); assert.equal(c.bedAt, "21:00"); assert.equal(c.limits, true); assert.equal(c.failWaitSecs, 3600); });
+t("signatures", () => { const ok = [[10, 10, 60, 90, 120, 20]]; assert.equal(GM.cleanSign(ok), ok);
+  for (const bad of [null, [], [[5, 5]], [[5, 5, 9, 9]], [[0, 0, 900, 0]], [["a", 1, 200, 1]], [[1, 2, 3]], "x"]) assert.equal(GM.cleanSign(bad), null);
+  const day = 86400 * sec; assert.deepEqual(GM.recentSigns([{ t: T - 7.01 * day }, { t: T - 6.9 * day }, { t: T }], T).map((x) => x.t), [T - 6.9 * day, T]); });
 console.log(n + " rule tests passed");
