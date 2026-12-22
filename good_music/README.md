@@ -60,6 +60,12 @@ The numbers are agreed starting values, each with its own setting behind the PIN
   searching again; the wait still lasts the rest of that song's length.
 - **Wait after a failed search:** 2.5 minutes, as its own setting.
 - **Suggested videos** are locked during the wait too, otherwise they are a way around it.
+- **Autoplay on/off** (YouTube starting the next song by itself), as a setting. Ask: which to start with?
+  - For: music carries on without anyone looking at the screen; works well with the black screen button.
+  - Against: there's no natural end, which research links to longer screen time and harder stopping, and the songs are
+    YouTube's choice.
+  - When on: the next song must pass the same checks (6 minutes, no compilations, no Shorts), or it's skipped. Searching
+    opens once the picked song finishes, and stays open while autoplay carries on.
 
 ### 4. Better content
 - **Block "compilation shorts":** long videos made of 30-second clips of many songs.
@@ -84,8 +90,8 @@ The numbers are agreed starting values, each with its own setting behind the PIN
 ### 6. Settings and Help menu
 - A small **cog button** on the page opens one panel.
 - **Settings**, behind a PIN, so they can be changed without a new version or signing: search window, wait after a failed
-  search, longest video, shortest average chapter, compilation blocking on/off, and viewing
-  the log.
+  search, longest video, shortest average chapter, compilation blocking on/off, autoplay on/off, and
+  viewing the log.
 - **Help**, open to anyone: a short explanation of each rule.
 
 ### Before building
