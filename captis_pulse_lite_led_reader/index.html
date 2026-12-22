@@ -516,7 +516,7 @@
     shortHz: "2 (300 ms on, 200 ms off)", longMax: "long flashes are 500 ms on", longHz: "1 (500 ms on, 500 ms off)",
     solidMin: "reboot: status solid 5 s", burstGap: "1 s pause between groups", cellSolidMax: "up to 36000 (10 h)"
   };
-  const PAT_VER = 7;
+  const PAT_VER = 8;
   const HIST_MAX = 20;   // how many earlier versions of the settings are kept
   // Bring saved settings up to the current defaults: a pattern or timing still at its old default is updated,
   // one you changed is kept as you set it, and new patterns are added.
@@ -548,6 +548,7 @@
     }
     // Version 7: a pass is timed from cellular going solid (passMin), not from it going off.
     if (ver < 7) { delete s.passWait; delete s.cellHealthyMax; }
+    if (ver < 8 && +s.cellOnMin === 15) s.cellOnMin = 1;   // version 8: cellular can come on within a few seconds of activation
     s.patVer = PAT_VER;
     return s;
   }
@@ -565,7 +566,7 @@
     Object.entries(OLD_TIMES).forEach(([k, v]) => { if (+s[k] === v) s[k] = TIME_FIELDS.find(f => f[0] === k)[2]; });
   }
   const LIMIT_FIELDS = [
-    ["cellOnMin", "Activation → cellular on: earliest (s)", 15],
+    ["cellOnMin", "Activation → cellular on: earliest (s)", 1],
     ["cellOnMax", "Activation → cellular on: latest (s)", 120],
     ["cellSolidMin", "Cellular solid: shortest (s)", 10],
     ["cellSolidMax", "Cellular solid: longest (s)", 900],
