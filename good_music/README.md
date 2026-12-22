@@ -78,7 +78,15 @@ The numbers are agreed starting values, each with its own setting behind the PIN
   - Listening to the audio for song changes was considered, but is too heavy for a phone add-on.
 - **Community block lists:** none found just for compilations, but there are lists for AI-made videos and content farms
   (AiSList, bokblock-lists). A copy built into the add-on would avoid any outside connection. Left out for now.
-- **Favourites list**, so a known song doesn't need a search (like "Watch it again" in YouTube Kids).
+- **Playlists**, kept on the phone, so a known song doesn't need a search (replaces the earlier favourites list idea).
+  - Several playlists, each with a name; create, rename and delete them, and add, remove and reorder songs.
+  - Each entry stores the song name and artist, plus the YouTube video link so exactly the same video plays again.
+  - **A playlist plays right through even when autoplay is off**, because the songs were chosen on purpose. It stops at the
+    end of the list.
+  - Opening, editing or playing a playlist works at any time, including during a search wait.
+  - Songs are added with a button on search results and on the song that's playing. Adding from search results uses up the
+    same 60 seconds. The usual checks (6 minutes, no compilations, no Shorts) apply before a song can be added.
+  - Ask: while a playlist plays, does searching open after each song or only when the whole list ends?
 - **Approved videos only** mode, with searching off (also from YouTube Kids).
 
 ### 5. Record of use
