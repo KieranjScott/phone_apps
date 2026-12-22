@@ -242,6 +242,12 @@
   .fgrid:has(select) { grid-template-columns:1fr 128px; }
   .snreq { margin:4px 0 6px; font-size:0.9rem; }
   .snreq summary { cursor:pointer; padding:6px 0; color:var(--muted, inherit); }
+  #vidList { display:flex; flex-direction:column; gap:8px; max-height:55vh; overflow-y:auto; }
+  #vidUndo.hidden { display:none !important; }
+  #vidList > div { display:flex; gap:8px; }
+  #vidList button { flex:1; min-width:0; text-align:left; font-weight:600; padding:10px 12px; }
+  #vidList button.del { flex:0 0 auto; width:48px; text-align:center; padding:0; }
+  #vidList small { display:block; font-weight:400; color:var(--muted); margin-top:2px; overflow-wrap:anywhere; }
   .setchk { display:flex; gap:10px; align-items:flex-start; padding:6px 0; font-size:0.95rem; }
   .setchk input { width:24px; height:24px; flex:none; margin:0; }
   .pat { border:1px solid var(--line); border-radius:10px; padding:8px; margin:8px 0; }
@@ -354,6 +360,7 @@
   <p class="muted" id="readTplName" style="margin:6px 0;overflow-wrap:anywhere"></p>
   <progress id="readProg" max="1" value="0" class="hidden"></progress>
   <div id="readStatus" class="status hidden"></div>
+  <div id="vidSaved" class="status hidden" style="overflow-wrap:anywhere"></div>
   <div id="results" class="hidden">
     <div class="ctlrow" style="margin:10px 0 0"><span class="muted nf">Template</span><select id="resPick" aria-label="Template used for this reading" style="flex:1"></select></div>
     <div id="verdict" class="verdict"></div>
@@ -404,6 +411,7 @@
     <li><b>Reading at 2× or 4×</b> can miss the rapid activation flashes, and the result then says "Activation not seen". If the camera blurs them into one flash of about 2 seconds, it still counts as activation when cellular goes solid afterwards. The speed stays as you set it, so put it back to 1× for a proper reading.</li>
     <li><b>Trigger levels</b>: if a trigger line is too close to a light's resting level, the light can be read as on when it's off. Check the graph if a result looks odd, and move the line.</li>
     <li><b>Anomalies</b>: each result lists anything out of the ordinary, such as blurred activation flashes or an odd status flash as the video ends. The same list goes in the last column of the CSV file ("None" if there were none).</li>
+    <li><b>Videos</b> from Record LED patterns are lost when you reload or record again, unless <b>Save LED recordings</b> is on (Settings, Development and testing). <b>Use a video</b> then lists the saved ones with their length and size; sort by largest to find what to delete. A deleted video is gone for good once its Undo disappears.</li>
     <li><b>Reloading the page</b> clears the reading on screen, so save it first.</li>
   </ul>
   <h3 style="margin:14px 0 4px">To do</h3>
@@ -411,6 +419,15 @@
     <li>Low battery (2 long, 2 short): find the exact flash lengths for its two versions, at magnet wake (before the cellular light first goes solid, below 2.5 V) and at connection start (during or after cellular solid, below 3.0 V). The short flashes may be 0.2 s in one and 0.3 s in the other; the app accepts both for now.</li>
   </ul>
   <form method="dialog" style="display:flex;justify-content:flex-end"><button class="primary">Close</button></form>
+</dialog>
+
+<dialog id="vidPick">
+  <h2>Use a video</h2>
+  <p class="muted" id="vidPickInfo" style="margin:4px 0 8px;overflow-wrap:anywhere"></p>
+  <label class="tplrow" id="vidSortRow">Sort by<select id="vidSort"><option value="new">Newest first</option><option value="big">Largest first</option></select></label>
+  <div id="vidList"></div>
+  <div id="vidUndo" class="status hidden" style="display:flex;align-items:center;gap:10px"><span style="flex:1;min-width:0"></span><button type="button" style="min-height:36px">Undo</button></div>
+  <div class="row" style="margin-top:10px"><button type="button" id="vidOther">Another video on this phone</button><button type="button" id="vidPickClose">Cancel</button></div>
 </dialog>
 
 <dialog id="recSettings">
@@ -459,6 +476,12 @@
     <h2>Recent changes</h2>
     <p class="muted" style="margin:0 0 6px">The last 20 changes to these settings, newest first. Add a comment to any change to say why you made it. <b>Restore</b> puts the settings back to how they were just before that change (a restore is itself a change, so it can be undone the same way).</p>
     <div id="histList"></div>
+  </section>
+  <section class="card">
+    <h2>Development and testing</h2>
+    <label class="setchk"><input type="checkbox" id="set_saveVideo"> Save LED recordings</label>
+    <p class="muted" style="margin:0 0 6px;font-size:0.85rem">Keeps the video from each Record LED patterns, so it can be read again later with <b>Use a video</b>. Turn it off for normal work: videos are big (up to about 45 MB a minute). To delete old ones, tap <b>Use a video</b>, then 🗑 beside the video.</p>
+    <div class="row" style="align-items:center"><span id="vidFolder" class="muted" style="flex:1;min-width:0;overflow-wrap:anywhere"></span><button type="button" id="vidFolderBtn">Choose folder</button></div>
   </section>
   <section class="card">
     <h2>Files</h2>
@@ -610,6 +633,7 @@
   function changeWords(a, b) {
     const out = [];
     [...TIME_FIELDS, ...LIMIT_FIELDS, ...REC_FIELDS].forEach(([k, label]) => { if (a[k] !== b[k]) out.push(`${label.replace(/ \(.*\)$/, "")}: ${a[k]} → ${b[k]}`); });
+    if (!!a.saveVideo !== !!b.saveVideo) out.push(`Save LED recordings: ${b.saveVideo ? "on" : "off"}`);
     if (!!a.allowMisread !== !!b.allowMisread) out.push(`Allow one misread flash: ${b.allowMisread ? "on" : "off"}`);
     const A = a.patterns || [], B = b.patterns || [];
     if (B.length > A.length) out.push(`Added pattern "${B[B.length - 1].name}"`);
@@ -1127,8 +1151,8 @@
     const m = rd.vid.duration ? Math.round(rd.vid.duration) : 0;
     say("read", (t ? "" : "Pick a template first. ") + `Video is ${fmtT(m)} long. Tap Read lights.`);
   }
-  $("readRec").addEventListener("change", e => { rd.videoName = e.target.files[0] ? e.target.files[0].name : ""; loadVideo(rd, e.target.files[0], onReadVideo); e.target.value = ""; });
-  $("readFile").addEventListener("change", e => { rd.videoName = e.target.files[0] ? e.target.files[0].name : ""; loadVideo(rd, e.target.files[0], onReadVideo); e.target.value = ""; });
+  $("readRec").addEventListener("change", e => { saySaved(""); rd.videoName = e.target.files[0] ? e.target.files[0].name : ""; loadVideo(rd, e.target.files[0], onReadVideo); e.target.value = ""; });
+  $("readFile").addEventListener("change", e => { saySaved(""); rd.videoName = e.target.files[0] ? e.target.files[0].name : ""; loadVideo(rd, e.target.files[0], onReadVideo); e.target.value = ""; });
 
   $("readBtn").addEventListener("click", async () => {
     if (rd.running) { rd.running = false; return; }
@@ -1535,7 +1559,8 @@
     });
   }
   function renderSettings() {
-    renderHistory(); showMisread();
+    renderHistory(); showMisread(); showVidFolder();
+    $("set_saveVideo").checked = !!S().saveVideo;
     $("timeGrid").innerHTML = ""; $("limitGrid").innerHTML = "";
     TIME_FIELDS.forEach(f => numField($("timeGrid"), f));
     $("set_snBefore").checked = !!S().snBefore; $("set_snAfter").checked = !!S().snAfter;
@@ -1599,6 +1624,121 @@
       if (i !== patIdx && i >= 0 && i < S().patterns.length) { patIdx = i; patShowCount(); }
     }, 150);
   });
+  // ---------- Development and testing: keep the recordings ----------
+  // The same save folder all the phone apps share. No folder: Chrome's Downloads.
+  async function showVidFolder() {
+    const d = await window.PhoneFiles.folder();
+    $("vidFolder").textContent = "Saved to: " + (d ? d.name : "Downloads");
+    $("vidFolderBtn").classList.toggle("hidden", !window.PhoneFiles.canFolder);
+  }
+  $("set_saveVideo").addEventListener("change", () => { S().saveVideo = $("set_saveVideo").checked; persist(); });
+  $("vidFolderBtn").addEventListener("click", async () => {
+    try { await window.PhoneFiles.chooseFolder(); } catch (e) { if (!e || e.name !== "AbortError") $("vidFolder").textContent = "Couldn't use that folder: " + (e && e.message || e); return; }
+    showVidFolder(); showResFile();
+  });
+  function saySaved(text, kind) { const e = $("vidSaved"); e.textContent = text; e.className = "status " + (text ? kind || "" : "hidden"); }
+  // Name: date and time the recording stopped, its length (so the list can show it without opening the video), plus the serial number if one was already scanned. The same name goes in
+  // the CSV's Video column, so a video can be matched to its row even when the serial number is scanned afterwards.
+  function videoFileName(type, secs) {
+    const d = new Date(), p = n => String(n).padStart(2, "0"), len = `${Math.floor(Math.round(secs) / 60)}m${p(Math.round(secs) % 60)}s`;
+    return window.PhoneFiles.cleanName(`Captis video ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())} ${len}${heldSerial ? " " + heldSerial.slice(0, 30) : ""}`, /mp4/.test(type) ? ".mp4" : ".webm");
+  }
+  // Use a video: list the recordings this app saved (known by their names) in the save folder, newest first. With none
+  // there, or no save folder, the phone's own video picker opens as before.
+  const VID_RE = /^Captis video (\d{4})-(\d\d)-(\d\d) (\d\d)-(\d\d)-(\d\d)(?: (\d+)m(\d\d)s)?(?: (.+?))?\.(webm|mp4)$/i;
+  async function savedVideos(dir) {
+    const out = [];
+    for await (const [name, h] of dir.entries()) {
+      const m = h.kind === "file" && VID_RE.exec(name); if (!m) continue;
+      try { out.push({ name, h, m, size: (await h.getFile()).size }); } catch (e) { /* moved or deleted meanwhile */ }
+    }
+    return out.sort((a, b) => b.name.slice(0, 32).localeCompare(a.name.slice(0, 32)));
+  }
+  let phonePick = false;   // true while the phone's own picker is being opened on purpose
+  function openPhonePick() { phonePick = true; try { $("readFile").click(); } finally { phonePick = false; } }
+  async function useVideo() {
+    const PF = window.PhoneFiles, dir = await PF.folder(); let vids = [], info = "";
+    if (dir) {
+      try {
+        if (await PF.ensurePerm(dir)) { vids = await savedVideos(dir); info = vids.length ? "" : `No recordings saved by this app in ${dir.name}.`; }
+        else info = `Chrome wasn't allowed to look in ${dir.name}.`;
+      } catch (e) { info = `Couldn't look in ${dir.name}. It may have been moved or renamed.`; }
+    }
+    // Nothing to list: straight to the phone's picker (Chrome only allows that shortly after a tap; otherwise show the buttons).
+    if (!vids.length && (!navigator.userActivation || navigator.userActivation.isActive)) { openPhonePick(); return; }
+    vidDir = dir; vidAll = vids; showVidList(info);
+    if (!$("vidPick").open) $("vidPick").showModal();
+  }
+  let vidDir = null, vidAll = [], vidGone = null;   // vidGone: a video taken off the list but not deleted yet (Undo still showing)
+  const vidSize = n => { const mb = n / 1e6; return (mb < 10 ? mb.toFixed(1) : Math.round(mb)) + " MB"; };
+  function showVidList(info) {
+    $("vidPickInfo").textContent = info || (vidAll.length ? `${vidAll.length} recording${vidAll.length === 1 ? "" : "s"} saved by this app in ${vidDir.name}, ${vidSize(vidAll.reduce((a, x) => a + x.size, 0))} in all.` : `No recordings saved by this app in ${vidDir.name}.`);
+    $("vidSortRow").classList.toggle("hidden", vidAll.length < 2);
+    const box = $("vidList"); box.innerHTML = "";
+    const list = $("vidSort").value === "big" ? [...vidAll].sort((a, b) => b.size - a.size) : vidAll;   // vidAll is newest first
+    list.forEach(x => {
+      const [, y, mo, d, hh, mi, , lm, ls, sn] = x.m, when = new Date(+y, mo - 1, +d, +hh, +mi);
+      const row = document.createElement("div"), b = document.createElement("button"); b.type = "button";
+      const title = when.toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" }) + ", " + when.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      b.textContent = title;
+      const s = document.createElement("small");
+      s.textContent = [lm != null ? fmtT(+lm * 60 + +ls) : "", vidSize(x.size), sn ? "S.No. " + sn : ""].filter(Boolean).join(" · ");
+      b.append(s);
+      b.addEventListener("click", async () => {
+        try { const f = await x.h.getFile(); $("vidPick").close(); saySaved(""); rd.videoName = x.name; loadVideo(rd, f, onReadVideo); }
+        catch (e) { $("vidPickInfo").textContent = "Couldn't open that video. It may have been moved or deleted."; }
+      });
+      const del = document.createElement("button"); del.type = "button"; del.className = "del"; del.textContent = "🗑"; del.setAttribute("aria-label", "Delete the video from " + title);
+      del.addEventListener("click", () => {
+        finishDelete();   // one Undo at a time: an earlier one is deleted now
+        vidAll = vidAll.filter(v => v !== x);
+        vidGone = { x, dir: vidDir, timer: setTimeout(finishDelete, 8000) };
+        $("vidUndo").firstElementChild.textContent = `Deleting ${title} (${vidSize(x.size)})`;
+        $("vidUndo").classList.remove("hidden"); showVidList();
+      });
+      row.append(b, del); box.append(row);
+    });
+  }
+  // The file itself is only deleted (for good) once the Undo has gone: after 8 seconds, on the next delete, or when the list closes.
+  async function finishDelete() {
+    const g = vidGone; if (!g) return;
+    vidGone = null; clearTimeout(g.timer); $("vidUndo").classList.add("hidden");
+    try { await window.PhoneFiles.removeFile(g.dir, g.x.name); if (rd.videoName === g.x.name) saySaved(""); }
+    catch (e) {
+      if (e && e.name === "NotFoundError") return;   // already gone
+      vidAll = [...vidAll, g.x].sort((a, b) => b.name.slice(0, 32).localeCompare(a.name.slice(0, 32)));
+      showVidList("Couldn't delete that video: " + (e && e.message || e));
+      if (!$("vidPick").open) saySaved(`Couldn't delete ${g.x.name}: ` + (e && e.message || e), "bad");
+    }
+  }
+  $("vidUndo").querySelector("button").addEventListener("click", () => {
+    const g = vidGone; if (!g) return;
+    vidGone = null; clearTimeout(g.timer); $("vidUndo").classList.add("hidden");
+    vidAll = [...vidAll, g.x].sort((a, b) => b.name.slice(0, 32).localeCompare(a.name.slice(0, 32))); showVidList();
+  });
+  $("vidSort").addEventListener("change", () => showVidList());
+  $("vidPick").addEventListener("close", finishDelete);
+  $("vidOther").addEventListener("click", () => { $("vidPick").close(); openPhonePick(); });
+  $("vidPickClose").addEventListener("click", () => $("vidPick").close());
+  async function keepVideo(blob, name) {
+    const mb = Math.max(0.1, blob.size / 1e6), size = (mb < 10 ? mb.toFixed(1) : Math.round(mb)) + " MB", type = blob.type || "video/webm";
+    saySaved(`Saving the video (${size})… keep this page open.`);
+    try {
+      const dir = await window.PhoneFiles.folder();
+      // Permission was asked for when Record LED patterns was tapped; Chrome won't ask again without a tap.
+      if (dir && (typeof dir.queryPermission !== "function" || await dir.queryPermission({ mode: "readwrite" }) === "granted")) {
+        await window.PhoneFiles.write(await dir.getFileHandle(name, { create: true }), blob, type);
+        saySaved(`Video saved in ${dir.name}: ${name} (${size}).`, "ok");
+      } else {
+        window.PhoneFiles.download(name, blob, type);
+        saySaved(`Video sent to your Downloads: ${name} (${size}).`, "ok");
+      }
+    } catch (e) {
+      console.error("save video", e);
+      if (rd.videoName === name) rd.videoName = "";
+      saySaved("The video couldn't be saved (" + (e && e.message || e) + "). It's still open here until you reload or record again.", "bad");
+    }
+  }
   $("setBtn").addEventListener("click", () => { renderSettings(); $("settings").showModal(); });
   // The ⚙ on the preview picture: just the settings that matter while recording.
   $("recSetBtn").addEventListener("click", () => {
@@ -1662,6 +1802,11 @@
     if (v.live) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { say(v === tpl ? "tpl" : "read", "This browser can't record in the app. Use Phone camera instead.", "bad"); return; }
     let stream;
+    if (v === rd) {
+      saySaved("");
+      // Saving recordings: ask for the folder now, on this tap, so the save can run by itself when recording stops.
+      if (S().saveVideo) { const dir = await window.PhoneFiles.folder(); if (dir) await window.PhoneFiles.ensurePerm(dir); }
+    }
     try {
       const where = v === tpl ? "tpl" : "read";
       if (snStream) closeScan();
@@ -1771,12 +1916,17 @@
     const r = new MediaRecorder(recStream, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 6000000 });
     r.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
     r.onstop = () => {
+      const recSecs = (performance.now() - v.recStart) / 1000;
       clearTimeout(v.recTimer);
       stopCopy();
       v.rec = null; btn.classList.remove("rec"); btn.setAttribute("aria-label", "Start recording");
       if (v.discard) { v.discard = false; return; }
       const blob = new Blob(chunks, { type: r.mimeType || "video/webm" });
       closeLive(v);
+      if (v === rd) {
+        rd.videoName = S().saveVideo ? videoFileName(blob.type, recSecs) : "";   // not saved: no file name for the CSV
+        if (S().saveVideo) keepVideo(blob, rd.videoName);
+      }
       loadVideo(v, blob, v === tpl ? onTplVideo : onReadVideo);
     };
     r.start(1000);
@@ -2647,7 +2797,11 @@
     return false;
   }
   $("readLive").addEventListener("click", e => { if (needSerial()) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
-  ["readRec", "readFile"].forEach(id => $(id).addEventListener("click", e => { if (needSerial()) e.preventDefault(); }));
+  ["readRec", "readFile"].forEach(id => $(id).addEventListener("click", e => {
+    if (id === "readFile" && phonePick) return;   // already checked
+    if (needSerial()) { e.preventDefault(); return; }
+    if (id === "readFile") { e.preventDefault(); useVideo(); }
+  }));
   $("snFile").addEventListener("click", async () => {
     try {
       if (!F.canSavePick) { say("read", "This phone's Chrome can't pick a file; results go to the save folder or Downloads."); return; }
