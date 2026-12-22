@@ -1,5 +1,5 @@
 {
-  "version": "1.76.20",
+  "version": "1.76.21",
   "built": "2026-12-22 23:02",
-  "summary": "Good Music README: autoplay starts on with no song limit"
+  "summary": "Good Music README: setting for how many songs can autoplay"
 }
