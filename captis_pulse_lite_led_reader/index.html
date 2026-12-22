@@ -216,6 +216,15 @@
   th { color:var(--muted); font-weight:600; }
   td.c { color:var(--cell); font-weight:600; } td.s { color:var(--stat); font-weight:600; }
   .tablewrap { overflow-x:auto; }
+  dialog#traceBig { margin:0; width:100%; max-width:100%; height:100dvh; max-height:100dvh; border:0; border-radius:0; padding:8px 10px; background:var(--bg); }
+  dialog#traceBig[open] { display:flex; flex-direction:column; gap:6px; }
+  #traceBig .r { display:flex; align-items:center; gap:8px; }
+  #traceBig .r button { flex:none; min-height:42px; padding:0 12px; }
+  #tbVerdict { flex:1; min-width:0; font-weight:700; line-height:1.2; }
+  #tbVerdict.ok { color:#15803d; } #tbVerdict.bad { color:#dc2626; } #tbVerdict.warn { color:#b45309; }
+  #tbSave { flex:1 !important; min-width:0; overflow-wrap:anywhere; }
+  canvas#traceB { flex:1; min-height:0; width:100%; display:block; background:var(--card); border:1px solid var(--line); border-radius:10px; touch-action:none; -webkit-user-select:none; user-select:none; }
+  canvas#trace { touch-action:manipulation; }
   canvas#trace { width:100%; height:150px; display:block; background:var(--card); border:1px solid var(--line); border-radius:10px; }
   ul.notes { margin:6px 0 0; padding-left:20px; font-size:0.9rem; font-weight:400; color:var(--text); }
   dialog { max-width:540px; width:calc(100% - 24px); border:1px solid var(--line); border-radius:16px; padding:14px 16px; background:var(--card); color:var(--text); }
@@ -350,7 +359,7 @@
     <div id="verdict" class="verdict"></div>
     <div class="ctlrow" style="margin:6px 0 0"><span class="muted nf">Saved to</span><span id="resFileName" class="muted" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">the save folder</span><button type="button" class="ic" id="snFile" aria-label="Choose the CSV file the results are saved to" style="min-height:40px;min-width:44px;padding:0;color:var(--muted)"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M6 2.5h8.5L19 7v14.5H6z"/><path d="M14.5 2.5V7H19"/><path d="M8.5 12h8M8.5 15h8M8.5 18h5"/></svg></button></div>
     <canvas id="trace"></canvas>
-    <p class="muted" style="margin:4px 0 0"><span style="color:var(--cell)">■ Cellular</span> &nbsp; <span style="color:var(--stat)">■ Status</span> &nbsp; dashed line = on/off level</p>
+    <p class="muted" style="margin:4px 0 0"><span style="color:var(--cell)">■ Cellular</span> &nbsp; <span style="color:var(--stat)">■ Status</span> &nbsp; dashed line = trigger (on/off level). Double-tap the graph to fill the screen and move the triggers.</p>
     <div class="card">
       <h2>Light patterns seen</h2>
       <div class="tablewrap"><table id="burstTable"></table></div>
@@ -365,6 +374,14 @@
   <div class="scanbar"><button type="button" id="scanClose">Close</button><button type="button" class="hidden" id="scanShut" aria-label="Take the photo"></button><button type="button" id="scanTorch" class="hidden">Light on</button></div>
 </div>
 
+<!-- The graph, full screen, with trigger lines that can be moved -->
+<dialog id="traceBig">
+  <div class="r"><button type="button" id="tbBack">‹ Back</button><span id="tbVerdict"></span></div>
+  <canvas id="traceB" aria-label="Brightness of both LEDs, with trigger lines you can drag"></canvas>
+  <p class="muted" id="tbHint" style="margin:0;font-size:0.85rem">Drag a dashed line up or down, or double-tap where you want it. Shaded = read as on. The result above updates as you go.</p>
+  <div class="r"><button type="button" id="tbUndo">Undo changes</button><button type="button" id="tbSave" class="primary">Save triggers in template</button></div>
+</dialog>
+
 <dialog id="help">
   <h2>Help</h2>
   <ul>
@@ -374,7 +391,7 @@
     <li><b>▶ Test</b> plays the video and lights the two dots under it whenever the app sees each LED on.</li>
     <li><b>Trigger levels</b>: under the picture, each LED has a bar like a sound meter showing how much yellow is in its marker right now; the orange tick holds the recent peak. The white line is the trigger: the LED counts as on when the bar reaches it. Drag the line up or down (dashed = Auto, halfway between the darkest and brightest seen). Under each bar, <b>Level</b> is the reading now and <b>Trigger</b> is where the line is, marked (auto) when it's automatic; "–" means Auto hasn't seen the LED flash yet. If one LED's glow lights the other's dot, play the video and drag that LED's line just above the glow's peak but below a real flash. Trigger levels are saved in the selected template straight away, and Read lights uses them. <b>Auto</b> goes back to automatic.</li>
     <li><b>Save</b> keeps changes in the selected template; <b>Save as new</b> makes another one (for example one per phone).</li>
-    <li><b>Read activation</b>: pick your template with the <b>⚙</b> on the picture (its name shows under the picture), record the activation, then tap <b>Read lights</b> at the bottom right of the picture. Wrong template? Pick another one (with the <b>⚙</b> on the picture, or above the results) and the same video is read again with its circles. You get a graph of both LEDs, a table of the patterns seen, and the app's best guess at the device's condition.</li>
+    <li><b>Read activation</b>: pick your template with the <b>⚙</b> on the picture (its name shows under the picture), record the activation, then tap <b>Read lights</b> at the bottom right of the picture. Wrong template? Pick another one (with the <b>⚙</b> on the picture, or above the results) and the same video is read again with its circles. You get a graph of both LEDs, a table of the patterns seen, and the app's best guess at the device's condition. <b>Double-tap the graph</b> to fill the screen: drag either dashed trigger line up or down (or double-tap where you want it) and the reading is worked out again straight away, without playing the video. If a light is read as on when it was off, move its line up, above its resting level. The change is for that reading only unless you tap <b>Save triggers in</b> your template.</li>
     <li><b>Which way up</b>: each template remembers whether its video was upright or sideways. If a reading's video (or the live camera) is turned a quarter turn from the template's, the circles are turned to match, and Read lights keeps whichever way round shows the LEDs flashing. If the circles still look wrong, tap <b>↻</b> to turn them.</li>
     <li><b>Serial number</b> (first step of Read activation): tap <b>▥ Scan serial number</b> and point at the barcode; it's read the moment it's seen. The photo shows zoomed onto the barcode so you can check the small digits under it (pinch to zoom, drag to move, twist to turn, double-tap to see it all). In the <b>In use (editable)</b> box, characters another reading disagrees with are red and underlined too: tap near one and the cursor jumps to it (selected, so typing replaces it) and the photo zooms onto it, about 5 characters wide. Or tap a red character in a reading (a tap lands on the nearest red one) to put that character into the In use box; it's then accepted and shows black, bold and underlined (changed from the original). Straight after the barcode, the app reads the printed serial number in the photo by itself and shows it as <b>OCR</b>: characters that agree with the barcode are in normal colour, ones that differ in red, with "Serial number and barcode match" (or don't match) underneath. If it isn't sure enough (below 80%), it asks you to mark the number instead (or tap <b>OCR</b> at the top to mark it yourself): zoom right in (up to 100x) and tap the number's top-left, then bottom-left, then bottom-right corner, as the green words over the photo say (each tap leaves a numbered pin on that spot of the photo; tap a pin to undo it). The app works out the top-right corner, and the box's angle from the bottom edge. A box is drawn, the picture zooms so the box fills it, and the box is read. Drag any corner handle to adjust it and it's read again. Only a quick, still tap marks a corner; pinching, dragging and lifting fingers never do. If the photo is too fuzzy, tap <b>↻ Retake</b> at its top right for a sharper full-size photo; the barcode reading is kept and the new photo is read again. The buttons beside <b>Scan S.No.</b>: <b>▥</b> scan the barcode, <b>OCR</b> read the printed serial number (takes a photo, or with a photo showing, marks the number on it), <b>QR</b> scan a QR code. Scanning a barcode or QR code with the same number as before keeps everything (same device); a different number clears the old barcode, OCR and QR readings and puts the new number in use (a new device). Tap in the <b>In use</b> box to type or fix the number. Under <b>Serial number required</b> (tap the chevron to open it; the same switches are in Settings) there are two switches: must scan before recording or picking a video, and must scan after reading (the scanner opens when the reading finishes, and Accept saves it). Under a reading's result, <b>Saved to</b> shows which CSV file results go to; its page icon changes it. <b>✓ Accept and use this S.No. for LED pattern recognition output</b> only takes the serial number: it shows at the top, and the row is saved when you tap Read lights and the reading finishes. The number then shows on the same line, with its last 5 characters big; tap it to change it. In the serial number box, <b>Save with the reading shown</b> saves straight away with the reading on screen, or <b>Save, no reading</b> with "No result". Each row goes into <i>Captis LED readings.csv</i> in the save folder: serial number in column A, then the LED response (e.g. 2 long, 2 short), the result, its short description, date, time, every pattern seen, template and video. It works even if there's no reading yet ("No result").</li>
     <li><b>⚙ Settings</b>: the light patterns, their names and meanings, pulse lengths and frequencies, and the timing limits. Each setting shows the manufacturer's value under it for reference, and each pattern shows the manufacturer's version and whether yours differs. <b>Recent changes</b> keeps your last 20 changes: add a comment to any of them, and tap <b>Restore</b> to go back to how things were before it. Export and import them (with your templates) as a file.</li>
@@ -1319,23 +1336,102 @@
     cells.forEach((c, i) => { const td = document.createElement(head ? "th" : "td"); td.textContent = c; if (i === 1 && led) td.className = led === "cell" ? "c" : "s"; tr.append(td); });
     t.append(tr);
   }
-  function drawTrace(r) {
-    const c = $("trace"), w = c.clientWidth, h = c.clientHeight, dpr = window.devicePixelRatio || 1;
+  // The graph of both LEDs. big = the full-screen one: shades where each LED is read as on and labels the trigger lines.
+  const laneOf = (h, big) => big ? { cell: [22, h / 2 - 12], stat: [h / 2 + 24, h - 24] } : { cell: [6, h / 2 - 10], stat: [h / 2 + 2, h - 18] };
+  const spanOf = L => Math.max(60, L.hi - L.lo);
+  function drawTrace(r, c = $("trace"), big = false) {
+    const w = c.clientWidth, h = c.clientHeight, dpr = window.devicePixelRatio || 1;
     c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
     const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const css = getComputedStyle(document.documentElement), col = { cell: css.getPropertyValue("--cell").trim(), stat: css.getPropertyValue("--stat").trim() };
     const T = r.T, tEnd = Math.max(r.dur, T[T.length - 1]), x = t => 4 + (w - 8) * t / tEnd;
-    const lanes = { cell: [6, h / 2 - 10], stat: [h / 2 + 2, h - 18] };
-    g.font = "11px system-ui"; g.fillStyle = css.getPropertyValue("--muted").trim();
+    const lanes = laneOf(h, big), muted = css.getPropertyValue("--muted").trim();
+    g.font = "11px system-ui"; g.fillStyle = muted;
     const step = tEnd > 600 ? 120 : tEnd > 240 ? 60 : tEnd > 60 ? 30 : 10;
     for (let t = 0; t <= tEnd; t += step) { g.fillText(clk(t).replace(/\.\d$/, ""), Math.min(w - 30, x(t)), h - 3); g.fillRect(x(t), h - 16, 1, 4); }
     ["cell", "stat"].forEach(k => {
-      const L = r.leds[k], [top, bot] = lanes[k], span = Math.max(60, L.hi - L.lo), y = v => bot - (bot - top) * Math.min(1, Math.max(0, (v - L.lo) / span));
+      const L = r.leds[k], [top, bot] = lanes[k], span = spanOf(L), y = v => bot - (bot - top) * Math.min(1, Math.max(0, (v - L.lo) / span));
+      if (big) { g.globalAlpha = 0.18; g.fillStyle = col[k]; L.pulses.forEach(p => g.fillRect(x(p.start), top, Math.max(1, x(p.end) - x(p.start)), bot - top)); g.globalAlpha = 1; }
       g.strokeStyle = col[k]; g.lineWidth = 1.2; g.beginPath();
       L.V.forEach((v, i) => { const X = x(T[i]), Y = y(v); i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.stroke();
-      g.setLineDash([4, 4]); g.strokeStyle = css.getPropertyValue("--muted").trim(); g.beginPath(); g.moveTo(4, y(L.thr)); g.lineTo(w - 4, y(L.thr)); g.stroke(); g.setLineDash([]);
-      if (!L.active) { g.fillStyle = col[k]; g.fillText((k === "cell" ? "Cellular" : "Status") + ": never on", 8, top + 12); }
+      g.setLineDash(big ? [8, 5] : [4, 4]); g.lineWidth = big ? 2.5 : 1.2; g.strokeStyle = big ? css.getPropertyValue("--text").trim() : muted;
+      g.beginPath(); g.moveTo(4, y(L.thr)); g.lineTo(w - 4, y(L.thr)); g.stroke(); g.setLineDash([]);
+      if (big) {
+        g.font = "600 13px system-ui"; g.fillStyle = col[k];
+        g.fillText(`${k === "cell" ? "Cellular" : "Status"}   trigger ${Math.round(L.thr)}${rd.trig && rd.trig[k] != null ? "" : " (auto)"}${L.active ? "" : ", never on"}`, 6, top - 7);
+        // A handle on the line, so it's clear it can be moved.
+        g.beginPath(); g.arc(w - 20, y(L.thr), 11, 0, 7); g.fill(); g.fillStyle = "#fff"; g.textAlign = "center"; g.fillText("↕", w - 20, y(L.thr) + 4.5); g.textAlign = "left"; g.font = "11px system-ui";
+      } else if (!L.active) { g.fillStyle = col[k]; g.fillText((k === "cell" ? "Cellular" : "Status") + ": never on", 8, top + 12); }
     });
+  }
+
+  // ---------- Full-screen graph: move the trigger lines and the same reading is worked out again straight away ----------
+  // (It uses the brightness already read from the video, so nothing has to be played again.)
+  let big = null;   // { r: reading as shown now, from: reading when opened, trig0: triggers when opened }
+  function bigDraw() {
+    if (!big) return;
+    drawTrace(big.r, $("traceB"), true);
+    const v = $("tbVerdict"); v.textContent = big.r.verdict.title; v.className = big.r.verdict.kind;
+    const n = $("readPick").value; $("tbSave").disabled = !store.templates[n]; $("tbSave").textContent = n ? `Save triggers in "${n}"` : "No template to save in";
+  }
+  let bigWait = 0;
+  function bigRedo() {
+    if (bigWait) return;
+    bigWait = requestAnimationFrame(() => {
+      bigWait = 0; if (!big) return;
+      const o = big.r; big.r = analyse(o.T, o.leds.cell.V, o.leds.stat.V, o.dur, rd.trig); bigDraw();
+    });
+  }
+  function openBig() {
+    if (!lastResult || rd.running) return;
+    big = { r: lastResult, from: lastResult, trig0: { cell: null, stat: null, ...(rd.trig || {}) } };
+    rd.trig = { ...big.trig0 };
+    $("traceBig").showModal(); bigDraw();
+  }
+  const HINT = $("tbHint").textContent;
+  $("trace").addEventListener("dblclick", openBig);
+  $("traceBig").addEventListener("close", () => {
+    if (!big) return;
+    if (bigWait) { cancelAnimationFrame(bigWait); bigWait = 0; }
+    const { from } = big, moved = ["cell", "stat"].some(k => rd.trig[k] !== big.trig0[k]);
+    big = null; $("tbHint").textContent = HINT;
+    if (!moved) return;
+    const n = analyse(from.T, from.leds.cell.V, from.leds.stat.V, from.dur, rd.trig);
+    const same = JSON.stringify([n.verdict, n.bursts.map(b => b.code)]) === JSON.stringify([from.verdict, from.bursts.map(b => b.code)]);
+    n.saved = !!from.saved && same;
+    showResults(n);
+    if (from.saved && !same) say("read", "The new triggers changed this reading after it was saved. To save the new result as well, scan the serial number again.");
+  });
+  $("tbBack").addEventListener("click", () => $("traceBig").close());
+  $("tbUndo").addEventListener("click", () => { rd.trig = { ...big.trig0 }; bigRedo(); });
+  $("tbSave").addEventListener("click", () => {
+    const n = $("readPick").value, t = store.templates[n]; if (!t) return;
+    t.trig = { ...rd.trig }; if ($("tplPick").value === n) tpl.trig = { ...rd.trig };
+    persist(); $("tbHint").textContent = `Saved in "${n}". New readings with it will use these triggers.`;
+  });
+  window.addEventListener("resize", bigDraw);
+  {
+    const c = $("traceB"); let drag = null, tap = null;
+    const at = e => { const b = c.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
+    const lineY = k => { const L = big.r.leds[k], [top, bot] = laneOf(c.clientHeight, true)[k]; return bot - (bot - top) * Math.min(1, Math.max(0, (L.thr - L.lo) / spanOf(L))); };
+    const setY = (k, y) => { const L = big.r.leds[k], [top, bot] = laneOf(c.clientHeight, true)[k];
+      rd.trig[k] = Math.round(Math.max(0, Math.min(255, L.lo + spanOf(L) * Math.max(0, Math.min(1, (bot - y) / (bot - top)))))); bigRedo(); };
+    c.addEventListener("pointerdown", e => {
+      if (!big || drag || !e.isPrimary) return;
+      const p = at(e), near = ["cell", "stat"].map(k => [Math.abs(lineY(k) - p.y), k]).sort((a, b) => a[0] - b[0])[0];
+      const dbl = tap && e.timeStamp - tap.t < 400 && Math.hypot(p.x - tap.x, p.y - tap.y) < 40;
+      tap = dbl ? null : { t: e.timeStamp, x: p.x, y: p.y };
+      if (near[0] <= 28) drag = { k: near[1], off: lineY(near[1]) - p.y, y0: p.y, moved: false };   // pick the line up where it is
+      else if (dbl) { const k = p.y < c.clientHeight / 2 ? "cell" : "stat"; setY(k, p.y); drag = { k, off: 0, y0: p.y, moved: true }; }
+      if (drag) c.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    });
+    c.addEventListener("pointermove", e => {
+      if (!drag || !big) return;
+      const y = at(e).y; if (!drag.moved && Math.abs(y - drag.y0) < 4) return;   // a tap doesn't nudge the line
+      drag.moved = true; tap = null; setY(drag.k, y + drag.off);
+    });
+    ["pointerup", "pointercancel"].forEach(n => c.addEventListener(n, () => { drag = null; }));
   }
 
   // ---------- Settings screen ----------
