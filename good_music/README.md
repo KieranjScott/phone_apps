@@ -58,8 +58,9 @@ The numbers are agreed starting values, each with its own setting behind the PIN
 - **Wait after picking a song:** until that song finishes, then searching opens again straight away.
 - **Wrong song:** a 20 second grace period. Backing out within the first 20 seconds of the song (ads not counted) returns
   to searching with whatever was left of the 60 seconds, so it gives no extra search time.
-- **Three strikes:** the third time a song is backed out of in one 60-second search, it counts as a failed search and the
-  2.5 minute wait starts.
+- **Three strikes, added up across searches:** each song backed out of is a strike, and strikes carry over from one search
+  to the next, even if songs are played to the end in between. The third strike starts the 2.5 minute wait.
+  The count goes back to zero after that wait, and at the start of each day.
 - **Wait after a failed search:** 2.5 minutes, as its own setting.
 - **Suggested videos** are locked during the wait too, otherwise they are a way around it.
 
