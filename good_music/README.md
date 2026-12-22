@@ -68,9 +68,10 @@ The numbers are agreed starting values, each with its own setting behind the PIN
 - **Block "compilation shorts":** long videos made of 30-second clips of many songs.
   - Longest video allowed: 6 minutes (big hits average about 3.5). The odd long song will be blocked too.
   - Words in the title, such as "compilation", "mix" or "shorts".
-  - Average time per chapter: video length ÷ number of chapters (or timestamps in the description). Under 1 minute per
-    chapter is blocked, e.g. 6 chapters in 5 minutes = 50 seconds each. Only checked with 3 or more chapters; a normal
-    song video rarely has any. To watch for: a single song with its verses and choruses marked as chapters.
+  - Average time per chapter: video length ÷ number of chapters (or timestamps in the description). An average of
+    30 seconds or less is blocked, e.g. 12 chapters in 6 minutes = 30 seconds each. Only checked with 3 or more chapters.
+    Set low so a single song with its verses and choruses marked as chapters isn't blocked by mistake. To watch for:
+    compilations with clips a little over 30 seconds get through; raise the number if that happens.
   - Listening to the audio for song changes was considered, but is too heavy for a phone add-on.
 - **Community block lists:** none found just for compilations, but there are lists for AI-made videos and content farms
   (AiSList, bokblock-lists). A copy built into the add-on would avoid any outside connection. Left out for now.
