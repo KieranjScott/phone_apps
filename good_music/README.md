@@ -107,6 +107,23 @@ The rules and screens pass their tests, but those use a stand-in for YouTube. Th
   monitor** is a real measure.
 - The AI slop list only gets newer with a new version.
 
+## Planned for the next update (not built yet)
+**Themes.** All artwork is original: no logos, characters, names, quotes or cover art from any real event, film or book.
+- **Order of the list:** Armageddon first, Cherry blossom second, Steampunk third, then the rest as now.
+- **Armageddon, redrawn** as a pop culture convention instead of the end of the world. A big expo hall at night with a city
+  skyline, spotlights, comic dots and speed lines, in purple and navy with hot pink, electric blue and yellow. Invented anime-style
+  characters: a girl in homemade robot armour, a space pilot with a panda sidekick, a caped hero and a friendly swamp monster.
+  The bottom bar looks like a lanyard pass, the search countdown is a shrinking comic burst, and bedtime warnings read like hall
+  announcements ("Doors close in 15 minutes").
+- **Steampunk, new.** Details still to be decided.
+- **Vampire dusk, redrawn** as a vampire romance in a rainy forest town. Misty evergreens, light rain and a mossy road, in cold
+  blue-green and silver with one deep red. An invented pale boy with amber eyes, a girl in a raincoat, and a huge wolf in the trees.
+  A faint shimmer crosses the bar when a song starts, the search countdown is a moon going behind clouds, and bedtime warnings
+  darken as 9 pm nears. Avoid hands holding an apple, chess pieces, a red ribbon and thin spiky lettering.
+
+**Request a theme.** Anyone can ask for a new theme with a description, typed or recorded as spoken words. It doesn't make the
+theme: requests are kept in a list to approve or turn down later. Recordings stay on the phone.
+
 ## Ideas for later
 - Approved videos only, with searching off.
 - Filtering by a community list of compilation channels, if one turns up.
