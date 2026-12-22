@@ -385,7 +385,7 @@
 <dialog id="help">
   <h2>Help</h2>
   <ul>
-    <li><b>● Record LED patterns</b> records inside the app, with your template's two circles over the live picture and dots that light when each LED is seen on, so you can line the device up first. <b>Phone camera</b> uses the phone's own camera app instead (no circles). For an activation reading, recording stops by itself after 8 minutes; change that with the <b>⚙</b> on the picture, or in Settings (0 = no limit), or tap the square to stop sooner. If the cellular light was already on before the activation flashes (say, from trying the device earlier), that's noted but isn't a fault, and only what happens after the flashes is judged. Healthy means: activation flashes, then cellular comes on solid, and no fault pattern shows on Status within 3 minutes of that (change the 3 minutes with the same <b>⚙</b>). Cellular can still be on or already off by then. The same <b>⚙</b> sets the reading speed (1×, 2× or 4×). How long cellular was solid is shown with the result and saved in the CSV file.</li>
+    <li><b>● Record LED patterns</b> records inside the app, with your template's two circles over the live picture and dots that light when each LED is seen on, so you can line the device up first. <b>Phone camera</b> uses the phone's own camera app instead (no circles). For an activation reading, recording stops by itself after 8 minutes; change that with the <b>⚙</b> on the picture, or in Settings (0 = no limit), or tap the square to stop sooner. If the cellular light was already on before the activation flashes (say, from trying the device earlier), that's noted but isn't a fault, and only what happens after the flashes is judged. Healthy means: activation flashes, then cellular comes on solid, and no fault pattern shows on Status within 3 minutes of that (change the 3 minutes with the same <b>⚙</b>). Cellular can still be on or already off by then. The same <b>⚙</b> sets the reading speed (1×, 2× or 4×), and has <b>Allow one misread flash</b> (off unless you turn it on), which still recognises a fault pattern when one of its flashes came out the wrong length. How long cellular was solid is shown with the result and saved in the CSV file.</li>
     <li><b>Templates</b>: put the phone in your 3D-printed frame and record a short video (up to about 60 seconds) while the LEDs flash. Tap <b>Find LEDs</b>: the app watches for the spots where yellow light goes on and off, and marks the left one as <b style="color:var(--cell)">Cellular</b> and the right one as <b style="color:var(--stat)">Status</b> (or matches them to the template you picked).</li>
     <li>Check the circles. Drag one, or pick it with the Cellular/Status buttons and tap or nudge it into place. ⇄ swaps them. Use the slider to find a frame where the LEDs are lit. Tap a marker or its name (or <b>✎ Adjust</b> at the top right of the picture): it flashes and a panel opens over the picture with arrows to move it, and buttons to make a marker a circle (○) or a rectangle (▭) and set its size, or width (W) and height (H), in video pixels; tap a number and type the size you want. The numbers for both LEDs show along the bottom of the panel, and <b>Copy to other LED</b> makes the other one the same. ⇅ moves the panel to the other end of the picture if it covers a marker.</li>
     <li><b>▶ Test</b> plays the video and lights the two dots under it whenever the app sees each LED on.</li>
@@ -408,6 +408,8 @@
   <h2>Recording and reading</h2>
   <label class="tplrow">Template<select id="readPick"></select></label>
   <div class="fgrid" id="recSetGrid"></div>
+    <label class="setchk"><input type="checkbox" data-misread> Allow one misread flash</label>
+    <p class="muted" style="margin:0 0 6px;font-size:0.85rem">Sometimes the camera sees a short flash as long, or a long one as short. Then 2 long, 8 short can come out as 2 long, 5 short, 1 long, 2 short, and the fault isn't recognised. With this on, a pattern of 4 or more flashes still counts if just one flash is wrong, and the result says so. Off = every flash must match.</p>
   <p class="muted" style="margin:8px 0">Recording stops by itself at the maximum (0 = no limit). Reading at 1× takes as long as the video; 2× and 4× are quicker but can miss the rapid flashes. These are also in the main Settings.</p>
   <form method="dialog" style="display:flex;justify-content:flex-end"><button class="primary">Done</button></form>
 </dialog>
@@ -428,6 +430,8 @@
     <h2>Recording and reading</h2>
     <label class="tplrow">Template for readings<select id="setPick"></select></label>
     <div class="fgrid" id="recGrid"></div>
+    <label class="setchk"><input type="checkbox" data-misread> Allow one misread flash</label>
+    <p class="muted" style="margin:0 0 6px;font-size:0.85rem">Sometimes the camera sees a short flash as long, or a long one as short. Then 2 long, 8 short can come out as 2 long, 5 short, 1 long, 2 short, and the fault isn't recognised. With this on, a pattern of 4 or more flashes still counts if just one flash is wrong, and the result says so. Off = every flash must match.</p>
     <p class="muted" style="margin:6px 0 0">Record LED patterns stops by itself after this long. You can still stop it sooner. 0 = no limit. Reading at 1× takes as long as the video; 2× and 4× are quicker but can miss the rapid flashes.</p>
   </section>
   <section class="card">
@@ -596,6 +600,7 @@
   function changeWords(a, b) {
     const out = [];
     [...TIME_FIELDS, ...LIMIT_FIELDS, ...REC_FIELDS].forEach(([k, label]) => { if (a[k] !== b[k]) out.push(`${label.replace(/ \(.*\)$/, "")}: ${a[k]} → ${b[k]}`); });
+    if (!!a.allowMisread !== !!b.allowMisread) out.push(`Allow one misread flash: ${b.allowMisread ? "on" : "off"}`);
     const A = a.patterns || [], B = b.patterns || [];
     if (B.length > A.length) out.push(`Added pattern "${B[B.length - 1].name}"`);
     else if (B.length < A.length) { const gone = A.find(p => !B.some(q => q.name === p.name)); out.push(`Deleted pattern "${gone ? gone.name : "?"}"`); }
@@ -1211,6 +1216,8 @@
       b.hz = starts.length > 1 ? (starts.length - 1) / (starts[starts.length - 1] - starts[0]) : null;
       b.open = b.pulses.some(p => p.open);
       b.match = s.patterns.find(p => p.led === b.led && codeMatches(p.code, b.code, s)) || null;
+      // Optional (Settings): still recognise a pattern when one flash's length was misread.
+      if (!b.match && s.allowMisread) { b.match = s.patterns.find(p => p.led === b.led && oneMisread(p.code, b.pulses)) || null; b.misread = !!b.match; }
     });
     return { T, leds, bursts, dur, dt, verdict: judge(bursts, dur, s) };
   }
@@ -1236,6 +1243,15 @@
       const want = +t.slice(1), have = +g.slice(1);
       return want === have || (want >= 5 && Math.abs(want - have) <= 1);   // allow one missed/extra pulse in a long run
     });
+  }
+  // Same number of flashes as the pattern, with exactly one of a different length. Only for patterns of short and long
+  // flashes with at least 4 of them: in shorter ones a single flash is too much of the pattern to guess at.
+  function oneMisread(pat, pulses) {
+    const parts = String(pat).toUpperCase().trim().split(/\s+/);
+    if (!parts.every(t => /^[SL]\d+$/.test(t))) return false;
+    const want = parts.map(t => t[0].repeat(+t.slice(1))).join("");
+    if (want.length < 4 || want.length !== pulses.length || pulses.some(p => p.type === "SOLID")) return false;
+    return pulses.filter((p, i) => p.type !== want[i]).length === 1;
   }
   const NAMES = { R: "rapid", S: "short", L: "long", X: "odd-length" };
   function describe(code) {
@@ -1280,6 +1296,7 @@
       }
       if (!b.open && i === 0 && (len < s.cellSolidMin || len > s.cellSolidMax)) notes.push(`That's outside the expected ${s.cellSolidMin} s – ${fmtT(s.cellSolidMax)}.`);
     });
+    bursts.filter(b => b.misread).forEach(b => notes.push(`One flash misread: ${b.desc} at ${fmtT(b.start)} was taken as ${describe(b.match.code.toUpperCase().trim())} (${b.label || b.match.name}). Turn this off in Settings, under "Allow one misread flash".`));
     const fault = bursts.find(b => b.match && b.match.kind === "fault");
     if (fault) return { kind: "bad", title: fault.label, sub: `${fault.means || ""} (seen at ${fmtT(fault.start)}: ${fault.desc}).`, notes };
     const odd = bursts.filter(b => b.led === "stat" && b !== act && !(b.match && b.match.kind !== "fault"));
@@ -1382,6 +1399,20 @@
       const o = big.r; big.r = analyse(o.T, o.leds.cell.V, o.leds.stat.V, o.dur, rd.trig); bigDraw();
     });
   }
+  // Work the reading on screen out again from its stored brightness, after a trigger or a setting changed.
+  function redoReading(from, why) {
+    const n = analyse(from.T, from.leds.cell.V, from.leds.stat.V, from.dur, rd.trig);
+    const same = JSON.stringify([n.verdict, n.bursts.map(b => b.code)]) === JSON.stringify([from.verdict, from.bursts.map(b => b.code)]);
+    n.saved = !!from.saved && same;
+    showResults(n);
+    if (from.saved && !same) say("read", why + " changed this reading after it was saved. To save the new result as well, scan the serial number again.");
+  }
+  const misreadBoxes = document.querySelectorAll("[data-misread]");
+  const showMisread = () => misreadBoxes.forEach(b => { b.checked = !!S().allowMisread; });
+  misreadBoxes.forEach(b => b.addEventListener("change", () => {
+    S().allowMisread = b.checked; persist(); showMisread();
+    if (lastResult && !rd.running && !$("results").classList.contains("hidden")) redoReading(lastResult, "That setting");
+  }));
   function openBig() {
     if (!lastResult || rd.running) return;
     big = { r: lastResult, from: lastResult, trig0: { cell: null, stat: null, ...(rd.trig || {}) } };
@@ -1396,11 +1427,7 @@
     const { from } = big, moved = ["cell", "stat"].some(k => rd.trig[k] !== big.trig0[k]);
     big = null; $("tbHint").textContent = HINT;
     if (!moved) return;
-    const n = analyse(from.T, from.leds.cell.V, from.leds.stat.V, from.dur, rd.trig);
-    const same = JSON.stringify([n.verdict, n.bursts.map(b => b.code)]) === JSON.stringify([from.verdict, from.bursts.map(b => b.code)]);
-    n.saved = !!from.saved && same;
-    showResults(n);
-    if (from.saved && !same) say("read", "The new triggers changed this reading after it was saved. To save the new result as well, scan the serial number again.");
+    redoReading(from, "The new triggers");
   });
   $("tbBack").addEventListener("click", () => $("traceBig").close());
   $("tbUndo").addEventListener("click", () => { rd.trig = { ...big.trig0 }; bigRedo(); });
@@ -1466,7 +1493,7 @@
     });
   }
   function renderSettings() {
-    renderHistory();
+    renderHistory(); showMisread();
     $("timeGrid").innerHTML = ""; $("limitGrid").innerHTML = "";
     TIME_FIELDS.forEach(f => numField($("timeGrid"), f));
     $("set_snBefore").checked = !!S().snBefore; $("set_snAfter").checked = !!S().snAfter;
@@ -1535,7 +1562,7 @@
   $("recSetBtn").addEventListener("click", () => {
     const g = $("recSetGrid"); g.innerHTML = "";
     [["recMax", "Maximum video length (minutes)"], ["passMin", "Pass: no fault within this long of cellular going solid (minutes)"]].forEach(f => numField(g, f, "rset_"));
-    speedField(g, "rset_");
+    speedField(g, "rset_"); showMisread();
     $("recSettings").showModal();
   });
   $("setClose").addEventListener("click", () => $("settings").close());
