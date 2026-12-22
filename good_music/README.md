@@ -58,9 +58,10 @@ The numbers are agreed starting values, each with its own setting behind the PIN
 - **Wait after picking a song:** until that song finishes, then searching opens again straight away.
 - **Wrong song:** a 20 second grace period. Backing out within the first 20 seconds of the song (ads not counted) returns
   to searching with whatever was left of the 60 seconds, so it gives no extra search time.
-- **Three strikes, added up across searches:** each song backed out of is a strike, and strikes carry over from one search
-  to the next, even if songs are played to the end in between. The third strike starts the 2.5 minute wait.
-  The count goes back to zero after that wait, and at the start of each day.
+- **Three strikes within an hour:** each song backed out of is a strike, and strikes carry over from one search to the
+  next, even if songs are played to the end in between. Each strike drops off 60 minutes after it happened (real time,
+  whether or not the phone is in use). Three strikes in any 60 minutes start the 2.5 minute wait, and the count goes
+  back to zero after that wait.
 - **Wait after a failed search:** 2.5 minutes, as its own setting.
 - **Suggested videos** are locked during the wait too, otherwise they are a way around it.
 
@@ -87,7 +88,7 @@ The numbers are agreed starting values, each with its own setting behind the PIN
 ### 6. Settings and Help menu
 - A small **cog button** on the page opens one panel.
 - **Settings**, behind a PIN, so they can be changed without a new version or signing: search window, wait after a failed
-  search, grace period, number of strikes, longest video, shortest average chapter, compilation blocking on/off, and viewing
+  search, grace period, number of strikes, how long a strike lasts, longest video, shortest average chapter, compilation blocking on/off, and viewing
   the log.
 - **Help**, open to anyone: a short explanation of each rule.
 

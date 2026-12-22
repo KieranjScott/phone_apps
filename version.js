@@ -5,7 +5,7 @@
 // tools/bump_version.py updates the number below and version.json before each commit.
 (function () {
   "use strict";
-  const LOADED = {"version": "1.76.14", "built": "2026-12-22 22:55", "summary": "Good Music README: compilation limit now 30 seconds per chapter"};
+  const LOADED = {"version": "1.76.15", "built": "2026-12-22 22:56", "summary": "Good Music README: each strike drops off after one hour"};
   // An app with its own version number (e.g. ebike_charge_timer/app_version.js, loaded just before this file)
   // shows and checks its own version and version.json instead of the site's.
   const APP = window.APP_VERSION || null;
