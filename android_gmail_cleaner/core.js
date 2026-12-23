@@ -34,14 +34,20 @@
     const a = String(addr || "").toLowerCase(), dom = a.split("@")[1] || "";
     return list.some(e => e.includes("@") ? a === e : dom === e || dom.endsWith("." + e));
   };
+  // Protected subject phrases: lower case, words only, as Gmail ignores punctuation. Whole words must match, so "tax" isn't "taxi".
+  const plain = t => String(t || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  Core.cleanPhrase = t => { const p = plain(t); return p.length >= 2 && p.length <= 80 ? p : ""; };
+  Core.hasPhrase = (subject, list) => { const t = " " + plain(subject) + " "; return list.some(p => t.includes(" " + p + " ")); };
+  Core.phraseQuery = list => list.length ? "{" + list.map(p => 'subject:"' + p + '"').join(" ") + "}" : "";
   // What every search starts with: never your own emails, chats or drafts, never anyone on the list.
-  Core.baseQuery = list => ["-from:me", "-in:chats", "-in:drafts"].concat(list.map(e => "-from:" + e)).join(" ");
+  Core.baseQuery = (list, phrases) => ["-from:me", "-in:chats", "-in:drafts"].concat(list.map(e => "-from:" + e), (phrases || []).map(p => '-subject:"' + p + '"')).join(" ");
 
   // ---------- filters ----------
   Core.TYPES = { promotions: "Promotions", social: "Social", updates: "Updates", forums: "Forums" };
   Core.AGES = { "1m": "a month", "6m": "6 months", "1y": "a year", "2y": "2 years", "5y": "5 years" };
-  Core.filterQuery = function (f) {
+  Core.filterQuery = function (f, grey) {   // grey: the grey list, for "flagged only"
     const q = [];
+    if (f.flag) q.push(Core.phraseQuery(grey || []));
     if (f.unread) q.push("is:unread");
     if (Core.AGES[f.age]) q.push("older_than:" + f.age);
     if (Core.TYPES[f.type]) q.push("category:" + f.type);
@@ -51,6 +57,7 @@
   };
   Core.filterLabel = function (f) {
     const p = [];
+    if (f.flag) p.push("flagged");
     if (f.unread) p.push("unread");
     if (Core.TYPES[f.type]) p.push(Core.TYPES[f.type].toLowerCase());
     if (Core.AGES[f.age]) p.push("older than " + Core.AGES[f.age]);
@@ -189,6 +196,7 @@
     ["rank:newest", /^(rank|sort)( them)? by (newest|latest|most recent)$/],
     ["rank:oldest", /^(rank|sort)( them)? by (oldest|longest)$/],
     ["rank:name", /^(rank|sort)( them)? by (name|alphabet|sender)$/],
+    ["filter:flag", /^(only|just|filter|show)( by)? (flagged|flags|grey list|grey listed)$/],
     ["filter:unread", /^(only|just|filter|show)( by)? unread$/],
     ["filter:promotions", /^(only|just|filter|show)( by)? promotions$/],
     ["filter:social", /^(only|just|filter|show)( by)? social$/],
@@ -225,12 +233,14 @@
   }
   Core.cleanDoc = d => isObj(d) && d.v === 1 ? { v: 1,
     skip: sorted(d.skip, (x, k) => isObj(x) && Core.cleanSkip(k) === k && { on: !!x.on, t: nat(x.t) }),
+    phrases: sorted(d.phrases, (x, k) => isObj(x) && Core.cleanPhrase(k) === k && { on: !!x.on, t: nat(x.t) }),
+    grey: sorted(d.grey, (x, k) => isObj(x) && Core.cleanPhrase(k) === k && { on: !!x.on, t: nat(x.t) }),
     marks: sorted(d.marks, (x, k) => isObj(x) && isAddr(k) && { mark: Core.MARKS[x.mark] ? x.mark : "", name: str(x.name, 80), day: str(x.day, 10), t: nat(x.t) }),
     report: isObj(d.report) ? { v: isAddr(d.report.v) ? d.report.v : "", t: nat(d.report.t) } : { v: "", t: 0 },
     parts: sorted(d.parts, (x, k) => /^[0-9a-f]{8}$/.test(k) && cleanPart(x)) } : null;
   Core.mergeDoc = function (a, b) {
     const newest = (x, y) => { const o = Object.assign({}, x); for (const k in y) if (!o[k] || y[k].t > o[k].t || (y[k].t === o[k].t && JSON.stringify(y[k]) > JSON.stringify(o[k]))) o[k] = y[k]; return sorted(o, v => v); };
-    const m = { v: 1, skip: newest(a.skip, b.skip), marks: newest(a.marks, b.marks), report: b.report.t > a.report.t ? b.report : a.report, parts: newest(a.parts, b.parts) };
+    const m = { v: 1, skip: newest(a.skip, b.skip), phrases: newest(a.phrases, b.phrases), grey: newest(a.grey, b.grey), marks: newest(a.marks, b.marks), report: b.report.t > a.report.t ? b.report : a.report, parts: newest(a.parts, b.parts) };
     const T = Object.keys(m.marks).filter(k => m.marks[k].mark === "target").sort((x, y) => m.marks[y].t - m.marks[x].t);   // still only one current target
     T.slice(1).forEach(k => { m.marks[k] = Object.assign({}, m.marks[k], { mark: "" }); });
     return m;

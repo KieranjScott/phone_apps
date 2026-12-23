@@ -132,8 +132,9 @@
     return {
       demo: true, async profile() { return "practice@example.com"; },
       async list(q) {
-        await wait(); const text = (/\(([^)]*)\)/.exec(q) || [, ""])[1].toLowerCase(), w = q.replace(/\([^)]*\)/g, " ").split(/\s+/);
-        return box.filter(m => m.bin === w.includes("in:trash") && w.every(t => {
+        await wait(); const subj = [...q.matchAll(/(-?)subject:"([^"]*)"/g)], no = subj.filter(m => m[1]).map(m => m[2]), yes = subj.filter(m => !m[1]).map(m => m[2]); q = q.replace(/-?subject:"[^"]*"|[{}]/g, " ");
+        const text = (/\(([^)]*)\)/.exec(q) || [, ""])[1].toLowerCase(), w = q.replace(/\([^)]*\)/g, " ").split(/\s+/);
+        return box.filter(m => !Core.hasPhrase(m.subject, no) && (!yes.length || Core.hasPhrase(m.subject, yes)) && m.bin === w.includes("in:trash") && w.every(t => {
           if (t.startsWith("-from:")) return !Core.isSkipped(m.addr, [t.slice(6)]);
           if (t.startsWith("from:")) return m.addr === t.slice(5);
           if (t === "is:unread") return m.unread;

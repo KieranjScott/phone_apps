@@ -24,6 +24,9 @@ def gmail(route):
     if path == "messages":
         def ok(m):
             if m["trash"] != ("in:trash" in q["q"][0].split()): return False
+            has = lambda p: f" {p} " in " " + re.sub(r"[^a-z0-9]+", " ", m["subject"].lower()) + " "
+            subj = re.findall(r'(-?)subject:"([^"]*)"', q["q"][0])
+            if any(has(p) for n, p in subj if n) or ([1 for n, p in subj if not n] and not any(has(p) for n, p in subj if not n)): return False
             w = re.search(r"\(([^)]*)\)", q["q"][0])
             if w and w[1].lower() not in (m["name"] + " " + m["subject"]).lower(): return False
             for t in q["q"][0].split():
@@ -102,6 +105,18 @@ with sync_playwright() as p:
     say("bin all", "matching your filter?"); say("no", "Left alone."); say("clear filter", "Shop. 700"); say("open", "Sale"); assert "<" not in pg.evaluate("SAID.at(-1)"); shot("7_emails")
     say("bin", "Binned."); assert sum(m["trash"] for m in box) == 1; say("undo", "Brought back 1 email."); say("next", "Preview of Shop"); say("back", "Shop. 700")
     say("blah blah", "I heard blah blah"); say("never touch", "won't be touched"); assert "Shop" not in txt("#list"); pg.click("#voiceBtn")
+    pg.evaluate("()=>{window.KEEPDAYS=JSON.parse(localStorage['androidGmailCleaner.days'])}")
+    # a protected subject phrase takes its emails off the list, out of "bin all", and comes back when removed
+    pg.click("#setBtn"); pg.fill("#settings .phrIn", "Ride 7"); pg.click("#settings .phrAdd"); shot("20_phrases"); pg.click("#settings [data-close]"); until("document.querySelector('#total').innerText=='35 emails'"); assert "29" in txt("#list .item:first-child")
+    pg.click("#list .item:first-child"); pg.click("#allBtn"); pg.wait_for_selector("#ask:not([hidden])"); assert "Bin all 29" in txt("#pText"); pg.click("#ask [data-cmd=yes]"); until("!document.querySelector('#undoBtn').disabled"); assert [m["subject"] for m in box if m["addr"] == "club@ride.nz" and not m["trash"]] == ["Ride 7"]; pg.click("#undoBtn"); until("document.querySelector('#undoBtn').disabled")
+    pg.click("#setBtn"); pg.click("#settings .phrList .chip"); pg.click("#settings .phrList .chip"); pg.click("#settings [data-close]"); pg.click("#scanBtn"); until("document.querySelector('#total').innerText=='36 emails'"); until("document.querySelector('#scanText').innerText.match(/^[0-9]+ sender/)")
+    # the grey list: "bin all" leaves flagged emails, which can still be binned one at a time
+    pg.click("#setBtn"); pg.fill("#settings .greyIn", "Ride 3"); pg.click("#settings .greyAdd"); shot("21_grey"); pg.click("#settings [data-close]"); until("document.querySelector('#list').innerText.includes('1 flagged')"); shot("22_flag")
+    pg.click("#list .item:has-text('flagged')"); pg.click("#allBtn"); pg.wait_for_selector("#ask:not([hidden])"); assert "Bin all 29 emails from Club? 1 flagged email will stay" in txt("#pText"), txt("#pText"); pg.click("#ask [data-cmd=yes]"); until("!document.querySelector('#undoBtn').disabled")
+    assert [m["subject"] for m in box if m["addr"] == "club@ride.nz" and not m["trash"]] == ["Ride 3"]; pg.click("#voiceBtn"); say("only flagged", "Everything flagged. 1 email"); say("bin all", "The only email here is flagged"); say("open", "Flagged. "); say("bin", "Binned."); assert next(m for m in box if m["subject"] == "Ride 3")["trash"]
+    say("undo", "Brought back 1 email"); say("clear filter", "Filter off"); say("undo", "Brought back 29 emails"); pg.click("#voiceBtn"); assert not any(m["trash"] for m in box)
+    pg.click("#setBtn"); pg.click("#settings .greyList .chip"); pg.click("#settings .greyList .chip"); pg.click("#settings [data-close]"); until("!document.querySelector('#list').innerText.includes('flagged')")
+    pg.evaluate("localStorage.removeItem('androidGmailCleaner.days')"); pg.evaluate("()=>{const k='androidGmailCleaner.days';localStorage[k]=JSON.stringify(window.KEEPDAYS)}")
     # sizes, progress and parking
     pg.click("#voiceBtn"); say("rank by size", "Ranked by most megabytes. Club. 30 emails, 15 unread. About 150 megabytes, "); shot("9_size")
     today = "JSON.parse(localStorage['androidGmailCleaner.days']).days.at(-1)"; r = pg.evaluate(today); assert r["binned"] == 0 and r["kept"] == 1 and r["total"] == 36 and r["senders"] == 3, r
@@ -126,6 +141,8 @@ with sync_playwright() as p:
     pg.evaluate("()=>{HTMLAnchorElement.prototype.click=function(){window.MAIL=this.href}}"); pg.click("#progMail"); pg.fill("#mailIn", "nope"); pg.click("#mailOk"); assert "doesn't look" in txt("#mailBad") and not pg.evaluate("window.MAIL||0")
     pg.fill("#mailIn", "me@example.com"); pg.click("#mailOk"); mail = U.unquote(pg.evaluate("MAIL")); assert mail.startswith("mailto:me@example.com?subject=Gmail clean-up progress") and "22/12/2026: 7,900 emails, 3,950 unread" in mail, mail
     pg.evaluate("window.MAIL=''"); pg.click("#progMail"); assert pg.evaluate("MAIL").startswith("mailto:me@example.com"); shot("13_progress"); pg.evaluate("document.querySelector('#progress').scrollTo(0,900)"); shot("14_progress2"); pg.click("#progress [data-close]")
+    pg.evaluate("()=>{const k='androidGmailCleaner.token',t=JSON.parse(sessionStorage[k]);window.T=sessionStorage[k];delete t.drive;sessionStorage[k]=JSON.stringify(t)}"); pg.click("#setBtn"); n = len(auth); pg.click("#syncText .link"); pg.wait_for_url("https://accounts.google.com/**"); assert len(auth) == n + 1 and "drive.appdata" in auth[-1]
+    st = U.parse_qs(U.urlparse(auth[-1]).query)["state"][0]; pg.goto(B + f"#access_token=TOK&expires_in=3600&state={st}&scope={U.quote(scope)}"); until("document.querySelector('#scanText').innerText.match(/^[0-9]+ sender/)")
     # a second device: gets the lists before reading anything, restores what the first one binned, and both agree
     pg.evaluate("localStorage.removeItem('androidGmailCleaner.days')"); pg.reload(); until("document.querySelector('#scanText').innerText.match(/^[0-9]+ sender/)")
     pg.click("#list .item:has-text('club@ride.nz') >> nth=0"); pg.click("#allBtn"); pg.click("#ask [data-cmd=yes]"); until("!document.querySelector('#undoBtn').disabled"); binned = [m for m in box if m["trash"]]; assert binned
@@ -141,7 +158,7 @@ with sync_playwright() as p:
     while drive["writes"] == w and time.time() < t0 + 15: pg.wait_for_timeout(100)
     pg = first; pg.reload(); until("document.querySelector('#scanText').innerText.match(/^[0-9]+ sender/)"); until("document.querySelector('#undoBtn').disabled"); until("document.querySelector('#scanText').innerText.match(/^[0-9]+ sender/)"); assert sum(int(x.split("\n")[-2]) for x in pg.locator("#list .item").all_inner_texts()) >= len(binned)
     pg.click("#progBtn"); assert "Binned0" in txt("#tiles").replace("\n", ""), txt("#tiles"); pg.click("#progress [data-close]"); pg.click("#setBtn"); assert "with 1 other device" in txt("#syncText"), txt("#syncText"); shot("18_sync"); pg.click("#settings [data-close]")
-    drive["on"] = False; pg.reload(); until("document.querySelector('#syncLine').innerText.includes('Drive API')"); until("document.querySelector('#scanText').innerText.match(/^[0-9]+ sender/)"); shot("19_driveoff"); drive["on"] = True; pg.click("#syncLine"); until("document.querySelector('#syncLine').hidden")
+    drive["on"] = False; pg.reload(); until("document.querySelector('#syncLine').innerText.includes('Drive API')"); until("document.querySelector('#scanText').innerText.match(/^[0-9]+ sender/)"); shot("19_driveoff"); drive["on"] = True; pg.click("#setBtn"); shot("23_link"); pg.click("#syncText .link"); until("document.querySelector('#syncText').innerText.startsWith('Synced')"); pg.click("#settings [data-close]"); until("document.querySelector('#syncLine').hidden")
     pg.click("#setBtn"); pg.click("#syncDel"); pg.click("#syncDel"); until("document.querySelector('#syncText').innerText.startsWith('Deleted')"); assert drive["file"] is None; pg.click("#settings [data-close]")
     expired[0] = True; pg.click("#scanBtn"); pg.wait_for_selector("#start:not([hidden])"); assert "run out" in txt("#startNote")
     # practice mode makes no connections

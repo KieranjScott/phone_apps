@@ -35,7 +35,9 @@
   .item.now { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
   .item .g { flex:1; min-width:0; } .item b, .item .s { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .item .s { color:var(--muted); font-size:.85rem; }
   .item .p { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; color:var(--muted); font-size:.85rem; }
+  .link { border:0; background:none; padding:10px 4px; margin:-10px -4px; font:inherit; font-weight:600; color:var(--accent); text-decoration:underline; }
   .badge { display:inline-block; font-size:.72rem; font-weight:600; border:1px solid var(--accent); color:var(--accent); border-radius:8px; padding:0 6px; margin-bottom:2px; }
+  .badge.flag { border-color:var(--warn-text); color:var(--warn-text); background:var(--warn-bg); margin-right:4px; }
   .item .n { flex:none; font-size:1.2rem; font-weight:700; text-align:right; font-variant-numeric:tabular-nums; } .item .n small { display:block; font-size:.72rem; font-weight:400; color:var(--muted); }
   .chips { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; } .chip { min-height:40px; border-radius:20px; padding:0 12px; border:1px solid var(--line); background:var(--bg); color:var(--text); font:inherit; font-size:.9rem; }
   .bar { height:6px; border-radius:3px; background:var(--line); overflow:hidden; margin:6px 0; } .bar i { display:block; height:100%; width:0; background:var(--accent); }
@@ -65,6 +67,14 @@
   <div class="row" style="flex-wrap:nowrap"><input type="text" class="skipIn" placeholder="mum@example.com or bnz.co.nz" autocapitalize="none" autocomplete="off" spellcheck="false" inputmode="email" aria-label="Address or domain" style="flex:3"><button class="btn skipAdd">Add</button></div>
   <div class="chips skipList"></div>
   <button class="btn banks" style="width:100%">Add the main NZ banks</button>
+  <h3>Never touch these subjects</h3>
+  <p class="muted">Any email with one of these words or phrases in its subject is left out and can't be binned here, whoever sent it.</p>
+  <div class="row" style="flex-wrap:nowrap"><input type="text" class="phrIn" placeholder="tax return" autocapitalize="none" autocomplete="off" aria-label="Subject phrase" style="flex:3"><button class="btn phrAdd">Add</button></div>
+  <div class="chips phrList"></div>
+  <h3>Grey list: check one by one</h3>
+  <p class="muted">Emails with one of these in the subject are flagged. "Bin all" leaves them behind, and you decide on each one.</p>
+  <div class="row" style="flex-wrap:nowrap"><input type="text" class="greyIn" placeholder="invoice" autocapitalize="none" autocomplete="off" aria-label="Grey list phrase" style="flex:3"><button class="btn greyAdd">Add</button></div>
+  <div class="chips greyList"></div>
   <h3>Connect</h3>
   <p class="muted" id="startNote"></p>
   <div class="row"><button class="btn main" id="signIn">Sign in with Google</button><button class="btn" id="tryDemo">Practise with pretend emails</button></div>
@@ -73,11 +83,12 @@
 <main id="main" hidden>
   <section class="card">
     <div class="row" style="align-items:center"><div style="flex:3"><b id="total"></b><div class="muted" id="scanText"></div></div><button class="btn" id="scanBtn"></button></div>
-    <button id="syncLine" class="chip" style="width:100%;text-align:left;margin-top:8px;border-radius:10px;padding:8px 12px" hidden></button>
+    <p id="syncLine" class="muted" style="margin:8px 0 0" hidden></p>
     <div class="bar" id="scanBar" hidden><i></i></div>
     <div class="row" style="margin-top:8px"><button class="btn" id="progBtn">Progress</button><button class="btn" id="markBtn">Marked</button><button class="btn" id="histBtn">History</button></div>
     <div class="row"><label class="f">Rank by<select id="rank"></select></label><label class="f">Filter<button class="btn" id="filterBtn" aria-expanded="false" style="width:100%"></button></label></div>
     <div id="filters" hidden>
+      <label class="sw">Flagged only (grey list)<input type="checkbox" id="fFlag"></label>
       <label class="sw">Unread only<input type="checkbox" id="fUnread"></label>
       <div class="row"><label class="f">Type<select id="fType"><option value="">Any</option></select></label><label class="f">Older than<select id="fAge"><option value="">Any age</option></select></label></div>
       <label class="f">Containing the words<input type="text" id="fText" autocomplete="off"></label>
@@ -106,6 +117,14 @@
   <h3>Never touch these senders</h3>
   <div class="row" style="flex-wrap:nowrap"><input type="text" class="skipIn" placeholder="mum@example.com or bnz.co.nz" autocapitalize="none" autocomplete="off" spellcheck="false" inputmode="email" aria-label="Address or domain" style="flex:3"><button class="btn skipAdd">Add</button></div>
   <div class="chips skipList"></div><button class="btn banks" style="width:100%">Add the main NZ banks</button>
+  <h3>Never touch these subjects</h3>
+  <p class="muted">Any email with one of these words or phrases in its subject is left out and can't be binned here, whoever sent it.</p>
+  <div class="row" style="flex-wrap:nowrap"><input type="text" class="phrIn" placeholder="tax return" autocapitalize="none" autocomplete="off" aria-label="Subject phrase" style="flex:3"><button class="btn phrAdd">Add</button></div>
+  <div class="chips phrList"></div>
+  <h3>Grey list: check one by one</h3>
+  <p class="muted">Emails with one of these in the subject are flagged. "Bin all" leaves them behind, and you decide on each one.</p>
+  <div class="row" style="flex-wrap:nowrap"><input type="text" class="greyIn" placeholder="invoice" autocapitalize="none" autocomplete="off" aria-label="Grey list phrase" style="flex:3"><button class="btn greyAdd">Add</button></div>
+  <div class="chips greyList"></div>
   <label class="f">Email reports to<input type="text" id="sReport" inputmode="email" autocapitalize="none" autocomplete="email" spellcheck="false"></label>
   <h3>Sync</h3>
   <label class="sw">Sync between my devices<input type="checkbox" id="sSync"></label>
@@ -159,12 +178,14 @@
     <li><b>Undo</b>: brings back the last thing binned, and again for the one before. To bring back any lot from the last 30 days, use <b>History</b>: search by sender, subject, word or date, then tick whole lots or single emails. <b>Repeat</b>: says it again. <b>Stop</b>: turns voice off.</li>
     <li><b>Mark</b> a sender, or say it: <b>park</b> (for the laptop) and <b>hold</b> (no processing needed) take it off the list and protect it from being binned. <b>Partly processed</b> labels it, and <b>current target</b> puts it at the top. <b>Clear mark</b> undoes any of them. <b>Marked</b> shows them all and saves the list as a file.</li>
     <li><b>Progress</b>: how many emails and senders you have left, and what you've cleared each day. <b>Email report</b> fills in an email to your saved address, and you tap Send.</li>
+    <li><b>Protected subjects</b>: in Settings, add words or phrases. Emails with one in the subject are left out and can't be binned.</li>
+    <li><b>Grey list</b>: in Settings, add phrases to flag. <b>Bin all</b> leaves flagged emails for you to check one by one. Say <b>only flagged</b> to see just those.</li>
     <li><b>Never touch</b>: adds the sender to your never-touch list.</li>
     <li><b>Rank by size</b>, <b>unread</b>, <b>newest</b>, <b>oldest</b>, <b>name</b> or <b>number</b>.</li>
     <li><b>Only unread</b>, <b>only promotions</b>, <b>older than a year</b>, <b>clear filter</b>. With a filter on, the first item is everything that matches, from all senders, so you can bin the lot.</li>
   </ul>
   <p>Sizes are estimates: Gmail is asked which emails are over certain sizes, and up to 600 of the largest are then looked up exactly.</p>
-  <p><b>Sync</b> keeps your never-touch list, marks, progress and history the same on your phone and laptop, through a hidden folder in your Google Drive that only this app can open. Each device does its own first scan.</p>
+  <p><b>Sync</b> keeps your never-touch lists, marks, progress and history the same on your phone and laptop, through a hidden folder in your Google Drive that only this app can open. Each device does its own first scan.</p>
   <p>It listens only after it finishes talking. Tap <b>Stop voice</b> to cut it short.</p>
   <p>Binned emails go to Gmail's Bin, where Google keeps them for 30 days. This app can't permanently delete or send anything.</p>
   <p>To keep the scan quick, the app asks Gmail for all of a sender's emails at once. Gmail's search can occasionally include a very similar address, so before a <b>Bin all</b> it checks up to 40 of them and takes out any that don't belong.</p>
@@ -180,12 +201,13 @@
   const BANKS = ["anz.co.nz", "anz.com", "asb.co.nz", "bnz.co.nz", "westpac.co.nz", "kiwibank.co.nz", "tsb.co.nz", "co-operativebank.co.nz", "sbsbank.co.nz", "heartland.co.nz", "rabobank.co.nz", "rabobank.com"];
 
   // ---------- settings (this phone only, not in the shared settings export) ----------
-  const cfg = Object.assign({ skip: [], marks: [], clientId: "", report: "", sync: true, listen: true, rate: 1, rank: "count" }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
+  const cfg = Object.assign({ skip: [], phrases: [], grey: [], marks: [], clientId: "", report: "", sync: true, listen: true, rate: 1, rank: "count" }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
   cfg.skip = (Array.isArray(cfg.skip) ? cfg.skip : []).map(C.cleanSkip).filter(Boolean);
+  ["phrases", "grey"].forEach(k => { cfg[k] = [...new Set((Array.isArray(cfg[k]) ? cfg[k] : []).map(C.cleanPhrase).filter(Boolean))]; });
   cfg.marks = (Array.isArray(cfg.marks) ? cfg.marks : []).filter(p => p && C.MARKS[p.mark] && C.parseFrom(p.addr).addr === p.addr).map(p => ({ addr: p.addr, mark: p.mark, name: String(p.name || p.addr).slice(0, 80), day: String(p.day || "") }));
   if (!C.RANKS[cfg.rank]) cfg.rank = "count";
   if (!/^[0-9a-f]{8}$/.test(cfg.dev)) cfg.dev = [...crypto.getRandomValues(new Uint8Array(4))].map(b => b.toString(16).padStart(2, "0")).join("");   // tells your devices apart
-  ["skipT", "markT"].forEach(k => { if (!cfg[k] || typeof cfg[k] !== "object") cfg[k] = {}; });   // when each entry last changed
+  ["skipT", "phraseT", "greyT", "markT"].forEach(k => { if (!cfg[k] || typeof cfg[k] !== "object") cfg[k] = {}; });   // when each entry last changed
   const saveCfg = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) {} };
 
   // ---------- the phone's own copy of the index: IDs, senders, and the previews already looked at ----------
@@ -196,7 +218,7 @@
   const db = () => new Promise((ok, no) => { const r = indexedDB.open("androidGmailCleaner", 1); r.onupgradeneeded = () => r.result.createObjectStore("s"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
   async function dbDo(fn) { try { const d = await db(); return await new Promise(ok => { const t = d.transaction("s", "readwrite"), q = fn(t.objectStore("s")); t.oncomplete = () => { d.close(); ok(q && q.result); }; t.onerror = t.onabort = () => { d.close(); ok(null); }; }); } catch (e) { return null; } }
   let saveT = 0;
-  const keep = () => { clearTimeout(saveT); saveT = 0; return mail && !mail.demo && email ? dbDo(s => s.put({ email, ids, owner, names, unread, meta, undo, scanned, guess, exact, sized, skip: cfg.skip.join() }, "index")) : null; };
+  const keep = () => { clearTimeout(saveT); saveT = 0; return mail && !mail.demo && email ? dbDo(s => s.put({ email, ids, owner, names, unread, meta, undo, scanned, guess, exact, sized, skip: listKey() }, "index")) : null; };
   function save(now) { if (!mail || mail.demo) return; if (now) keep(); else if (!saveT) saveT = setTimeout(keep, 1500); }   // binning and restoring are saved at once
   addEventListener("pagehide", () => { if (saveT) keep(); });
   function wipe() { clearTimeout(saveT); saveT = 0; ids = []; owner = new Map(); names = new Map(); unread = new Set(); meta = new Map(); undo = []; scanned = 0; guess = new Map(); exact = new Map(); sized = 0; gone.clear(); others = {}; }
@@ -209,7 +231,24 @@
   const markOf = a => (cfg.marks.find(p => p.addr === a) || {}).mark || "";
   const held = a => cfg.marks.length > 0 && !!(C.MARKS[markOf(a)] || {}).away;   // parked or on hold: not listed, read out or binned
   const sizeOf = id => exact.get(id) || guess.get(id) || 0;
-  const base = () => C.baseQuery(cfg.skip);
+  const base = () => C.baseQuery(cfg.skip, cfg.phrases), listKey = () => cfg.skip.join() + "|" + cfg.phrases.join();
+  // Every email with a protected phrase in its subject, from Gmail itself. Looked up again before binning if it's over 5 minutes old.
+  let shield = null, shieldAt = 0;
+  async function shielded() {
+    if (!cfg.phrases.length) return new Set();
+    if (!shield || Date.now() - shieldAt > 3e5) { const k = listKey(), s = new Set(await mail.list(C.phraseQuery(cfg.phrases), true)); if (k !== listKey()) return shielded(); shield = s; shieldAt = Date.now(); }
+    return shield;
+  }
+  const isSafe = (id, s) => s.has(id) || (meta.has(id) && C.hasPhrase(meta.get(id).subject, cfg.phrases));
+  // The grey list: emails with these phrases are flagged. "Bin all" leaves them, so each gets its own decision.
+  let flags = new Set(), flagKey = "", flagAt = 0;
+  async function flagged() {
+    const k = listKey() + "|" + cfg.grey.join();
+    if (k !== flagKey || Date.now() - flagAt > 3e5) { const s = cfg.grey.length && mail ? new Set(await mail.list(base() + " " + C.phraseQuery(cfg.grey), true)) : new Set(); if (k !== listKey() + "|" + cfg.grey.join()) return flagged(); flags = s; flagKey = k; flagAt = Date.now(); changed(); }
+    return flags;
+  }
+  const isFlag = id => cfg.grey.length > 0 && (flags.has(id) || (meta.has(id) && C.hasPhrase(meta.get(id).subject, cfg.grey)));
+  async function dropSafe() { shield = null; if (!mail || !cfg.phrases.length) return; const s = await shielded(), out = ids.filter(id => isSafe(id, s)); if (out.length) { out.forEach(id => meta.delete(id)); drop(out); note(); save(); changed(); } }
   function problem(e) {
     if (e && e.signIn) { stopScan(); voiceOff(); showStart(e.message); V.say(e.message, cfg.rate); return; }
     const t = (e && e.message) || "Something went wrong."; tell(t); if (voiceOn) V.say(t, cfg.rate).then(ok => { if (ok) listen(); });
@@ -225,8 +264,8 @@
       const a = owner.get(id); if (a !== undefined && (off(a) || held(a))) return;
       hits++; bytes += sizeOf(id); if (unread.has(id)) un++; if (first < 0) first = i;
       if (a === undefined) return;
-      let g = m.get(a); if (!g) { m.set(a, g = { addr: a, name: names.get(a) || a || "Unknown sender", count: 0, unread: 0, newest: i, size: 0 }); senders++; }
-      g.count++; g.size += sizeOf(id); if (unread.has(id)) g.unread++;
+      let g = m.get(a); if (!g) { m.set(a, g = { addr: a, name: names.get(a) || a || "Unknown sender", count: 0, unread: 0, newest: i, size: 0, flags: 0 }); senders++; }
+      g.count++; if (isFlag(id)) g.flags++; g.size += sizeOf(id); if (unread.has(id)) g.unread++;
     });
     const list = C.rank([...m.values()], cfg.rank), at = list.findIndex(g => markOf(g.addr) === "target");
     if (at > 0) list.unshift(...list.splice(at, 1));   // the current target stays at the top
@@ -256,7 +295,7 @@
       if (!G.length) box.append(mk("p", "muted", scan ? "Finding your biggest senders…" : fset ? "Nothing matches that filter." : "Nothing left to clean. Nice."));
       G.slice(0, shown).forEach(x => {
         const b = mk("button", "item" + (x === g ? " now" : "")), t = mk("span", "g"), n = mk("span", "n", x.count.toLocaleString("en-NZ"));
-        if (markOf(x.addr)) t.append(mk("span", "badge", C.MARKS[markOf(x.addr)].name)); t.append(mk("b", "", x.name), mk("span", "s", x.addr === ALL ? fl + " · " + C.plural(x.senders, "sender") : x.addr)); if (sizeText(x)) t.append(mk("span", "s", sizeText(x).replace(/^[au]/, c => c.toUpperCase()).replace(",", " ·"))); n.append(mk("small", "", x.unread.toLocaleString("en-NZ") + " unread"));
+        if (x.flags) t.append(mk("span", "badge flag", "⚑ " + num(x.flags) + " flagged")); if (markOf(x.addr)) t.append(mk("span", "badge", C.MARKS[markOf(x.addr)].name)); t.append(mk("b", "", x.name), mk("span", "s", x.addr === ALL ? fl + " · " + C.plural(x.senders, "sender") : x.addr)); if (sizeText(x)) t.append(mk("span", "s", sizeText(x).replace(/^[au]/, c => c.toUpperCase()).replace(",", " ·"))); n.append(mk("small", "", x.unread.toLocaleString("en-NZ") + " unread"));
         b.append(t, n); b.onclick = () => { cur = x.addr; run("open"); }; box.append(b);
       });
       $("more").hidden = G.length <= shown;
@@ -264,7 +303,7 @@
       const from = Math.max(0, pos - 2);
       emails.slice(from, from + 25).forEach((id, i) => {
         const m = meta.get(id), b = mk("button", "item" + (from + i === pos ? " now" : "")), t = mk("span", "g");
-        t.append(mk("b", "", m ? m.subject : "…"), mk("span", "s", m ? (group === ALL ? m.name + " · " : "") + C.when(m.date) : ""), mk("span", "p", m ? m.preview : ""));
+        if (isFlag(id)) t.append(mk("span", "badge flag", "⚑ Flagged")); t.append(mk("b", "", m ? m.subject : "…"), mk("span", "s", m ? (group === ALL ? m.name + " · " : "") + C.when(m.date) : ""), mk("span", "p", m ? m.preview : ""));
         b.append(t); b.onclick = () => { pos = from + i; go(); }; box.append(b);
       });
       $("more").hidden = true;
@@ -296,7 +335,7 @@
         for (const m of [guess, exact]) for (const id of [...m.keys()]) if (!keep.has(id)) m.delete(id);
         for (const id of [...owner.keys()]) if (!keep.has(id)) owner.delete(id);
         for (const id of [...meta.keys()]) if (!keep.has(id)) meta.delete(id);
-        const fq = C.filterQuery(filter); if (fq) fset = new Set(await box.list(q + " " + fq, false)); if (!alive()) return;
+        const fq = C.filterQuery(filter, cfg.grey); if (fq) fset = new Set(await box.list(q + " " + fq, false)); if (!alive()) return;
         changed(); save();
       }
       const asked = new Set(), left = ids.filter(id => !owner.has(id));
@@ -353,7 +392,7 @@
         if (!g) t += scan ? "Still looking for senders." : "There are no more senders here.";
         else {
           cur = g.addr; const few = idsOf(g.addr).slice(0, 3); if (voiceOn) await need(few); if (me !== step) return;
-          t += (g.addr === ALL ? "Everything " + C.filterLabel(filter) + ". " + C.plural(g.count, "email") + " from " + C.plural(g.senders, "sender") : (markOf(g.addr) ? C.MARKS[markOf(g.addr)].name + ". " : "") + C.sayable(g.name, 60) + ". " + C.plural(g.count, "email") + ", " + (g.unread === g.count ? "all unread" : g.unread ? g.unread + " unread" : "all opened")) + ". " + (sizeText(g) ? sizeText(g).replace(/^[au]/, c => c.toUpperCase()).replace(" MB", " megabytes").replace(" GB", " gigabytes").replace("%", " percent") + ". " : "");
+          t += (g.addr === ALL ? "Everything " + C.filterLabel(filter) + ". " + C.plural(g.count, "email") + " from " + C.plural(g.senders, "sender") : (markOf(g.addr) ? C.MARKS[markOf(g.addr)].name + ". " : "") + C.sayable(g.name, 60) + ". " + C.plural(g.count, "email") + ", " + (g.unread === g.count ? "all unread" : g.unread ? g.unread + " unread" : "all opened")) + ". " + (sizeText(g) ? sizeText(g).replace(/^[au]/, c => c.toUpperCase()).replace(" MB", " megabytes").replace(" GB", " gigabytes").replace("%", " percent") + ". " : "") + (g.flags ? num(g.flags) + " flagged. " : "");
           const subj = [...new Set(few.map(id => meta.get(id)).filter(Boolean).map(m => C.sayable(m.subject, 70)))];
           if (subj.length) t += "Latest: " + subj.join(". ") + ". ";
         }
@@ -361,7 +400,7 @@
       else {
         const id = emails[pos]; await need([id]); if (me !== step) return;
         const m = meta.get(id); if (!m || emails[pos] !== id || (group !== ALL && owner.get(id) !== group)) { emails = emails.filter(x => x !== id); if (pos >= emails.length) pos = Math.max(0, emails.length - 1); return go(before); }
-        t += (group === ALL ? "From " + C.sayable(m.name, 40) + ", " : "") + C.when(m.date) + ". " + C.sayable(m.subject, 120) + ". " + C.sayable(m.preview, 200);
+        t += (isFlag(id) ? "Flagged. " : "") + (group === ALL ? "From " + C.sayable(m.name, 40) + ", " : "") + C.when(m.date) + ". " + C.sayable(m.subject, 120) + ". " + C.sayable(m.preview, 200);
         need(emails.slice(pos + 1, pos + 6)).then(draw, () => {});   // get the next few ready
       }
       ready(); if (voiceOn && await V.say(t, cfg.rate) && me === step) listen();
@@ -378,13 +417,17 @@
       while (bad && rounds++ < 3 && list.length) { bad = await need(list.filter((x, i) => Math.floor(i / gap) !== Math.floor((i - 1) / gap))); list = list.filter(id => owner.get(id) === a && ids.includes(id)); }
       if (bad) { inside ? emails = list : 0; return speak("Gmail keeps mixing another sender in with this one, so I won't bin them all at once. Open it and go one by one."); }
     }
+    if (cfg.phrases.length) { const s = await shielded(), safe = list.filter(id => isSafe(id, s)); if (safe.length) { drop(safe); list = list.filter(id => !safe.includes(id)); } }
+    const had = list.length; if (cfg.grey.length) { await flagged(); list = list.filter(id => !isFlag(id)); }
+    const left = had - list.length; if (left && !list.length) return speak((left === 1 ? "The only email here is flagged" : "All " + num(left) + " emails here are flagged") + ", so go through them one at a time.");
     if (!list.length) return go();
     const who = a === ALL ? "matching your filter" : "from " + C.sayable(names.get(a) || a, 60);
-    asking = { list, text: "Bin " + (list.length === 1 ? "1 email " : "all " + list.length.toLocaleString("en-NZ") + " emails ") + who + "?" };
+    asking = { list, text: "Bin " + (list.length === 1 ? "1 email " : "all " + list.length.toLocaleString("en-NZ") + " emails ") + who + "?" + (left ? " " + C.plural(left, "flagged email") + " will stay for you to check." : "") };
     return speak(asking.text + (voiceOn ? " Yes or no?" : ""));
   }
   async function bin(list, all) {
-    const here = new Set(ids); list = list.filter(id => { const o = owner.get(id); return here.has(id) && !(o !== undefined && (off(o) || held(o))); });   // last check against the never-touch list and the parked and held marks
+    const here = new Set(ids), safe = await shielded(); list = list.filter(id => { const o = owner.get(id); return here.has(id) && !isSafe(id, safe) && !(all && isFlag(id)) && !(o !== undefined && (off(o) || held(o))); });   // last check against the never-touch lists and the parked and held marks
+    if (!list.length) { await dropSafe(); return go("That's protected, so it wasn't binned."); }
     const done = [], order = new Map(ids.map((x, i) => [x, i]));
     try { await mail.bin(list, false, part => done.push(...part)); }
     finally {
@@ -418,10 +461,12 @@
 
   // ---------- filters and ranking ----------
   async function setFilter(f) {
-    const q = C.filterQuery(f), box = mail;
+    if (f.flag && !cfg.grey.length) return speak("Your grey list is empty. Add phrases to it in Settings.");
+    if (f.flag) await flagged();
+    const q = C.filterQuery(f, cfg.grey), box = mail;
     const s = q ? new Set(await box.list(base() + " " + q, true)) : null; if (mail !== box) return;
     filter = f; fset = s; level = "groups"; cur = ""; seen = new Set(); past = []; shown = 60; cache = null;
-    $("fUnread").checked = !!f.unread; $("fType").value = f.type || ""; $("fAge").value = f.age || ""; $("fText").value = f.text || "";
+    $("fFlag").checked = !!f.flag; $("fUnread").checked = !!f.unread; $("fType").value = f.type || ""; $("fAge").value = f.age || ""; $("fText").value = f.text || "";
     return go(q ? "Filter on." : "Filter off.");
   }
   function setRank(r) { cfg.rank = r; saveCfg(); level = "groups"; cur = ""; seen = new Set(); past = []; cache = null; return go("Ranked by " + C.RANKS[r].toLowerCase() + "."); }
@@ -460,7 +505,7 @@
       else if (c === "history") { voiceOff(); showHist(); }
       else if (c === "progress") await speak(progressText());
       else if (k === "rank") await setRank(v);
-      else if (k === "filter") await setFilter(v === "off" ? {} : Object.assign({}, filter, v === "unread" ? { unread: true } : C.TYPES[v] ? { type: v } : { age: v }));
+      else if (k === "filter") await setFilter(v === "off" ? {} : Object.assign({}, filter, v === "flag" ? { flag: true } : v === "unread" ? { unread: true } : C.TYPES[v] ? { type: v } : { age: v }));
       else if (c === "help") await speak(level === "groups" ? "Say bin all, open, next, previous, undo, park, hold, partly processed, current target, never touch, progress, repeat, or stop. You can also say rank by size, rank by unread, or only promotions, or older than a year." : "Say bin, next, previous, bin all, undo, back, or stop.");
       else await go();
     } catch (e) { problem(e); } finally { if (me === turn) ready(); }
@@ -599,7 +644,7 @@
   }
   async function searchHist() {
     const t = $("hText").value.trim(), q = C.filterQuery({ text: t }); hSel = new Set(); hShow = 30; hHits = null; $("hMsg").textContent = "";
-    if (q) { $("hMsg").textContent = "Searching…"; try { hHits = new Set(await mail.list("in:trash " + base() + " " + q, true)); $("hMsg").textContent = ""; } catch (e) { $("hMsg").textContent = e.message; if (e.signIn) { $("history").close(); return problem(e); } } }
+    if (q) { $("hMsg").textContent = "Searching…"; try { hHits = new Set(await mail.list("in:trash " + C.baseQuery(cfg.skip) + " " + q, true)); $("hMsg").textContent = ""; } catch (e) { $("hMsg").textContent = e.message; if (e.signIn) { $("history").close(); return problem(e); } } }
     drawHist();
   }
   function showHist() { hLot = null; hHits = null; hSel = new Set(); hShow = 30; ["hText", "hFrom", "hTo"].forEach(k => { $(k).value = ""; }); $("hMsg").textContent = "Tick what you want back. It works for 30 days, unless you empty Gmail's Bin or sign out here first."; if (!$("history").open) $("history").showModal(); drawHist(); }
@@ -639,13 +684,17 @@
   const syncOn = () => !!mail && !mail.demo && cfg.sync;
   function syncSoon() { if (syncOn()) { clearTimeout(syncT); syncT = setTimeout(sync, 4000); } }
   function toDoc() {
-    const skip = {}, marks = {};
+    const skip = {}, marks = {}, phrases = {}, grey = {};
+    new Set([...cfg.grey, ...Object.keys(cfg.greyT)]).forEach(p => { grey[p] = { on: cfg.grey.includes(p), t: cfg.greyT[p] || 1 }; });
+    new Set([...cfg.phrases, ...Object.keys(cfg.phraseT)]).forEach(p => { phrases[p] = { on: cfg.phrases.includes(p), t: cfg.phraseT[p] || 1 }; });
     new Set([...cfg.skip, ...Object.keys(cfg.skipT)]).forEach(e => { skip[e] = { on: cfg.skip.includes(e), t: cfg.skipT[e] || 1 }; });
     new Set([...cfg.marks.map(p => p.addr), ...Object.keys(cfg.markT)]).forEach(a => { const p = cfg.marks.find(x => x.addr === a) || {}; marks[a] = { mark: p.mark || "", name: p.name || "", day: p.day || "", t: cfg.markT[a] || 1 }; });
-    return C.cleanDoc({ v: 1, skip, marks, report: { v: cfg.report, t: cfg.reportT || (cfg.report ? 1 : 0) }, parts: Object.assign({}, others, { [cfg.dev]: own() }) });
+    return C.cleanDoc({ v: 1, skip, phrases, grey, marks, report: { v: cfg.report, t: cfg.reportT || (cfg.report ? 1 : 0) }, parts: Object.assign({}, others, { [cfg.dev]: own() }) });
   }
   function takeDoc(m, mineT) {   // use what the other devices have changed
     const had = new Set(cfg.skip); cfg.skip = Object.keys(m.skip).filter(e => m.skip[e].on).sort(); cfg.skipT = {}; Object.keys(m.skip).forEach(e => { cfg.skipT[e] = m.skip[e].t; });
+    const hadP = cfg.phrases; cfg.phrases = Object.keys(m.phrases).filter(p => m.phrases[p].on).sort(); cfg.phraseT = {}; Object.keys(m.phrases).forEach(p => { cfg.phraseT[p] = m.phrases[p].t; });
+    cfg.grey = Object.keys(m.grey).filter(p => m.grey[p].on).sort(); cfg.greyT = {}; Object.keys(m.grey).forEach(p => { cfg.greyT[p] = m.grey[p].t; });
     cfg.markT = {}; cfg.marks = []; Object.entries(m.marks).forEach(([a, x]) => { cfg.markT[a] = x.t; if (x.mark) cfg.marks.push({ addr: a, mark: x.mark, name: x.name || a, day: x.day }); });
     cfg.report = m.report.v; cfg.reportT = m.report.t; saveCfg();
     others = Object.assign({}, m.parts); delete others[cfg.dev]; dbDo(s => s.put(others, "others"));
@@ -655,7 +704,9 @@
     const P = Object.values(others), back = new Set(P.flatMap(p => p.rest.map(x => x.join(" "))));
     undo.forEach(u => { const k = u.ids.map((x, i) => i).filter(i => !back.has(u.lot + " " + u.ids[i])); if (k.length < u.ids.length) { u.at = k.map(i => u.at[i]); u.ids = k.map(i => u.ids[i]); } }); undo = undo.filter(u => u.ids.length);
     const binned = allUndo().filter(u => u.far && u.lot > scanned).flatMap(u => u.ids); binned.forEach(x => gone.add(x)); if (ids.length && binned.length) drop(binned);
-    const again = [...had].some(e => !cfg.skip.includes(e)) || P.some(p => p.backAt > scanned);
+    flagged().catch(() => {});
+    if (cfg.phrases.join() !== hadP.join()) dropSafe().catch(() => {});
+    const again = hadP.some(p => !cfg.phrases.includes(p)) || [...had].some(e => !cfg.skip.includes(e)) || P.some(p => p.backAt > scanned);
     if (cfg.skip.some(e => !had.has(e))) purge(); else drawSkip();
     if (again && scanned) { gone.clear(); binnedNow().forEach(x => gone.add(x)); stopScan(); startScan(true); }
     changed(); save();
@@ -678,9 +729,11 @@
       finally { syncing = null; drawSync(); }
     })();
   }
+  function syncTap() { if (!Auth.canSync()) Auth.signIn(cfg.clientId, cfg.email, true); else sync(); }
   function drawSync() {
-    const t = !cfg.sync ? "Sync is off." : syncBad ? syncBad : !Auth.canSync() ? "Not syncing yet. Tap here to sign in again and allow the Drive tick box." : syncAt ? "Synced " + new Date(syncAt).toLocaleTimeString("en-NZ", { hour: "numeric", minute: "2-digit" }) + (Object.keys(others).length ? ", with " + C.plural(Object.keys(others).length, "other device") : "") : "Syncing…";
-    $("syncText").textContent = t; $("syncLine").textContent = t; $("syncLine").hidden = !syncOn() || (!syncBad && Auth.canSync());
+    const t = !cfg.sync ? "Sync is off." : syncBad ? syncBad : !Auth.canSync() ? "Sync starts once you've signed in." : syncAt ? "Synced " + new Date(syncAt).toLocaleTimeString("en-NZ", { hour: "numeric", minute: "2-digit" }) + (Object.keys(others).length ? ", with " + C.plural(Object.keys(others).length, "other device") : "") : "Syncing…";
+    const act = cfg.sync && mail && !mail.demo && !Auth.canSync() ? ["Not syncing yet. Tap ", "here", " to sign in again. If Google shows tick boxes, tick them all."] : syncBad ? [syncBad + " Tap ", "here", " to try again."] : null;
+    [$("syncText"), $("syncLine")].forEach(b => { b.textContent = act ? "" : t; if (act) { const a = mk("button", "link", act[1]); a.type = "button"; a.onclick = syncTap; b.append(act[0], a, act[2]); } }); $("syncLine").hidden = !syncOn() || (!syncBad && Auth.canSync());
   }
   setInterval(() => { if (!document.hidden) sync(); }, 120e3);
   document.addEventListener("visibilitychange", () => { if (document.hidden ? syncAt : Date.now() - syncAt > 60e3) sync(); });
@@ -703,6 +756,13 @@
 
   // ---------- never-touch list ----------
   function putSkip(list) { list.forEach(e => { if (!cfg.skip.includes(e)) cfg.skip.push(e); cfg.skipT[e] = Date.now(); }); cfg.skip.sort(); saveCfg(); purge(); syncSoon(); }
+  function putPhrase(p, on) {
+    cfg.phrases = cfg.phrases.filter(x => x !== p); if (on) cfg.phrases.push(p); cfg.phrases.sort(); cfg.phraseT[p] = Date.now(); saveCfg(); drawSkip(); syncSoon(); shield = null;
+    if (scan) { stopScan(); startScan(true); } if (on) dropSafe().catch(problem); else if (mail) tell("Removed. Tap Refresh to include those emails.");
+  }
+  function putGrey(p, on) { cfg.grey = cfg.grey.filter(x => x !== p); if (on) cfg.grey.push(p); cfg.grey.sort(); cfg.greyT[p] = Date.now(); saveCfg(); drawSkip(); syncSoon(); if (mail) { changed(); flagged().catch(problem); } }
+  function addGrey(t) { const p = C.cleanPhrase(t); if (!p) { tell("Type a word or phrase from the subject."); return false; } putGrey(p, true); return true; }
+  function addPhrase(t) { const p = C.cleanPhrase(t); if (!p) { tell("Type a word or phrase from the subject."); return false; } putPhrase(p, true); return true; }
   function addSkip(t) {
     const e = C.cleanSkip(t); if (!e) { tell("Type a full email address, or the part after the @, like bnz.co.nz."); return false; }
     putSkip([e]); return true;
@@ -717,6 +777,7 @@
     drawSkip(); changed();
   }
   function drawSkip() {
+    [["phrList", "phrases", putPhrase], ["greyList", "grey", putGrey]].forEach(([cls, k, put]) => document.querySelectorAll("." + cls).forEach(b => { b.textContent = ""; if (!cfg[k].length) b.append(mk("span", "muted", "No phrases yet.")); cfg[k].forEach(p => { const c = mk("button", "chip", "“" + p + "”  ✕"); c.setAttribute("aria-label", "Remove " + p); c.onclick = () => { if (confirmTwice(c)) put(p, false); }; b.append(c); }); }));
     document.querySelectorAll(".skipList").forEach(b => { b.textContent = ""; if (!cfg.skip.length) b.append(mk("span", "muted", "Nobody added yet.")); cfg.skip.forEach(e => { const c = mk("button", "chip", e + "  ✕"); c.setAttribute("aria-label", "Remove " + e); c.onclick = () => { if (!confirmTwice(c)) return; cfg.skip = cfg.skip.filter(x => x !== e); cfg.skipT[e] = Date.now(); saveCfg(); syncSoon(); drawSkip(); if (mail) tell("Removed. Tap Refresh to include their emails."); }; b.append(c); }); });
   }
   function confirmTwice(b, ask) { if (b.dataset.sure) return true; b.dataset.sure = 1; const t = b.textContent; b.textContent = ask || "Tap again to remove"; setTimeout(() => { delete b.dataset.sure; b.textContent = t; }, 3000); return false; }
@@ -734,11 +795,12 @@
     try {
       const who = await box.profile(); if (!who) throw new Error("Gmail didn't say whose mailbox this is. Try again.");
       reset(); const old = await dbDo(s => s.get("index")); mail = box; email = who;
-      others = (await dbDo(s => s.get("others"))) || {}; hadIndex = !!(old && old.email === who); syncAt = 0; syncBad = "";
-      if (old && old.email === who && Array.isArray(old.ids)) { ({ ids, owner, names, unread, meta, undo, scanned } = old); guess = old.guess || guess; exact = old.exact || exact; sized = old.sized || 0; note(); if (old.skip !== cfg.skip.join()) purge(); }
+      others = (await dbDo(s => s.get("others"))) || {}; hadIndex = !!(old && old.email === who); shield = null; flagKey = ""; let stale = false; syncAt = 0; syncBad = "";
+      if (old && old.email === who && Array.isArray(old.ids)) { ({ ids, owner, names, unread, meta, undo, scanned } = old); guess = old.guess || guess; exact = old.exact || exact; sized = old.sized || 0; note(); if (old.skip !== listKey()) { stale = true; purge(); } }
       cfg.email = who; saveCfg(); showMain(); drawSync();
       if (await Promise.race([sync(), new Promise(r => setTimeout(r, 20e3))]) === false && mail !== box) return;   // first, so the never-touch list is in place before anything is read
-      startScan(Date.now() - scanned > 6 * 3600e3);
+      flagged().catch(() => {});
+      startScan(stale || Date.now() - scanned > 6 * 3600e3);
     } catch (e) { mail = null; showStart(e.message); }
   }
 
@@ -750,15 +812,15 @@
   Object.entries(C.RANKS).forEach(([k, v]) => $("rank").add(new Option(v, k))); $("rank").onchange = e => run("rank:" + e.target.value);
   Object.entries(C.TYPES).forEach(([k, v]) => $("fType").add(new Option(v, k))); Object.entries(C.AGES).forEach(([k, v]) => $("fAge").add(new Option(v[0].toUpperCase() + v.slice(1), k)));
   $("filterBtn").onclick = () => { const h = $("filters").hidden = !$("filters").hidden; $("filterBtn").setAttribute("aria-expanded", String(!h)); };
-  $("fApply").onclick = () => { $("filters").hidden = true; setFilter({ unread: $("fUnread").checked, type: $("fType").value, age: $("fAge").value, text: $("fText").value }).catch(problem); };
+  $("fApply").onclick = () => { $("filters").hidden = true; setFilter({ flag: $("fFlag").checked, unread: $("fUnread").checked, type: $("fType").value, age: $("fAge").value, text: $("fText").value }).catch(problem); };
   $("fClear").onclick = () => { $("filters").hidden = true; setFilter({}).catch(problem); };
   document.querySelectorAll(".skipAdd").forEach(b => { const i = b.parentNode.querySelector(".skipIn"); b.onclick = () => { if (addSkip(i.value)) i.value = ""; }; i.onkeydown = e => { if (e.key === "Enter") b.click(); }; });
+  [[".phrAdd", ".phrIn", addPhrase], [".greyAdd", ".greyIn", addGrey]].forEach(([add, inp, fn]) => document.querySelectorAll(add).forEach(b => { const i = b.parentNode.querySelector(inp); b.onclick = () => { if (fn(i.value)) i.value = ""; }; i.onkeydown = e => { if (e.key === "Enter") b.click(); }; }));
   document.querySelectorAll(".banks").forEach(b => { b.onclick = () => { putSkip(BANKS); tell("Added. Check your own bank is in the list."); }; });
   $("signIn").onclick = () => Auth.signIn(cfg.clientId, cfg.email, cfg.sync);
-  $("syncLine").onclick = () => { if (!Auth.canSync()) Auth.signIn(cfg.clientId, cfg.email, true); else sync(); };
   $("sSync").onchange = e => { cfg.sync = e.target.checked; saveCfg(); syncBad = ""; drawSync(); if (cfg.sync) sync(); };
   $("syncDel").onclick = async e => { if (!confirmTwice(e.target, "Tap again to delete it")) return; try { if (!mail || mail.demo || !Auth.canSync()) throw new Error("Sign in first."); await syncing; cfg.sync = false; saveCfg(); $("sSync").checked = false; clearTimeout(syncT); await mail.drive.remove(); others = {}; dbDo(s => s.delete("others")); drawSync(); changed(); $("syncText").textContent = "Deleted from Google Drive, and sync is off on this device. Turn it off on your others too, or they'll put it back."; } catch (x) { $("syncText").textContent = x.message; } };
-  $("tryDemo").onclick = () => { reset(); mail = demo(); email = "practice@example.com"; showMain(); startScan(true); };
+  $("tryDemo").onclick = () => { reset(); shield = null; flagKey = ""; mail = demo(); email = "practice@example.com"; showMain(); flagged().catch(() => {}); startScan(true); };
   $("histBtn").onclick = showHist; $("hGo").onclick = searchHist; $("hClear").onclick = showHist; $("hText").onkeydown = e => { if (e.key === "Enter") searchHist(); };
   $("hBack").onclick = () => { hLot = null; hShow = 30; drawHist(); }; $("hMore").onclick = () => { hShow += 30; drawHist(); }; $("hRestore").onclick = restoreTicked;
   $("progBtn").onclick = showProgress; $("markBtn").onclick = showMarked;
