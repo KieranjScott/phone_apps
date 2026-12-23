@@ -78,12 +78,13 @@
       },
       // One email's sender, subject, date and preview (never the whole email). null if it no longer exists.
       async meta(id, urgent) {
-        const r = await call("messages/" + id + "?format=metadata&metadataHeaders=From&metadataHeaders=Subject&fields=id,snippet,internalDate,payload/headers", 20, urgent);
+        const r = await call("messages/" + id + "?format=metadata&metadataHeaders=From&metadataHeaders=Subject&fields=id,sizeEstimate,snippet,internalDate,payload/headers", 20, urgent);
         if (!r) return null;
         const h = n => { const x = ((r.payload && r.payload.headers) || []).find(y => String(y.name).toLowerCase() === n); return x ? String(x.value) : ""; };
         const f = Core.parseFrom(h("from"));
-        return { addr: f.addr, name: f.name, subject: Core.decodeWords(h("subject")).slice(0, 200) || "(no subject)", date: +r.internalDate || 0, preview: Core.cleanPreview(r.snippet).slice(0, 300) };
+        return { addr: f.addr, name: f.name, subject: Core.decodeWords(h("subject")).slice(0, 200) || "(no subject)", date: +r.internalDate || 0, size: +r.sizeEstimate || 0, preview: Core.cleanPreview(r.snippet).slice(0, 300) };
       },
+      async size(id) { const r = await call("messages/" + id + "?format=minimal&fields=sizeEstimate", 20, false); return (r && +r.sizeEstimate) || 0; },
       // The one change this app can make: put emails in the Bin, or take them out again. onDone(ids) after each 1,000.
       async bin(ids, undo, onDone) {
         for (let i = 0; i < ids.length; i += 1000) {
@@ -105,23 +106,25 @@
       ["Library", "notices@library.example", 5, ["Your books are due on Friday"], "updates"],
       ["Sam Example", "sam@friend.example", 2, ["Bike this weekend?"], ""]];
     const box = []; let n = 0;
-    S.forEach(([name, addr, c, subj, type], s) => { for (let i = 0; i < c; i++) box.push({ id: "demo" + (n++), name, addr, type, subject: subj[i % subj.length], date: Date.now() - (i * (9 + s * 4) + s) * 864e5, unread: (i * 7 + s) % 3 !== 0, bin: false, preview: "This is a pretend email from " + name + ", so you can try the voice and the buttons safely." }); });
+    S.forEach(([name, addr, c, subj, type], s) => { for (let i = 0; i < c; i++) box.push({ id: "demo" + (n++), size: (s === 1 ? 9e5 : 3e4) + i * 7e3, name, addr, type, subject: subj[i % subj.length], date: Date.now() - (i * (9 + s * 4) + s) * 864e5, unread: (i * 7 + s) % 3 !== 0, bin: false, preview: "This is a pretend email from " + name + ", so you can try the voice and the buttons safely." }); });
     box.sort((a, b) => b.date - a.date);
     const age = { "1m": 30, "6m": 182, "1y": 365, "2y": 730, "5y": 1825 }, wait = () => new Promise(r => setTimeout(r, 15));
     return {
       demo: true, async profile() { return "practice@example.com"; },
       async list(q) {
         await wait(); const text = (/\(([^)]*)\)/.exec(q) || [, ""])[1].toLowerCase(), w = q.replace(/\([^)]*\)/g, " ").split(/\s+/);
-        return box.filter(m => !m.bin && w.every(t => {
+        return box.filter(m => m.bin === w.includes("in:trash") && w.every(t => {
           if (t.startsWith("-from:")) return !Core.isSkipped(m.addr, [t.slice(6)]);
           if (t.startsWith("from:")) return m.addr === t.slice(5);
           if (t === "is:unread") return m.unread;
+          if (t.startsWith("larger:")) return m.size > +t.slice(7);
           if (t.startsWith("older_than:")) return m.date < Date.now() - age[t.slice(11)] * 864e5;
           if (t.startsWith("category:")) return m.type === t.slice(9);
           return true;
         }) && (!text || (m.name + " " + m.subject + " " + m.preview).toLowerCase().includes(text))).map(m => m.id);
       },
-      async meta(id) { await wait(); const m = box.find(x => x.id === id); return m && { addr: m.addr, name: m.name, subject: m.subject, date: m.date, preview: m.preview }; },
+      async meta(id) { await wait(); const m = box.find(x => x.id === id); return m && { addr: m.addr, name: m.name, subject: m.subject, date: m.date, size: m.size, preview: m.preview }; },
+      async size(id) { const m = box.find(x => x.id === id); return m ? m.size : 0; },
       async bin(ids, undo, onDone) { await wait(); const s = new Set(ids); box.forEach(m => { if (s.has(m.id)) m.bin = !undo; }); onDone(ids); }
     };
   }

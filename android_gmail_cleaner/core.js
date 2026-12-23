@@ -59,11 +59,12 @@
   };
 
   // ---------- ranking ----------
-  Core.RANKS = { count: "Most emails", unread: "Most unread", never: "Least opened", newest: "Newest", oldest: "Longest since last email", name: "Name, A to Z" };
+  Core.RANKS = { count: "Most emails", size: "Most megabytes", unread: "Most unread", never: "Least opened", newest: "Newest", oldest: "Longest since last email", name: "Name, A to Z" };
   // groups: [{ name, addr, count, unread, newest }], where newest is the place in the mailbox (0 = latest email).
   Core.rank = function (groups, by) {
     const f = {
       count: (a, b) => b.count - a.count,
+      size: (a, b) => (b.size || 0) - (a.size || 0),
       unread: (a, b) => b.unread - a.unread,
       never: (a, b) => b.unread / b.count - a.unread / a.count,
       newest: (a, b) => a.newest - b.newest,
@@ -106,6 +107,58 @@
   };
   Core.plural = (n, w) => n.toLocaleString("en-NZ") + " " + w + (n === 1 ? "" : "s");
 
+  // ---------- sizes ----------
+  // Asking Gmail for every email's exact size would be slow, so emails are put in size bands with a few quick searches,
+  // and only the biggest are looked up exactly. [over this many bytes, best guess for an email in the band]
+  Core.BANDS = [[0, 8e3], [15e3, 25e3], [40e3, 62e3], [1e5, 15e4], [25e4, 4e5], [6e5, 9e5], [15e5, 25e5]];
+  Core.mb = function (b) {
+    const m = (b || 0) / 1e6;
+    return m >= 1000 ? (m / 1000).toFixed(1) + " GB" : m >= 10 ? Math.round(m) + " MB" : m >= 0.1 ? m.toFixed(1) + " MB" : "under 0.1 MB";
+  };
+  Core.pct = (part, all) => { const p = all ? part / all * 100 : 0; return p >= 9.95 ? Math.round(p) + "%" : p >= 0.1 ? p.toFixed(1) + "%" : "under 0.1%"; };
+
+  // ---------- daily progress ----------
+  // One line a day: { day, total, unread, senders, size, binned, kept }. A new day starts with nothing binned or kept.
+  Core.dayKey = ms => { const d = new Date(ms); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+  Core.mins = s => { const m = Math.round((s || 0) / 60); return m >= 60 ? Math.floor(m / 60) + "h " + (m % 60) + "m" : m || !s ? m + "m" : "under 1m"; };
+  // A lot is one go at a sender: a "bin all", or a run of single emails binned from the same sender on the same day.
+  Core.addLot = function (lots, now, who, n, single, filter) {
+    const l = lots[lots.length - 1];
+    if (single && l && l.single && l.who === who && (l.filter || "") === (filter || "") && Core.dayKey(l.at) === Core.dayKey(now)) { l.n += n; return l.at; }
+    const at = l && l.at >= now ? l.at + 1 : now; lots.push(Object.assign({ at, who, n, single: !!single }, filter ? { filter } : {})); if (lots.length > 5000) lots.shift(); return at;
+  };
+  // n is how many are still binned; back is how many were restored. A fully restored lot stays in the history.
+  Core.undoLot = function (lots, at, n) { const l = lots.find(x => x.at === at); if (l) { l.n = Math.max(0, l.n - n); l.back = (l.back || 0) + n; } };
+  Core.dayRow = function (days, key) {
+    let r = days.find(x => x.day === key);
+    if (!r) { days.push(r = { day: key, binned: 0, kept: 0 }); days.sort((a, b) => a.day < b.day ? -1 : 1); if (days.length > 1000) days.shift(); }
+    return r;
+  };
+
+  // ---------- emailing a report ----------
+  // Fills in a new message in the phone's own mail app; nothing goes until Send is tapped there. Long reports are cut to fit.
+  Core.mailto = function (to, subject, lines) {
+    let body = "", cut = false;
+    for (const l of lines) { if (encodeURIComponent(body + l).length > 6000) { cut = true; break; } body += l + "\r\n"; }
+    if (cut) body += "(Cut short. Save the file for the full list.)";
+    return "mailto:" + encodeURIComponent(to).replace("%40", "@") + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
+  };
+
+  // ---------- marks a sender can carry ----------
+  // away: taken off the list, never read out and never binned, until the mark is changed.
+  Core.MARKS = {
+    target: { name: "Current target", about: "Goes to the top of the list. One sender at a time.", said: "is your current target." },
+    part: { name: "Partly processed", about: "Stays on the list with a label, so you know you've started.", said: "is marked partly processed." },
+    laptop: { name: "Parked for laptop", about: "Off the list and never binned, to deal with on the laptop.", said: "is parked for the laptop.", away: true },
+    hold: { name: "Hold, no processing", about: "Off the list and never binned. Nothing needs doing.", said: "is on hold.", away: true }
+  };
+
+  // ---------- marked senders file ----------
+  Core.csv = rows => "\ufeff" + rows.map(r => r.map(v => {
+    let s = v == null ? "" : String(v); if (typeof v !== "number" && /^[=+\-@\t\r]/.test(s)) s = "'" + s;   // so Excel can't run it as a formula
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }).join(",")).join("\r\n") + "\r\n";
+
   // ---------- spoken commands ----------
   // Whole-phrase matches only, so chatter in the room or a half-heard sentence does nothing.
   const CMDS = [
@@ -122,7 +175,15 @@
     ["help", /^(help|what can i say|commands|options)$/],
     ["yes", /^(yes|yep|yeah|yes please|confirm|do it|yes do it)$/],
     ["no", /^(no|nope|nah|cancel|don't|no don't|no thanks)$/],
-    ["rank:count", /^(rank|sort)( them)? by (most emails|number|number of emails|count|most|size)$/],
+    ["rank:count", /^(rank|sort)( them)? by (most emails|number|number of emails|count|most)$/],
+    ["rank:size", /^(rank|sort)( them)? by (size|storage|megabytes|most megabytes|biggest|percentage|percent)$/],
+    ["mark:laptop", /^(park|park it|park this|park them|park this sender|laptop|(park|save|keep) (it |this |them )?for (the )?laptop)$/],
+    ["mark:hold", /^(hold|hold it|hold this|hold them|just hold|no processing( required| needed)?)$/],
+    ["mark:part", /^(mark (it |this |them )?(as )?)?(part|partly|partially) (processed|done)$/],
+    ["mark:target", /^(mark (it |this |them )?(as )?|make (it |this |them )?(the |my )?)?(current )?target$/],
+    ["mark:none", /^(clear|remove|no)( the)? mark$|^unmark( it| this| them)?$/],
+    ["history", /^(history|show history|my history)$/],
+    ["progress", /^(progress|my progress|show progress|how am i doing|how am i going)$/],
     ["rank:unread", /^(rank|sort)( them)? by (most )?unread$/],
     ["rank:never", /^(rank|sort)( them)? by least opened$/],
     ["rank:newest", /^(rank|sort)( them)? by (newest|latest|most recent)$/],

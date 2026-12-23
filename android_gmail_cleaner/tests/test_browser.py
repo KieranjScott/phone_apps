@@ -12,6 +12,7 @@ def add(name, addr, n, subj, **k):
     for i in range(n): box.append(dict(id=f"m{len(box):04x}", name=name, addr=addr, subject=f"{subj} {i}", unread=i % 2 == 0, trash=False, **k))
 add("Shop", "news@shop.nz", 700, "Sale <img src=x onerror=window.HACKED=1>"); add("Club", "club@ride.nz", 30, "Ride"); add("Club other", "x.club@ride.nz", 5, "Other")
 add("My Bank", "alerts@mail.bnz.co.nz", 20, "Statement"); add("Mum", "mum@x.nz", 4, "Hello"); add("Solo", "solo@one.nz", 1, "One")
+size = lambda m: 5_000_000 if m["addr"] == "club@ride.nz" else 20_000
 calls = []; expired = [False]; forbidden = []
 def gmail(route):
     r = route.request; u = U.urlparse(r.url); q = U.parse_qs(u.query); path = u.path.split("/users/me/")[1]; cors = {"access-control-allow-origin": "*", "access-control-allow-headers": "*"}
@@ -22,10 +23,13 @@ def gmail(route):
     if path == "profile": return out({"emailAddress": "Me@gmail.com"})
     if path == "messages":
         def ok(m):
-            if m["trash"]: return False
+            if m["trash"] != ("in:trash" in q["q"][0].split()): return False
+            w = re.search(r"\(([^)]*)\)", q["q"][0])
+            if w and w[1].lower() not in (m["name"] + " " + m["subject"]).lower(): return False
             for t in q["q"][0].split():
                 if t.startswith("-from:") and (m["addr"] == t[6:] or m["addr"].split("@")[1].endswith(t[6:])): return False
                 if t.startswith("from:") and not re.search(r"(^|[.@])" + re.escape(t[5:]) + "$", m["addr"]): return False   # like Gmail: also catches x.club@ for club@
+                if t.startswith("larger:") and size(m) <= int(t[7:]): return False
                 if t == "is:unread" and not m["unread"]: return False
             return True
         L = [m["id"] for m in box if ok(m)]; s = int(q.get("pageToken", ["0"])[0]); o = {"messages": [{"id": i} for i in L[s:s + 500]]}
@@ -36,10 +40,11 @@ def gmail(route):
         for m in box:
             if m["id"] in b["ids"]: m["trash"] = "addLabelIds" in b
         return route.fulfill(status=204, headers=cors)
+    if path.startswith("messages/") and r.method == "GET" and q["format"] == ["minimal"]: return out({"sizeEstimate": size(next(x for x in box if x["id"] == path[9:]))})
     if path.startswith("messages/") and r.method == "GET" and q["format"] == ["metadata"]:
         m = next(x for x in box if x["id"] == path[9:]); 
         if "bnz" in m["addr"] or "mum" in m["addr"]: forbidden.append(m["addr"])
-        return out({"id": m["id"], "snippet": "Preview of " + m["name"], "internalDate": "1766000000000", "payload": {"headers": [{"name": "From", "value": f'"{m["name"]}" <{m["addr"]}>'}, {"name": "Subject", "value": m["subject"]}]}})
+        return out({"id": m["id"], "sizeEstimate": size(m), "snippet": "Preview of " + m["name"], "internalDate": "1766000000000", "payload": {"headers": [{"name": "From", "value": f'"{m["name"]}" <{m["addr"]}>'}, {"name": "Subject", "value": m["subject"]}]}})
     raise AssertionError("unexpected call " + r.method + " " + path)
 SPEECH = """window.SAID=[];window.HEAR=[];
  Object.defineProperty(window,'speechSynthesis',{value:{speaking:false,pending:false,getVoices:()=>[],cancel(){},speak(u){window.TALK=true;SAID.push(u.text);setTimeout(()=>{window.TALK=false;u.onend&&u.onend()},40)}}});
@@ -73,7 +78,7 @@ with sync_playwright() as p:
     pg.click("#signIn"); pg.wait_for_url("https://accounts.google.com/**"); st = U.parse_qs(U.urlparse(auth[-1]).query)["state"][0]
     pg.goto(B + f"#access_token=TOK&expires_in=3600&state={st}&scope={U.quote(scope)}"); until("document.querySelector('#scanText').innerText.match(/^[0-9]+ sender/)"); assert "access_token" not in pg.url
     first = txt("#list .item:first-child"); assert "Shop" in first and "700" in first, first; assert not forbidden, forbidden; assert "Bank" not in txt("#list") and "Mum" not in txt("#list"); shot("3_senders")
-    print("calls to sort 736 emails:", len(calls)); assert len(calls) < 40
+    print("calls to sort 736 emails:", len(calls)); assert len(calls) < 90
     # voice
     pg.click("#voiceBtn"); until("SAID.some(x=>x.startsWith('Shop. 700 emails, 350 unread'))"); until("document.querySelector('#pState').innerText=='Listening'"); shot("4_listening")
     say("next", "Club"); say("bin all", "Bin all 30 emails from Club?"); shot("5_confirm")   # the 5 from the near-identical address were found and left out
@@ -84,10 +89,30 @@ with sync_playwright() as p:
     say("bin all", "matching your filter?"); say("no", "Left alone."); say("clear filter", "Shop. 700"); say("open", "Sale"); assert "<" not in pg.evaluate("SAID.at(-1)"); shot("7_emails")
     say("bin", "Binned."); assert sum(m["trash"] for m in box) == 1; say("undo", "Brought back 1 email."); say("next", "Preview of Shop"); say("back", "Shop. 700")
     say("blah blah", "I heard blah blah"); say("never touch", "won't be touched"); assert "Shop" not in txt("#list"); pg.click("#voiceBtn")
+    # sizes, progress and parking
+    pg.click("#voiceBtn"); say("rank by size", "Ranked by most megabytes. Club. 30 emails, 15 unread. About 150 megabytes, "); shot("9_size")
+    today = "JSON.parse(localStorage['androidGmailCleaner.days']).days.at(-1)"; r = pg.evaluate(today); assert r["binned"] == 0 and r["kept"] == 1 and r["total"] == 36 and r["senders"] == 3, r
+    say("how am I doing", "with 736 emails. You've binned 0 so far, and have 36 left"); say("current target", "Club is your current target."); say("rank by name", "Ranked by name"); say("rank by number of emails", "Current target. Club. 30")
+    say("next", "Club other"); say("target", "Club other is your current target"); shot("10_target"); assert txt("#list .item:first-child").startswith("Current target\nClub other"); say("partially processed", "partly processed"); say("previous", "Club. 30")
+    say("park", "Club is parked for the laptop"); shown = [x.split("\n") for x in pg.locator("#list .item").all_inner_texts()]; assert not any("club@ride.nz" in x for x in shown), shown
+    say("only unread", "Everything unread. 4 emails from 2 senders"); say("clear filter", "Club other")   # a parked sender is left out of filters too
+    say("hold", "Club other is on hold"); pg.click("#voiceBtn"); pg.click("#holdBtn"); shot("11_mark"); pg.click("#mark [data-close]"); pg.click("#markBtn"); shot("12_marked")
+    with pg.expect_download() as dl: pg.evaluate("()=>{PhoneFiles.save=(n,t,y)=>{PhoneFiles.download(n,t,y);return Promise.resolve('Saved')}}"); pg.click("#markSave")
+    f = pathlib.Path(dl.value.path()).read_text("utf-8-sig"); assert "Parked for laptop,Club,club@ride.nz,30,15,150," in f and '"Hold, no processing",Club other' in f and "https://mail.google.com/mail/#search/from%3Aclub%40ride.nz" in f, f
+    pg.locator("#markList .btn").first.click(); pg.locator("#markList .btn").first.click(); pg.click("#marked [data-close]"); assert "club@ride.nz" in txt("#list .item:first-child"); assert not any(m["trash"] for m in box)
     # buttons only, then reload keeps the index, then the pass runs out
     pg.click("#list .item:first-child"); pg.click("#allBtn"); pg.wait_for_selector("#ask:not([hidden])"); pg.click("#ask [data-cmd=yes]"); until("!document.querySelector('#undoBtn').disabled"); pg.wait_for_timeout(1800)
-    n = sum(m["trash"] for m in box); assert n == 30, n
-    k = len(calls); pg.reload(); until("document.querySelector('#scanText').innerText.match(/^[0-9]+ sender/)"); assert len(calls) - k <= 3, calls[k:]; pg.click("#undoBtn"); until("document.querySelector('#undoBtn').disabled"); assert not any(m["trash"] for m in box)
+    n = sum(m["trash"] for m in box); assert n == 30, n; assert pg.evaluate(today)["binned"] == 30; h = pg.evaluate("JSON.parse(localStorage['androidGmailCleaner.days'])"); assert h["start"]["total"] == 736 and [(l["who"], l["n"]) for l in h["lots"] if l["n"]] == [("Club", 30)], h
+    k = len(calls); pg.reload(); until("document.querySelector('#scanText').innerText.match(/^[0-9]+ sender/)"); assert len(calls) - k <= 3, calls[k:]; pg.click("#histBtn"); shot("15_history"); assert "30 binned" in txt("#hRows") and "Filter: unread" not in txt("#hRows")
+    pg.fill("#hText", "Ride 29"); pg.click("#hGo"); until("document.querySelector('#hRows').innerText.includes('1 match')"); pg.click("#hRows .btn"); until("document.querySelector('#hRows').innerText.includes('Ride 29')"); shot("16_emails"); pg.check("#hRows input"); assert txt("#hRestore") == "Restore 1 email"; pg.click("#hRestore"); until("document.querySelector('#hMsg').innerText.includes('Restored 1 email')"); assert [m["subject"] for m in box if m["addr"] == "club@ride.nz" and not m["trash"]] == ["Ride 29"]
+    pg.click("#hClear"); pg.fill("#hFrom", "2020-01-01"); pg.fill("#hTo", "2020-01-02"); pg.click("#hGo"); assert "Nothing matches" in txt("#hRows")
+    pg.click("#hClear"); pg.check("#hRows .pick:has-text('29 binned') input"); assert txt("#hRestore") == "Restore 29 emails"; pg.click("#hRestore"); until("document.querySelector('#hMsg').innerText.includes('Restored 29 emails')"); pg.click("#history [data-close]"); assert pg.is_disabled("#undoBtn"); assert not any(m["trash"] for m in box); assert pg.evaluate(today)["binned"] == 0 and pg.evaluate("JSON.parse(localStorage['androidGmailCleaner.days']).lots.every(l=>l.n===0)")
+    pg.evaluate("""()=>{const k='androidGmailCleaner.days',d=JSON.parse(localStorage[k]);d.days=[[20,9400,120],[21,8100,1300],[22,7900,200]].map(([x,t,b])=>({day:'2026-12-'+x,total:t,unread:t>>1,senders:t>>4,size:t*6e4,binned:b,kept:12})).concat(d.days.map(x=>({...x,day:'2026-12-23',total:6200,unread:2900,senders:410,binned:1700,kept:12,active:1500})));d.start={day:'2026-12-20',total:9520,unread:4700};d.lots=[['Trade Me',1200],['Alpine Club news',500]].map(([who,n],i)=>({at:Date.parse('2026-12-23T10:1'+i),who,n}));localStorage[k]=JSON.stringify(d)}"""); pg.click("#progBtn"); pg.hover("#chart svg", position={"x": 150, "y": 60}); assert "Emails left on 22/12: 7,900" in txt("#chartRead"), txt("#chartRead")
+    for k in ["read", "unread", "binned", "size", "rate", "active", "senders"]: pg.select_option("#plotPick", k); assert pg.locator("#chart path").count() == (0 if k == "rate" else 1), k
+    pg.select_option("#plotPick", "binned"); pg.hover("#chart svg", position={"x": 150, "y": 60}); assert "running total on 22/12: 1,620" in txt("#chartRead"), txt("#chartRead"); assert "4,109" in txt("#dayRows")   # 1,712 in 25 minutes
+    pg.evaluate("()=>{HTMLAnchorElement.prototype.click=function(){window.MAIL=this.href}}"); pg.click("#progMail"); pg.fill("#mailIn", "nope"); pg.click("#mailOk"); assert "doesn't look" in txt("#mailBad") and not pg.evaluate("window.MAIL||0")
+    pg.fill("#mailIn", "me@example.com"); pg.click("#mailOk"); mail = U.unquote(pg.evaluate("MAIL")); assert mail.startswith("mailto:me@example.com?subject=Gmail clean-up progress") and "22/12/2026: 7,900 emails, 3,950 unread" in mail, mail
+    pg.evaluate("window.MAIL=''"); pg.click("#progMail"); assert pg.evaluate("MAIL").startswith("mailto:me@example.com"); shot("13_progress"); pg.evaluate("document.querySelector('#progress').scrollTo(0,900)"); shot("14_progress2"); pg.click("#progress [data-close]")
     expired[0] = True; pg.click("#scanBtn"); pg.wait_for_selector("#start:not([hidden])"); assert "run out" in txt("#startNote")
     # practice mode makes no connections
     pg.wait_for_timeout(200); k = len(calls); pg.click("#tryDemo"); until("document.querySelector('#list').innerText.includes('Trade Me')"); until("document.querySelector('#scanText').innerText.match(/^[0-9]+ sender/)"); shot("8_practice"); assert len(calls) == k

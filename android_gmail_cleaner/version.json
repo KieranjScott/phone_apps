@@ -1,5 +1,5 @@
 {
-  "version": "1.1.1",
-  "summary": "First version: clear Gmail by sender, with voice, ranking and filters",
-  "built": "2026-12-24 11:37"
+  "version": "1.2.0",
+  "summary": "Added sizes, marks, progress, plots, emailed reports and searchable history",
+  "built": "2026-12-24 12:20"
 }
