@@ -219,11 +219,20 @@
     const s = sheet(title), inp = h("input", { type: "password", inputmode: "numeric", autocomplete: "off", maxlength: 8, "aria-label": "PIN" }), msg = h("p", { class: "gm-msg", role: "alert" });
     const go = async function () {
       const r = await act(inp.value); inp.value = "";
-      if (r.ok) s.close(); else msg.textContent = r.wait ? "Too many tries. Wait " + r.wait + " seconds." : "That's not the PIN.";
+      if (r.ok) { s.close(); signSheet(); } else msg.textContent = r.wait ? "Too many tries. Wait " + r.wait + " seconds." : "That's not the PIN.";
     };
     inp.addEventListener("keydown", function (e) { e.stopPropagation(); if (e.key === "Enter") go(); });
     s.box.append(inp, msg, h("div", { class: "gm-row" }, btn("Cancel", s.close, "gm-plain"), btn("OK", go)));
     inp.focus();
+  }
+
+  function signSheet() {   // the PIN only counts once it's been signed for
+    const s = sheet("Sign with your finger"), pad = gmPad(), msg = h("p", { class: "gm-msg", role: "alert", text: "Your name or initials." });
+    s.box.append(pad.el, msg, h("div", { class: "gm-row" }, btn("Start again", pad.clear, "gm-plain"), btn("Done", async function () {
+      const r = await send({ m: "sign", s: pad.strokes() });
+      if (!r.ok) { msg.textContent = r.error || "That didn't work. Try again."; return; }
+      s.close(); V = Object.assign(V, r.view);
+    })));
   }
 
   // ---------- The bar along the bottom ----------
@@ -250,8 +259,8 @@
     if (kind === "browse") {
       const st = V.st || {};
       const left = st.until - (Date.now() + skew);
-      barText.textContent = st.k !== "searching" ? "Good Music" : left > 0 ? GM.clock(Math.min(left, V.set.searchSecs * 1000)) + " to pick a song" : "Time's up";
-      bar.classList.toggle("gm-hurry", st.k === "searching" && left < 15000);
+      barText.textContent = st.k !== "searching" ? "Good Music" : st.fresh ? GM.clock(V.set.searchSecs * 1000) + " to pick a song, from your first touch" : left > 0 ? GM.clock(Math.min(left, V.set.searchSecs * 1000)) + " to pick a song" : "Time's up";
+      bar.classList.toggle("gm-hurry", st.k === "searching" && !st.fresh && left < 15000);
     } else if (kind === "watch") { barText.textContent = V.st && V.st.title ? V.st.title + (V.st.artist ? " \u00b7 " + V.st.artist : "") : "Good Music"; bar.classList.remove("gm-hurry"); }
   }
 
@@ -298,7 +307,7 @@
       dimEl.addEventListener("click", function () { dimEl.classList.add("gm-show"); clearTimeout(dimT); dimT = setTimeout(function () { dimEl.classList.remove("gm-show"); }, 4000); });
       const only = function (fn) { return function () { if (dimEl.classList.contains("gm-show")) fn(); }; };
       pause.addEventListener("click", only(function () { const v = mainVideo(); if (!v) return; if (v.paused) v.play(); else v.pause(); pause.replaceChildren(icon(v.paused ? I.play : I.pause, 44)); }));
-      bright.addEventListener("click", only(function () { pinSheet("Brighten the picture", async function (pin) { const r = await send({ m: "bright", pin: pin }); if (r.view) V = Object.assign(V, r.view); return r; }); }));
+      bright.addEventListener("click", only(function () { pinSheet("Brighten the picture", async function (pin) { return send({ m: "bright", pin: pin }); }); }));
       swallow(dimEl);
     }
     requestAnimationFrame(function () { dimEl.classList.add("gm-on"); });
@@ -350,7 +359,14 @@
   }
   const UNTOUCHED_MS = 120000;
   let touched = Date.now();
-  ["pointerdown", "keydown"].forEach(function (t) { window.addEventListener(t, function () { touched = Date.now(); }, true); });
+  ["pointerdown", "keydown"].forEach(function (t) { window.addEventListener(t, function (e) {
+    touched = Date.now();
+    // The search clock starts at the first touch on the results (Good Music's own buttons don't count).
+    if (V.setup && V.st && V.st.k === "searching" && V.st.fresh && !leaving && !root.contains(e.target) && GM.pageKind(location.href).kind === "browse") {
+      V.st.fresh = false; V.st.until = touched + skew + V.set.searchSecs * 1000;
+      send({ m: "touched" }).then(function (r) { if (r && r.setup && !leaving) take(r); });
+    }
+  }, true); });
   function hold(r) {
     setDim(false);
     const old = document.getElementById("gm-tap"); if (old) old.remove();

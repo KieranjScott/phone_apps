@@ -104,3 +104,6 @@ html.gm-has-bar body { padding-bottom: 72px !important; }
 #gm-bed { position: fixed; left: 50%; top: 14vh; transform: translateX(-50%); z-index: 2147483400; padding: 22px 28px; border-radius: var(--gm-r); background: var(--gm-card); color: var(--gm-ink); border: 2px solid var(--gm-line); font-size: 19px; font-weight: 700; display: grid; justify-items: center; gap: 14px; pointer-events: none; }
 .gm-face { width: 110px; height: 110px; border-radius: 50%; border: 6px solid var(--gm-ink); background: conic-gradient(var(--gm-main) 0 var(--gm-turn), transparent var(--gm-turn)); }
 @media (prefers-reduced-motion: reduce) { #gm-dim { transition: none; } }
+
+/* The box for signing after the PIN */
+.gm-pad { display: block; width: 100%; height: auto; border: 2px dashed var(--gm-sub); border-radius: min(16px, var(--gm-r)); color: var(--gm-ink); touch-action: none; user-select: none; cursor: crosshair; }

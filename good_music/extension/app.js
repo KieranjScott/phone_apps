@@ -62,12 +62,18 @@
   function pin(title, then) {
     const inp = h("input", { type: "password", inputmode: "numeric", autocomplete: "off", maxlength: 8, "aria-label": "PIN" }), err = h("p", { class: "err", role: "alert" });
     const go = async function () {
-      const r = await send({ m: "unlock", pin: inp.value }); inp.value = "";
-      if (r.ok) { s.close(); then(); } else err.textContent = r.wait ? "Too many tries. Wait " + r.wait + " seconds." : "That's not the PIN.";
+      const r = await send({ m: "unlock", pin: inp.value, why: title }); inp.value = "";
+      if (r.ok) { s.close(); sign(then); } else err.textContent = r.wait ? "Too many tries. Wait " + r.wait + " seconds." : "That's not the PIN.";
     };
     inp.addEventListener("keydown", function (e) { if (e.key === "Enter") go(); });
     const s = sheet(title, [inp, err, btn("OK", go, "wide")]);
   }
+  function sign(then) {   // after the PIN: a name or initials, written with a finger
+    const pad = gmPad(), err = h("p", { class: "err", role: "alert" });
+    const s = sheet("Sign with your finger", [h("p", { class: "soft", text: "Your name or initials. It's kept for a week with the time and what was changed." }), pad.el, err,
+      h("div", { class: "wrap" }, btn("Done", async function () { const r = await send({ m: "sign", s: pad.strokes() }); if (r.error) err.textContent = r.error; else { s.close(); then(); } }), btn("Start again", function () { pad.clear(); err.textContent = ""; }, "quiet"))]);
+  }
+  const when = function (t) { return new Date(t).toLocaleString("en-NZ", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }); };
   function paint() {
     const key = V.theme || "blossom";
     gmPaint(document.documentElement, key);
@@ -122,7 +128,7 @@
     const q = h("input", { type: "text", placeholder: "Song or artist", "aria-label": "Song or artist", enterkeyhint: "search" });
     const go = function () { if (q.value.trim()) send({ m: "search", q: q.value }); else q.focus(); };
     q.addEventListener("keydown", function (e) { if (e.key === "Enter") go(); });
-    return [q, btn("Search", go, "wide"), V.set.limits ? h("p", { class: "soft", text: "You'll have " + waitName(V.set.searchSecs) + " to pick a song. What you pick is what you hear, right to the end." }) : null];
+    return [q, btn("Search", go, "wide"), V.set.limits ? h("p", { class: "soft", text: "You'll have " + waitName(V.set.searchSecs) + " to pick a song, from when you first touch the results. What you pick is what you hear, right to the end." }) : null];
   }
   function ring(mood, until, total, words, kids) {
     const n = h("p", { class: "count" }), r = h("div", { class: "ring" }, raven(mood));
@@ -134,7 +140,7 @@
   function search() {
     const st = V.st;
     if (V.set.limits && st.k === "waiting") return [ring("cross", function () { return V.st.until || 0; }, V.set.failWaitSecs * 1000, "No song picked in time", other()), h("p", { class: "card soft mid", text: "Search opens again when the ring runs out. You can play your playlists and favourites while you wait." })];
-    if (V.set.limits && st.k === "searching") return [ring("wide", function () { return V.st.until || 0; }, V.set.searchSecs * 1000, "Still time to pick a song", [btn("Back to the results", function () { send({ m: "back" }); })])];
+    if (V.set.limits && st.k === "searching" && !st.fresh) return [ring("wide", function () { return V.st.until || 0; }, V.set.searchSecs * 1000, "Still time to pick a song", [btn("Back to the results", function () { send({ m: "back" }); })])];
     if (V.set.limits && st.k === "playing" && !st.free) return [ring("wide", function () { return V.st.endsAt || 0; }, Math.max(60, st.secs || 240) * 1000, (st.title || "Your song") + " isn't finished", [btn("Back to the song", function () { send({ m: "back" }); })]),
       h("p", { class: "card soft mid", text: "You can start something new once the song's time is up." })];
     return [h("div", { class: "card" }, raven("wide"), h("h2", { class: "mid", text: "What would you like to hear?" }), searchBox()),
@@ -239,7 +245,7 @@
     const x = V.set, L = [];
     const add = function (t, p) { L.push(h("h3", { text: t }), h("p", { text: p })); };
     if (x.limits) {
-      add("Searching", "You have " + waitName(x.searchSecs) + " to pick a song. If you don't, searching closes for " + waitName(x.failWaitSecs) + ". The clock starts when the results appear.");
+      add("Searching", "You have " + waitName(x.searchSecs) + " to pick a song. If you don't, searching closes for " + waitName(x.failWaitSecs) + ". The clock starts when you first touch the results.");
       add("Picking", "What you pick is what you hear. Searching opens again when the song finishes. Leaving early doesn't help: you still wait out the rest of the song.");
     }
     add("What can't be played", [x.maxMins ? "Videos over " + x.maxMins + " minutes" : "", x.compilation ? "compilations of short clips" : "", x.slop ? "channels known for AI-made videos" : "", "live streams"].filter(Boolean).join(", ") + ". Shorts are always hidden.");
@@ -249,7 +255,7 @@
     add("Game mode", "The picture goes dark after " + x.gameDelay + " seconds and the music carries on. Tap for a pause button. The PIN switches it off.");
     add("Black screen", "The half-filled circle turns the screen black while the music plays. Slide to wake it.");
     if (x.bedtime) add("Bedtime", "Music stops at " + time(x.bedAt) + ", after the song that's playing. You'll see warnings 30, 15 and 5 minutes before. It opens again at " + time(x.wakeAt) + ".");
-    add("What's recorded", "Songs, searches and listening time, on this phone only. You can see your listening time, and the person with the PIN can see the log.");
+    add("What's recorded", "Songs, searches and listening time, on this phone only. You can see your listening time, and the person with the PIN can see the log. Anyone who uses the PIN signs for it, and signatures are kept for a week.");
     sheet("How Good Music works", L);
   }
 
@@ -296,9 +302,17 @@
       card("Bedtime", [on("bedtime", "Bedtime cutoff", "Warnings show 30, 15 and 5 minutes before."), clockIn("bedAt", "Music stops at"), clockIn("wakeAt", "Opens again at"), V.bedOk ? btn("Put bedtime back on for tonight", async function () { V = await send({ m: "bedOk", on: false }); settings(); }, "quiet") : V.bed ? btn("Open until morning", async function () { V = await send({ m: "bedOk", on: true }); settings(); }, "quiet") : null].filter(Boolean)),
       card("Firefox on this phone", [on("youtubeOnly", "YouTube only", "Any other website goes straight back to Good Music."), on("noPrivate", "Close private tabs", "They close as soon as they open."),
         V.priv === false ? h("p", {}, h("b", { text: "One thing to switch on: " }), "Firefox isn't letting Good Music see private tabs, so it can't close them. In Firefox open Settings, Extensions, Good Music and switch on \u201cRun in private browsing\u201d.") : null, on("chime", "Chime when an ad is caught", "A soft singing bowl.")].filter(Boolean)),
+      card("Who used the PIN", [h("p", { class: "soft", text: "Everyone who enters the PIN signs with a finger. Signatures from all profiles are kept for 7 days and can't be cleared sooner." }), btn("See the signatures", async function () {
+        const L = await send({ m: "signs" });
+        if (L.error) { page = ""; note("The PIN is needed again."); return draw(); }
+        sheet("Who used the PIN", [h("div", {}, L.map(function (x) {
+          return h("div", { class: "signed" }, h("b", { text: when(x.t) }), h("p", { class: "soft", text: x.why + ", on " + x.who + "'s profile" }), gmSvg(x.s, "Signature"),
+            x.did.length ? h("ul", { class: "log" }, x.did.map(function (d) { return h("li", { text: d }); })) : h("p", { class: "soft", text: "Nothing was changed." }));
+        }))]);
+      })]),
       card("Records", [btn("See the log", async function () {
         const L = await send({ m: "theLog" });
-        sheet(V.name + "'s log", L.length ? h("ul", { class: "log" }, L.map(function (e) { return h("li", {}, h("time", { text: new Date(e.t).toLocaleString("en-NZ", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) }), e.what + (e.a ? ": " + e.a : "")); })) : h("p", { text: "Nothing recorded yet." }));
+        sheet(V.name + "'s log", L.length ? h("ul", { class: "log" }, L.map(function (e) { return h("li", {}, h("time", { text: when(e.t) }), e.what + (e.a ? ": " + e.a : "")); })) : h("p", { text: "Nothing recorded yet." }));
       }), h("p", { class: "soft", text: "If Good Music was switched off and on again, it notes that it started without Firefox starting. That's a clue, not proof." }), h("div", { class: "wrap" }, btn("Clear the log", function () { sure("Clear the log?", "It can't be brought back.", "Clear", function () { return send({ m: "clear", what: "log" }); }); }, "quiet"), btn("Clear listening times", function () { sure("Clear listening times?", "They can't be brought back.", "Clear", function () { return send({ m: "clear", what: "stats" }); }); }, "quiet"))]),
       card("PIN", [btn("Change the PIN", function () {
         const a = h("input", { type: "password", inputmode: "numeric", autocomplete: "off", maxlength: 8 }), b = h("input", { type: "password", inputmode: "numeric", autocomplete: "off", maxlength: 8 }), err = h("p", { class: "err", role: "alert" });

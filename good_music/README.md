@@ -3,9 +3,8 @@
 Music on YouTube from the phone, without the endless scrolling. A Firefox add-on, for Firefox on Android (and on a computer).
 Everything it stores stays on the phone, it makes no outside connections and it uses no outside code.
 
-**Version 0.6.1** is built and packaged but **not yet signed, or tested on real YouTube pages**: see "To test on the phone" below.
-Programming time for 0.6.1: **28 minutes** (22 December 2026, 11:24 pm to 11:51 pm), by Claude, from the go-ahead to the
-finished package, including drawing, testing and this page.
+**Version 0.7.0** is built and packaged but **not yet signed or installed**. It adds signing with a finger after the PIN, and starts
+the search clock at the first touch. Version 0.6.1 was signed and installed on the phone on 23 December 2026.
 
 ## What it does
 
@@ -16,7 +15,8 @@ finished package, including drawing, testing and this page.
 - Shows a bar along the bottom: the countdown while searching; add to playlist, game mode, black screen and home while playing.
 
 **Searching** (each number is a setting)
-- 60 seconds to pick a song, counted from when the results appear. Nothing picked: a 2.5 minute wait.
+- 60 seconds to pick a song, counted from the first touch on the results, so a phone that's been put down doesn't use up the time.
+  Nothing picked: a 2.5 minute wait.
 - What's picked is what's heard. Searching opens again when the song finishes. Leaving early means waiting out the rest of it,
   and skipping ahead or speeding up doesn't work.
 - Playlists and favourites work during a wait.
@@ -53,6 +53,10 @@ dusk, Armageddon, My room. All artwork is original and drawn by `art_source/make
 
 **Firefox itself**: any other website goes back to Good Music, and private tabs close. Both can be switched off for a profile.
 
+**Signing for the PIN**: after the right PIN, a name or initials are written with a finger before anything opens. Settings → Who used
+the PIN shows each signature with the time, the profile and what was changed, for 7 days. They cover all profiles and can't be cleared
+sooner. It can't tell whose writing it is: it's for looking back at, not a lock. An empty box or a dot is refused.
+
 **The log** (PIN): searches, songs, blocks, wrong PINs, setting changes. If Good Music starts without Firefox starting, it notes
 that it may have been switched off and on again: a clue, not proof.
 
@@ -88,6 +92,8 @@ The rules and screens pass their tests, but those use a stand-in for YouTube. Th
 - Too-long and blocked videos disappear from the results, and the add button sits in a sensible place.
 - Suggestions are hidden around a song, and the song's title and length are read correctly.
 - The next song starts by itself (autoplay and playlists), including with the screen dimmed.
+- Signing with a finger feels right, on Good Music's own screens and when brightening a dimmed picture.
+- The search clock waits for the first touch.
 - An hour-long playlist runs without a touch: the screen stays awake, and "Continue watching?" is answered.
 - Other websites and private tabs are caught.
 - Away from saved places, the phone locks after the music stops. At home, the saved place is recognised indoors.
@@ -101,13 +107,33 @@ The rules and screens pass their tests, but those use a stand-in for YouTube. Th
   monitor** is a real measure.
 - The AI slop list only gets newer with a new version.
 
+## Planned for the next update (not built yet)
+**Themes.** All artwork is original: no logos, characters, names, quotes or cover art from any real event, film or book.
+- **Order of the list:** Armageddon first, Cherry blossom second, Steampunk third, then the rest as now.
+- **Armageddon, redrawn** as a pop culture convention instead of the end of the world. A big expo hall at night with a city
+  skyline, spotlights, comic dots and speed lines, in purple and navy with hot pink, electric blue and yellow. Invented anime-style
+  characters: a girl in homemade robot armour, a space pilot with a panda sidekick, a caped hero and a friendly swamp monster.
+  The bottom bar looks like a lanyard pass, the search countdown is a shrinking comic burst, and bedtime warnings read like hall
+  announcements ("Doors close in 15 minutes").
+- **Steampunk, new.** An airship over a gaslit city at sunset, a clock tower, brass gears and copper pipes, and an invented girl
+  inventor with goggles and a clockwork bird. The search countdown is a pressure gauge.
+- **Vampire dusk, renamed Wolves and redrawn** as a vampire romance in a rainy forest town. Misty evergreens, light rain and a mossy road, in cold
+  blue-green and silver with one deep red. An invented pale boy with amber eyes, a girl in a red raincoat, and a pack of wolves.
+  A faint shimmer crosses the bar when a song starts, the search countdown is a moon going behind clouds, and bedtime warnings
+  darken as 9 pm nears. Avoid hands holding an apple, chess pieces, a red ribbon and thin spiky lettering.
+
+Draft drawings of all three: `art_source/planned_themes.py`.
+
+**Request a theme.** Anyone can ask for a new theme with a description, typed or recorded as spoken words. It doesn't make the
+theme: requests are kept in a list to approve or turn down later. Recordings stay on the phone.
+
 ## Ideas for later
 - Approved videos only, with searching off.
 - Filtering by a community list of compilation channels, if one turns up.
 
 ## Files
 - `extension/`: `core.js` (the rules), `background.js` (decides and stores), `good_music.js` and `.css` (YouTube's pages),
-  `app.html`, `.js` and `.css` (Good Music's own screens), `themes.js`, `art/`, `icons/`, `data/slop_channels.txt`.
+  `app.html`, `.js` and `.css` (Good Music's own screens), `themes.js`, `sign.js` (the signing box), `art/`, `icons/`, `data/slop_channels.txt`.
 - `python3 good_music/build.py` makes `good_music.xpi`.
 - `node good_music/tests/test_rules.js` and `python3 good_music/tests/test_browser.py` run the tests.
 

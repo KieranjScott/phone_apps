@@ -31,11 +31,11 @@ def yt(url):
         p.loadVideoById=(n)=>{{id=n;window.loads=(window.loads||0)+1;v.src='/v.webm?'+n;v.play()}};v.src='/v.webm';v.play().catch(()=>{{}});</script></body></html>"""
     return f"<html><head><meta name=viewport content='width=device-width'></head><body style='margin:0;background:#eee'><ytm-mobile-topbar-renderer>YouTube bar</ytm-mobile-topbar-renderer>{''.join(tile(i) for i in SONGS)}<ytm-reel-shelf-renderer>SHORTS</ytm-reel-shelf-renderer></body></html>"
 
-BG = """window.__s={};const L=()=>({f:[],addListener(x){this.f.push(x)}});window.browser={runtime:{getURL:p=>'https://gm.test/'+p,getManifest:()=>({version:'0.6.1'}),onStartup:L(),onInstalled:L(),onMessage:L()},
+BG = """window.__s={};const L=()=>({f:[],addListener(x){this.f.push(x)}});window.browser={runtime:{getURL:p=>'https://gm.test/'+p,getManifest:()=>({version:'0.7.0'}),onStartup:L(),onInstalled:L(),onMessage:L()},
 extension:{isAllowedIncognitoAccess:async()=>false},browserAction:{onClicked:L()},
 storage:{local:{get:async k=>{const o={};for(const x of [].concat(k))if(x in __s)o[x]=JSON.parse(__s[x]);return o},set:async o=>{for(const k in o)__s[k]=JSON.stringify(o[k])},remove:async k=>{for(const x of [].concat(k))delete __s[x]}}},
 tabs:{create:async()=>{},query:async()=>[],update:async(id,o)=>{__tab('update',id,o.url)},remove:async id=>{__tab('remove',id,'')},onCreated:L(),onUpdated:L()}};"""
-PAGE = """window.__awake=0;try{Object.defineProperty(navigator,'wakeLock',{value:{request:async()=>{window.__awake++;return {addEventListener(){},release(){window.__awake--}}}}})}catch(e){}window.browser={runtime:{getManifest:()=>({version:'0.6.1'}),getURL:p=>'https://gm.test/'+p,sendMessage:async m=>JSON.parse(await __send(JSON.stringify(m)))}};"""
+PAGE = """window.__awake=0;try{Object.defineProperty(navigator,'wakeLock',{value:{request:async()=>{window.__awake++;return {addEventListener(){},release(){window.__awake--}}}}})}catch(e){}window.browser={runtime:{getManifest:()=>({version:'0.7.0'}),getURL:p=>'https://gm.test/'+p,sendMessage:async m=>JSON.parse(await __send(JSON.stringify(m)))}};"""
 
 async def main():
     ok = 0
@@ -78,7 +78,7 @@ async def main():
             return await bg.evaluate("async([m,i])=>JSON.stringify(await browser.runtime.onMessage.f[0](JSON.parse(m),{tab:{id:i}})??null)", [m, i])
         await ctx.expose_binding("__send", send)
         css = json.dumps((EXT/"good_music.css").read_text())
-        content = "\n".join((EXT/f).read_text() for f in ("core.js","themes.js","good_music.js"))
+        content = "\n".join((EXT/f).read_text() for f in ("core.js","themes.js","sign.js","good_music.js"))
         await ctx.add_init_script(PAGE + "if(location.hostname.endsWith('youtube.com')){const go=()=>{const s=document.createElement('style');s.textContent="+css+";document.documentElement.append(s);\n"+content+"\n};if(document.documentElement)go();else new MutationObserver((_,o)=>{if(document.documentElement){o.disconnect();go()}}).observe(document,{childList:true});}")
         async def tab(i, url):
             pg = await ctx.new_page(); tabs[i] = pg
@@ -88,6 +88,14 @@ async def main():
         async def shot(pg, name):
             if SHOTS: SHOTS.mkdir(exist_ok=True, parents=True); await pg.wait_for_timeout(350); await pg.screenshot(path=str(SHOTS/f"{name}.png"))
         async def bgm(m, i=1): return json.loads(await bg.evaluate("async([m,i])=>JSON.stringify(await browser.runtime.onMessage.f[0](m,{tab:{id:i}})??null)", [m, i]))
+        SIGN = [[20,20,80,110,140,20]]
+        async def unlock(): await bgm({"m":"unlock","pin":"2468"}); return await bgm({"m":"sign","s":SIGN})
+        async def scribble(pg):
+            r = await pg.locator(".gm-pad").bounding_box(); X = lambda f: r["x"]+r["width"]*f; Y = lambda f: r["y"]+r["height"]*f
+            for pts in ([(.2,.8),(.2,.2),(.4,.2),(.4,.5),(.2,.5)],[(.55,.2),(.55,.8)],[(.75,.25),(.6,.5),(.75,.8)]):
+                await pg.mouse.move(X(pts[0][0]),Y(pts[0][1])); await pg.mouse.down()
+                for a,c in pts[1:]: await pg.mouse.move(X(a),Y(c), steps=5)
+                await pg.mouse.up()
         async def st(): return (await bgm({"m":"view"}))["st"]
         async def until(f, secs=12, what=""):
             for _ in range(int(secs*5)):
@@ -107,7 +115,9 @@ async def main():
         check("PIN isn't stored readable", "2468" not in await bg.evaluate("JSON.stringify(__s)"))
         check("settings can't be changed without the PIN", (await bgm({"m":"set","set":{"limits":False}})).get("error") == "locked")
         check("wrong PIN refused", not (await bgm({"m":"unlock","pin":"1111"}))["ok"])
-        await bgm({"m":"unlock","pin":"2468"}); await bgm({"m":"set","set":{"searchSecs":15,"failWaitSecs":5,"bedtime":False}}); await bgm({"m":"lock"})
+        await bgm({"m":"unlock","pin":"2468"}); check("the PIN alone isn't enough", (await bgm({"m":"set","set":{}})).get("error") == "locked")
+        check("a dot isn't a signature", "initials" in (await bgm({"m":"sign","s":[[5,5]]}))["error"]); check("signing without the PIN does nothing", (await bgm({"m":"lock"})) == {} and "error" in await bgm({"m":"sign","s":SIGN}))
+        await unlock(); await bgm({"m":"set","set":{"searchSecs":15,"failWaitSecs":5,"bedtime":False}}); await bgm({"m":"lock"})
 
         print("Searching")
         await A.goto("https://m.youtube.com/"); check("YouTube's home page goes to Good Music", await until(lambda: aio(on_app())))
@@ -117,6 +127,9 @@ async def main():
         check("good songs show", await vis("good0000001"))
         for i in ("long0000001","slop0000001","mixx0000001"): check(i[:4] + " is hidden", not await vis(i))
         check("Shorts are hidden", not await A.get_by_text("SHORTS").is_visible())
+        await A.wait_for_timeout(1500); check("no clock until the first touch", (await st())["fresh"] and "from your first touch" in await A.locator("#gm-bar-text").inner_text()); await shot(A, "03a_untouched")
+        await bg.evaluate("(()=>{const d=Date.now;Date.now=()=>d()+600000;tick();Date.now=d})()"); check("ten untouched minutes don't use up the search", (await st())["k"] == "searching")
+        await A.mouse.click(385, 300); await A.wait_for_timeout(400); check("the first touch starts it", not (await st()).get("fresh"))
         check("countdown shows", "to pick a song" in await A.locator("#gm-bar-text").inner_text()); await shot(A, "03_results")
         await A.locator("ytm-video-with-context-renderer:has(a[href='/watch?v=good0000002']) .gm-tile-add").click()
         await A.get_by_placeholder("New playlist name").fill("Game night"); await shot(A, "04_add"); await A.get_by_text("Make and add").click()
@@ -131,7 +144,7 @@ async def main():
         check("search opens again", await until(lambda: kind(st, "idle"), 8))
 
         print("Playing, autoplay and favourites")
-        await bgm({"m":"unlock","pin":"2468"}); await bgm({"m":"set","set":{"searchSecs":60,"autoplayMax":1}})
+        await unlock(); await bgm({"m":"set","set":{"searchSecs":60,"autoplayMax":1}})
         await A.wait_for_selector("text=What would you like to hear?")
         await A.get_by_label("Song or artist").fill("blue night"); await A.get_by_label("Song or artist").press("Enter"); await A.wait_for_url("**/results**"); await A.wait_for_selector("#gm-bar")
         await A.locator("a[href='/watch?v=good0000001']").click(); await A.wait_for_url("**/watch**"); await A.wait_for_timeout(1800)
@@ -158,7 +171,7 @@ async def main():
         lid = (await bgm({"m":"lists"}))["playlists"][0]["id"]
         await bgm({"m":"listAdd","id":lid,"v":{"id":"good0000003","title":"Third Tune","artist":"Other","secs":6}})
         check("the same song isn't added twice", "already" in (await bgm({"m":"listAdd","id":lid,"v":{"id":"good0000003","title":"T","artist":"O","secs":6}}))["error"])
-        await bgm({"m":"unlock","pin":"2468"}); await bgm({"m":"set","set":{"autoplay":False,"gameDelay":2}}); await bgm({"m":"lock"})
+        await unlock(); await bgm({"m":"set","set":{"autoplay":False,"gameDelay":2}}); await bgm({"m":"lock"})
         await A.get_by_role("button", name="Playlists").first.click(); await A.wait_for_selector("text=Game night"); await shot(A, "08_playlists")
         await A.get_by_label("Quick settings").click(); await A.wait_for_selector("text=Colours"); await shot(A, "09_quick"); await A.get_by_role("switch").click(); await A.wait_for_timeout(400)
         check("game mode goes on without the PIN", (await bgm({"m":"view"}))["game"]); check("but not off", (await bgm({"m":"gameOff"})).get("error") == "locked"); await A.get_by_label("Close").click()
@@ -170,14 +183,15 @@ async def main():
         check("the next song starts by itself with autoplay off", await until(lambda: field(st, "vid", "good0000003"), 10)); await A.wait_for_timeout(1500)
         check("held awake at a saved place", await A.evaluate("window.__awake") == 1); await bg.evaluate("meta.places=[];near=false")
         check("and stays dim", await A.evaluate("!!document.querySelector('#gm-dim.gm-on')"))
-        await A.mouse.click(195, 200); await shot(A, "10_dimmed"); await A.get_by_label("Brighten with the PIN").click(); await A.get_by_label("PIN", exact=True).fill("2468"); await A.get_by_text("OK", exact=True).click(); await A.wait_for_timeout(700)
+        await A.mouse.click(195, 200); await shot(A, "10_dimmed"); await A.get_by_label("Brighten with the PIN").click(); await A.get_by_label("PIN", exact=True).fill("2468"); await A.get_by_text("OK", exact=True).click(); await A.locator(".gm-pad").wait_for()
+        check("still dim until it's signed for", await A.evaluate("!!document.querySelector('#gm-dim.gm-on')")); await scribble(A); await shot(A, "10a_sign_youtube"); await A.locator(".gm-sheet").get_by_text("Done", exact=True).click(); await A.wait_for_timeout(700)
         check("the PIN brightens it", not await A.evaluate("!!document.querySelector('#gm-dim.gm-on')"))
         check("the playlist stops at its end", await until(lambda: kind(st, "idle"), 14) and await until(lambda: aio(on_app())))
         d = list((await bgm({"m":"stats"}))["days"].values())[0]
         check(f"listening was counted ({d['total']:.0f}s, {d['dark']:.0f}s dark)", 20 < d["total"] < 45 and 3 < d["dark"] < d["total"])
 
         print("Out and about, phone not touched")
-        await bgm({"m":"unlock","pin":"2468"}); await bgm({"m":"gameOff"}); await A.get_by_role("button", name="Playlists").first.click(); await A.get_by_label("Play Game night").click(); await A.wait_for_url("**/watch**"); await A.wait_for_timeout(1500)
+        await unlock(); await bgm({"m":"gameOff"}); await A.get_by_role("button", name="Playlists").first.click(); await A.get_by_label("Play Game night").click(); await A.wait_for_url("**/watch**"); await A.wait_for_timeout(1500)
         await A.evaluate("(()=>{const d=Date.now;Date.now=()=>d()+(window.__skip||0);window.__skip=180000})()")
         await A.wait_for_selector("text=Tap for the next song", timeout=15000); await A.wait_for_timeout(1500)
         check("the music stops, so the phone can lock", await A.evaluate("document.querySelector('video').paused && !window.loads")); await shot(A, "18_stopped")
@@ -185,7 +199,7 @@ async def main():
         check("then it ends as usual", await until(lambda: kind(st, "idle"), 14) and await until(lambda: aio(on_app())))
 
         print("Bedtime, profiles and tabs")
-        await bgm({"m":"unlock","pin":"2468"}); await bgm({"m":"gameOff"})
+        await unlock(); await bgm({"m":"gameOff"})
         now = await bg.evaluate("[new Date().getHours(),new Date().getMinutes()]"); hm = lambda m: f"{m//60%24:02d}:{m%60:02d}"; base = now[0]*60+now[1]
         await bgm({"m":"set","set":{"bedtime":True,"bedAt":hm(base+15),"wakeAt":hm(base+200)}}); await A.reload(); await A.wait_for_selector("text=Nearly bedtime", timeout=70000); await shot(A, "11_warning"); await A.get_by_label("Close").click()
         await bgm({"m":"set","set":{"bedAt":hm(base-60),"wakeAt":hm(base+200)}}); await A.wait_for_selector("text=Good night!"); await shot(A, "12_night")
@@ -201,7 +215,9 @@ async def main():
         print("Screens")
         await A.get_by_role("button", name="Favourites").first.click(); await A.wait_for_selector("text=Blue Night"); await shot(A, "13_favourites")
         await A.get_by_role("button", name="Listening").click(); await A.wait_for_selector("text=This week"); await shot(A, "14_listening")
-        await A.get_by_label("PIN settings").click(); await A.get_by_label("PIN", exact=True).fill("2468"); await A.get_by_text("OK", exact=True).click(); await A.wait_for_selector("text=Longest video")
+        await A.get_by_label("PIN settings").click(); await A.get_by_label("PIN", exact=True).fill("2468"); await A.get_by_text("OK", exact=True).click(); await A.locator(".gm-pad").wait_for()
+        await A.get_by_text("Done", exact=True).click(); check("an empty signature is refused", await A.wait_for_selector("text=in the box") is not None)
+        await scribble(A); await A.get_by_text("Start again").click(); check("start again clears it", await A.locator(".gm-pad path").count() == 0); await scribble(A); await shot(A, "19_sign"); await A.get_by_text("Done", exact=True).click(); await A.wait_for_selector("text=Longest video")
         if SHOTS: await A.screenshot(path=str(SHOTS/"15_settings.png"), full_page=True)
         await A.get_by_label("Longest video").fill("8"); await A.get_by_label("Longest video").press("Tab"); await A.wait_for_timeout(400); check("a setting saves", (await bgm({"m":"view"}))["set"]["maxMins"] == 8)
         check("adding a place", await A.get_by_text("No places yet").is_visible()); await A.get_by_text("Add where I am now").click(); await A.get_by_text("Save this place").click(); await A.get_by_label("Remove Home").wait_for()
@@ -210,8 +226,13 @@ async def main():
         if SHOTS: await A.get_by_text("Keeping the screen awake").scroll_into_view_if_needed(); await shot(A, "17_places")
         await A.get_by_text("See the log").click(); await A.wait_for_selector(".log li"); await shot(A, "16_log"); log = await A.locator(".log").inner_text()
         for w in ("Searched for: blue night","Picked: Blue Night by Star Band","Finished: Blue Night","Search ended with no song picked","Left before the end: Third Tune","Private tab closed","Sent back from another website: www.example.com","Blocked (compilation)"): check("log: " + w, w in log)
+        await A.get_by_label("Close", exact=True).click(); await bgm({"m":"clear","what":"log"}); await A.get_by_text("See the signatures").click(); await A.wait_for_selector(".signed svg"); await shot(A, "20_signatures")
+        first = await A.locator(".signed").first.inner_text(); check("signature shows what was changed", "longest video (minutes) from 6 to 8" in first and "Place added" in first and "PIN settings, on Ava" in first)
+        check("clearing the log leaves the signatures, and says so", "Log cleared" in (await bgm({"m":"signs"}))[0]["did"][-1]); check("the signature is drawn", await A.locator(".signed").first.locator("path").count() == 3)
+        check("brightening is there too", any("brightened" in " ".join(x["did"]) for x in await bgm({"m":"signs"})))
+        await bg.evaluate("SIGNS[0].t-=8*864e5"); n0 = await bg.evaluate("SIGNS.length"); check("gone after a week", len(await bgm({"m":"signs"})) == n0-1)
         await A.get_by_label("Close", exact=True).click(); await A.get_by_text("Done", exact=True).click(); await A.wait_for_timeout(500)
-        check("places need the PIN", (await bgm({"m":"placeAdd","name":"X","lat":1,"lon":1,"acc":5})).get("error") == "locked"); check("leaving the settings locks them", (await bgm({"m":"set","set":{}})).get("error") == "locked")
+        check("signatures need the PIN", (await bgm({"m":"signs"})).get("error") == "locked"); check("places need the PIN", (await bgm({"m":"placeAdd","name":"X","lat":1,"lon":1,"acc":5})).get("error") == "locked"); check("leaving the settings locks them", (await bgm({"m":"set","set":{}})).get("error") == "locked")
         wide = []
         for t in await A.evaluate("GM.THEMES"):
             await bgm({"m":"look","theme":t}); await A.reload(); await A.get_by_role("button", name="Playlists").first.click(); await A.wait_for_selector("text=Game night"); await shot(A, "theme_" + t)

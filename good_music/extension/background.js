@@ -7,6 +7,9 @@ let meta = null;                 // {setup, pin, fails, lockedUntil, current, id
 let P = {};                      // profile id -> {id, name, avatar, theme, settings, playlists, favs, game, bedOk}
 let S = {};                      // profile id -> {st, days, run}
 let LOG = {};                    // profile id -> [{t, what, a}]
+let SIGNS = [];                  // who used the PIN, shared by all profiles: [{t, why, who, s: strokes, did: [what was changed]}]
+let pending = null;              // the PIN was right and a signature is due: {act, why, until}
+let session = null;              // the signature that changes made now belong to
 let slop = new Set();
 let unlockedUntil = 0;           // the PIN was entered recently (forgotten when Firefox closes)
 let toast = "";                  // a message for whichever Good Music screen shows next
@@ -20,7 +23,8 @@ browser.runtime.onInstalled.addListener(function (d) {
 });
 
 const ready = (async function load() {
-  const got = await store.get("meta");
+  const got = await store.get(["meta", "signs"]);
+  SIGNS = GM.recentSigns(got.signs || [], Date.now()); if (got.signs && SIGNS.length !== got.signs.length) saveSigns();
   meta = got.meta || { setup: false, pin: null, fails: 0, lockedUntil: 0, current: "", ids: [] };
   for (const id of meta.ids) {
     const r = await store.get(["p:" + id, "s:" + id, "l:" + id]);
@@ -62,6 +66,7 @@ function checkNear(force) {
 const saveMeta = function () { return store.set({ meta: meta }); };
 const saveP = function (id) { id = id || meta.current; return store.set({ ["p:" + id]: P[id] }); };
 const saveS = function (id) { id = id || meta.current; return store.set({ ["s:" + id]: S[id] }); };
+const saveSigns = function () { return store.set({ signs: SIGNS }); };
 const isSlop = function (k) { return slop.has(k); };
 function log(what, a) {
   const id = meta.current, L = LOG[id];
@@ -69,6 +74,10 @@ function log(what, a) {
   L.push(a ? { t: Date.now(), what: what, a: a } : { t: Date.now(), what: what });
   if (L.length > 2000) L.splice(0, L.length - 2000);
   store.set({ ["l:" + id]: L });
+}
+function act(what, a) {   // something done with the PIN: goes in the log, and beside the signature
+  log(what, a);
+  if (session && session.did.length < 200) { session.did.push((a ? what + ": " + a : what).slice(0, 300)); saveSigns(); }
 }
 function setSt(st) { stats().st = st; saveS(); }
 function tick() {   // move on anything whose time is up
@@ -108,6 +117,7 @@ async function tryPin(pin) {   // {ok} or {ok:false, wait:seconds}
   await saveMeta();
   return { ok: ok, wait: ok ? 0 : Math.max(0, Math.ceil((meta.lockedUntil - Date.now()) / 1000)) };
 }
+function askSign(what, why) { pending = { act: what, why: why, until: Date.now() + 5 * 60000 }; log("PIN entered", why); }
 const unlocked = function () { return Date.now() < unlockedUntil; };
 
 // ---------- Tabs: YouTube only, and no private tabs ----------
@@ -164,9 +174,7 @@ function page(m, tabId) {
   if (pg.query && pg.query !== lastQuery) { lastQuery = pg.query; log("Searched for", pg.query); }
   if (!set.limits) return {};
   if (st.k !== "searching") return toApp(tabId);
-  st = GM.searchLoaded(st, set, now);
-  if (pg.query) st = Object.assign({}, st, { last: m.url });
-  setSt(st);
+  if (pg.query) setSt(Object.assign({}, st, { last: m.url }));
   return {};
 }
 // Regular check-in from an open YouTube page.
@@ -238,7 +246,7 @@ const SETTING = { limits: "search limits", searchSecs: "time to find a song (sec
   compilation: "block compilations", chapterSecs: "shortest average chapter (seconds)", words: "compilation words", slop: "AI slop filter", autoplay: "autoplay",
   autoplayMax: "songs that can autoplay", gameDefault: "game mode on to start with", gameDelay: "bright time (seconds)", bedtime: "bedtime cutoff", bedAt: "music stops at",
   wakeAt: "opens again at", youtubeOnly: "YouTube only", noPrivate: "close private tabs", chime: "ad chime" };
-const NEED_PIN = ["set", "profileAdd", "profileDel", "profileName", "profileGo", "newPin", "bedOk", "clear", "allow", "theLog", "places", "placeAdd", "placeDel"];
+const NEED_PIN = ["set", "profileAdd", "profileDel", "profileName", "profileGo", "newPin", "bedOk", "clear", "allow", "theLog", "places", "placeAdd", "placeDel", "signs"];
 async function handle(m, sender) {
   await ready;
   const tabId = sender.tab ? sender.tab.id : -1, now = Date.now();
@@ -266,6 +274,7 @@ async function handle(m, sender) {
     // From YouTube pages
     case "page": { const r = page(m, tabId); return Object.assign(view(), r, r.go ? {} : { note: takeToast() }); }
     case "beat": return beat(m, tabId);
+    case "touched": if (stats().st.k === "searching" && stats().st.fresh) setSt(GM.searchTouched(stats().st, p.settings, now)); return view();
     case "details": return details(m, tabId);
     case "finished": return finished(m, tabId);
     case "tiles": return m.v.map(function (v) { return GM.checkVideo(v, p.settings, isSlop); });
@@ -275,8 +284,22 @@ async function handle(m, sender) {
     }
     case "bright": {   // brighten a dimmed picture until the music stops
       const r = await tryPin(m.pin);
-      if (r.ok && stats().st.k === "playing") { stats().st.bright = true; saveS(); log("Dimmed picture brightened with the PIN"); }
-      return Object.assign(r, { view: view() });
+      if (r.ok) askSign("bright", "Brighten the picture");
+      return r;
+    }
+    case "sign": {   // the PIN only counts once it's been signed for
+      if (!pending || pending.until < now) { pending = null; return { error: "That took too long. Type the PIN again." }; }
+      const s = GM.cleanSign(m.s);
+      if (!s) return { error: "Write your name or initials in the box." };
+      const job = pending; pending = null;
+      session = { t: now, why: job.why, who: p.name, s: s, did: [] };
+      SIGNS = GM.recentSigns(SIGNS.concat(session), now); await saveSigns();
+      if (job.act === "unlock") unlockedUntil = Date.now() + 5 * 60000;
+      else {
+        if (stats().st.k === "playing") { stats().st.bright = true; saveS(); act("Dimmed picture brightened with the PIN"); }
+        session = null; unlockedUntil = 0;
+      }
+      return { ok: true, view: view() };
     }
     case "app": return toApp(tabId);
 
@@ -337,7 +360,7 @@ async function handle(m, sender) {
 
     // Quick settings: no PIN
     case "gameOn": if (!p.game) { p.game = true; log("Game mode switched on"); await saveP(); } return view();
-    case "gameOff": if (!unlocked()) return { error: "locked" }; p.game = false; log("Game mode switched off"); await saveP(); return view();
+    case "gameOff": if (!unlocked()) return { error: "locked" }; p.game = false; act("Game mode switched off"); await saveP(); return view();
     case "look":
       if (GM.THEMES.indexOf(m.theme) >= 0) p.theme = m.theme;
       if (GM.ICONS.indexOf(m.icon) >= 0) p.avatar = { icon: m.icon };
@@ -346,48 +369,50 @@ async function handle(m, sender) {
     case "stats": return { days: stats().days, today: GM.dayKey(now) };
 
     // PIN settings
-    case "unlock": { const r = await tryPin(m.pin); if (r.ok) unlockedUntil = Date.now() + 5 * 60000; return r; }
-    case "lock": unlockedUntil = 0; return {};
+    case "unlock": { const r = await tryPin(m.pin); if (r.ok) askSign("unlock", String(m.why || "PIN settings").slice(0, 60)); return r; }
+    case "lock": unlockedUntil = 0; session = null; pending = null; return {};
     case "set": {
       const before = p.settings;
       p.settings = GM.cleanSettings(Object.assign({}, before, m.set));
       if (p.settings.gameDefault !== before.gameDefault) p.game = p.settings.gameDefault;
-      log("Setting changed", Object.keys(m.set).map(function (k) { const v = p.settings[k]; return (SETTING[k] || k) + (v === true ? " on" : v === false ? " off" : " " + v); }).join(", "));
+      act("Setting changed", Object.keys(m.set).map(function (k) { const v = p.settings[k]; return (SETTING[k] || k) + (v === true ? " on" : v === false ? " off" : " from " + before[k] + " to " + v); }).join(", "));
       await saveP(); sweepTabs(); return view();
     }
-    case "bedOk": p.bedOk = m.on ? GM.nextTime(now, p.settings.wakeAt) : 0; log(m.on ? "Opened after bedtime with the PIN" : "Bedtime put back"); await saveP(); return view();
+    case "bedOk": p.bedOk = m.on ? GM.nextTime(now, p.settings.wakeAt) : 0; act(m.on ? "Opened after bedtime with the PIN" : "Bedtime put back"); await saveP(); return view();
     case "profiles": return meta.ids.map(function (id) { return { id: id, name: P[id].name, avatar: P[id].avatar, current: id === meta.current }; });
-    case "profileGo": if (P[m.id]) { meta.current = m.id; await saveMeta(); log("Changed to this profile"); sweepTabs(); } return view();
+    case "profileGo": if (P[m.id]) { meta.current = m.id; await saveMeta(); act("Changed to " + P[m.id].name + "'s profile"); sweepTabs(); } return view();
     case "profileAdd": {
       const n = String(m.name || "").trim().slice(0, 20);
       if (!n) return { error: "Type a name." };
       const np = newProfile(n, meta.ids.length); P[np.id] = np; S[np.id] = newStats(); LOG[np.id] = []; meta.ids.push(np.id);
-      await saveP(np.id); await saveS(np.id); await saveMeta(); return {};
+      await saveP(np.id); await saveS(np.id); await saveMeta(); act("Profile added", n); return {};
     }
-    case "profileName": { const n = String(m.name || "").trim().slice(0, 20); if (P[m.id] && n) { P[m.id].name = n; await saveP(m.id); } return {}; }
+    case "profileName": { const n = String(m.name || "").trim().slice(0, 20); if (P[m.id] && n) { act("Profile renamed", P[m.id].name + " to " + n); P[m.id].name = n; await saveP(m.id); } return {}; }
     case "profileDel":
       if (m.id === meta.current || !P[m.id]) return { error: "Change to another profile first." };
+      act("Profile deleted", P[m.id].name);
       meta.ids = meta.ids.filter(function (x) { return x !== m.id; }); delete P[m.id]; delete S[m.id]; delete LOG[m.id];
       await saveMeta(); await store.remove(["p:" + m.id, "s:" + m.id, "l:" + m.id]); return {};
-    case "newPin": if (!(await makePin(m.pin))) return { error: "The PIN needs 4 to 8 numbers." }; await saveMeta(); log("PIN changed"); return {};
+    case "newPin": if (!(await makePin(m.pin))) return { error: "The PIN needs 4 to 8 numbers." }; await saveMeta(); act("PIN changed"); return {};
     case "places": return { places: (meta.places || []).map(function (x) { return x.name; }), radius: RADIUS };
     case "placeAdd": {
       const n = String(m.name || "").trim().slice(0, 30), lat = Number(m.lat), lon = Number(m.lon);
       if (!n) return { error: "Give it a name." };
       if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180) || !(m.acc <= 100)) return { error: "The phone isn't sure enough where it is. Try again near a window." };
       meta.places = (meta.places || []).concat({ name: n, lat: Math.round(lat * 1e4) / 1e4, lon: Math.round(lon * 1e4) / 1e4 });   // to about 10 m
-      await saveMeta(); log("Place added for keeping the screen awake", n); checkNear(true); return {};
+      await saveMeta(); act("Place added for keeping the screen awake", n); checkNear(true); return {};
     }
-    case "placeDel": { const x = (meta.places || []).splice(m.idx, 1)[0]; await saveMeta(); if (x) log("Place removed", x.name); nearAt = 0; near = false; checkNear(true); return {}; }
+    case "placeDel": { const x = (meta.places || []).splice(m.idx, 1)[0]; await saveMeta(); if (x) act("Place removed", x.name); nearAt = 0; near = false; checkNear(true); return {}; }
+    case "signs": SIGNS = GM.recentSigns(SIGNS, now); saveSigns(); return SIGNS.slice().reverse();
     case "theLog": return LOG[meta.current].slice(-400).reverse();
     case "clear":
-      if (m.what === "log") { LOG[meta.current] = []; log("Log cleared"); }
-      if (m.what === "stats") { stats().days = {}; stats().run = null; await saveS(); }
+      if (m.what === "log") { LOG[meta.current] = []; act("Log cleared for " + p.name); }
+      if (m.what === "stats") { stats().days = {}; stats().run = null; await saveS(); act("Listening times cleared for " + p.name); }
       return {};
     case "allow": {   // m.key is a channel's @handle or its UC... number
       const key = String(m.key || "").trim(), k = key[0] === "@" ? key.toLowerCase() : key;
-      if (m.del) p.settings.allow = p.settings.allow.filter(function (a) { return a.key !== k; });
-      else if (/^(@[^\s/]{2,60}|UC[\w-]{20,24})$/.test(k)) p.settings.allow.push({ key: k, name: key });
+      if (m.del) { p.settings.allow = p.settings.allow.filter(function (a) { return a.key !== k; }); act("Channel no longer allowed", key); }
+      else if (/^(@[^\s/]{2,60}|UC[\w-]{20,24})$/.test(k)) { p.settings.allow.push({ key: k, name: key }); act("Channel allowed", key); }
       else return { error: "Type the channel's @name, for example @somechannel." };
       await saveP(); return view();
     }
