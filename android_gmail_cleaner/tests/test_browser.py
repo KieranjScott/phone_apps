@@ -106,6 +106,9 @@ with sync_playwright() as p:
     say("bin", "Binned."); assert sum(m["trash"] for m in box) == 1; say("undo", "Brought back 1 email."); say("next", "Preview of Shop"); say("back", "Shop. 700")
     say("blah blah", "I heard blah blah"); say("never touch", "won't be touched"); assert "Shop" not in txt("#list"); pg.click("#voiceBtn")
     pg.evaluate("()=>{window.KEEPDAYS=JSON.parse(localStorage['androidGmailCleaner.days'])}")
+    # the control panel folds to one line, stays that way after a reload, and opens itself for a yes-or-no
+    pg.click("#foldBtn"); until("document.querySelector('#player').offsetHeight<90"); shot("24_folded"); assert pg.is_hidden("#allBtn")
+    pg.click("#miniVoice"); until("document.querySelector('#pState').innerText=='Listening'"); say("bin all", "Bin all"); assert pg.is_visible("#ask"); say("no", "Left alone"); until("document.querySelector('#player').offsetHeight<90"); pg.click("#miniVoice"); pg.click("#foldBtn"); until("document.querySelector('#allBtn').offsetHeight>0"); shot("25_open")
     # a protected subject phrase takes its emails off the list, out of "bin all", and comes back when removed
     pg.click("#setBtn"); pg.fill("#settings .phrIn", "Ride 7"); pg.click("#settings .phrAdd"); shot("20_phrases"); pg.click("#settings [data-close]"); until("document.querySelector('#total').innerText=='35 emails'"); assert "29" in txt("#list .item:first-child")
     pg.click("#list .item:first-child"); pg.click("#allBtn"); pg.wait_for_selector("#ask:not([hidden])"); assert "Bin all 29" in txt("#pText"); pg.click("#ask [data-cmd=yes]"); until("!document.querySelector('#undoBtn').disabled"); assert [m["subject"] for m in box if m["addr"] == "club@ride.nz" and not m["trash"]] == ["Ride 7"]; pg.click("#undoBtn"); until("document.querySelector('#undoBtn').disabled")
@@ -144,7 +147,7 @@ with sync_playwright() as p:
     pg.evaluate("()=>{const k='androidGmailCleaner.token',t=JSON.parse(sessionStorage[k]);window.T=sessionStorage[k];delete t.drive;sessionStorage[k]=JSON.stringify(t)}"); pg.click("#setBtn"); n = len(auth); pg.click("#syncText .link"); pg.wait_for_url("https://accounts.google.com/**"); assert len(auth) == n + 1 and "drive.appdata" in auth[-1]
     st = U.parse_qs(U.urlparse(auth[-1]).query)["state"][0]; pg.goto(B + f"#access_token=TOK&expires_in=3600&state={st}&scope={U.quote(scope)}"); until("document.querySelector('#scanText').innerText.match(/^[0-9]+ sender/)")
     # a second device: gets the lists before reading anything, restores what the first one binned, and both agree
-    pg.evaluate("localStorage.removeItem('androidGmailCleaner.days')"); pg.reload(); until("document.querySelector('#scanText').innerText.match(/^[0-9]+ sender/)")
+    drive["on"] = False; pg.wait_for_timeout(300); drive["file"] = None; pg.evaluate("localStorage.removeItem('androidGmailCleaner.days')"); drive["on"] = True; pg.reload();   # clear both copies, or Drive's puts the history back until("document.querySelector('#scanText').innerText.match(/^[0-9]+ sender/)")
     pg.click("#list .item:has-text('club@ride.nz') >> nth=0"); pg.click("#allBtn"); pg.click("#ask [data-cmd=yes]"); until("!document.querySelector('#undoBtn').disabled"); binned = [m for m in box if m["trash"]]; assert binned
     w = drive["writes"]; t0 = time.time()
     while drive["writes"] == w and time.time() < t0 + 15: pg.wait_for_timeout(100)

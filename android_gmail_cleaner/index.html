@@ -15,7 +15,7 @@
   :root { --bg:#f4f5f7; --card:#fff; --text:#15181d; --muted:#5d6470; --line:#d9dce1; --accent:#1d4ed8; --accent-text:#fff; --bad:#b42318; --warn-bg:#fff4d6; --warn-text:#6b4a00; --ok:#15803d; }
   @media (prefers-color-scheme: dark) { :root { --bg:#111317; --card:#1b1e24; --text:#eceef2; --muted:#9aa1ad; --line:#2e333b; --accent:#5b8cff; --accent-text:#0b1020; --bad:#ff8a80; --warn-bg:#3a2e0c; --warn-text:#f5d37a; --ok:#4ade80; } }
   * { box-sizing:border-box; }
-  body { margin:0 auto; max-width:560px; padding:12px 14px 330px; background:var(--bg); color:var(--text); font:16px/1.45 system-ui, sans-serif; }
+  body { margin:0 auto; max-width:560px; padding:12px 14px 345px; background:var(--bg); color:var(--text); font:16px/1.45 system-ui, sans-serif; }
   body.nobar { padding-bottom:24px; }
   .topbar { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; }
   .topbar h1 { flex:1; min-width:0; margin:0; text-align:center; font-size:min(1.1rem,4.2vw); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -41,8 +41,11 @@
   .item .n { flex:none; font-size:1.2rem; font-weight:700; text-align:right; font-variant-numeric:tabular-nums; } .item .n small { display:block; font-size:.72rem; font-weight:400; color:var(--muted); }
   .chips { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; } .chip { min-height:40px; border-radius:20px; padding:0 12px; border:1px solid var(--line); background:var(--bg); color:var(--text); font:inherit; font-size:.9rem; }
   .bar { height:6px; border-radius:3px; background:var(--line); overflow:hidden; margin:6px 0; } .bar i { display:block; height:100%; width:0; background:var(--accent); }
-  #player { position:fixed; left:0; right:0; bottom:0; z-index:20; background:var(--card); border-top:1px solid var(--line); box-shadow:0 -4px 18px rgba(0,0,0,.18); padding:10px 14px calc(10px + env(safe-area-inset-bottom)); }
+  #player { position:fixed; left:0; right:0; bottom:0; z-index:20; background:var(--card); border:2px solid var(--accent); border-bottom:0; border-radius:16px 16px 0 0; max-width:564px; margin:0 auto; box-shadow:0 -4px 18px rgba(0,0,0,.18); padding:8px 12px calc(10px + env(safe-area-inset-bottom)); }
   #player > div { max-width:532px; margin:0 auto; }
+  #pHead { display:flex; align-items:center; gap:8px; } #foldBtn { flex:1; min-width:0; display:flex; align-items:center; gap:8px; min-height:44px; padding:0; border:0; background:none; color:var(--text); font:inherit; text-align:left; } #pNames { flex:1; min-width:0; } #pLabel, #pTitle { display:block; } #pLabel { font-size:.74rem; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--accent); } #pState { flex:none; }
+  #pChev { flex:none; width:12px; height:12px; margin:0 8px; border:solid var(--accent); border-width:0 3px 3px 0; transform:translateY(-3px) rotate(45deg); } .folded #pChev { transform:translateY(3px) rotate(-135deg); }
+  #miniVoice { display:none; } .folded #miniVoice { display:inline-flex; flex:none; min-width:56px; min-height:44px; } .folded #pText, .folded #ctl { display:none; } body.folded { padding-bottom:100px; }
   #pTitle { font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #pText { font-size:.9rem; color:var(--muted); height:2.7em; line-height:1.35; overflow:hidden; margin-bottom:8px; }
   #player .row { margin-top:8px; flex-wrap:nowrap; } #player .btn { min-height:52px; padding:0 6px; }
   #player .btn.big { min-height:60px; font-size:1.1rem; }
@@ -101,7 +104,7 @@
 </main>
 
 <div id="player" hidden><div>
-  <div class="row" style="margin:0;align-items:center"><div id="pTitle" style="flex:3"></div><div id="pState" style="flex:1;text-align:right" role="status"></div></div>
+  <div id="pHead"><button type="button" id="foldBtn" aria-controls="ctl"><span id="pNames"><span id="pLabel">Control panel</span><span id="pTitle"></span></span><span id="pState" role="status"></span><span id="pChev" aria-hidden="true"></span></button><button class="btn main" id="miniVoice"></button></div>
   <div id="pText"></div>
   <div class="row" id="ask" hidden><button class="btn bad big" data-cmd="yes">Yes, bin them</button><button class="btn big" data-cmd="no">No</button></div>
   <div id="ctl">
@@ -186,6 +189,7 @@
   </ul>
   <p>Sizes are estimates: Gmail is asked which emails are over certain sizes, and up to 600 of the largest are then looked up exactly.</p>
   <p><b>Sync</b> keeps your never-touch lists, marks, progress and history the same on your phone and laptop, through a hidden folder in your Google Drive that only this app can open. Each device does its own first scan.</p>
+  <p>The <b>Control panel</b> at the bottom has the controls for the sender with the blue outline. Tap its title to fold it away, and again to bring it back.</p>
   <p>It listens only after it finishes talking. Tap <b>Stop voice</b> to cut it short.</p>
   <p>Binned emails go to Gmail's Bin, where Google keeps them for 30 days. This app can't permanently delete or send anything.</p>
   <p>To keep the scan quick, the app asks Gmail for all of a sender's emails at once. Gmail's search can occasionally include a very similar address, so before a <b>Bin all</b> it checks up to 40 of them and takes out any that don't belong.</p>
@@ -314,6 +318,9 @@
     const e = level === "emails", m = e && meta.get(emails[pos]);
     $("pTitle").textContent = asking ? "Are you sure?" : e ? (emails.length ? (pos + 1).toLocaleString("en-NZ") + " of " + emails.length.toLocaleString("en-NZ") + (m ? " · " + m.subject : "") : "No emails left") : g ? g.name : "";
     $("pText").textContent = asking ? asking.text : e ? (m ? C.when(m.date) + ". " + m.preview : "") : g ? C.plural(g.count, "email") + ", " + g.unread.toLocaleString("en-NZ") + " unread" + (sizeText(g) ? ". " + sizeText(g).replace(/^[au]/, c => c.toUpperCase()) : "") : "";
+    const fold = !!cfg.fold && !asking;   // a yes-or-no question always opens it
+    document.body.classList.toggle("folded", fold); $("foldBtn").setAttribute("aria-expanded", String(!fold)); $("foldBtn").setAttribute("aria-label", (fold ? "Show" : "Hide") + " the controls for " + $("pTitle").textContent);
+    $("miniVoice").textContent = voiceOn ? "■" : "▶"; $("miniVoice").setAttribute("aria-label", voiceOn ? "Stop voice" : "Start voice"); $("miniVoice").disabled = !voiceOn && !g;
     $("ask").hidden = !asking; $("ctl").hidden = !!asking;
     $("voiceBtn").textContent = voiceOn ? "■ Stop voice" : "▶ Start voice"; $("voiceBtn").disabled = !voiceOn && !g;
     $("openBtn").textContent = e ? "Back" : "Open"; $("openBtn").dataset.cmd = e ? "back" : "open";
@@ -806,7 +813,8 @@
 
   // ---------- buttons ----------
   document.querySelectorAll("#player [data-cmd]").forEach(b => { b.onclick = () => run(b.dataset.cmd); });
-  $("voiceBtn").onclick = () => voiceOn ? voiceOff() : voiceStart();
+  $("voiceBtn").onclick = $("miniVoice").onclick = () => voiceOn ? voiceOff() : voiceStart();
+  $("foldBtn").onclick = () => { if (asking) return; cfg.fold = !cfg.fold; saveCfg(); draw(); };
   $("backBtn").onclick = () => run("back"); $("more").onclick = () => { shown += 100; draw(); };
   $("scanBtn").onclick = () => { if (scan) { stopScan(); draw(); } else startScan(ids.every(id => owner.has(id))); };
   Object.entries(C.RANKS).forEach(([k, v]) => $("rank").add(new Option(v, k))); $("rank").onchange = e => run("rank:" + e.target.value);
