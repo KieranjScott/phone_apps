@@ -115,11 +115,14 @@ The rules and screens pass their tests, but those use a stand-in for YouTube. Th
   characters: a girl in homemade robot armour, a space pilot with a panda sidekick, a caped hero and a friendly swamp monster.
   The bottom bar looks like a lanyard pass, the search countdown is a shrinking comic burst, and bedtime warnings read like hall
   announcements ("Doors close in 15 minutes").
-- **Steampunk, new.** Details still to be decided.
-- **Vampire dusk, redrawn** as a vampire romance in a rainy forest town. Misty evergreens, light rain and a mossy road, in cold
-  blue-green and silver with one deep red. An invented pale boy with amber eyes, a girl in a raincoat, and a huge wolf in the trees.
+- **Steampunk, new.** An airship over a gaslit city at sunset, a clock tower, brass gears and copper pipes, and an invented girl
+  inventor with goggles and a clockwork bird. The search countdown is a pressure gauge.
+- **Vampire dusk, renamed Wolves and redrawn** as a vampire romance in a rainy forest town. Misty evergreens, light rain and a mossy road, in cold
+  blue-green and silver with one deep red. An invented pale boy with amber eyes, a girl in a red raincoat, and a pack of wolves.
   A faint shimmer crosses the bar when a song starts, the search countdown is a moon going behind clouds, and bedtime warnings
   darken as 9 pm nears. Avoid hands holding an apple, chess pieces, a red ribbon and thin spiky lettering.
+
+Draft drawings of all three: `art_source/planned_themes.py`.
 
 **Request a theme.** Anyone can ask for a new theme with a description, typed or recorded as spoken words. It doesn't make the
 theme: requests are kept in a list to approve or turn down later. Recordings stay on the phone.
