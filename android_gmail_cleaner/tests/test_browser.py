@@ -46,22 +46,35 @@ def gmail(route):
         if "bnz" in m["addr"] or "mum" in m["addr"]: forbidden.append(m["addr"])
         return out({"id": m["id"], "sizeEstimate": size(m), "snippet": "Preview of " + m["name"], "internalDate": "1766000000000", "payload": {"headers": [{"name": "From", "value": f'"{m["name"]}" <{m["addr"]}>'}, {"name": "Subject", "value": m["subject"]}]}})
     raise AssertionError("unexpected call " + r.method + " " + path)
+drive = {"file": None, "on": True, "writes": 0}
+def gdrive(route):
+    r = route.request; u = U.urlparse(r.url); q = U.parse_qs(u.query); cors = {"access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*"}
+    def out(j, s=200): route.fulfill(status=s, headers={**cors, "content-type": "application/json"}, body=json.dumps(j))
+    if r.method == "OPTIONS": return route.fulfill(status=200, headers=cors)
+    if not drive["on"]: return out({"error": {"errors": [{"reason": "accessNotConfigured"}]}}, 403)
+    if u.path == "/drive/v3/files" and r.method == "GET": assert q["spaces"] == ["appDataFolder"]; return out({"files": [{"id": "F1"}] if drive["file"] is not None else []})
+    if u.path == "/drive/v3/files" and r.method == "POST": assert json.loads(r.post_data)["parents"] == ["appDataFolder"]; drive["file"] = ""; return out({"id": "F1"})
+    if u.path == "/drive/v3/files/F1" and r.method == "GET": return out(json.loads(drive["file"]))
+    if u.path == "/drive/v3/files/F1" and r.method == "DELETE": drive["file"] = None; return route.fulfill(status=204, headers=cors)
+    if u.path == "/upload/drive/v3/files/F1" and r.method == "PATCH": drive["file"] = r.post_data; drive["writes"] += 1; return out({"id": "F1"})
+    raise AssertionError("unexpected Drive call " + r.method + " " + r.url)
 SPEECH = """window.SAID=[];window.HEAR=[];
  Object.defineProperty(window,'speechSynthesis',{value:{speaking:false,pending:false,getVoices:()=>[],cancel(){},speak(u){window.TALK=true;SAID.push(u.text);setTimeout(()=>{window.TALK=false;u.onend&&u.onend()},40)}}});
  window.SpeechSynthesisUtterance=function(t){this.text=t};
  window.SpeechRecognition=window.webkitSpeechRecognition=function(){this.start=()=>{if(window.TALK)window.OVERLAP=1;const go=()=>{if(this.dead)return;if(HEAR.length){const w=HEAR.shift();const a=(Array.isArray(w)?w:[w]).map(x=>({transcript:x}));this.onresult&&this.onresult({results:[a]});this.onend&&this.onend()}else setTimeout(go,30)};setTimeout(go,30)};this.abort=()=>{this.dead=true}};"""
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"]); c = b.new_context(viewport={"width": 390, "height": 760}, service_workers="block"); c.add_init_script(SPEECH)
-    outside = []; c.on("request", lambda r: None if r.url.startswith((B.rsplit("/", 2)[0], "https://gmail.googleapis.com/", "data:")) else outside.append(r.url))
+    outside = []; c.on("request", lambda r: None if r.url.startswith((B.rsplit("/", 2)[0], "https://gmail.googleapis.com/", "https://www.googleapis.com/", "data:")) else outside.append(r.url))
     c.route("https://gmail.googleapis.com/**", gmail)
+    c.route("https://www.googleapis.com/**", gdrive)
     auth = []; c.route("https://accounts.google.com/**", lambda r: (auth.append(r.request.url), r.fulfill(status=200, body="google"))[1])
-    pg = c.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: errs.append(m.text) if m.type == "error" and "401" not in m.text else None)
+    pg = c.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: errs.append(m.text) if m.type == "error" and "401" not in m.text and "403" not in m.text else None)
     txt = lambda s: pg.inner_text(s)
     def shot(n): shots and pg.screenshot(path=str(shots / (n + ".png")))
     def until(js, ms=30000):   # polled from here, as the page's own policy blocks Playwright's in-page waiting
         t = time.time() + ms / 1000
         while not pg.evaluate(js):
-            if time.time() > t: raise AssertionError("never true: " + js + " / " + str(errs) + str(pg.evaluate("[SAID, document.querySelector('#msg').innerText, document.querySelector('#pText').innerText]")))
+            if time.time() > t: print("DRIVE", (drive["file"] or "")[-1500:]); raise AssertionError("never true: " + js + " / " + str(errs) + str(pg.evaluate("[SAID, document.querySelector('#msg').innerText, document.querySelector('#pText').innerText,document.querySelector('#syncLine').textContent,document.querySelector('#scanText').textContent]")))
             pg.wait_for_timeout(40)
     def say(w, want):
         n = pg.evaluate("SAID.length"); pg.evaluate("w=>HEAR.push(w)", w)
@@ -113,6 +126,23 @@ with sync_playwright() as p:
     pg.evaluate("()=>{HTMLAnchorElement.prototype.click=function(){window.MAIL=this.href}}"); pg.click("#progMail"); pg.fill("#mailIn", "nope"); pg.click("#mailOk"); assert "doesn't look" in txt("#mailBad") and not pg.evaluate("window.MAIL||0")
     pg.fill("#mailIn", "me@example.com"); pg.click("#mailOk"); mail = U.unquote(pg.evaluate("MAIL")); assert mail.startswith("mailto:me@example.com?subject=Gmail clean-up progress") and "22/12/2026: 7,900 emails, 3,950 unread" in mail, mail
     pg.evaluate("window.MAIL=''"); pg.click("#progMail"); assert pg.evaluate("MAIL").startswith("mailto:me@example.com"); shot("13_progress"); pg.evaluate("document.querySelector('#progress').scrollTo(0,900)"); shot("14_progress2"); pg.click("#progress [data-close]")
+    # a second device: gets the lists before reading anything, restores what the first one binned, and both agree
+    pg.evaluate("localStorage.removeItem('androidGmailCleaner.days')"); pg.reload(); until("document.querySelector('#scanText').innerText.match(/^[0-9]+ sender/)")
+    pg.click("#list .item:has-text('club@ride.nz') >> nth=0"); pg.click("#allBtn"); pg.click("#ask [data-cmd=yes]"); until("!document.querySelector('#undoBtn').disabled"); binned = [m for m in box if m["trash"]]; assert binned
+    w = drive["writes"]; t0 = time.time()
+    while drive["writes"] == w and time.time() < t0 + 15: pg.wait_for_timeout(100)
+    doc = json.loads(drive["file"]); assert doc["skip"]["bnz.co.nz"]["on"] and "news@shop.nz" in doc["skip"] and "Sale" not in drive["file"], drive["file"][:400]
+    first, c2 = pg, b.new_context(viewport={"width": 1200, "height": 800}, service_workers="block"); c2.add_init_script(SPEECH); c2.route("https://gmail.googleapis.com/**", gmail); c2.route("https://www.googleapis.com/**", gdrive)
+    c2.route("https://accounts.google.com/**", lambda r: (auth.append(r.request.url), r.fulfill(status=200, body="google"))[1])
+    pg = c2.new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); pg.goto(B); pg.click("#setBtn"); pg.fill("#sId", "123-abc.apps.googleusercontent.com"); pg.click("#settings [data-close]"); pg.click("#signIn"); pg.wait_for_url("https://accounts.google.com/**")
+    st = U.parse_qs(U.urlparse(auth[-1]).query)["state"][0]; pg.goto(B + f"#access_token=TOK&expires_in=3600&state={st}&scope={U.quote(scope)}"); until("document.querySelector('#scanText').innerText.match(/^[0-9]+ sender/)"); assert not forbidden and "Shop" not in txt("#list"), forbidden
+    pg.click("#histBtn"); assert f"{len(binned)} binned" in txt("#hRows"), txt("#hRows"); pg.check("#hRows .pick:has-text('binned') input"); pg.click("#hRestore"); until("document.querySelector('#hMsg').innerText.startsWith('Restored')"); assert not any(m["trash"] for m in box); assert f"{len(binned)} restored" in txt("#hRows"); pg.click("#history [data-close]"); assert "club@ride.nz" in txt("#list"); shot("17_laptop")
+    w = drive["writes"]; t0 = time.time()
+    while drive["writes"] == w and time.time() < t0 + 15: pg.wait_for_timeout(100)
+    pg = first; pg.reload(); until("document.querySelector('#scanText').innerText.match(/^[0-9]+ sender/)"); until("document.querySelector('#undoBtn').disabled"); until("document.querySelector('#scanText').innerText.match(/^[0-9]+ sender/)"); assert sum(int(x.split("\n")[-2]) for x in pg.locator("#list .item").all_inner_texts()) >= len(binned)
+    pg.click("#progBtn"); assert "Binned0" in txt("#tiles").replace("\n", ""), txt("#tiles"); pg.click("#progress [data-close]"); pg.click("#setBtn"); assert "with 1 other device" in txt("#syncText"), txt("#syncText"); shot("18_sync"); pg.click("#settings [data-close]")
+    drive["on"] = False; pg.reload(); until("document.querySelector('#syncLine').innerText.includes('Drive API')"); until("document.querySelector('#scanText').innerText.match(/^[0-9]+ sender/)"); shot("19_driveoff"); drive["on"] = True; pg.click("#syncLine"); until("document.querySelector('#syncLine').hidden")
+    pg.click("#setBtn"); pg.click("#syncDel"); pg.click("#syncDel"); until("document.querySelector('#syncText').innerText.startsWith('Deleted')"); assert drive["file"] is None; pg.click("#settings [data-close]")
     expired[0] = True; pg.click("#scanBtn"); pg.wait_for_selector("#start:not([hidden])"); assert "run out" in txt("#startNote")
     # practice mode makes no connections
     pg.wait_for_timeout(200); k = len(calls); pg.click("#tryDemo"); until("document.querySelector('#list').innerText.includes('Trade Me')"); until("document.querySelector('#scanText').innerText.match(/^[0-9]+ sender/)"); shot("8_practice"); assert len(calls) == k

@@ -21,6 +21,14 @@ const lots = [], T = new Date(2026, 11, 24, 12).getTime(); const l1 = C.addLot(l
 eq([C.mins(0), C.mins(20), C.mins(1500), C.mins(3900)], ["0m", "under 1m", "25m", "1h 5m"]);
 const D = []; C.dayRow(D, "2026-12-25").binned = 4; C.dayRow(D, "2026-12-24"); eq(D.map(x => [x.day, x.binned]), [["2026-12-24", 0], ["2026-12-25", 4]]);
 eq(C.csv([["=1+1", "a,b", -5]]), "\ufeff'=1+1,\"a,b\",-5\r\n");
+{ // sync: two devices end up the same whichever way round they merge
+  const part = (t, o) => Object.assign({ t, days: [], lots: [], undo: [], rest: [] }, o), doc = o => C.cleanDoc(Object.assign({ v: 1, skip: {}, marks: {}, report: {}, parts: {} }, o));
+  const a = doc({ skip: { "bnz.co.nz": { on: true, t: 5 }, "x.nz": { on: true, t: 1 } }, marks: { "a@b.nz": { mark: "target", t: 3 } }, parts: { aaaaaaaa: part(9, { start: { day: "2026-12-24", total: 100, unread: 5 }, days: [{ day: "2026-12-24", binned: 30, kept: 1, total: 70, unread: 4, t: 5, active: 60 }], lots: [{ at: 7, who: "A", n: 30 }] }) } });
+  const b = doc({ skip: { "x.nz": { on: false, t: 2 }, "bad entry": { on: true, t: 9 } }, marks: { "c@d.nz": { mark: "target", t: 4 } }, parts: { aaaaaaaa: part(2, {}), bbbbbbbb: part(3, { days: [{ day: "2026-12-24", binned: -2, kept: 0, total: 72, unread: 4, t: 8, active: 30 }], rest: [[7, "i1"], [7, "i2"]] }) } });
+  const m = C.mergeDoc(a, b); eq(JSON.stringify(m), JSON.stringify(C.mergeDoc(b, a))); eq(JSON.stringify(C.mergeDoc(m, a)), JSON.stringify(m)); eq(C.cleanDoc(JSON.parse(JSON.stringify(m))), m);
+  eq(m.skip, { "bnz.co.nz": { on: true, t: 5 }, "x.nz": { on: false, t: 2 } }); eq([m.marks["a@b.nz"].mark, m.marks["c@d.nz"].mark], ["", "target"]);
+  const v = C.together(Object.values(m.parts)); eq([v.start.total, v.days[0].binned, v.days[0].total, v.days[0].active, v.lots[0].n, v.lots[0].back], [100, 28, 72, 90, 28, 2]); eq(C.cleanDoc({ v: 2 }), null);
+}
 (async () => {   // pacing: 1,000 reads of 20 units can't beat 6,000 units a minute
   let t = 0; const take = C.pacer(90, 900, () => t, async ms => { t += ms; });
   for (let i = 0; i < 1000; i++) await take(20);

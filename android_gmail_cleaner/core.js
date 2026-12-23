@@ -205,6 +205,53 @@
     return hit ? hit[0] : "";
   };
 
+  // ---------- sync between devices ----------
+  // One file: { v, skip: { entry: { on, t } }, marks: { address: { mark, name, day, t } }, report: { v, t }, parts: { device: {...} } }.
+  // For lists the newest change to each entry wins. Counts and deletions are kept per device, and only that device
+  // changes its own part, so nothing is ever counted twice.
+  const isObj = x => !!x && typeof x === "object" && !Array.isArray(x), nat = x => typeof x === "number" && isFinite(x) ? x : 0;
+  const str = (x, n) => typeof x === "string" ? x.slice(0, n) : "", isDay = x => /^\d{4}-\d\d-\d\d$/.test(x), isId = x => typeof x === "string" && /^[0-9a-zA-Z]{1,40}$/.test(x);
+  const sorted = (o, f) => { const out = {}; for (const k of Object.keys(isObj(o) ? o : {}).sort()) { const v = f(o[k], k); if (v) out[k] = v; } return out; };
+  const isAddr = a => Core.parseFrom(a).addr === a;
+  function cleanPart(p) {
+    if (!isObj(p)) return null; const list = x => Array.isArray(x) ? x : [], opt = (o, x, keys) => { keys.forEach(k => { if (typeof x[k] === "number" && isFinite(x[k])) o[k] = x[k]; }); return o; };
+    const o = { t: nat(p.t), backAt: nat(p.backAt),
+      days: list(p.days).filter(x => isObj(x) && isDay(x.day)).slice(-1000).map(x => opt({ day: x.day, binned: nat(x.binned), kept: nat(x.kept) }, x, ["active", "total", "unread", "senders", "size", "t"])),
+      lots: list(p.lots).filter(l => isObj(l) && nat(l.at)).slice(-5000).map(l => { const y = opt({ at: l.at, who: str(l.who, 80), n: nat(l.n), single: !!l.single }, l, ["back"]); if (l.filter) y.filter = str(l.filter, 200); return y; }),
+      rest: list(p.rest).filter(x => Array.isArray(x) && nat(x[0]) && isId(x[1])).map(x => [x[0], x[1]]),
+      undo: list(p.undo).filter(u => isObj(u) && nat(u.lot) && isDay(u.day)).map(u => { const y = { lot: u.lot, day: u.day, ids: list(u.ids).filter(isId) }; if (isAddr(u.a)) y.a = u.a; return y; }) };
+    if (isObj(p.start) && isDay(p.start.day)) o.start = opt({ day: p.start.day, total: nat(p.start.total), unread: nat(p.start.unread) }, p.start, ["senders", "size"]);
+    return o;
+  }
+  Core.cleanDoc = d => isObj(d) && d.v === 1 ? { v: 1,
+    skip: sorted(d.skip, (x, k) => isObj(x) && Core.cleanSkip(k) === k && { on: !!x.on, t: nat(x.t) }),
+    marks: sorted(d.marks, (x, k) => isObj(x) && isAddr(k) && { mark: Core.MARKS[x.mark] ? x.mark : "", name: str(x.name, 80), day: str(x.day, 10), t: nat(x.t) }),
+    report: isObj(d.report) ? { v: isAddr(d.report.v) ? d.report.v : "", t: nat(d.report.t) } : { v: "", t: 0 },
+    parts: sorted(d.parts, (x, k) => /^[0-9a-f]{8}$/.test(k) && cleanPart(x)) } : null;
+  Core.mergeDoc = function (a, b) {
+    const newest = (x, y) => { const o = Object.assign({}, x); for (const k in y) if (!o[k] || y[k].t > o[k].t || (y[k].t === o[k].t && JSON.stringify(y[k]) > JSON.stringify(o[k]))) o[k] = y[k]; return sorted(o, v => v); };
+    const m = { v: 1, skip: newest(a.skip, b.skip), marks: newest(a.marks, b.marks), report: b.report.t > a.report.t ? b.report : a.report, parts: newest(a.parts, b.parts) };
+    const T = Object.keys(m.marks).filter(k => m.marks[k].mark === "target").sort((x, y) => m.marks[y].t - m.marks[x].t);   // still only one current target
+    T.slice(1).forEach(k => { m.marks[k] = Object.assign({}, m.marks[k], { mark: "" }); });
+    return m;
+  };
+  // Every device's progress added together, for showing.
+  Core.together = function (parts) {
+    const days = new Map(), lots = new Map(), out = { days: [], lots: [] };
+    parts.forEach(p => {
+      p.days.forEach(x => {
+        let o = days.get(x.day); if (!o) days.set(x.day, o = { day: x.day, binned: 0, kept: 0, active: 0, t: -1 });
+        o.binned += x.binned || 0; o.kept += x.kept || 0; o.active += x.active || 0;
+        if (x.total != null && (x.t || 0) > o.t) { o.t = x.t || 0; ["total", "unread", "senders", "size"].forEach(k => { if (x[k] != null) o[k] = x[k]; }); }   // what's left: whichever device looked last
+      });
+      p.lots.forEach(l => lots.set(l.at, Object.assign({}, l)));
+      if (p.start && (!out.start || p.start.day < out.start.day || (p.start.day === out.start.day && p.start.total > out.start.total))) out.start = p.start;
+    });
+    parts.forEach(p => (p.rest || []).forEach(([at]) => { const l = lots.get(at); if (l) { l.n = Math.max(0, l.n - 1); l.back = (l.back || 0) + 1; } }));
+    out.days = [...days.values()].sort((a, b) => a.day < b.day ? -1 : 1); out.days.forEach(o => { o.binned = Math.max(0, o.binned); });
+    out.lots = [...lots.values()].sort((a, b) => a.at - b.at); return out;
+  };
+
   // ---------- pacing ----------
   // Google allows each person 6,000 "units" a minute. This hands out 90 a second, and lets what you're
   // waiting for go ahead of the background scan.

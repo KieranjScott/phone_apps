@@ -1,5 +1,6 @@
 // Android Gmail cleaner: signing in to Google and talking to Gmail. No Google code is loaded: the page sends you to
 // Google's own sign-in page, and Google sends you back with a pass that lasts about an hour.
+// Drive is used only for one file in this app's own hidden folder, to keep devices in step; it can't see any other Drive file.
 // Only three things are ever asked of Gmail: list emails, read one email's sender/subject/date/preview, and
 // add or remove the Bin label. There is no code here to send, write, or permanently delete an email.
 (function () {
@@ -7,6 +8,7 @@
   const Core = window.GmailCore;
   const API = "https://gmail.googleapis.com/gmail/v1/users/me/";
   const SCOPE = "https://www.googleapis.com/auth/gmail.modify";
+  const DRIVE = "https://www.googleapis.com/auth/drive.appdata";
   const PENDING = "androidGmailCleaner.signin", TOKEN = "androidGmailCleaner.token";
   const redirect = () => location.origin + location.pathname.replace(/index\.html$/, "");
   const store = { get(s, k) { try { return JSON.parse(s.getItem(k)); } catch (e) { return null; } }, set(s, k, v) { try { s.setItem(k, JSON.stringify(v)); } catch (e) {} }, del(s, k) { try { s.removeItem(k); } catch (e) {} } };
@@ -14,10 +16,10 @@
   const Auth = {
     redirect,
     validId: id => /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(id),
-    signIn(clientId, email) {
+    signIn(clientId, email, sync) {
       const state = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join("");
       store.set(localStorage, PENDING, { state, at: Date.now() });
-      const p = new URLSearchParams({ client_id: clientId, redirect_uri: redirect(), response_type: "token", scope: SCOPE, state });
+      const p = new URLSearchParams({ client_id: clientId, redirect_uri: redirect(), response_type: "token", scope: sync ? SCOPE + " " + DRIVE : SCOPE, state });
       if (email) p.set("login_hint", email); else p.set("prompt", "select_account");
       location.assign("https://accounts.google.com/o/oauth2/v2/auth?" + p);
     },
@@ -31,10 +33,11 @@
       if (!p || p.state !== h.get("state") || Date.now() - p.at > 15 * 60e3) return "That sign-in didn't match one started here. Please try again.";
       if (h.has("error")) return h.get("error") === "access_denied" ? "Google sign-in was cancelled." : "Google said no: " + h.get("error").slice(0, 60);
       if (!(h.get("scope") || "").split(" ").includes(SCOPE)) return "The box allowing access to Gmail wasn't ticked. Sign in again and tick it.";
-      store.set(sessionStorage, TOKEN, { t: h.get("access_token"), until: Date.now() + (Math.min(+h.get("expires_in") || 3600, 86400) - 60) * 1000 });
+      store.set(sessionStorage, TOKEN, { t: h.get("access_token"), drive: h.get("scope").split(" ").includes(DRIVE), until: Date.now() + (Math.min(+h.get("expires_in") || 3600, 86400) - 60) * 1000 });
       return "ok";
     },
     token() { const k = store.get(sessionStorage, TOKEN); return k && typeof k.t === "string" && k.until > Date.now() ? k.t : ""; },
+    canSync() { const k = store.get(sessionStorage, TOKEN); return !!(k && k.drive && Auth.token()); },
     forget() { store.del(sessionStorage, TOKEN); store.del(localStorage, PENDING); }
   };
 
@@ -61,8 +64,25 @@
         throw new Error("Gmail said no (error " + r.status + ").");
       }
     }
+    async function drive(method, path, body) {
+      const t = Auth.token(); if (!t) throw new NeedSignIn();
+      let r; try { r = await fetch("https://www.googleapis.com/" + path, { method, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer", headers: Object.assign({ Authorization: "Bearer " + t }, body ? { "Content-Type": "application/json" } : {}), body: body ? JSON.stringify(body) : undefined }); }
+      catch (e) { throw new Error("Can't reach Google Drive. It will try again."); }
+      if (r.ok) return r.status === 204 ? null : r.json().catch(() => null);
+      if (r.status === 401) { Auth.forget(); throw new NeedSignIn(); }
+      if (r.status === 404) return null;
+      if (/accessNotConfigured|SERVICE_DISABLED/.test(await r.text().catch(() => ""))) throw new Error("Sync needs the Google Drive API turned on in your Google project.");
+      throw new Error("Google Drive said no (error " + r.status + "). It will try again.");
+    }
+    const NAME = "android_gmail_cleaner_sync.json"; let fileId = "";
+    const find = async () => { const r = await drive("GET", "drive/v3/files?" + new URLSearchParams({ spaces: "appDataFolder", q: "name='" + NAME + "'", orderBy: "createdTime", fields: "files(id)" })); return ((r && r.files) || []).map(f => String(f.id)).filter(x => /^[\w-]+$/.test(x)); };
     return {
       demo: false,
+      drive: {
+        async read() { fileId = (await find())[0] || ""; return fileId ? drive("GET", "drive/v3/files/" + fileId + "?alt=media") : null; },
+        async write(doc) { if (!fileId) { const f = await drive("POST", "drive/v3/files?fields=id", { name: NAME, parents: ["appDataFolder"] }); fileId = f.id; } await drive("PATCH", "upload/drive/v3/files/" + fileId + "?uploadType=media&fields=id", doc); },
+        async remove() { for (const id of await find()) await drive("DELETE", "drive/v3/files/" + id); fileId = ""; }
+      },
       async profile() { const p = await call("profile", 1, true); return String(p && p.emailAddress || "").toLowerCase(); },
       // Every matching email's ID, latest first. onPage(soFar) after each 500; it returns false to stop early.
       async list(q, urgent, onPage) {
