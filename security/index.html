@@ -88,6 +88,7 @@
     <li><b>Sensus HRI SNo. Reader</b>: lines a photo of a Sensus HRI unit up with a template so the serial number and barcode can be read from known positions.</li>
     <li><b>Create or Edit Template</b>: makes those templates from a photo of a device.</li>
     <li><b>Captis Pulse Lite LED Reader</b> (proof of concept): reads the on/off pattern of a Captis Pulse Lite's two LEDs from a video recorded on the phone. The video is read inside Chrome on the phone and is never uploaded. The app doesn't save it unless <b>Save LED recordings</b> is turned on in its Settings (off to start with, meant for development and testing); then each recording is saved as a file on the phone, in the chosen save folder or Downloads. <b>Use a video</b> lists only the recordings this app saved in that folder, and the user can delete them there. LED positions (templates) and settings are kept in Chrome's storage on the phone and can be exported as a file.</li>
+    <li><b>Android Gmail cleaner</b> (personal): lists the owner's personal Gmail by sender and moves emails he chooses to Gmail's Bin. It connects to Google; see the approval record in section 6.</li>
     <li>This <b>Security self-assessment</b> page.</li>
   </ul>
   <a class="top" href="#">Back to top</a>
@@ -151,6 +152,7 @@
   <ul>
     <li>The only connections are to the app's own site (<code>kieranjscott.github.io</code>), to load its pages and files, and to check <code>version.json</code> for updates.</li>
     <li><b>One exception, the E-bike page only</b> (called E-bike Charge Timer until 22 December 2026, and in the approval records below; <code>ebike_charge_timer/</code>, a personal app with its own version number): when a charge starts it asks the Open-Meteo weather service (<code>api.open-meteo.com</code>) for the current outdoor temperature. It sends only a latitude and longitude: the phone's location rounded to 0.01° (about 1 km) if location is allowed, otherwise a fixed point set in that page's Settings (default Christchurch). No exact location, cookies, account, key or referrer are sent. The rounded location is also stored with the charge on the phone. The reply is treated strictly as data: it is parsed as JSON (which cannot run code), only one value is kept and only if it is a plain number between −40 and 60 °C, and nothing from the reply is placed into the page as HTML. For trips (since version 1.15.0) it logs the ride with the phone's GPS, using its own GPS code (<code>ebike_charge_timer/gps_core.js</code>); the track is kept only in this site's storage on the phone and is deleted when the trip is saved. If the owner connects his Polar watch in that page's Settings, it also signs in to Polar and reads his exercise data (see the Polar approval record below). Wind over the ride comes only from Weather Underground's data API (<code>api.weather.com</code>), and only if the owner has pasted his own key into that page's Settings; it is sent a rounded location (two decimal places) for up to three points and station IDs, never the track. Saved places (Home, Work and so on) are stored only on the phone, and each is stored up to 200 m away from the real spot in a random direction, so the exact location is never kept. To place them, the page shows a map made of pictures from OpenStreetMap's tile server (<code>tile.openstreetmap.org</code>): only the map squares for the area being looked at are fetched, as images; see the approval record below. The key is stored only in Chrome's storage on the phone, never in the code or the public repository, and is not included in exports. That page's policy allows <code>connect-src 'self' https://api.open-meteo.com https://api.weather.com</code>, data requests only, and <code>img-src 'self' data: https://tile.openstreetmap.org</code> for map pictures; scripts are still allowed from this site alone. It can be switched off in that page's Settings. No other page can connect outside the site.</li>
+    <li>Another exception, the <b>Android Gmail cleaner page only</b>: it signs in to the owner's personal Gmail through Google. See its approval record below.</li>
     <li>No photo, reading or file is ever uploaded. Recognition runs on the phone.</li>
     <li>Every page carries this <b>Content Security Policy</b>, which Chrome enforces:</li>
   </ul>
@@ -205,6 +207,20 @@
     <li><b>Condition:</b> read-only; data may come in, never code or instructions. Replies are parsed as JSON only; just plain numbers in sensible ranges, dates and yes/no values are kept; nothing from a reply is run or placed into the page as HTML.</li>
     <li><b>Scope:</b> the E-bike page and those Polar addresses only. No outside code or library is used.</li>
   </ul>
+  <h3>Approval record: Gmail connection (built in Android Gmail cleaner 1.1.1)</h3>
+  <ul>
+    <li><b>Approved by:</b> Kieran Scott (owner), 24 December 2026, by voice, for his personal Gmail account, after being told that Google's permission covers reading, sending and changing mail.</li>
+    <li><b>What was approved:</b> the Android Gmail cleaner page connecting to his Gmail to read emails and move them to the Bin. The page has no code to send, write or permanently delete an email.</li>
+    <li><b>Purpose:</b> clearing out the mailbox a sender at a time, by voice or by touch.</li>
+    <li><b>Addresses:</b> <code>accounts.google.com</code> (Google's own sign-in page, opened in Chrome) and <code>gmail.googleapis.com</code> (Gmail). No Google code or library is loaded.</li>
+    <li><b>Permission asked for:</b> <code>gmail.modify</code>, the narrowest one Google offers that can move an email to the Bin. It doesn't allow permanent deletion.</li>
+    <li><b>What is read:</b> email IDs, and the sender, subject, date and Gmail's short preview. The full email is never fetched. Gmail's search is asked to leave out the owner's own emails and everyone on the never-touch list (his bank, for example), and the list is checked again before anything is binned.</li>
+    <li><b>Sign-in:</b> Google's password page is never seen by the app. Google returns a pass that lasts about an hour, in the part of the address that browsers don't send to websites. The page removes it from the address bar at once, accepts it only if it matches a sign-in started on this phone in the last 15 minutes, and keeps it only until the tab closes.</li>
+    <li><b>What is kept:</b> the email index (IDs, sender addresses, and the subjects and previews already looked at), the never-touch list and the client ID, unencrypted in Chrome's storage for this site on the phone. Other pages on this same site could technically read that storage. None of it is in the repository or any export. <b>Sign out and clear this phone's copy</b> in Settings deletes the index and the pass.</li>
+    <li><b>Condition:</b> data only, never code. Everything from an email is shown as plain text, never placed into the page as HTML, and emails can't give the app instructions.</li>
+    <li><b>Voice:</b> reading aloud uses Chrome's speech, with a voice stored on the phone where there is one. Spoken commands use Chrome's speech recognition, which normally sends the sound to Google to turn into words. The microphone is used only while voice is on, and listening can be switched off in that page's Settings.</li>
+    <li><b>Scope:</b> the Android Gmail cleaner page and those Google addresses only.</li>
+  </ul>
   <h3>Approval record: Weather Underground wind for gps kgs (built in gps kgs 0.4.0)</h3>
   <p class="muted">The gps kgs test app was deleted on 22 December 2026 at Kieran Scott's request (its GPS and wind features live on in the E-bike Charge Timer). This record is kept as history only.</p>
   <ul>
@@ -255,7 +271,8 @@
     <li><b>Camera</b>: requested by Chrome when the user taps Start camera. Can be withdrawn in Chrome's site settings.</li>
     <li><b>Files and folders</b>: only through Chrome's own pickers, only the file or folder the user picks, and Chrome asks again for write permission on each visit.</li>
     <li><b>Flash (torch)</b>: through the camera, when the user taps the flash button.</li>
-    <li><b>Not used</b>: location, microphone, contacts, notifications, Bluetooth, NFC, clipboard reading, background sync.</li>
+    <li><b>Microphone</b>: only by the Android Gmail cleaner, for spoken commands, while its voice is on.</li>
+    <li><b>Not used</b>: location, contacts, notifications, Bluetooth, NFC, clipboard reading, background sync.</li>
   </ul>
   <a class="top" href="#">Back to top</a>
 </section>
@@ -291,7 +308,7 @@
     <li><b>Read the code</b> at <code>github.com/KieranjScott/phone_apps</code>. Pages are single files with their script inside.</li>
     <li><b>Check the policy</b>: view any page's source and find the <code>Content-Security-Policy</code> line near the top.</li>
     <li><b>Watch the network</b>: open a page in desktop Chrome with DevTools, Network tab; every request goes to the same <code>github.io</code> site.</li>
-    <li><b>Search for outside addresses</b>: in the repository, search for <code>http</code>; as of version 1.21 there are no outside web addresses in any code file, the app's own or the third-party engine (only the licence text mentions the Apache website). The only exceptions since then are the Open-Meteo and Weather Underground weather addresses in <code>ebike_charge_timer/index.html</code>, described in section 6.</li>
+    <li><b>Search for outside addresses</b>: in the repository, search for <code>http</code>; as of version 1.21 there are no outside web addresses in any code file, the app's own or the third-party engine (only the licence text mentions the Apache website). The only exceptions since then are the Open-Meteo and Weather Underground weather addresses in <code>ebike_charge_timer/index.html</code>, described in section 6, and the Google addresses in <code>android_gmail_cleaner/</code>, also in section 6.</li>
     <li><b>Compare third-party files</b> with the official <code>tesseract.js-core@5.1.1</code> package on npm using these SHA-256 hashes (as of version 1.21):</li>
   </ol>
   <div class="tbl"><table>

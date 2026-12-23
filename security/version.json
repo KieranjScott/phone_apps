@@ -1,5 +1,5 @@
 {
-  "version": "1.1.13",
-  "summary": "Good Music approval record now covers signatures kept after the PIN",
-  "built": "2026-12-23 12:33"
+  "version": "1.2.0",
+  "summary": "Added the Gmail connection approval record and microphone use",
+  "built": "2026-12-24 11:37"
 }

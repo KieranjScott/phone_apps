@@ -1,0 +1,129 @@
+// Android Gmail cleaner: signing in to Google and talking to Gmail. No Google code is loaded: the page sends you to
+// Google's own sign-in page, and Google sends you back with a pass that lasts about an hour.
+// Only three things are ever asked of Gmail: list emails, read one email's sender/subject/date/preview, and
+// add or remove the Bin label. There is no code here to send, write, or permanently delete an email.
+(function () {
+  "use strict";
+  const Core = window.GmailCore;
+  const API = "https://gmail.googleapis.com/gmail/v1/users/me/";
+  const SCOPE = "https://www.googleapis.com/auth/gmail.modify";
+  const PENDING = "androidGmailCleaner.signin", TOKEN = "androidGmailCleaner.token";
+  const redirect = () => location.origin + location.pathname.replace(/index\.html$/, "");
+  const store = { get(s, k) { try { return JSON.parse(s.getItem(k)); } catch (e) { return null; } }, set(s, k, v) { try { s.setItem(k, JSON.stringify(v)); } catch (e) {} }, del(s, k) { try { s.removeItem(k); } catch (e) {} } };
+
+  const Auth = {
+    redirect,
+    validId: id => /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(id),
+    signIn(clientId, email) {
+      const state = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join("");
+      store.set(localStorage, PENDING, { state, at: Date.now() });
+      const p = new URLSearchParams({ client_id: clientId, redirect_uri: redirect(), response_type: "token", scope: SCOPE, state });
+      if (email) p.set("login_hint", email); else p.set("prompt", "select_account");
+      location.assign("https://accounts.google.com/o/oauth2/v2/auth?" + p);
+    },
+    // Coming back from Google: take the pass out of the address bar straight away, and only accept it if it answers
+    // a sign-in started on this phone in the last 15 minutes. Returns "", "ok" or an error in plain words.
+    finish() {
+      const h = new URLSearchParams(location.hash.slice(1));
+      if (!h.has("access_token") && !h.has("error")) return "";
+      history.replaceState(null, "", location.pathname + location.search);
+      const p = store.get(localStorage, PENDING); store.del(localStorage, PENDING);
+      if (!p || p.state !== h.get("state") || Date.now() - p.at > 15 * 60e3) return "That sign-in didn't match one started here. Please try again.";
+      if (h.has("error")) return h.get("error") === "access_denied" ? "Google sign-in was cancelled." : "Google said no: " + h.get("error").slice(0, 60);
+      if (!(h.get("scope") || "").split(" ").includes(SCOPE)) return "The box allowing access to Gmail wasn't ticked. Sign in again and tick it.";
+      store.set(sessionStorage, TOKEN, { t: h.get("access_token"), until: Date.now() + (Math.min(+h.get("expires_in") || 3600, 86400) - 60) * 1000 });
+      return "ok";
+    },
+    token() { const k = store.get(sessionStorage, TOKEN); return k && typeof k.t === "string" && k.until > Date.now() ? k.t : ""; },
+    forget() { store.del(sessionStorage, TOKEN); store.del(localStorage, PENDING); }
+  };
+
+  class NeedSignIn extends Error { constructor() { super("Your Google sign-in has run out. Sign in again to carry on."); this.signIn = true; } }
+
+  function live() {
+    const take = Core.pacer(90, 500);
+    async function call(path, units, urgent, body) {
+      for (let tries = 0; ; tries++) {
+        await take(units, urgent);
+        const t = Auth.token(); if (!t) throw new NeedSignIn();
+        let r;
+        try {
+          r = await fetch(API + path, { method: body ? "POST" : "GET", cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer",
+            headers: Object.assign({ Authorization: "Bearer " + t }, body ? { "Content-Type": "application/json" } : {}), body: body ? JSON.stringify(body) : undefined });
+        } catch (e) { if (tries < 3) { await new Promise(s => setTimeout(s, 1000 * 2 ** tries)); continue; } throw new Error("Can't reach Gmail. Check your connection."); }
+        if (r.ok) return r.status === 204 ? null : r.json().catch(() => null);
+        if (r.status === 401) { Auth.forget(); throw new NeedSignIn(); }
+        if (r.status === 404) return null;
+        const why = JSON.stringify(await r.json().catch(() => ""));
+        const slow = r.status === 429 || r.status >= 500 || (r.status === 403 && /rateLimit|quota/i.test(why));
+        if (slow && tries < 6) { await new Promise(s => setTimeout(s, Math.min(32000, 1000 * 2 ** tries) + Math.random() * 500)); continue; }
+        if (r.status === 403 && /accessNotConfigured|SERVICE_DISABLED/.test(why)) throw new Error("The Gmail API isn't turned on for your Google project yet.");
+        throw new Error("Gmail said no (error " + r.status + ").");
+      }
+    }
+    return {
+      demo: false,
+      async profile() { const p = await call("profile", 1, true); return String(p && p.emailAddress || "").toLowerCase(); },
+      // Every matching email's ID, latest first. onPage(soFar) after each 500; it returns false to stop early.
+      async list(q, urgent, onPage) {
+        const ids = []; let page = "";
+        do {
+          const p = new URLSearchParams({ q, maxResults: "500", fields: "messages/id,nextPageToken" }); if (page) p.set("pageToken", page);
+          const r = await call("messages?" + p, 5, urgent);
+          for (const m of (r && r.messages) || []) if (typeof m.id === "string" && /^[0-9a-zA-Z]+$/.test(m.id)) ids.push(m.id);
+          page = (r && typeof r.nextPageToken === "string" && r.nextPageToken) || "";
+          if (onPage && onPage(ids.length) === false) return ids;
+        } while (page);
+        return ids;
+      },
+      // One email's sender, subject, date and preview (never the whole email). null if it no longer exists.
+      async meta(id, urgent) {
+        const r = await call("messages/" + id + "?format=metadata&metadataHeaders=From&metadataHeaders=Subject&fields=id,snippet,internalDate,payload/headers", 20, urgent);
+        if (!r) return null;
+        const h = n => { const x = ((r.payload && r.payload.headers) || []).find(y => String(y.name).toLowerCase() === n); return x ? String(x.value) : ""; };
+        const f = Core.parseFrom(h("from"));
+        return { addr: f.addr, name: f.name, subject: Core.decodeWords(h("subject")).slice(0, 200) || "(no subject)", date: +r.internalDate || 0, preview: Core.cleanPreview(r.snippet).slice(0, 300) };
+      },
+      // The one change this app can make: put emails in the Bin, or take them out again. onDone(ids) after each 1,000.
+      async bin(ids, undo, onDone) {
+        for (let i = 0; i < ids.length; i += 1000) {
+          const part = ids.slice(i, i + 1000);
+          await call("messages/batchModify", 50, true, undo ? { ids: part, removeLabelIds: ["TRASH"] } : { ids: part, addLabelIds: ["TRASH"] });
+          onDone(part);
+        }
+      }
+    };
+  }
+
+  // Practice mode: a made-up mailbox in memory. Nothing connects to anything.
+  function demo() {
+    const S = [["Trade Me", "noreply@trademe.example", 46, ["Price drop on an item in your watchlist", "Your weekly saved search results", "Closing soon: 3 watched listings"], "promotions"],
+      ["Pizza Shed", "deals@pizzashed.example", 31, ["Two for one this Tuesday", "We miss you! Free garlic bread inside"], "promotions"],
+      ["Trail Riders Club", "news@trailriders.example", 22, ["Sunday ride: Port Hills loop", "Club newsletter"], "forums"],
+      ["PowerCo Bills", "accounts@powerco.example", 14, ["Your power bill is ready", "Payment received, thank you"], "updates"],
+      ["Gadget Barn", "offers@gadgetbarn.example", 11, ["Summer clearance: 40% off chargers", "Your cart is waiting"], "promotions"],
+      ["Library", "notices@library.example", 5, ["Your books are due on Friday"], "updates"],
+      ["Sam Example", "sam@friend.example", 2, ["Bike this weekend?"], ""]];
+    const box = []; let n = 0;
+    S.forEach(([name, addr, c, subj, type], s) => { for (let i = 0; i < c; i++) box.push({ id: "demo" + (n++), name, addr, type, subject: subj[i % subj.length], date: Date.now() - (i * (9 + s * 4) + s) * 864e5, unread: (i * 7 + s) % 3 !== 0, bin: false, preview: "This is a pretend email from " + name + ", so you can try the voice and the buttons safely." }); });
+    box.sort((a, b) => b.date - a.date);
+    const age = { "1m": 30, "6m": 182, "1y": 365, "2y": 730, "5y": 1825 }, wait = () => new Promise(r => setTimeout(r, 15));
+    return {
+      demo: true, async profile() { return "practice@example.com"; },
+      async list(q) {
+        await wait(); const text = (/\(([^)]*)\)/.exec(q) || [, ""])[1].toLowerCase(), w = q.replace(/\([^)]*\)/g, " ").split(/\s+/);
+        return box.filter(m => !m.bin && w.every(t => {
+          if (t.startsWith("-from:")) return !Core.isSkipped(m.addr, [t.slice(6)]);
+          if (t.startsWith("from:")) return m.addr === t.slice(5);
+          if (t === "is:unread") return m.unread;
+          if (t.startsWith("older_than:")) return m.date < Date.now() - age[t.slice(11)] * 864e5;
+          if (t.startsWith("category:")) return m.type === t.slice(9);
+          return true;
+        }) && (!text || (m.name + " " + m.subject + " " + m.preview).toLowerCase().includes(text))).map(m => m.id);
+      },
+      async meta(id) { await wait(); const m = box.find(x => x.id === id); return m && { addr: m.addr, name: m.name, subject: m.subject, date: m.date, preview: m.preview }; },
+      async bin(ids, undo, onDone) { await wait(); const s = new Set(ids); box.forEach(m => { if (s.has(m.id)) m.bin = !undo; }); onDone(ids); }
+    };
+  }
+  window.GmailLink = { Auth, live, demo };
+})();
