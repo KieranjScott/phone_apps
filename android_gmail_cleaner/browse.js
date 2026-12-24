@@ -51,6 +51,7 @@
     // ---------- working out the list ----------
     const fits = id => {
       const a = S.owner.get(id); if (a !== undefined && P.off(a)) return false;
+      if (P.hidden(id)) return false;
       if (hits && !hits.has(id)) return false;
       if (f.risky && !P.riskOf(id)) return false;
       if (f.unread && S.unread.has(id) !== (f.unread === "yes")) return false;
@@ -60,7 +61,7 @@
     };
     function rebuild(stay) {
       const top = view.scrollTop, mine = new Set(S.ids); let L = S.ids.filter(fits);
-      if (wide && order) { const seen = new Set(order); L = L.filter(id => !seen.has(id)).concat(order.filter(id => mine.has(id) ? fits(id) : extra.has(id))); }
+      if (wide && order) { const seen = new Set(order); L = L.filter(id => !seen.has(id)).concat(order.filter(id => mine.has(id) ? fits(id) : extra.has(id) && !P.hidden(id))); }
       rows = C.sortEmails(L, by(), rev(), { owner: S.owner, names: S.names, size: P.sizeOf, subject: id => (S.meta.get(id) || {}).subject });
       if (wide && cfg.hereFirst !== false) rows = rows.filter(id => !extra.has(id)).concat(rows.filter(id => extra.has(id)));   // the folder being worked on first
       const now = new Set(rows); picked = new Set([...picked].filter(x => now.has(x)));
@@ -101,7 +102,7 @@
     }
     function head() {
       const only = f.senders.length === 1 && f.senders[0].includes("@") ? f.senders[0] : ""; $("bName").textContent = only ? "" : "Browse emails"; if (only) $("bName").append(mk("span", "pre", "Emails from "), S.names.get(only) || only);
-      const can = P.hasFolders() && P.folderId() !== "ALL"; $("bWide").hidden = !can; $("bEvery").setAttribute("aria-pressed", String(wide)); $("bFirst").hidden = !wide; $("bFirst").textContent = P.folderName() + " first"; $("bFirst").setAttribute("aria-pressed", String(cfg.hereFirst !== false));
+      const can = P.hasFolders() && P.folderId() !== "ALL"; const fl = P.flagTotal(); $("bWide").hidden = !can && !fl; $("bEvery").hidden = !can; $("bFlags").hidden = !fl; $("bFlags").textContent = "⚑ Flagged " + (cfg.hideFlagged ? "hidden" : "shown"); $("bFlags").setAttribute("aria-pressed", String(!cfg.hideFlagged)); $("bFlags").setAttribute("aria-label", (cfg.hideFlagged ? "Show" : "Hide") + " flagged emails"); $("bEvery").setAttribute("aria-pressed", String(wide)); $("bFirst").hidden = !wide; $("bFirst").textContent = P.folderName() + " first"; $("bFirst").setAttribute("aria-pressed", String(cfg.hereFirst !== false));
       const L = chips(), n = rows.length, open = !$("bPanel").hidden;
       $("bFilter").textContent = "Filters" + (L.length ? " (" + L.length + ")" : "") + (open ? " ▴" : " ▾"); $("bFilter").setAttribute("aria-expanded", String(open));
       $("bSort").value = by(); $("bDir").textContent = "⇅ " + C.SORTS[by()][rev() ? 2 : 1]; $("bDir").setAttribute("aria-label", "Reverse the order. Now: " + C.SORTS[by()][rev() ? 2 : 1]);
@@ -130,7 +131,7 @@
         const m = S.meta.get(id), r = mk("div", "bRow" + (id === cur ? " now" : "") + (S.unread.has(id) || (extra.has(id) && m && m.boxes && m.boxes.includes("UNREAD")) ? " new" : "")), l = mk("label", "bTick"), c = mk("input"), b = mk("button", "bOpen"), a = S.owner.get(id);
         r.style.top = (from + i) * ROW + "px"; c.type = "checkbox"; c.checked = picked.has(id); c.disabled = heldId(id) || working; c.dataset.id = id; c.setAttribute("aria-label", "Select " + (m ? m.subject : "email")); c.onchange = () => { c.checked ? picked.add(id) : picked.delete(id); asking = false; if (id === cur) $("bpTick").checked = c.checked; bar(); }; l.append(c);
         const t = mk("span", "bL1"); t.append(mk("b", "", (m && m.name) || (a !== undefined && S.names.get(a)) || a || "…"), mk("span", "s", m ? C.when(m.date) : ""));
-        const s = mk("span", "bL2"); if (P.isFlag(id)) s.append(mk("span", "badge flag", "⚑")); if (P.riskOf(id)) s.append(mk("span", "badge flag", "⚠ Dangerous link")); if (parked(id)) s.append(mk("span", "badge", C.MARKS[P.markOf(a)].name)); s.append(m ? m.subject : "…");
+        const s = mk("span", "bL2"); if (P.isFlag(id)) s.append(mk("span", "badge flag", "⚑")); if (P.riskOf(id)) s.append(mk("span", "badge flag", "⚠ Dangerous link")); if (parked(id)) s.append(mk("span", "badge", C.MARKS[P.markOf(a)].name)); s.append(m ? (P.isFlag(id) ? P.marked(m.subject) : m.subject) : "…");
         const p = mk("span", "bL3"); if (m && P.hasFolders() && (wide || P.isFiled(id))) p.append(...tagged(m.boxes || [P.folderId()])); p.append((att && att.has(id) ? "📎 " : "") + (P.sizeOf(id) && by() === "size" ? C.mb(P.sizeOf(id)) + " · " : "") + (m ? m.preview : ""));
         b.append(t, s, p); b.dataset.id = id; b.onclick = () => read(id); r.append(l, b); inner.append(r);
       });
@@ -180,12 +181,17 @@
         header(id, m, t); shown = [id, m, t]; leave(id, m, t); lower(id, m); checks(id, m, t);
       } catch (e) { if (cur === id && !fail(e)) $("bpNote").textContent = "Couldn't get the whole email. " + e.message; }
     }
+    function why(id, m) {   // why it's flagged, in words. The matching words are highlighted in the subject
+      const w = $("bpWhy"), risk = m && P.riskOf(id); w.textContent = ""; w.hidden = !m || !(P.isFlag(id) || risk); if (w.hidden) return;
+      if (P.isFlag(id)) { const f = C.phraseSpots(m.subject, cfg.grey).found, p = mk("p"); p.append(mk("b", "", "⚑ Flagged. ")); if (f.length) { p.append("The subject has "); f.forEach((x, i) => p.append(i ? (i === f.length - 1 ? " and " : ", ") : "", mk("mark", "", x))); p.append(", from your grey list."); } else p.append("Gmail matched the subject to a phrase on your grey list."); w.append(p); }
+      if (risk) { const p = mk("p"); p.append(mk("b", "", "⚠ Dangerous link. "), "Google lists " + risk.site + " as suspected of " + risk.what + "."); w.append(p); }
+    }
     function header(id, m, t) {   // who, when and what, one labelled line each. To, Cc and attachments arrive with the whole email
-      const h = $("bpInfo"), who = $("bpFrom"); h.textContent = who.textContent = ""; if (!m) return;   // who it's from stays put while the rest scrolls
+      const h = $("bpInfo"), who = $("bpFrom"); h.textContent = who.textContent = ""; why(id, m); if (!m) return;   // who it's from stays put while the rest scrolls
       who.append(mk("b", "", m.name || m.addr || "Unknown sender"), mk("span", "", m.addr || "No address given"), (() => { const e = mk("span", "", "Folder: "); if (t && P.hasFolders()) e.append(...tagged(t.boxes)); else e.append(t ? t.where : "…"); return e; })());
       const line = (k, v) => { if (!v) return; const d = mk("dd"); d.append(v); h.append(mk("dt", "", k), d); };
       if (t) { line("To", t.to); line("Cc", t.cc); if (t.reply && C.parseFrom(t.reply).addr !== m.addr) line("Reply to", t.reply); }
-      line("Date", m.date ? new Date(m.date).toLocaleString("en-NZ", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : ""); line("Subject", mk("b", "", m.subject)); line("Status", S.unread.has(id) || (extra.has(id) && t && t.boxes.includes("UNREAD")) ? "Unread" : "Read"); if (P.sizeOf(id)) line("Size", C.fileSize(P.sizeOf(id)));
+      line("Date", m.date ? new Date(m.date).toLocaleString("en-NZ", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : ""); { const b = mk("b"); b.append(P.isFlag(id) ? P.marked(m.subject) : m.subject); line("Subject", b); } line("Status", S.unread.has(id) || (extra.has(id) && t && t.boxes.includes("UNREAD")) ? "Unread" : "Read"); if (P.sizeOf(id)) line("Size", C.fileSize(P.sizeOf(id)));
       if (t && t.files.length) { const g = mk("span"); t.files.forEach(x => g.append(mk("span", "bFile", "📎 " + x.name + (x.size ? " · " + C.fileSize(x.size) : "")))); line("Attached", g); }
     }
     // Unsubscribe, bin, report or block: the checks, a suggestion, then you choose. Nothing happens until it's tapped.
@@ -270,7 +276,7 @@
       if (!x.hist) P.history(m.addr).then(h => { x.twin = C.twin(m.addr, S.names, P.counts()); x.hist = h; show(); }, () => { x.hist = { n: P.theirs(m.addr).length, first: 0 }; show(); });
       const web = t.links.concat(t.unsub.map(y => y.u).filter(u => !u.startsWith("mailto:"))), key = P.siteKey();
       if (P.ageOn() && x.made === undefined) P.siteAge(C.owner(domain(m.addr))).then(n => { x.made = n; show(); });
-      if (key && x.threat === undefined) try { const was = x.threat = await P.badSite(key, ["https://" + domain(m.addr) + "/"].concat(web)); P.setRisk(id, was); show(); } catch (e) { x.lookup = e.message; show(); }
+      if (key && x.threat === undefined) try { const was = x.threat = await P.badSite(key, ["https://" + domain(m.addr) + "/"].concat(web)); P.setRisk(id, was); if (cur === id) why(id, m); show(); } catch (e) { x.lookup = e.message; show(); }
     }
     function shut() { if (direct) { direct = false; el.close(); } cur = ""; el.classList.remove("reading"); paint(); }
     function move(d) { const i = rows.indexOf(cur) + d; if (i < 0 || i >= rows.length) return; const y = i * ROW; if (view.clientHeight && (y < view.scrollTop || y + ROW > view.scrollTop + view.clientHeight)) view.scrollTop = y - view.clientHeight / 2 + ROW / 2; read(rows[i]); }
@@ -296,6 +302,7 @@
     Object.entries(C.SORTS).forEach(([k, v]) => $("bSort").add(new Option(v[0], k))); $("bAtt").add(new Option("Any", "")); Object.entries(C.FILES).forEach(([k, v]) => $("bAtt").add(new Option(v.name, k)));
     $("bSort").onchange = e => { cfg.browseBy = e.target.value; cfg.browseRev = false; P.saveCfg(); apply(); }; $("bDir").onclick = () => { cfg.browseRev = !rev(); P.saveCfg(); rebuild(); };
     $("bFilter").onclick = () => panel($("bPanel").hidden); $("bShow").onclick = () => panel(false); $("bClear").onclick = clear;
+    $("bFlags").onclick = () => { P.flagsShown(!!cfg.hideFlagged); rebuild(true); };
     $("bEvery").onclick = () => { wide = !wide; apply(); }; $("bFirst").onclick = () => { cfg.hereFirst = cfg.hereFirst === false; P.saveCfg(); rebuild(); };
     let typeT = 0; $("bWords").oninput = e => { f.words = e.target.value; clearTimeout(typeT); typeT = setTimeout(apply, 700); }; $("bWords").onkeydown = e => { if (e.key === "Enter") { clearTimeout(typeT); panel(false); apply(); } };
     ["bWords", "bFrom", "bTo"].forEach(i => { $(i).onfocus = () => { typing = ""; suggest("senders"); suggest("domains"); }; });

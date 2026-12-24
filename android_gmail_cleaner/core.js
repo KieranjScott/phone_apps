@@ -38,6 +38,13 @@
   const plain = t => String(t || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   Core.cleanPhrase = t => { const p = plain(t); return p.length >= 2 && p.length <= 80 ? p : ""; };
   Core.hasPhrase = (subject, list) => { const t = " " + plain(subject) + " "; return list.some(p => t.includes(" " + p + " ")); };
+  // Which phrases a subject holds, and where: { found: [phrases], parts: [[text, is it a match]] } for highlighting it.
+  Core.phraseSpots = function (subject, list) {
+    subject = String(subject || ""); const W = [...subject.matchAll(/[\p{L}\p{N}\p{M}]+/gu)].map(m => ({ w: plain(m[0]), a: m.index, z: m.index + m[0].length })), hit = [], found = [];
+    list.forEach(p => { const q = p.split(" "); for (let i = 0; i + q.length <= W.length; i++) if (q.every((x, k) => W[i + k].w === x)) { hit.push([W[i].a, W[i + q.length - 1].z]); if (!found.includes(p)) found.push(p); } });
+    const parts = []; let at = 0; hit.sort((x, y) => x[0] - y[0]).forEach(([a, z]) => { if (z <= at) return; if (a > at) parts.push([subject.slice(at, a), false]); parts.push([subject.slice(Math.max(a, at), z), true]); at = z; });
+    if (at < subject.length) parts.push([subject.slice(at), false]); return { found, parts };
+  };
   Core.phraseQuery = list => list.length ? "{" + list.map(p => 'subject:"' + p + '"').join(" ") + "}" : "";
   // What every search starts with: never your own emails, chats or drafts, never anyone on the list.
   Core.baseQuery = (list, phrases) => ["-from:me", "-in:chats", "-in:drafts"].concat(list.map(e => "-from:" + e), (phrases || []).map(p => '-subject:"' + p + '"')).join(" ");

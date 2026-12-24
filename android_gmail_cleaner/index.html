@@ -22,6 +22,7 @@
   .topbar a, .topbar button { flex:none; min-height:44px; padding:0 4px; border:0; background:none; color:var(--accent); font:inherit; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; }
   .topbar .gear[aria-pressed=true] { background:var(--accent); color:var(--accent-text); border-radius:10px; }
   .topbar .gear { min-width:40px; justify-content:center; font-size:1.4rem; line-height:1; }
+  mark { background:#ffd84d; color:#1b1b1b; border-radius:4px; padding:0 3px; } #bpWhy { background:var(--warn-bg); color:var(--warn-text); border-radius:10px; padding:10px 12px; margin-bottom:12px; font-size:.95rem; } #bpWhy p { margin:0; } #bpWhy p + p { margin-top:6px; } #bWide { flex-wrap:wrap; }
   .pre { font-weight:400; font-size:.9rem; color:var(--muted); }   /* "Emails from", so the sender's name stands out */
   h2 { font-size:1rem; margin:0 0 8px; } .pageName { font-size:1.2rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } h3 { font-size:.95rem; margin:16px 0 4px; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; }
@@ -119,6 +120,7 @@
     <button class="btn main" id="browseBtn" style="width:100%;margin-top:8px">Browse and filter emails</button>
     <div class="row" style="margin-top:8px"><button class="btn" id="progBtn">Progress</button><button class="btn" id="markBtn">Marked</button><button class="btn" id="histBtn">History</button></div>
     <div class="row"><label class="f">Rank by<select id="rank"></select></label><label class="f">Filter<button class="btn" id="filterBtn" aria-expanded="false" style="width:100%"></button></label></div>
+    <button class="chip" id="flagBtn" style="margin-top:8px" hidden></button>
     <div class="chips" id="fNow" hidden></div>
     <div id="filters" hidden>
       <label class="sw">Flagged only (grey list)<input type="checkbox" id="fFlag"></label>
@@ -149,7 +151,7 @@
       <div class="topbar"><button type="button" data-close>‹ Back</button><h1 id="bName">Browse emails</h1><span style="width:52px"></span></div>
       <div class="row"><button class="btn" id="bFilter" aria-controls="bPanel" style="flex:1.1"></button><select id="bSort" aria-label="Rank by" style="flex:1"></select><button class="btn" id="bDir" style="flex:1.2"></button></div>
       <div class="chips" id="bChips"></div>
-      <div id="bWide"><button class="chip" id="bEvery" aria-pressed="false">Show all folders</button><button class="chip" id="bFirst" aria-pressed="true" hidden></button></div>
+      <div id="bWide"><button class="chip" id="bEvery" aria-pressed="false">Show all folders</button><button class="chip" id="bFirst" aria-pressed="true" hidden></button><button class="chip" id="bFlags" hidden></button></div>
       <div id="bCount" role="status"></div>
     </div>
     <div style="flex:1;min-height:0;display:flex;flex-direction:column;position:relative">
@@ -172,6 +174,7 @@
     <div id="bpHead"><button class="btn" id="bpBack">‹ List</button><label><input type="checkbox" id="bpTick">Select</label><span class="muted" id="bpPos"></span><button class="btn" id="bpPrev" aria-label="Previous email">‹</button><button class="btn" id="bpNext" aria-label="Next email">›</button></div>
     <div id="bpStay"><h2 class="pageName">Email preview</h2><div id="bpFrom"></div></div>
     <div id="bpMail">
+    <div id="bpWhy" hidden></div>
     <dl id="bpInfo"></dl>
     <div id="bpBody"></div><p class="muted" id="bpNote" role="status"></p>
     <a id="bpWeb" target="_blank" rel="noopener noreferrer">Open in Gmail</a></div>
@@ -284,6 +287,7 @@
   </ul>
   <p><b>Browse and filter emails</b>, or say <b>browse</b>: filter by sender, domain, words, dates and attachments, rank them, and tap the arrows button to reverse the order. Tap an email there, or in a sender's list, to read it, or tick several and bin them together. In Keywords, put "quote marks" around a phrase, and a minus in front of a word to leave it out.</p>
   <p>Reading an email there doesn't mark it as read. It's shown as plain text with no pictures, so the sender can't tell you've opened it, and it isn't saved.</p>
+  <p><b>Flagged</b> emails have a phrase from your grey list in the subject. Open one to see which, highlighted. The flagged button on the main page and on Browse hides or shows them. While they're hidden they aren't listed or binned. While they're shown, <b>Bin all</b> still leaves them, and you can bin them one at a time.</p>
   <p>With an email open, tap <b>Process</b> in the bottom-left corner. The app checks its unsubscribe link and suggests what to do. You choose:</p>
   <ul>
     <li><b>Unsubscribe</b>: one tap where the sender supports it, otherwise their page or an email to send. It tells them your address is in use, so only for senders you know. Never type a password on an unsubscribe page.</li>
@@ -366,6 +370,10 @@
   // Emails in the Inbox (or all mail) that are also kept in a folder. "Bin all" leaves them, so saved emails aren't swept up.
   let filed = new Set(); const isFiled = id => filed.has(id) && (folder() === "INBOX" || folder() === "ALL") && !(mail && mail.demo);
   const isFlag = id => cfg.grey.length > 0 && (flags.has(id) || (meta.has(id) && C.hasPhrase(meta.get(id).subject, cfg.grey)));
+  // Flagged emails can be hidden: then they aren't listed, counted for a sender, read out or binned. "Flagged only" still shows them.
+  let flagTotal = 0; const hidden = id => !!cfg.hideFlagged && !filter.flag && isFlag(id);
+  function flagsShown(on) { cfg.hideFlagged = !on; saveCfg(); cache = null; if (level === "emails") { const at = emails[pos]; emails = idsOf(group); pos = Math.max(0, emails.indexOf(at)); if (!emails.length) level = "groups"; } changed(); }
+  function marked(subject) { const e = mk("span"); C.phraseSpots(subject, cfg.grey).parts.forEach(([t, on]) => e.append(on ? mk("mark", "", t) : t)); return e; }   // the words that got it flagged
   async function dropSafe() { shield = null; if (!mail || !cfg.phrases.length) return; const s = await shielded(), out = ids.filter(id => isSafe(id, s)); if (out.length) { out.forEach(id => meta.delete(id)); drop(out); note(); save(); changed(); } }
   function problem(e) {
     if (e && e.signIn) { stopScan(); voiceOff(); showStart(e.message); V.say(e.message, cfg.rate); return; }
@@ -376,10 +384,11 @@
   let cache = null;
   function groups() {
     if (cache) return cache;
-    const m = new Map(); let hits = 0, un = 0, senders = 0, first = -1, bytes = 0;
+    flagTotal = 0; const m = new Map(); let hits = 0, un = 0, senders = 0, first = -1, bytes = 0;
     ids.forEach((id, i) => {
       if (fset && !fset.has(id)) return;
       const a = owner.get(id); if (a !== undefined && (off(a) || held(a))) return;
+      if (isFlag(id)) { flagTotal++; if (hidden(id)) return; }
       hits++; bytes += sizeOf(id); if (unread.has(id)) un++; if (first < 0) first = i;
       if (a === undefined) return;
       let g = m.get(a); if (!g) { m.set(a, g = { addr: a, name: names.get(a) || a || "Unknown sender", count: 0, unread: 0, newest: i, size: 0, flags: 0, risky: 0 }); senders++; }
@@ -390,7 +399,7 @@
     if (fset && hits) list.unshift({ addr: ALL, name: "Everything that matches", count: hits, unread: un, newest: first, senders, size: bytes });
     return cache = list;
   }
-  const idsOf = a => ids.filter(id => { const o = owner.get(id); return (!fset || fset.has(id)) && !(o !== undefined && (off(o) || held(o))) && (a === ALL || o === a); });
+  const idsOf = a => ids.filter(id => { const o = owner.get(id); return !hidden(id) && (!fset || fset.has(id)) && !(o !== undefined && (off(o) || held(o))) && (a === ALL || o === a); });
   let allSize = 0;   // every email in the list, parked and held ones too, so a sender's share doesn't jump about
   const sizeText = g => sized && g.size ? ("about " + C.mb(g.size)).replace("about under", "under") + ", " + C.pct(g.size, allSize) + " of your email" : "";
   const now = () => { const g = groups(); return g.find(x => x.addr === cur) || g[0] || null; };
@@ -404,7 +413,7 @@
     const G = groups(), g = now();   // until you pick or hear one, the marked sender is whichever is at the top
     const known = ids.reduce((n, id) => n + (owner.has(id) ? 1 : 0), 0);
     $("total").textContent = (mail.demo ? "Practice: " : "") + C.plural(ids.length, "email");
-    drawGuard();
+    drawGuard(); { const b = $("flagBtn"); b.hidden = !flagTotal || !!filter.flag; b.textContent = "⚑ " + num(flagTotal) + " flagged: " + (cfg.hideFlagged ? "hidden. Tap to show" : "shown. Tap to hide"); b.setAttribute("aria-pressed", String(!cfg.hideFlagged)); b.disabled = busy; }
     $("scanText").textContent = scan ? (scan.sizing ? "Working out sizes…" : ids.length ? "Sorting by sender: " + Math.floor(known / ids.length * 100) + "%" : "Counting… " + scan.found.toLocaleString("en-NZ")) : known < ids.length ? "Paused at " + Math.floor(known / ids.length * 100) + "%" : scanned ? C.plural(G.filter(x => x.addr !== ALL).length, "sender") : ""; if (!mail.demo) $("scanText").textContent += ($("scanText").textContent ? " · " : "") + cfg.folder.name;
     $("scanBtn").textContent = scan ? "Pause" : known < ids.length ? "Carry on" : "Refresh";
     $("scanBar").hidden = !scan; $("scanBar").firstChild.style.width = (ids.length ? known / ids.length * 100 : 0) + "%";
@@ -422,7 +431,7 @@
       const from = Math.max(0, pos - 2);
       emails.slice(from, from + 25).forEach((id, i) => {
         const m = meta.get(id), b = mk("button", "item" + (audio && from + i === pos ? " now" : "")), t = mk("span", "g");
-        if (risky.has(id)) t.append(mk("span", "badge flag", "⚠ Dangerous link")); if (isFlag(id)) t.append(mk("span", "badge flag", "⚑ Flagged")); t.append(mk("b", "", m ? m.subject : "…"), mk("span", "s", m ? (group === ALL ? m.name + " · " : "") + C.when(m.date) : ""), mk("span", "p", m ? m.preview : ""));
+        if (risky.has(id)) t.append(mk("span", "badge flag", "⚠ Dangerous link")); if (isFlag(id)) t.append(mk("span", "badge flag", "⚑ Flagged")); const sb = mk("b"); sb.append(m ? (isFlag(id) ? marked(m.subject) : m.subject) : "…"); t.append(sb, mk("span", "s", m ? (group === ALL ? m.name + " · " : "") + C.when(m.date) : ""), mk("span", "p", m ? m.preview : ""));
         b.append(t); b.onclick = () => { if (busy) return; pos = from + i; lookAt = id; run("browse"); }; box.append(b);
       });
       $("more").hidden = true;
@@ -580,7 +589,7 @@
     return { list, bad: !!bad };
   }
   const MIXED = "Gmail keeps mixing another sender in with this one, so they weren't binned all at once.", SPAMLOT = "Reported as spam";
-  const theirs = a => ids.filter(id => owner.get(id) === a);
+  const theirs = a => ids.filter(id => owner.get(id) === a && !hidden(id));
   // Blocked senders: whatever has arrived from them is binned after each scan. Protected and flagged emails still stay.
   async function sweep(only) {
     let n = 0;
@@ -1079,7 +1088,7 @@
   $("syncDel").onclick = async e => { if (!confirmTwice(e.target, "Tap again to delete it")) return; try { if (!mail || mail.demo || !Auth.canSync()) throw new Error("Sign in first."); await syncing; cfg.sync = false; saveCfg(); $("sSync").checked = false; clearTimeout(syncT); await mail.drive.remove(); others = {}; dbDo(s => s.delete("others")); drawSync(); changed(); $("syncText").textContent = "Deleted from Google Drive, and sync is off on this device. Turn it off on your others too, or they'll put it back."; } catch (x) { $("syncText").textContent = x.message; } };
   $("tryDemo").onclick = () => { reset(); shield = null; flagKey = ""; mail = demo(); email = "practice@example.com"; showMain(); flagged().catch(() => {}); startScan(true); };
   Browse = GmailBrowse({
-    $, mk, num, cfg, saveCfg, off, held, markOf, isFlag, base, sizeOf, need, problem, sized: () => sized,
+    $, mk, num, cfg, saveCfg, off, held, markOf, isFlag, hidden, marked, flagsShown, flagTotal: () => flagTotal, base, sizeOf, need, problem, sized: () => sized,
     S: { get mail() { return mail; }, get ids() { return ids; }, get owner() { return owner; }, get names() { return names; }, get unread() { return unread; }, get meta() { return meta; } },
     async bin(list, label) { const n = await binSome(list, false, list.length > 1, label); if (!n) await dropSafe(); return { n, undo: n && undo.length ? undo[undo.length - 1] : null }; },
     theirs, canFilter, whereIs, folderName: () => mail && !mail.demo ? cfg.folder.name : "", act: actOn, oneTap, badSite, setRisk, riskOf: id => risky.get(id), ageOn: () => !!mail && !mail.demo && !!cfg.ageOn, siteAge: ageOf, siteKey: () => mail && !mail.demo ? cfg.siteKey || "" : "", counts() { const m = new Map(); ids.forEach(id => { const a = owner.get(id); if (a) m.set(a, (m.get(a) || 0) + 1); }); return m; },
@@ -1172,6 +1181,7 @@
     if (cfg.rules && !Auth.canFilter()) { const a = mk("button", "link", "here"); a.type = "button"; a.onclick = () => Auth.signIn(cfg.clientId, cfg.email, cfg.sync, true); b.append("Tap ", a, " to sign in and allow it. Tick the box for Gmail settings."); }
   }
   $("sRules").onchange = e => { cfg.rules = e.target.checked; saveCfg(); drawRules(); if (mail) rulesSoon(); };
+  $("flagBtn").onclick = () => { if (!busy) flagsShown(!!cfg.hideFlagged); };
   $("sAge").onchange = e => { cfg.ageOn = e.target.checked; saveCfg(); };
   $("sSite").onchange = e => { const v = e.target.value.trim(); if (v && !/^[\w.-]{30,120}$/.test(v)) { tell("That doesn't look like a Google API key."); return; } cfg.siteKey = v; saveCfg(); startGuard(); };
   $("sGuard").onchange = e => { cfg.guardOn = e.target.checked; saveCfg(); if (mail) startGuard(); };

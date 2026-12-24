@@ -1,5 +1,5 @@
 {
-  "version": "1.21.1",
-  "summary": "Safety check now understands Google's answers",
-  "built": "2026-12-25 09:13"
+  "version": "1.22.0",
+  "summary": "Show or hide flagged emails, and see why each one is flagged",
+  "built": "2026-12-25 09:20"
 }
