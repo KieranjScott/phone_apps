@@ -56,6 +56,9 @@ eq(C.pareto([{ addr: "a", count: 2 }, { addr: "b", count: 7 }, { addr: "c", coun
   const bf = C.blockFilter("a@x.nz", ["tax return"]); eq(bf, { criteria: { from: "a@x.nz", negatedQuery: '{subject:"tax return"}' }, action: { addLabelIds: ["TRASH"] } });
   eq([bf, C.blockFilter("a@x.nz", []), { criteria: { from: "a@x.nz", subject: "hi" }, action: { addLabelIds: ["TRASH"] } }, { criteria: { from: "a@x.nz" }, action: { addLabelIds: ["TRASH"], forward: "b@x.nz" } }, { criteria: { from: "a@x.nz" }, action: { addLabelIds: ["STARRED"] } }, { criteria: { from: "a@x.nz OR b@x.nz" }, action: { addLabelIds: ["TRASH"] } }].map(C.blockedBy), ["a@x.nz", "a@x.nz", "", "", "", ""]);
   eq([ad({ made: now - 20 * D }), ad({ made: now - 900 * D }), C.ageSay(now - 20 * D, now).level, C.ageSay(now - 200 * D, now).why, C.ageSay(Date.UTC(2003, 5), Date.UTC(2026, 1)).why], ["bin", "unsub", "bad", "is 6 months old.", "has been around since 2003."]);
+  const H = [...Array(32).keys()], one = (t, ...at) => [10, 36 + 2 + at.length, 10, 32, ...H, 18, 2 + at.length, 8, t, ...at], rd = a => C.readHashes(new Uint8Array(a)).map(x => [x.hash.length, x.details]);
+  eq([rd([]), rd([18, 3, 8, 172, 2]), rd([...one(2), ...one(1, 16, 1), 18, 3, 8, 172, 2]), rd(one(3, 18, 1, 2))], [[], [], [[32, [{ type: 2, attrs: 0 }]], [32, [{ type: 1, attrs: 1 }]]], [[32, [{ type: 3, attrs: 1 }]]]]);
+  for (const b of [one(2).slice(0, -1), [123, 34], [10, 3, 10, 1, 5], [10]]) { let threw = false; try { rd(b); } catch (e) { threw = true; } eq(threw, true); }
   const un = v => C.unsubHeader({ headers: [{ name: "List-Unsubscribe", value: v }] });
   eq(un("<mailto:u@x.nz?subject=stop%20me&bcc=evil@x.nz>, <https://x.nz/u?a=1>"), { web: "https://x.nz/u?a=1", mail: "mailto:u@x.nz?subject=stop%20me" });
   eq(un("<javascript:alert(1)>, <data:text/html,x>, <mailto:a@x.nz,b@x.nz>, <https://bank.nz@evil.nz/>"), { web: "", mail: "" }); eq(C.unsubHeader(null), { web: "", mail: "" });

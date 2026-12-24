@@ -189,7 +189,7 @@
   }
   // Google Safe Browsing. The link isn't sent: its site and folder names are scrambled into codes, and only the first 4 bytes
   // of each go to Google, which answers with any full codes that start that way. This page's own address goes too, so a key locked to this website is accepted. Returns the kind of danger, or "".
-  const BADSITE = { MALWARE: "harmful software", SOCIAL_ENGINEERING: "scams or fake pages", UNWANTED_SOFTWARE: "unwanted software", POTENTIALLY_HARMFUL_APPLICATION: "harmful apps" };
+  const BADSITE = { 1: "harmful software", 2: "scams or fake pages", 3: "unwanted software", 4: "harmful apps" };   // Google's ThreatType numbers
   // links: every link in the email. Returns { what, site } for the first one listed, or "".
   async function badSite(key, links) {
     const root = [], rest = [];
@@ -205,7 +205,8 @@
       const q = new URLSearchParams(); pre.slice(i, i + 100).forEach(x => q.append("hashPrefixes", x)); q.set("key", key);
       let r; try { r = await fetch("https://safebrowsing.googleapis.com/v5/hashes:search?" + q, { cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer-when-downgrade" }); } catch (e) { throw new Error("couldn't be reached"); }
       if (!r.ok) throw new Error(r.status === 400 || r.status === 401 || r.status === 403 ? "didn't accept the key in Settings" : "didn't answer (error " + r.status + ")");
-      const d = await r.json(); for (const f of (d && d.fullHashes) || []) { const hit = site.get(String(f.fullHash).replace(/-/g, "+").replace(/_/g, "/")); if (hit) for (const x of f.fullHashDetails || []) if (BADSITE[x.threatType] && !(x.attributes || []).length) out.set(hit, BADSITE[x.threatType]); }
+      let d; try { d = Core.readHashes(new Uint8Array(await r.arrayBuffer())); } catch (e) { throw new Error("sent an answer the app couldn't read"); }
+      for (const f of d) { const hit = site.get(b64(f.hash)); if (hit) for (const x of f.details) if (BADSITE[x.type] && !x.attrs) out.set(hit, BADSITE[x.type]); }
       if (one && out.size) break;
     }
     return out;

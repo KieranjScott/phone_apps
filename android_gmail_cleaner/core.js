@@ -196,6 +196,26 @@
     const path = u.pathname.replace(/\/{2,}/g, "/"), paths = u.search ? [path + u.search, path] : [path], dirs = path.split("/").slice(1, -1); let at = "/"; paths.push(at); dirs.slice(0, 3).forEach(d => { at += d + "/"; paths.push(at); });
     return [...new Set([...new Set(hosts)].flatMap(h => paths.map(x => h + x)))].slice(0, 30);
   };
+  // Google's list answers in protobuf, a compact binary format. This reads the one reply used here, SearchHashesResponse:
+  // full_hashes = 1 { full_hash = 1, full_hash_details = 2 { threat_type = 1, attributes = 2 } }. Anything malformed throws, so a
+  // reply that can't be read is never taken as "nothing found". Returns [{ hash: bytes, details: [{ type, attrs }] }].
+  Core.readHashes = function (bytes) {
+    const bad = () => new Error("Google's answer couldn't be read");
+    const fields = (b, each) => {
+      let i = 0; const num = () => { let v = 0, m = 1; for (let k = 0; k < 10; k++) { if (i >= b.length) throw bad(); const c = b[i++]; v += (c & 127) * m; m *= 128; if (c < 128) return v; } throw bad(); };
+      while (i < b.length) { const tag = num(), kind = tag % 8, id = Math.floor(tag / 8); let v; if (!id) throw bad(); if (kind === 0) v = num(); else { const n = kind === 2 ? num() : kind === 1 ? 8 : kind === 5 ? 4 : -1; if (n < 0 || i + n > b.length) throw bad(); v = b.subarray(i, i + n); i += n; } each(id, kind, v); }
+    };
+    const out = [];
+    fields(bytes, (id, kind, v) => {
+      if (id !== 1 || kind !== 2) return; const h = { hash: null, details: [] };
+      fields(v, (id, kind, v) => {
+        if (kind !== 2) return; if (id === 1) h.hash = v; if (id !== 2) return; const d = { type: 0, attrs: 0 };
+        fields(v, (id, kind, v) => { if (id === 1 && kind === 0) d.type = v; if (id === 2) d.attrs += kind === 2 ? v.length : 1; }); h.details.push(d);
+      });
+      if (!h.hash || h.hash.length !== 32) throw bad(); out.push(h);
+    });
+    return out;
+  };
   // How old a sender's web address is, in words. made: when it was first registered.
   Core.ageSay = function (made, now) {
     const d = Math.floor((now - made) / 864e5); if (d < 90) return { level: "bad", why: "was only set up " + (d < 1 ? "today" : Core.plural(d, "day") + " ago") + "." };

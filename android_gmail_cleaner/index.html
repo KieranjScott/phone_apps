@@ -479,7 +479,7 @@
         let found = false; of.forEach((s, id) => { const n = [...s].find(x => hit.has(x)); setRisk(id, n ? { what: hit.get(n), site: n.split("/")[0] } : ""); if (n) found = true; });
         if (found) changed(); else drawGuard();
       }
-    } catch (e) { if (guard === me) guardSay = e.signIn ? "carries on when you next sign in" : "stopped. Google's list " + (/^(couldn't|didn't)/.test(e.message) ? e.message : "wasn't checked: " + e.message.replace(/\.$/, "")); }
+    } catch (e) { if (guard === me) guardSay = e.signIn ? "carries on when you next sign in" : "stopped. Google's list " + (/^(couldn't|didn't|sent)/.test(e.message) ? e.message : "wasn't checked: " + e.message.replace(/\.$/, "")); }
     finally { if (guard === me) { guard = null; drawGuard(); } }
   }
   const working = () => document.querySelector("dialog[open]") !== null && Date.now() - touched < 3000;   // someone's in the middle of something

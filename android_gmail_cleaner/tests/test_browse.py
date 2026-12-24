@@ -116,7 +116,7 @@ with sync_playwright() as p:
     taps = []; look = []; bad = [""]; c.route("https://click.mailer.example/**", lambda r: (taps.append((r.request.method, r.request.post_data, r.request.headers)), r.fulfill(status=200, body="ok"))[1])
     def sb(route):
         q = U.parse_qs(U.urlparse(route.request.url).query); look.append(route.request.url); assert route.request.headers.get("referer", "").split("?")[0] == B, route.request.headers; full_ = hashlib.sha256(bad[0].encode()).digest(); hit = bad[0] and base64.b64encode(full_[:4]).decode() in q["hashPrefixes"]
-        route.fulfill(status=200, headers={"access-control-allow-origin": "*", "content-type": "application/json"}, body=json.dumps({"fullHashes": [{"fullHash": base64.b64encode(full_).decode(), "fullHashDetails": [{"threatType": "SOCIAL_ENGINEERING"}]}]} if hit else {"cacheDuration": "300s"}))
+        route.fulfill(status=200, headers={"access-control-allow-origin": "*", "content-type": "application/x-protobuf"}, body=(b"\n&\n " + full_ + b"\x12\x02\x08\x02" if hit else b"") + b"\x12\x03\x08\xac\x02")   # the same bytes real Google sends
     ages = []; born = [time.strftime("%Y-%m-%dT00:00:00Z", time.gmtime(time.time() - 12 * 86400))]
     c.route("https://rdap.org/**", lambda r: (ages.append((r.request.url, r.request.headers)), r.fulfill(status=200, headers={"access-control-allow-origin": "*", "content-type": "application/rdap+json"}, body=json.dumps({"events": [{"eventAction": "last changed", "eventDate": "2020-01-01T00:00:00Z"}, {"eventAction": "registration", "eventDate": born[0]}]})))[1])
     c.route("https://safebrowsing.googleapis.com/**", sb); has = lambda s: until(f"document.querySelector('#bpUnsub').textContent.includes({json.dumps(s)})")
