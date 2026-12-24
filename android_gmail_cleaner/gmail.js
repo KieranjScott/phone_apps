@@ -92,7 +92,9 @@
     const NAME = "android_gmail_cleaner_sync.json"; let fileId = "";
     const find = async () => { const r = await drive("GET", "drive/v3/files?" + new URLSearchParams({ spaces: "appDataFolder", q: "name='" + NAME + "'", orderBy: "createdTime", fields: "files(id)" })); return ((r && r.files) || []).map(f => String(f.id)).filter(x => /^[\w-]+$/.test(x)); };
     return {
-      demo: false,
+      demo: false, folder: "INBOX",
+      // Your folders, which Gmail calls labels: just their names, to choose from and to show where an email is.
+      async labels() { const r = await call("labels?fields=labels(id,name,type)", 1, true); return ((r && r.labels) || []).filter(l => l && l.type === "user" && /^[\w-]{1,100}$/.test(l.id)).map(l => ({ id: l.id, name: String(l.name).slice(0, 200) })).sort((a, b) => a.name.localeCompare(b.name)); },
       drive: {
         async read() { fileId = (await find())[0] || ""; return fileId ? drive("GET", "drive/v3/files/" + fileId + "?alt=media") : null; },
         async write(doc) { if (!fileId) { const f = await drive("POST", "drive/v3/files?fields=id", { name: NAME, parents: ["appDataFolder"] }); fileId = f.id; } await drive("PATCH", "upload/drive/v3/files/" + fileId + "?uploadType=media&fields=id", doc); },
@@ -103,7 +105,7 @@
       async list(q, urgent, onPage) {
         const ids = []; let page = "";
         do {
-          const p = new URLSearchParams({ q, maxResults: "500", fields: "messages/id,nextPageToken" }); if (page) p.set("pageToken", page);
+          const p = new URLSearchParams({ q, maxResults: "500", fields: "messages/id,nextPageToken" }); if (page) p.set("pageToken", page); if (this.folder && this.folder !== "ALL" && !/(^|\s)in:trash\b/.test(q)) p.set("labelIds", this.folder);   // only the folder being worked on
           const r = await call("messages?" + p, 5, urgent);
           for (const m of (r && r.messages) || []) if (typeof m.id === "string" && /^[0-9a-zA-Z]+$/.test(m.id)) ids.push(m.id);
           page = (r && typeof r.nextPageToken === "string" && r.nextPageToken) || "";
@@ -120,7 +122,7 @@
         return { addr: f.addr, name: f.name, subject: Core.decodeWords(h("subject")).slice(0, 200) || "(no subject)", date: +r.internalDate || 0, size: +r.sizeEstimate || 0, preview: Core.cleanPreview(r.snippet).slice(0, 300) };
       },
       // One whole email, only when you open it. It isn't saved, attached files are named but not fetched, and it stays unread.
-      async full(id, addr) { const r = await call("messages/" + id + "?format=full&fields=id,payload", 20, true); return r && Object.assign(Core.readBody(r.payload), { unsub: Core.unsubHeader(r.payload), check: Core.senderCheck(r.payload, addr), one: Core.oneTap(r.payload), signedLink: Core.signedLink(r.payload, Core.senderCheck(r.payload, addr)) }); },
+      async full(id, addr) { const r = await call("messages/" + id + "?format=full&fields=id,labelIds,payload", 20, true); return r && Object.assign(Core.readBody(r.payload), { boxes: Array.isArray(r.labelIds) ? r.labelIds : [], unsub: Core.unsubHeader(r.payload), check: Core.senderCheck(r.payload, addr), one: Core.oneTap(r.payload), signedLink: Core.signedLink(r.payload, Core.senderCheck(r.payload, addr)) }); },
       // Gmail's own filters: look, add one that bins a blocked sender, or take that one away again. No other setting is used.
       rules: {
         async list() { const r = await call("settings/filters", 1, true); return ((r && r.filter) || []).filter(f => f && typeof f.id === "string" && /^[\w-]+$/.test(f.id)); },
@@ -130,8 +132,8 @@
       async size(id) { const r = await call("messages/" + id + "?format=minimal&fields=sizeEstimate", 20, false); return (r && +r.sizeEstimate) || 0; },
       // The one change this app can make: put emails in the Bin, or take them out again. onDone(ids) after each 1,000.
       // spam: put them in Spam instead, which is what Gmail's own "Report spam" does; undoing that puts them back in the Inbox.
-      async bin(ids, undo, onDone, spam) {
-        const box = [spam ? "SPAM" : "TRASH"], main = spam ? ["INBOX"] : null;
+      async bin(ids, undo, onDone, spam, home) {
+        const box = [spam ? "SPAM" : "TRASH"], main = undo ? (home ? ["INBOX"] : null) : spam ? ["INBOX"] : null;   // home: they came from the Inbox, so make sure they go back there
         for (let i = 0; i < ids.length; i += 1000) {
           const part = ids.slice(i, i + 1000);
           await call("messages/batchModify", 50, true, Object.assign({ ids: part, [undo ? "removeLabelIds" : "addLabelIds"]: box }, main && { [undo ? "addLabelIds" : "removeLabelIds"]: main }));

@@ -295,9 +295,10 @@
   };
   // n is how many are still binned; back is how many were restored. A fully restored lot stays in the history.
   Core.undoLot = function (lots, at, n) { const l = lots.find(x => x.at === at); if (l) { l.n = Math.max(0, l.n - n); l.back = (l.back || 0) + n; } };
-  Core.dayRow = function (days, key) {
-    let r = days.find(x => x.day === key);
-    if (!r) { days.push(r = { day: key, binned: 0, kept: 0 }); days.sort((a, b) => a.day < b.day ? -1 : 1); if (days.length > 1000) days.shift(); }
+  // One line a day for each folder worked on. box is the folder's Gmail ID; lines without one are for all mail.
+  Core.dayRow = function (days, key, box) {
+    box = box || "ALL"; let r = days.find(x => x.day === key && (x.box || "ALL") === box);
+    if (!r) { days.push(r = { day: key, binned: 0, kept: 0 }); if (box !== "ALL") r.box = box; days.sort((a, b) => a.day < b.day ? -1 : 1); if (days.length > 1000) days.shift(); }
     return r;
   };
 
@@ -382,14 +383,16 @@
   const str = (x, n) => typeof x === "string" ? x.slice(0, n) : "", isDay = x => /^\d{4}-\d\d-\d\d$/.test(x), isId = x => typeof x === "string" && /^[0-9a-zA-Z]{1,40}$/.test(x);
   const sorted = (o, f) => { const out = {}; for (const k of Object.keys(isObj(o) ? o : {}).sort()) { const v = f(o[k], k); if (v) out[k] = v; } return out; };
   const isAddr = a => Core.parseFrom(a).addr === a;
+  const isBox = x => typeof x === "string" && /^[\w-]{1,100}$/.test(x) && x !== "ALL";
   function cleanPart(p) {
     if (!isObj(p)) return null; const list = x => Array.isArray(x) ? x : [], opt = (o, x, keys) => { keys.forEach(k => { if (typeof x[k] === "number" && isFinite(x[k])) o[k] = x[k]; }); return o; };
     const o = { t: nat(p.t), backAt: nat(p.backAt),
-      days: list(p.days).filter(x => isObj(x) && isDay(x.day)).slice(-1000).map(x => opt({ day: x.day, binned: nat(x.binned), kept: nat(x.kept) }, x, ["active", "total", "unread", "senders", "size", "t"])),
+      days: list(p.days).filter(x => isObj(x) && isDay(x.day)).slice(-1000).map(x => { const y = opt({ day: x.day, binned: nat(x.binned), kept: nat(x.kept) }, x, ["active", "total", "unread", "senders", "size", "t"]); if (isBox(x.box)) y.box = x.box; return y; }),
       lots: list(p.lots).filter(l => isObj(l) && nat(l.at)).slice(-5000).map(l => { const y = opt({ at: l.at, who: str(l.who, 80), n: nat(l.n), single: !!l.single }, l, ["back"]); if (l.filter) y.filter = str(l.filter, 200); return y; }),
       rest: list(p.rest).filter(x => Array.isArray(x) && nat(x[0]) && isId(x[1])).map(x => [x[0], x[1]]),
-      undo: list(p.undo).filter(u => isObj(u) && nat(u.lot) && isDay(u.day)).map(u => { const y = { lot: u.lot, day: u.day, ids: list(u.ids).filter(isId) }; if (isAddr(u.a)) y.a = u.a; return y; }) };
-    if (isObj(p.start) && isDay(p.start.day)) o.start = opt({ day: p.start.day, total: nat(p.start.total), unread: nat(p.start.unread) }, p.start, ["senders", "size"]);
+      undo: list(p.undo).filter(u => isObj(u) && nat(u.lot) && isDay(u.day)).map(u => { const y = { lot: u.lot, day: u.day, ids: list(u.ids).filter(isId) }; if (isAddr(u.a)) y.a = u.a; if (isBox(u.box)) y.box = u.box; return y; }) };
+    const from = s => isObj(s) && isDay(s.day) ? opt({ day: s.day, total: nat(s.total), unread: nat(s.unread) }, s, ["senders", "size"]) : null, st = from(p.start); if (st) o.start = st;
+    if (isObj(p.starts)) { const all = sorted(p.starts, (x, k) => isBox(k) && from(x)); if (Object.keys(all).length) o.starts = all; }
     return o;
   }
   Core.cleanDoc = d => isObj(d) && d.v === 1 ? { v: 1,
@@ -407,16 +410,16 @@
     return m;
   };
   // Every device's progress added together, for showing.
-  Core.together = function (parts) {
-    const days = new Map(), lots = new Map(), out = { days: [], lots: [] };
+  Core.together = function (parts, box) {   // box: the folder to show progress for; the lots binned are always everything
+    box = box || "ALL"; const days = new Map(), lots = new Map(), out = { days: [], lots: [] };
     parts.forEach(p => {
-      p.days.forEach(x => {
+      p.days.filter(x => (x.box || "ALL") === box).forEach(x => {
         let o = days.get(x.day); if (!o) days.set(x.day, o = { day: x.day, binned: 0, kept: 0, active: 0, t: -1 });
         o.binned += x.binned || 0; o.kept += x.kept || 0; o.active += x.active || 0;
         if (x.total != null && (x.t || 0) > o.t) { o.t = x.t || 0; ["total", "unread", "senders", "size"].forEach(k => { if (x[k] != null) o[k] = x[k]; }); }   // what's left: whichever device looked last
       });
       p.lots.forEach(l => lots.set(l.at, Object.assign({}, l)));
-      if (p.start && (!out.start || p.start.day < out.start.day || (p.start.day === out.start.day && p.start.total > out.start.total))) out.start = p.start;
+      const st = box === "ALL" ? p.start : (p.starts || {})[box]; if (st && (!out.start || st.day < out.start.day || (st.day === out.start.day && st.total > out.start.total))) out.start = st;
     });
     parts.forEach(p => (p.rest || []).forEach(([at]) => { const l = lots.get(at); if (l) { l.n = Math.max(0, l.n - 1); l.back = (l.back || 0) + 1; } }));
     out.days = [...days.values()].sort((a, b) => a.day < b.day ? -1 : 1); out.days.forEach(o => { o.binned = Math.max(0, o.binned); });

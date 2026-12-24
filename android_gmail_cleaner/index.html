@@ -176,6 +176,8 @@
 </dialog>
 
 <dialog id="settings"><h2>Settings</h2>
+  <h3>Folder to work on</h3>
+  <div class="row" style="align-items:center;flex-wrap:nowrap"><b id="fdNow" style="flex:2;overflow-wrap:anywhere"></b><button class="btn" id="fdChange">🔒 Change</button></div>
   <label class="sw">Listen for spoken commands<input type="checkbox" id="sListen"></label>
   <label class="f">Reading speed<select id="sRate"><option value="0.85">Slower</option><option value="1">Normal</option><option value="1.2">Faster</option><option value="1.45">Fastest</option></select></label>
   <h3>Never touch these senders</h3>
@@ -207,7 +209,13 @@
   <button class="btn main" data-close style="width:100%;margin-top:10px">Done</button>
 </dialog>
 
-<dialog id="progress"><h2>Progress</h2>
+<dialog id="folder"><h2 id="fdTitle">Change folder</h2>
+  <div id="fdPin"><p class="muted" id="fdWhy"></p><input type="text" id="fdIn" inputmode="numeric" maxlength="8" autocomplete="one-time-code" style="-webkit-text-security:disc;letter-spacing:.3em" aria-label="PIN"><p class="muted" id="fdBad" role="alert" style="margin:8px 0"></p><button class="btn main" id="fdOk" style="width:100%">Continue</button></div>
+  <div id="fdList"></div>
+  <button class="btn" data-close style="width:100%;margin-top:10px">Cancel</button>
+</dialog>
+
+<dialog id="progress"><h2 id="progName">Progress</h2>
   <div id="tiles"></div>
   <div id="chartCard"><label class="f">Plot<select id="plotPick"></select></label><div id="chart" style="margin-top:8px"></div><p class="muted" id="chartRead" role="status"></p></div>
   <h3>Day by day</h3>
@@ -264,6 +272,7 @@
     <li><b>Block</b>: bins their emails now, and adds a filter to your Gmail so new ones go straight to the Bin, even with this app closed. Protected and grey-listed subjects are left alone. Gmail's filters can occasionally catch a very similar address. To unblock, open <b>Marked</b> and tap Clear, which removes the filter too.</li>
   </ul>
   <p>The checks show who is behind a link, not whether they're honest. A tick means no problem was found, not that it's certainly safe. The dangerous-site check uses Google Safe Browsing, which can miss sites or be wrong.</p>
+  <p><b>Folder to work on</b> is in Settings. It starts as your Inbox, so archived emails and other folders are left alone. Changing it needs a PIN that you choose, so it can't happen by accident. Progress is counted separately for each folder. An open email shows which folder it's in.</p>
   <p>Sizes are estimates: Gmail is asked which emails are over certain sizes, and up to 600 of the largest are then looked up exactly.</p>
   <p><b>Sync</b> keeps your never-touch lists, marks, progress and history the same on your phone and laptop, through a hidden folder in your Google Drive that only this app can open. Each device does its own first scan.</p>
   <p><b>Audio mode</b> is the ear at the top, beside Settings. Tap it and the app reads out senders and emails, listens for your answers, and shows its controls at the bottom. The blue outline is the one it's reading. Tap the ear again to turn it off.</p>
@@ -286,6 +295,8 @@
   cfg.skip = (Array.isArray(cfg.skip) ? cfg.skip : []).map(C.cleanSkip).filter(Boolean);
   ["phrases", "grey"].forEach(k => { cfg[k] = [...new Set((Array.isArray(cfg[k]) ? cfg[k] : []).map(C.cleanPhrase).filter(Boolean))]; });
   cfg.marks = (Array.isArray(cfg.marks) ? cfg.marks : []).filter(p => p && C.MARKS[p.mark] && C.parseFrom(p.addr).addr === p.addr).map(p => ({ addr: p.addr, mark: p.mark, name: String(p.name || p.addr).slice(0, 80), day: String(p.day || "") }));
+  const INBOX = { id: "INBOX", name: "Inbox" }, EVERY = { id: "ALL", name: "All mail" };   // the folder being worked on: starts as the Inbox
+  if (!cfg.folder || !/^[\w-]{1,100}$/.test(cfg.folder.id)) cfg.folder = INBOX; cfg.folder = { id: cfg.folder.id, name: String(cfg.folder.name || cfg.folder.id).slice(0, 200) };
   if (!C.RANKS[cfg.rank]) cfg.rank = "count";
   if (!/^[0-9a-f]{8}$/.test(cfg.dev)) cfg.dev = [...crypto.getRandomValues(new Uint8Array(4))].map(b => b.toString(16).padStart(2, "0")).join("");   // tells your devices apart
   ["skipT", "phraseT", "greyT", "markT"].forEach(k => { if (!cfg[k] || typeof cfg[k] !== "object") cfg[k] = {}; });   // when each entry last changed
@@ -299,7 +310,7 @@
   const db = () => new Promise((ok, no) => { const r = indexedDB.open("androidGmailCleaner", 1); r.onupgradeneeded = () => r.result.createObjectStore("s"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
   async function dbDo(fn) { try { const d = await db(); return await new Promise(ok => { const t = d.transaction("s", "readwrite"), q = fn(t.objectStore("s")); t.oncomplete = () => { d.close(); ok(q && q.result); }; t.onerror = t.onabort = () => { d.close(); ok(null); }; }); } catch (e) { return null; } }
   let saveT = 0;
-  const keep = () => { clearTimeout(saveT); saveT = 0; return mail && !mail.demo && email ? dbDo(s => s.put({ email, ids, owner, names, unread, meta, undo, scanned, guess, exact, sized, skip: listKey() }, "index")) : null; };
+  const keep = () => { clearTimeout(saveT); saveT = 0; return mail && !mail.demo && email ? dbDo(s => s.put({ email, ids, owner, names, unread, meta, undo, scanned, guess, exact, sized, skip: listKey(), box: folder() }, "index")) : null; };
   function save(now) { if (!mail || mail.demo) return; if (now) keep(); else if (!saveT) saveT = setTimeout(keep, 1500); }   // binning and restoring are saved at once
   addEventListener("pagehide", () => { if (saveT) keep(); });
   function wipe() { clearTimeout(saveT); saveT = 0; ids = []; owner = new Map(); names = new Map(); unread = new Set(); meta = new Map(); undo = []; scanned = 0; guess = new Map(); exact = new Map(); sized = 0; gone.clear(); others = {}; }
@@ -313,7 +324,7 @@
   const markOf = a => (cfg.marks.find(p => p.addr === a) || {}).mark || "";
   const held = a => cfg.marks.length > 0 && !!(C.MARKS[markOf(a)] || {}).away;   // parked or on hold: not listed, read out or binned
   const sizeOf = id => exact.get(id) || guess.get(id) || 0;
-  const base = () => C.baseQuery(cfg.skip, cfg.phrases), listKey = () => cfg.skip.join() + "|" + cfg.phrases.join();
+  const base = () => C.baseQuery(cfg.skip, cfg.phrases), folder = () => mail && mail.demo ? "ALL" : cfg.folder.id, listKey = () => cfg.skip.join() + "|" + cfg.phrases.join() + "|" + folder();
   // Every email with a protected phrase in its subject, from Gmail itself. Looked up again before binning if it's over 5 minutes old.
   let shield = null, shieldAt = 0;
   async function shielded() {
@@ -368,7 +379,7 @@
     const G = groups(), g = now();   // until you pick or hear one, the marked sender is whichever is at the top
     const known = ids.reduce((n, id) => n + (owner.has(id) ? 1 : 0), 0);
     $("total").textContent = (mail.demo ? "Practice: " : "") + C.plural(ids.length, "email");
-    $("scanText").textContent = scan ? (scan.sizing ? "Working out sizes…" : ids.length ? "Sorting by sender: " + Math.floor(known / ids.length * 100) + "%" : "Counting… " + scan.found.toLocaleString("en-NZ")) : known < ids.length ? "Paused at " + Math.floor(known / ids.length * 100) + "%" : scanned ? C.plural(G.filter(x => x.addr !== ALL).length, "sender") : "";
+    $("scanText").textContent = scan ? (scan.sizing ? "Working out sizes…" : ids.length ? "Sorting by sender: " + Math.floor(known / ids.length * 100) + "%" : "Counting… " + scan.found.toLocaleString("en-NZ")) : known < ids.length ? "Paused at " + Math.floor(known / ids.length * 100) + "%" : scanned ? C.plural(G.filter(x => x.addr !== ALL).length, "sender") : ""; if (!mail.demo) $("scanText").textContent += ($("scanText").textContent ? " · " : "") + cfg.folder.name;
     $("scanBtn").textContent = scan ? "Pause" : known < ids.length ? "Carry on" : "Refresh";
     $("scanBar").hidden = !scan; $("scanBar").firstChild.style.width = (ids.length ? known / ids.length * 100 : 0) + "%";
     const fl = C.filterLabel(filter); $("filterBtn").textContent = fl ? "On ▾" : "None ▾"; $("filterBtn").title = fl; $("rank").value = cfg.rank;
@@ -577,20 +588,21 @@
     const done = [], order = new Map(ids.map((x, i) => [x, i]));
     try { await mail.bin(list, false, part => done.push(...part), spam); }
     finally {
-      if (done.length) { done.forEach(x => gone.add(x)); undo.push({ ids: done, at: done.map(x => order.get(x)), un: done.filter(x => unread.has(x)), day: C.dayKey(Date.now()), a: new Set(done.map(x => owner.get(x))).size === 1 ? owner.get(done[0]) : undefined, lot: addLot(done, all || lot, label) }); syncSoon(); tally("binned", done.length); undo = undo.filter(u => !u.lot || Date.now() - u.lot < KEEP); if (fset) done.forEach(x => fset.delete(x)); drop(done); note(); save(true); }
+      if (done.length) { done.forEach(x => gone.add(x)); undo.push({ ids: done, at: done.map(x => order.get(x)), un: done.filter(x => unread.has(x)), box: folder(), day: C.dayKey(Date.now()), a: new Set(done.map(x => owner.get(x))).size === 1 ? owner.get(done[0]) : undefined, lot: addLot(done, all || lot, label) }); syncSoon(); tally("binned", done.length); undo = undo.filter(u => !u.lot || Date.now() - u.lot < KEEP); if (fset) done.forEach(x => fset.delete(x)); drop(done); note(); save(true); }
     }
     return done.length;
   }
   const KEEP = 30 * 864e5;   // Gmail empties its Bin after 30 days
   async function bringBack(u, only) {   // take one lot (or just the emails in "only") back out of the Bin; returns the emails brought back
     const spam = view().lots.some(l => l.at === u.lot && l.filter === SPAMLOT);
-    const back = []; try { await mail.bin(only ? u.ids.filter(x => only.has(x)) : u.ids, true, p => back.push(...p), spam); }
+    const back = []; try { await mail.bin(only ? u.ids.filter(x => only.has(x)) : u.ids, true, p => back.push(...p), spam, u.box === "INBOX" || (spam && (u.box || "ALL") === "ALL")); }
     finally {
       back.forEach(x => gone.delete(x)); if (back.length && u.a && markOf(u.a) === "blocked") { setMark(u.a, "none"); tell((names.get(u.a) || u.a) + " isn't blocked any more."); }   // or they'd be binned again
-      if (back.length) { tally("binned", -back.length, u.day); const d = days(); d.backAt = Date.now();
+      if (back.length) { tally("binned", -back.length, u.day, u.box || "ALL"); const d = days(); d.backAt = Date.now();
         if (u.far) { d.rest = (d.rest || []).concat(back.map(x => [u.lot, x])); back.forEach(x => { if (u.a && !owner.has(x)) owner.set(x, u.a); }); } else C.undoLot(d.lots, u.lot, back.length);
         putDays(d); syncSoon(); } const b = new Set(back), had = new Set(ids);
-      u.ids.map((x, i) => [x, u.at[i] || 0]).filter(p => b.has(p[0]) && !had.has(p[0])).sort((x, y) => x[1] - y[1]).forEach(([x, i]) => { ids.splice(Math.min(i, ids.length), 0, x); if (fset) fset.add(x); });
+      const here = folder() === "ALL" || u.box === folder(); if (!here && back.length) setTimeout(() => { if (!scan && mail) startScan(true); }, 0);   // binned from another folder: let Gmail say if they belong in this one
+      u.ids.map((x, i) => [x, u.at[i] || 0]).filter(p => b.has(p[0]) && !had.has(p[0])).filter(() => here).sort((x, y) => x[1] - y[1]).forEach(([x, i]) => { ids.splice(Math.min(i, ids.length), 0, x); if (fset) fset.add(x); });
       if (back.length === u.ids.length) undo = undo.filter(x => x !== u); else { const keep = u.ids.map((x, i) => i).filter(i => !b.has(u.ids[i])); u.at = keep.map(i => u.at[i]); u.ids = keep.map(i => u.ids[i]); }
       cache = null; note(); save(true);
     }
@@ -686,13 +698,13 @@
     return d && Array.isArray(d.days) && (!email || d.who === mark()) ? Object.assign(d, { lots: Array.isArray(d.lots) ? d.lots : [] }) : { who: mark(), days: [], lots: [] };
   }
   function putDays(d) { d.t = Date.now(); if (mail && !mail.demo) try { localStorage.setItem(DAYS, JSON.stringify(d)); } catch (e) {} }
-  const own = () => { const d = days(); return { t: d.t || 1, backAt: d.backAt || 0, days: d.days, lots: d.lots, start: d.start, rest: d.rest || [], undo: undo.filter(u => u.lot && Date.now() - u.lot < KEEP).map(u => ({ lot: u.lot, day: u.day, ids: u.ids, a: u.a })) }; };
-  const view = () => C.together([own(), ...Object.values(others)]);   // all your devices together
+  const own = () => { const d = days(); return { t: d.t || 1, backAt: d.backAt || 0, days: d.days, lots: d.lots, start: d.start, starts: d.starts, rest: d.rest || [], undo: undo.filter(u => u.lot && Date.now() - u.lot < KEEP).map(u => ({ lot: u.lot, day: u.day, ids: u.ids, a: u.a, box: u.box })) }; };
+  const view = () => C.together([own(), ...Object.values(others)], folder());   // all your devices together
   function allUndo() {   // everything still in the Bin that any device put there
     const back = new Set([own(), ...Object.values(others)].flatMap(p => p.rest.map(x => x.join(" "))));
-    return undo.concat(Object.values(others).flatMap(p => p.undo.map(u => ({ far: true, lot: u.lot, day: u.day, a: u.a, at: [], un: [], ids: u.ids.filter(id => !back.has(u.lot + " " + id)) })))).filter(u => u.ids.length);
+    return undo.concat(Object.values(others).flatMap(p => p.undo.map(u => ({ far: true, lot: u.lot, day: u.day, a: u.a, box: u.box, at: [], un: [], ids: u.ids.filter(id => !back.has(u.lot + " " + id)) })))).filter(u => u.ids.length);
   }
-  function tally(what, n, day) { const d = days(), r = C.dayRow(d.days, day || C.dayKey(Date.now())); r[what] = (r[what] || 0) + n; putDays(d); }
+  function tally(what, n, day, box) { const d = days(), r = C.dayRow(d.days, day || C.dayKey(Date.now()), box || folder()); r[what] = (r[what] || 0) + n; putDays(d); }
   function addLot(list, all, label) {
     const d = days(), who = new Set(list.map(id => owner.get(id))), a = [...who][0];
     const at = C.addLot(d.lots, Date.now(), who.size === 1 ? names.get(a) || a || "Unknown sender" : C.plural(who.size, "sender"), list.length, !all, label == null ? C.filterLabel(filter) : label); putDays(d); return at;
@@ -703,17 +715,18 @@
   setInterval(() => { const t = Date.now(), gap = Math.min(20, (t - ticked) / 1000); ticked = t; if (mail && !document.hidden && (voiceOn || t - touched < 60e3)) tally("active", gap); }, 10e3);
   function note() {   // today's totals, as they stand now
     if (!mail || !scanned) return;
-    const d = days(), r = C.dayRow(d.days, C.dayKey(Date.now())), who = new Set(ids.map(id => owner.get(id)));
+    const d = days(), r = C.dayRow(d.days, C.dayKey(Date.now()), folder()), who = new Set(ids.map(id => owner.get(id)));
     r.t = Date.now(); r.total = ids.length; r.unread = ids.reduce((n, id) => n + (unread.has(id) ? 1 : 0), 0);
     if (!who.has(undefined)) r.senders = who.size;
     if (sized) r.size = ids.reduce((n, id) => n + sizeOf(id), 0);
-    if (!d.start) {   // the starting point, set once. Anything binned with the first version still counts
+    const every = folder() === "ALL", starts = d.starts = d.starts || {}; let st = every ? d.start : starts[folder()];
+    if (!st) {   // the starting point, set once for each folder. Anything binned with the first version still counts
       const before = undo.filter(u => !u.day), n = before.reduce((k, u) => k + u.ids.length, 0);
       before.forEach(u => { u.day = r.day; }); r.binned += n;
-      d.start = { day: r.day, total: r.total + n, unread: r.unread + before.reduce((k, u) => k + u.un.length, 0) };
+      st = { day: r.day, total: r.total + n, unread: r.unread + before.reduce((k, u) => k + u.un.length, 0) }; if (every) d.start = st; else starts[folder()] = st;
     }
-    if (d.start.senders == null && r.senders != null) d.start.senders = r.senders;
-    if (d.start.size == null && r.size) d.start.size = r.size;
+    if (st.senders == null && r.senders != null) st.senders = r.senders;
+    if (st.size == null && r.size) st.size = r.size;
     putDays(d);
   }
   const num = n => n == null ? "–" : n.toLocaleString("en-NZ");
@@ -729,11 +742,11 @@
   function progressText() {
     const d = view(), D = d.days, r = [...D].reverse().find(x => x.total != null); if (!r || !d.start) return "There's nothing to report until the first scan has counted your emails.";
     const t = today(D), b = sum(D, x => x.binned);
-    return "You started " + C.when(dayMs(d.start.day)) + " with " + C.plural(d.start.total, "email") + ". You've binned " + num(b) + " so far, and have " + num(r.total) + " left, " + num(r.unread) + " unread and " + num(r.total - r.unread) + " read" + (r.senders != null ? ", from " + C.plural(r.senders, "sender") : "") +
+    return (mail && !mail.demo ? "Folder: " + cfg.folder.name + ". " : "") + "You started " + C.when(dayMs(d.start.day)) + " with " + C.plural(d.start.total, "email") + ". You've binned " + num(b) + " so far, and have " + num(r.total) + " left, " + num(r.unread) + " unread and " + num(r.total - r.unread) + " read" + (r.senders != null ? ", from " + C.plural(r.senders, "sender") : "") +
       ". Today you've processed " + num(t.binned + t.kept) + " and binned " + num(t.binned) + ". Active time " + C.mins(sum(D, x => x.active)) + " in all, " + C.mins(t.active) + " today." + (rate(1, sum(D, x => x.active)) != null ? " That's " + C.plural(rate(b + sum(D, x => x.kept), sum(D, x => x.active)), "email") + " an hour." : "");
   }
   function showProgress() {
-    note(); const d = view(), D = d.days, r = [...D].reverse().find(x => x.total != null) || {}, t = today(D), b = sum(D, x => x.binned);
+    note(); $("progName").textContent = "Progress" + (mail.demo ? "" : ": " + cfg.folder.name); const d = view(), D = d.days, r = [...D].reverse().find(x => x.total != null) || {}, t = today(D), b = sum(D, x => x.binned);
     const tiles = $("tiles"); tiles.textContent = "";
     [[d.start ? "Since you started, " + C.when(dayMs(d.start.day)) : "Since you started", ["Started with", num(d.start && d.start.total)], ["Binned", num(b)], ["Left now", num(r.total)], ["Processed", num(b + sum(D, x => x.kept))], ["Active time", C.mins(sum(D, x => x.active))], ["Emails an hour", num(rate(b + sum(D, x => x.kept), sum(D, x => x.active)))], ["Share binned", d.start ? C.pct(b, d.start.total).replace("under 0.1%", "0%") : "–"]],
       ["Today", ["Processed", num(t.binned + t.kept)], ["Binned", num(t.binned)], ["Active time", C.mins(t.active)], ["Emails an hour", num(rate(t.binned + t.kept, t.active))]],
@@ -877,7 +890,7 @@
     cfg.report = m.report.v; cfg.reportT = m.report.t; saveCfg();
     others = Object.assign({}, m.parts); delete others[cfg.dev]; dbDo(s => s.put(others, "others"));
     const me = m.parts[cfg.dev];
-    if (me.t > mineT) { const d = days(); Object.assign(d, { days: me.days, lots: me.lots, start: me.start, rest: me.rest, backAt: me.backAt }); putDays(d); }   // this device's own history, after its copy was cleared
+    if (me.t > mineT) { const d = days(); Object.assign(d, { days: me.days, lots: me.lots, start: me.start, starts: me.starts, rest: me.rest, backAt: me.backAt }); putDays(d); }   // this device's own history, after its copy was cleared
     if (!hadIndex && !undo.length) undo = me.undo.map(u => Object.assign({ at: [], un: [] }, u)); hadIndex = true;
     const P = Object.values(others), back = new Set(P.flatMap(p => p.rest.map(x => x.join(" "))));
     undo.forEach(u => { const k = u.ids.map((x, i) => i).filter(i => !back.has(u.lot + " " + u.ids[i])); if (k.length < u.ids.length) { u.at = k.map(i => u.at[i]); u.ids = k.map(i => u.ids[i]); } }); undo = undo.filter(u => u.ids.length);
@@ -976,9 +989,9 @@
     const box = live();
     try {
       const who = await box.profile(); if (!who) throw new Error("Gmail didn't say whose mailbox this is. Try again.");
-      reset(); const old = await dbDo(s => s.get("index")); mail = box; email = who;
+      reset(); if (cfg.email && cfg.email !== who) { cfg.folder = INBOX; delete cfg.pin; } box.folder = cfg.folder.id; const old = await dbDo(s => s.get("index")); mail = box; email = who;
       others = (await dbDo(s => s.get("others"))) || {}; hadIndex = !!(old && old.email === who); shield = null; flagKey = ""; let stale = false; syncAt = 0; syncBad = "";
-      if (old && old.email === who && Array.isArray(old.ids)) { ({ ids, owner, names, unread, meta, undo, scanned } = old); guess = old.guess || guess; exact = old.exact || exact; sized = old.sized || 0; note(); if (old.skip !== listKey()) { stale = true; purge(); } }
+      if (old && old.email === who && Array.isArray(old.ids)) { ({ ids, owner, names, unread, meta, undo, scanned } = old); guess = old.guess || guess; exact = old.exact || exact; sized = old.sized || 0; if ((old.box || "ALL") === folder()) note(); if ((old.box || "ALL") !== folder()) { ids = []; scanned = 0; } if (old.skip !== listKey()) { stale = true; purge(); } }
       cfg.email = who; saveCfg(); showMain(); drawSync();
       if (await Promise.race([sync(), new Promise(r => setTimeout(r, 20e3))]) === false && mail !== box) return;   // first, so the never-touch list is in place before anything is read
       flagged().catch(() => {});
@@ -1009,7 +1022,7 @@
     $, mk, num, cfg, saveCfg, off, held, markOf, isFlag, base, sizeOf, need, problem, sized: () => sized,
     S: { get mail() { return mail; }, get ids() { return ids; }, get owner() { return owner; }, get names() { return names; }, get unread() { return unread; }, get meta() { return meta; } },
     async bin(list, label) { const n = await binSome(list, false, list.length > 1, label); if (!n) await dropSafe(); return { n, undo: n && undo.length ? undo[undo.length - 1] : null }; },
-    theirs, canFilter, act: actOn, oneTap, badSite, siteKey: () => mail && !mail.demo ? cfg.siteKey || "" : "", counts() { const m = new Map(); ids.forEach(id => { const a = owner.get(id); if (a) m.set(a, (m.get(a) || 0) + 1); }); return m; },
+    theirs, canFilter, whereIs, folderName: () => mail && !mail.demo ? cfg.folder.name : "", act: actOn, oneTap, badSite, siteKey: () => mail && !mail.demo ? cfg.siteKey || "" : "", counts() { const m = new Map(); ids.forEach(id => { const a = owner.get(id); if (a) m.set(a, (m.get(a) || 0) + 1); }); return m; },
     async history(a) { const L = theirs(a), last = L[L.length - 1]; if (last) await need([last]); const m = meta.get(last); return { n: theirs(a).length, first: m ? m.date : 0 }; },
     async undo(u) { return undo.includes(u) ? (await bringBack(u)).length : 0; },
     closed() { if (level === "emails") { const at = emails[pos]; emails = idsOf(group); pos = Math.max(0, emails.indexOf(at)); if (!emails.length) level = "groups"; } if (mail) changed(); }   // back to the sender you were on
@@ -1029,14 +1042,40 @@
   $("helpBtn").onclick = () => $("help").showModal();
   $("setBtn").onclick = () => { $("sListen").checked = cfg.listen; $("sRate").value = String(cfg.rate); $("sId").value = cfg.clientId; $("sSite").value = cfg.siteKey || ""; $("sReport").value = cfg.report; $("sSync").checked = cfg.sync; drawRules(); drawSync(); $("redir").textContent = Auth.redirect(); drawSkip(); $("settings").showModal(); };
   $("sListen").onchange = e => { cfg.listen = e.target.checked; saveCfg(); }; $("sRate").onchange = e => { cfg.rate = +e.target.value; saveCfg(); };
+  // ---------- which folder to work on. The PIN is there to stop an accidental change, not to keep anyone out ----------
+  let labels = null;
+  async function folders() { if (!labels || labels.of !== mail) { const box = mail, l = await box.labels(); l.of = box; labels = l; } return labels; }
+  async function whereIs(list) {   // an email's folders in words
+    if (!mail || mail.demo) return "Practice"; let names = new Map(); try { names = new Map((await folders()).map(l => [l.id, l.name])); } catch (e) {}
+    return (list.includes("INBOX") ? ["Inbox"] : []).concat(list.filter(x => names.has(x)).map(x => names.get(x))).join(", ") || "Archived, not in a folder";
+  }
+  const pinCode = async (pin, salt) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(salt + ":" + pin)))].map(b => b.toString(16).padStart(2, "0")).join("");
+  $("fdChange").onclick = () => {
+    $("fdPin").hidden = false; $("fdList").textContent = $("fdBad").textContent = $("fdIn").value = ""; $("fdTitle").textContent = cfg.pin ? "Enter your PIN" : "Choose a PIN";
+    $("fdWhy").textContent = cfg.pin ? "This stops the folder being changed by accident. If you've forgotten it, Sign out in Settings clears it." : "4 to 8 digits. You'll need it each time you change folder on this device."; $("folder").showModal(); $("fdIn").focus();
+  };
+  $("fdIn").onkeydown = e => { if (e.key === "Enter") $("fdOk").click(); };
+  $("fdOk").onclick = async () => {
+    const v = $("fdIn").value.trim(); if (!/^\d{4,8}$/.test(v)) { $("fdBad").textContent = "Type 4 to 8 digits."; return; }
+    if (cfg.pin) { if (await pinCode(v, cfg.pin.s) !== cfg.pin.h) { $("fdBad").textContent = "That's not the PIN."; $("fdIn").value = ""; return; } }
+    else { const s = [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, "0")).join(""); cfg.pin = { s, h: await pinCode(v, s) }; saveCfg(); }
+    $("fdPin").hidden = true; $("fdTitle").textContent = "Choose a folder"; const box = $("fdList"); box.textContent = "Getting your folders…"; let L = [];
+    try { L = await folders(); } catch (e) { if (e.signIn) { $("folder").close(); $("settings").close(); problem(e); return; } box.textContent = "Couldn't get your folders. " + e.message; return; }
+    box.textContent = ""; [[INBOX, ""], ...L.map(l => [l, ""]), [EVERY, "Every folder and archived email, but not Spam or the Bin."]].forEach(([f, about]) => { const b = mk("button", "item" + (f.id === cfg.folder.id ? " now" : "")), t = mk("span", "g"); t.append(mk("b", "", f.name)); if (about) t.append(mk("span", "p", about)); b.append(t); b.onclick = () => { $("folder").close(); $("settings").close(); toFolder(f); }; box.append(b); });
+  };
+  function toFolder(f) {
+    if (!mail || mail.demo || f.id === cfg.folder.id) return; stopScan(); voiceOff(); cfg.folder = { id: f.id, name: f.name }; saveCfg(); mail.folder = f.id;
+    filter = {}; fset = null; level = "groups"; cur = ""; seen = new Set(); past = []; emails = []; asking = null; ids = []; unread = new Set(); scanned = 0; sized = 0; shield = null; flagKey = ""; shown = 60;
+    changed(); save(true); flagged().catch(() => {}); startScan(true); tell("Now working on " + f.name + ".");
+  }
   function drawRules() {
-    $("sRules").checked = cfg.rules; const b = $("rulesText"); b.textContent = !cfg.rules ? "Off. New emails from blocked senders are binned only when this app is open. Filters already made stay in Gmail." : Auth.canFilter() ? "On. Gmail bins their new emails as they arrive. You can see the filters in Gmail's own settings." : "";
+    $("fdNow").textContent = mail && mail.demo ? "Practice emails" : cfg.folder.name; $("fdChange").disabled = !mail || mail.demo; $("sRules").checked = cfg.rules; const b = $("rulesText"); b.textContent = !cfg.rules ? "Off. New emails from blocked senders are binned only when this app is open. Filters already made stay in Gmail." : Auth.canFilter() ? "On. Gmail bins their new emails as they arrive. You can see the filters in Gmail's own settings." : "";
     if (cfg.rules && !Auth.canFilter()) { const a = mk("button", "link", "here"); a.type = "button"; a.onclick = () => Auth.signIn(cfg.clientId, cfg.email, cfg.sync, true); b.append("Tap ", a, " to sign in and allow it. Tick the box for Gmail settings."); }
   }
   $("sRules").onchange = e => { cfg.rules = e.target.checked; saveCfg(); drawRules(); if (mail) rulesSoon(); };
   $("sSite").onchange = e => { const v = e.target.value.trim(); if (v && !/^[\w.-]{30,120}$/.test(v)) { tell("That doesn't look like a Google API key."); return; } cfg.siteKey = v; saveCfg(); };
   $("sId").onchange = e => { const v = e.target.value.trim(); if (v && !Auth.validId(v)) { tell("That doesn't look like a client ID. It ends in apps.googleusercontent.com."); return; } cfg.clientId = v; saveCfg(); if (!$("start").hidden) showStart(); };
-  $("forget").onclick = async () => { const kept = await sync(); Auth.forget(); reset(); mail = null; delete cfg.email; saveCfg(); await dbDo(s => s.clear()); $("settings").close(); showStart("Signed out, and this device's copy of your email list is cleared. " + (kept ? "Your lists, marks and history are safe in your Google Drive and come back when you sign in." : "Your never-touch list, marks and progress stay here, but History can no longer restore. Emails you've binned can still be restored in Gmail itself for 30 days.")); };
+  $("forget").onclick = async () => { const kept = await sync(); Auth.forget(); reset(); mail = null; delete cfg.email; delete cfg.pin; cfg.folder = INBOX; saveCfg(); await dbDo(s => s.clear()); $("settings").close(); showStart("Signed out, and this device's copy of your email list is cleared. " + (kept ? "Your lists, marks and history are safe in your Google Drive and come back when you sign in." : "Your never-touch list, marks and progress stay here, but History can no longer restore. Emails you've binned can still be restored in Gmail itself for 30 days.")); };
   document.querySelectorAll("[data-close]").forEach(b => { b.onclick = () => b.closest("dialog").close(); });
 
   const back = Auth.finish();

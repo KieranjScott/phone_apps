@@ -21,6 +21,7 @@ def gmail(route):
     def out(j, s=200): route.fulfill(status=s, headers={**cors, "content-type": "application/json"}, body=json.dumps(j))
     if expired[0] or r.headers.get("authorization") != "Bearer TOK": return out({}, 401)
     if path == "profile": return out({"emailAddress": "Me@gmail.com"})
+    if path == "labels": return out({"labels": [{"id": "INBOX", "name": "INBOX", "type": "system"}, {"id": "Label_7", "name": "Work/Invoices", "type": "user"}]})
     if path == "messages":
         def ok(m):
             if m["trash"] != ("in:trash" in q["q"][0].split()): return False
@@ -35,13 +36,13 @@ def gmail(route):
                 if t.startswith("larger:") and size(m) <= int(t[7:]): return False
                 if t == "is:unread" and not m["unread"]: return False
             return True
-        L = [m["id"] for m in box if ok(m)]; s = int(q.get("pageToken", ["0"])[0]); o = {"messages": [{"id": i} for i in L[s:s + 500]]}
+        L = [m["id"] for m in box if ok(m) and ("in:trash" in q["q"][0] or not q.get("labelIds") or q["labelIds"][0] in m.get("labels", ["INBOX"]))]; s = int(q.get("pageToken", ["0"])[0]); o = {"messages": [{"id": i} for i in L[s:s + 500]]}
         if len(L) > s + 500: o["nextPageToken"] = str(s + 500)
         return out(o)
     if path == "messages/batchModify":
-        b = json.loads(r.post_data); assert set(b) <= {"ids", "addLabelIds", "removeLabelIds"} and (b.get("addLabelIds") or b.get("removeLabelIds")) in (["TRASH"], ["SPAM"]) and len(b["ids"]) <= 1000
+        b = json.loads(r.post_data); assert set(b) <= {"ids", "addLabelIds", "removeLabelIds"} and (b.get("addLabelIds"), b.get("removeLabelIds")) in ((["TRASH"], None), (["INBOX"], ["TRASH"]), (None, ["TRASH"])) and len(b["ids"]) <= 1000
         for m in box:
-            if m["id"] in b["ids"]: m["trash"] = "addLabelIds" in b
+            if m["id"] in b["ids"]: m["trash"] = b.get("addLabelIds") == ["TRASH"]
         return route.fulfill(status=204, headers=cors)
     if path.startswith("messages/") and r.method == "GET" and q["format"] == ["minimal"]: return out({"sizeEstimate": size(next(x for x in box if x["id"] == path[9:]))})
     if path.startswith("messages/") and r.method == "GET" and q["format"] == ["metadata"]:
@@ -133,12 +134,12 @@ with sync_playwright() as p:
     pg.locator("#markList .btn").first.click(); pg.locator("#markList .btn").first.click(); pg.click("#marked [data-close]"); assert "club@ride.nz" in txt("#list .item:first-child"); assert not any(m["trash"] for m in box)
     # buttons only, then reload keeps the index, then the pass runs out
     pg.click("#list .item:first-child"); pg.click("#allBtn"); pg.wait_for_selector("#ask:not([hidden])"); pg.click("#ask [data-cmd=yes]"); until("!document.querySelector('#undoBtn').disabled"); pg.wait_for_timeout(1800)
-    n = sum(m["trash"] for m in box); assert n == 30, n; assert pg.evaluate(today)["binned"] == 30; h = pg.evaluate("JSON.parse(localStorage['androidGmailCleaner.days'])"); assert h["start"]["total"] == 736 and [(l["who"], l["n"]) for l in h["lots"] if l["n"]] == [("Club", 30)], h
+    n = sum(m["trash"] for m in box); assert n == 30, n; assert pg.evaluate(today)["binned"] == 30; h = pg.evaluate("JSON.parse(localStorage['androidGmailCleaner.days'])"); assert h["starts"]["INBOX"]["total"] == 736 and [(l["who"], l["n"]) for l in h["lots"] if l["n"]] == [("Club", 30)], h
     k = len(calls); pg.reload(); until("document.querySelector('#scanText').innerText.match(/^[0-9]+ sender/)"); assert len(calls) - k <= 3, calls[k:]; pg.click("#histBtn"); shot("15_history"); assert "30 binned" in txt("#hRows") and "Filter: unread" not in txt("#hRows")
     pg.fill("#hText", "Ride 29"); pg.click("#hGo"); until("document.querySelector('#hRows').innerText.includes('1 match')"); pg.click("#hRows .btn"); until("document.querySelector('#hRows').innerText.includes('Ride 29')"); shot("16_emails"); pg.check("#hRows input"); assert txt("#hRestore") == "Restore 1 email"; pg.click("#hRestore"); until("document.querySelector('#hMsg').innerText.includes('Restored 1 email')"); assert [m["subject"] for m in box if m["addr"] == "club@ride.nz" and not m["trash"]] == ["Ride 29"]
     pg.click("#hClear"); pg.fill("#hFrom", "2020-01-01"); pg.fill("#hTo", "2020-01-02"); pg.click("#hGo"); assert "Nothing matches" in txt("#hRows")
     pg.click("#hClear"); pg.check("#hRows .pick:has-text('29 binned') input"); assert txt("#hRestore") == "Restore 29 emails"; pg.click("#hRestore"); until("document.querySelector('#hMsg').innerText.includes('Restored 29 emails')"); pg.click("#history [data-close]"); assert pg.is_disabled("#undoBtn"); assert not any(m["trash"] for m in box); assert pg.evaluate(today)["binned"] == 0 and pg.evaluate("JSON.parse(localStorage['androidGmailCleaner.days']).lots.every(l=>l.n===0)")
-    pg.evaluate("""()=>{const k='androidGmailCleaner.days',d=JSON.parse(localStorage[k]);d.days=[[20,9400,120],[21,8100,1300],[22,7900,200]].map(([x,t,b])=>({day:'2026-12-'+x,total:t,unread:t>>1,senders:t>>4,size:t*6e4,binned:b,kept:12})).concat(d.days.map(x=>({...x,day:'2026-12-23',total:6200,unread:2900,senders:410,binned:1700,kept:12,active:1500})));d.start={day:'2026-12-20',total:9520,unread:4700};d.lots=[['Trade Me',1200],['Alpine Club news',500]].map(([who,n],i)=>({at:Date.parse('2026-12-23T10:1'+i),who,n}));localStorage[k]=JSON.stringify(d)}"""); pg.click("#progBtn"); pg.hover("#chart svg", position={"x": 150, "y": 60}); assert "Emails left on 22/12: 7,900" in txt("#chartRead"), txt("#chartRead")
+    pg.evaluate("""()=>{const k='androidGmailCleaner.days',d=JSON.parse(localStorage[k]);d.days=[[20,9400,120],[21,8100,1300],[22,7900,200]].map(([x,t,b])=>({day:'2026-12-'+x,total:t,unread:t>>1,senders:t>>4,size:t*6e4,binned:b,kept:12,box:'INBOX'})).concat(d.days.map(x=>({...x,day:'2026-12-23',total:6200,unread:2900,senders:410,binned:1700,kept:12,active:1500})));d.starts={INBOX:{day:'2026-12-20',total:9520,unread:4700}};d.lots=[['Trade Me',1200],['Alpine Club news',500]].map(([who,n],i)=>({at:Date.parse('2026-12-23T10:1'+i),who,n}));localStorage[k]=JSON.stringify(d)}"""); pg.click("#progBtn"); pg.hover("#chart svg", position={"x": 150, "y": 60}); assert "Emails left on 22/12: 7,900" in txt("#chartRead"), txt("#chartRead")
     for k in ["read", "unread", "binned", "size", "rate", "active", "senders"]: pg.select_option("#plotPick", k); assert pg.locator("#chart path").count() == (0 if k == "rate" else 1), k
     pg.select_option("#plotPick", "pareto"); assert "Your top" in txt("#chartRead") and pg.locator("#chart path").count() == 1, txt("#chartRead"); pg.hover("#chart svg", position={"x": 300, "y": 60}); assert "100% of the total" in txt("#chartRead"), txt("#chartRead"); shot("24_pareto")
     pg.select_option("#plotPick", "binned"); pg.hover("#chart svg", position={"x": 150, "y": 60}); assert "running total on 22/12: 1,620" in txt("#chartRead"), txt("#chartRead"); assert "4,109" in txt("#dayRows")   # 1,712 in 25 minutes
