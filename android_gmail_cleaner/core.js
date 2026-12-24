@@ -111,7 +111,7 @@
   };
 
   // ---------- reading one whole email ----------
-  // Gmail's parts, turned into { text, html, files: [{ name, size }] }. Attached files are only named, never fetched.
+  // Gmail's parts, turned into { text, html, to, cc, reply, files: [{ name, size }] }. Attached files are only named, never fetched.
   Core.readBody = function (payload) {
     const o = { text: "", html: "", files: [] }, head = (p, n) => { const h = (Array.isArray(p.headers) ? p.headers : []).find(x => x && String(x.name).toLowerCase() === n); return h ? String(h.value) : ""; };
     (function walk(p, deep) {
@@ -123,6 +123,8 @@
       (Array.isArray(p.parts) ? p.parts : []).forEach(x => walk(x, deep + 1));
     })(payload, 0);
     if (o.html && o.text.trim().length < 40) o.text = "";   // "please view this in a browser" isn't the email
+    const people = n => decodeWords(payload ? head(payload, n) : "").replace(/\s+/g, " ").trim().slice(0, 2000);
+    o.to = people("to"); o.cc = people("cc"); o.reply = people("reply-to");
     o.html = o.html.slice(0, 2e6); return o;
   };
   // Easy to read on a phone: no invisible padding, no page-long web addresses, no big gaps.

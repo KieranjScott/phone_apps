@@ -150,7 +150,7 @@
         })).map(m => m.id);
       },
       async meta(id) { await wait(); const m = box.find(x => x.id === id); return m && { addr: m.addr, name: m.name, subject: m.subject, date: m.date, size: m.size, preview: m.preview }; },
-      async full(id) { await wait(); const m = box.find(x => x.id === id); return m && { text: "Hi there,\n\n" + m.preview + "\n\n" + m.subject + ". A real email would show all of its text here.\n\nThanks,\n" + m.name, html: "", files: m.file ? [{ name: m.file, size: 84000 }] : [] }; },
+      async full(id) { await wait(); const m = box.find(x => x.id === id); return m && { text: "Hi there,\n\n" + m.preview + "\n\n" + m.subject + ". A real email would show all of its text here.\n\nThanks,\n" + m.name, html: "", to: "practice@example.com", cc: "", reply: "", files: m.file ? [{ name: m.file, size: 84000 }] : [] }; },
       async size(id) { const m = box.find(x => x.id === id); return m ? m.size : 0; },
       async bin(ids, undo, onDone) { await wait(); const s = new Set(ids); box.forEach(m => { if (s.has(m.id)) m.bin = !undo; }); onDone(ids); }
     };

@@ -47,6 +47,7 @@
   #pChev { flex:none; width:12px; height:12px; margin:0 8px; border:solid var(--accent); border-width:0 3px 3px 0; transform:translateY(-3px) rotate(45deg); } .folded #pChev { transform:translateY(3px) rotate(-135deg); }
   #miniVoice { display:none; } .folded #miniVoice { display:inline-flex; flex:none; min-width:56px; min-height:44px; } .folded #pText, .folded #ctl { display:none; } body.folded { padding-bottom:100px; }
   #pTitle { font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #pText { font-size:.9rem; color:var(--muted); height:2.7em; line-height:1.35; overflow:hidden; margin-bottom:8px; }
+  #pText.mailInfo { height:5.4em; } #pText.mailInfo > span { display:block; } #pText .one { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text); } body.tall:not(.folded) { padding-bottom:385px; }
   #player .row { margin-top:8px; flex-wrap:nowrap; } #player .btn { min-height:52px; padding:0 6px; }
   #player .btn.big { min-height:60px; font-size:1.1rem; }
   #pState { font-size:.85rem; font-weight:600; color:var(--accent); } #player.listening #pState { color:var(--ok); }
@@ -71,7 +72,7 @@
   #bPanel { position:absolute; left:0; right:0; bottom:0; z-index:3; background:var(--card); overflow:auto; padding:4px 14px 0; } #bPanel .end { position:sticky; bottom:0; background:var(--card); padding:10px 0 calc(10px + env(safe-area-inset-bottom)); margin-top:6px; }
   .bSug { display:flex; width:100%; align-items:center; gap:10px; min-height:48px; padding:4px 6px; border:0; border-bottom:1px solid var(--line); background:none; color:var(--text); font:inherit; font-size:.92rem; text-align:left; } .bSug .g { flex:1; min-width:0; } .bSug b, .bSug .s { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .bSug .s { color:var(--muted); font-size:.8rem; }
   #bpHead { position:sticky; top:0; background:var(--card); display:flex; align-items:center; gap:4px; padding:4px 0; border-bottom:1px solid var(--line); margin-bottom:12px; } #bpHead label { display:flex; align-items:center; gap:8px; min-height:44px; padding:0 6px; } #bpHead .btn { min-width:44px; min-height:44px; padding:0 8px; } #bpPos { flex:1; text-align:center; }
-  #bpSubject { font-size:1.15rem; margin:0 0 6px; } #bpBody { white-space:pre-wrap; margin:14px 0; line-height:1.55; } .bFile { display:inline-block; border:1px solid var(--line); border-radius:8px; padding:4px 8px; margin:8px 6px 0 0; font-size:.85rem; } #bpWeb { color:var(--accent); font-weight:600; }
+  #bpInfo { display:grid; grid-template-columns:auto 1fr; gap:5px 12px; margin:0; padding-bottom:12px; border-bottom:1px solid var(--line); font-size:.92rem; } #bpInfo dt { color:var(--muted); } #bpInfo dd { margin:0; min-width:0; max-height:6em; overflow-y:auto; } #bpBody { white-space:pre-wrap; margin:14px 0; line-height:1.55; } .bFile { display:inline-block; border:1px solid var(--line); border-radius:8px; padding:2px 8px; margin:0 6px 4px 0; font-size:.85rem; } #bpWeb { color:var(--accent); font-weight:600; }
   @media (min-width:900px) { #bMain, #browse.reading #bMain { display:flex; flex:0 0 44%; border-right:1px solid var(--line); } #bPrev, #browse.reading #bPrev { display:block; padding:0 28px 24px; } #browse:not(.reading) #bPrev > * { display:none; } #browse:not(.reading) #bPrev::before { content:"Pick an email to read it here."; display:block; padding:80px 0; text-align:center; color:var(--muted); } #bpBack { display:none !important; } #bpBody { max-width:70ch; } }
 </style>
 </head>
@@ -156,7 +157,7 @@
   </div>
   <div id="bPrev">
     <div id="bpHead"><button class="btn" id="bpBack">‹ List</button><label><input type="checkbox" id="bpTick">Select</label><span class="muted" id="bpPos"></span><button class="btn" id="bpPrev" aria-label="Previous email">‹</button><button class="btn" id="bpNext" aria-label="Next email">›</button></div>
-    <h2 id="bpSubject"></h2><div class="muted" id="bpFrom"></div><div class="muted" id="bpDate"></div><div id="bpFiles"></div>
+    <dl id="bpInfo"></dl>
     <div id="bpBody"></div><p class="muted" id="bpNote" role="status"></p>
     <a id="bpWeb" target="_blank" rel="noopener noreferrer">Open in Gmail</a>
   </div>
@@ -375,7 +376,9 @@
   function drawPlayer(g) {
     const e = level === "emails", m = e && meta.get(emails[pos]);
     $("pTitle").textContent = asking ? "Are you sure?" : e ? (emails.length ? (pos + 1).toLocaleString("en-NZ") + " of " + emails.length.toLocaleString("en-NZ") + (m ? " · " + m.subject : "") : "No emails left") : g ? g.name : "";
-    $("pText").textContent = asking ? asking.text : e ? (m ? C.when(m.date) + ". " + m.preview : "") : g ? C.plural(g.count, "email") + ", " + g.unread.toLocaleString("en-NZ") + " unread" + (sizeText(g) ? ". " + sizeText(g).replace(/^[au]/, c => c.toUpperCase()) : "") : "";
+    $("pText").textContent = asking ? asking.text : e ? "" : g ? C.plural(g.count, "email") + ", " + g.unread.toLocaleString("en-NZ") + " unread" + (sizeText(g) ? ". " + sizeText(g).replace(/^[au]/, c => c.toUpperCase()) : "") : "";
+    const info = e && !asking && m; $("pText").classList.toggle("mailInfo", !!info); document.body.classList.toggle("tall", !!info);
+    if (info) $("pText").append(mk("span", "one", "From: " + (m.name === m.addr ? "" : m.name + " · ") + (m.addr || "no address given")), mk("span", "one", "Date: " + (m.date ? new Date(m.date).toLocaleString("en-NZ", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : "")), mk("span", "", m.preview));
     const fold = !!cfg.fold && !asking;   // a yes-or-no question always opens it
     document.body.classList.toggle("folded", fold); $("foldBtn").setAttribute("aria-expanded", String(!fold)); $("foldBtn").setAttribute("aria-label", (fold ? "Show" : "Hide") + " the controls for " + $("pTitle").textContent);
     $("miniVoice").textContent = voiceOn ? "■" : "▶"; $("miniVoice").setAttribute("aria-label", voiceOn ? "Stop voice" : "Start voice"); $("miniVoice").disabled = !voiceOn && !g;

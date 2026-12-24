@@ -1,5 +1,5 @@
 {
-  "version": "1.7.1",
-  "summary": "Current filters are always shown by name, including the sender",
-  "built": "2026-12-24 22:15"
+  "version": "1.7.2",
+  "summary": "Email preview has a header with sender, address, date and subject",
+  "built": "2026-12-24 22:31"
 }
