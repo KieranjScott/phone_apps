@@ -81,7 +81,10 @@
 <div id="msg" role="alert" hidden></div>
 
 <section class="card" id="start">
-  <h2>Never touch these senders</h2>
+  <h2>Sign in</h2>
+  <p class="muted" id="startNote"></p>
+  <div class="row"><button class="btn main" id="signIn">Sign in with Google</button><button class="btn" id="tryDemo">Practise with pretend emails</button></div>
+  <h3>Never touch these senders</h3>
   <p class="muted">Their emails are left out of every search, so they're never read out, listed or binned. Your own emails are always left out. Add your bank and anyone else here before the first scan.</p>
   <div class="row" style="flex-wrap:nowrap"><input type="text" class="skipIn" placeholder="mum@example.com or bnz.co.nz" autocapitalize="none" autocomplete="off" spellcheck="false" inputmode="email" aria-label="Address or domain" style="flex:3"><button class="btn skipAdd">Add</button></div>
   <div class="chips skipList"></div>
@@ -94,9 +97,6 @@
   <p class="muted">Emails with one of these in the subject are flagged. "Bin all" leaves them behind, and you decide on each one.</p>
   <div class="row" style="flex-wrap:nowrap"><input type="text" class="greyIn" placeholder="invoice" autocapitalize="none" autocomplete="off" aria-label="Grey list phrase" style="flex:3"><button class="btn greyAdd">Add</button></div>
   <div class="chips greyList"></div>
-  <h3>Connect</h3>
-  <p class="muted" id="startNote"></p>
-  <div class="row"><button class="btn main" id="signIn">Sign in with Google</button><button class="btn" id="tryDemo">Practise with pretend emails</button></div>
 </section>
 
 <main id="main" hidden>
@@ -887,7 +887,7 @@
   // ---------- start screen ----------
   function showStart(note) {
     $("start").hidden = false; $("main").hidden = $("player").hidden = true; document.body.classList.add("nobar"); drawSkip();
-    $("startNote").textContent = note || (Auth.validId(cfg.clientId) ? "You'll go to Google's own page to sign in, then come straight back. Tick both boxes if it shows them: Gmail, and the app's own Drive data for sync." : "First put your Google client ID in Settings (the cog at the top). Until then, practise with pretend emails.");
+    $("startNote").textContent = note || (Auth.validId(cfg.clientId) ? "You'll go to Google's own page to sign in, then come straight back. Tick both boxes if it shows them: Gmail, and the app's own Drive data for sync." + (cfg.email ? "" : " First time here? Add your bank and anyone else to the never-touch lists below before you sign in.") : "First put your Google client ID in Settings (the cog at the top). Until then, practise with pretend emails.");
     $("signIn").disabled = !Auth.validId(cfg.clientId);
   }
   function showMain() { $("start").hidden = true; $("main").hidden = $("player").hidden = false; document.body.classList.remove("nobar"); draw(); }
