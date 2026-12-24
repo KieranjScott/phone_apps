@@ -1,4 +1,4 @@
 // security notes page has its own version number, separate from the rest of phone_apps.
 // ../version.js shows this version and checks this folder's version.json for updates.
 // Bump it with: python3 tools/bump_version.py --app security patch|minor|major "summary"
-window.APP_VERSION = { loaded: {"version": "1.4.5", "built": "2026-12-25 00:26", "summary": "Added the record for Gmail filters for blocked senders"}, base: new URL(".", document.currentScript.src).href };
+window.APP_VERSION = { loaded: {"version": "1.4.6", "built": "2026-12-25 00:46", "summary": "Added the record for choosing, making and moving to folders"}, base: new URL(".", document.currentScript.src).href };

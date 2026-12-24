@@ -93,6 +93,14 @@
     const e = (Core.FILES[f.att] || {}).ext; if (e) q.push("{" + e.map(x => "filename:" + x).join(" ") + "}");
     return q.join(" ");
   };
+  // The whole of the filters as one Gmail search, for looking in every folder at once.
+  Core.everywhereQuery = function (f) {
+    const who = f.senders.map(s => "from:" + (s.includes("@") ? s : '"' + s.replace(/[^\p{L}\p{N}.'&-]+/gu, " ").trim() + '"')).concat(f.domains.map(d => "from:" + d));
+    return [who.length > 1 ? "{" + who.join(" ") + "}" : who.join(""), Core.browseQuery(f), f.unread === "yes" ? "is:unread" : f.unread ? "is:read" : "", f.att === "no" ? "-has:attachment" : f.att ? "has:attachment" : ""].filter(Boolean).join(" ");
+  };
+  // A folder's colour: always the same for the same folder. The name is always shown too.
+  const TAGS = ["#7c3aed", "#b45309", "#0f766e", "#be185d", "#4d7c0f", "#0369a1", "#9f1239", "#57534e"];
+  Core.tagColour = id => { if (id === "INBOX") return "#1d4ed8"; let h = 5381; for (const c of String(id)) h = (h * 33 ^ c.charCodeAt(0)) >>> 0; return TAGS[h % TAGS.length]; };
   Core.shortDay = k => { const p = k.split("-"); return +p[2] + "/" + +p[1] + "/" + p[0]; };
   Core.browseLabel = function (f, names) {   // for the history
     const p = f.senders.map(s => names.get(s) || s).concat(f.domains.map(d => "@" + d)), o = p.length ? ["from " + p.join(" or ")] : [];

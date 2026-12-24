@@ -36,7 +36,7 @@ def gmail(route):
                 if t.startswith("larger:") and size(m) <= int(t[7:]): return False
                 if t == "is:unread" and not m["unread"]: return False
             return True
-        L = [m["id"] for m in box if ok(m) and ("in:trash" in q["q"][0] or not q.get("labelIds") or q["labelIds"][0] in m.get("labels", ["INBOX"]))]; s = int(q.get("pageToken", ["0"])[0]); o = {"messages": [{"id": i} for i in L[s:s + 500]]}
+        L = [m["id"] for m in box if ok(m) and ("has:userlabels" not in q["q"][0] or any(x.startswith("Label") for x in m.get("labels", []))) and ("in:trash" in q["q"][0] or not q.get("labelIds") or q["labelIds"][0] in m.get("labels", ["INBOX"]))]; s = int(q.get("pageToken", ["0"])[0]); o = {"messages": [{"id": i} for i in L[s:s + 500]]}
         if len(L) > s + 500: o["nextPageToken"] = str(s + 500)
         return out(o)
     if path == "messages/batchModify":

@@ -12,13 +12,14 @@ def add(name, addr, n, subj, pdf=False):
     for i in range(n): box.append(dict(id=f"m{len(box):04x}", name=name, addr=addr, subject=f"{subj} {i}", unread=i % 2 == 0, trash=False, pdf=pdf, date=T0 - len(box) * 3600))
 add("Trade Me", "noreply@trademe.nz", 640, "Watchlist"); add("Power Co", "bills@power.nz", 30, "Your power bill", True); add("Power Offers", "offers@mail.power.nz", 12, "Offer"); add("My Bank", "alerts@bnz.co.nz", 9, "Statement"); add("Held Co", "x@held.nz", 5, "Held")
 HTML = "<html><head><style>.a{}</style><title>T</title></head><body><div style='display:none'>hidden preheader</div><script>window.HACKED=1</script><img src='https://evil.example/pixel.png' onerror='window.HACKED=1'><p>Kia ora &amp; hello</p><table><tr><td>Total</td><td>$42</td></tr></table><p>Sick of these? <a href='javascript:window.HACKED=1'>Unsubscribe</a> <a href='https://www.power.nz/leave?id=7'>Unsubscribe</a></p></body></html>"
-queries = []; full = []; moves = []; HAND = [{"id": "H1", "criteria": {"from": "offers@mail.power.nz", "subject": "x"}, "action": {"addLabelIds": ["TRASH"]}}, {"id": "H2", "criteria": {"from": "someone@else.nz"}, "action": {"addLabelIds": ["TRASH"]}}]; rules = list(HAND)   # two made by hand, never to be touched
+queries = []; full = []; LABS = [{"id": "Label_7", "name": "Work/Invoices", "type": "user"}]; moves = []; HAND = [{"id": "H1", "criteria": {"from": "offers@mail.power.nz", "subject": "x"}, "action": {"addLabelIds": ["TRASH"]}}, {"id": "H2", "criteria": {"from": "someone@else.nz"}, "action": {"addLabelIds": ["TRASH"]}}]; rules = list(HAND)   # two made by hand, never to be touched
 def gmail(route):
     r = route.request; u = U.urlparse(r.url); q = U.parse_qs(u.query); path = u.path.split("/users/me/")[1]; cors = {"access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*"}
     if r.method == "OPTIONS": return route.fulfill(status=200, headers=cors)
     out = lambda j: route.fulfill(status=200, headers={**cors, "content-type": "application/json"}, body=json.dumps(j))
     if path == "profile": return out({"emailAddress": "me@gmail.com"})
-    if path == "labels": return out({"labels": [{"id": "INBOX", "name": "INBOX", "type": "system"}, {"id": "Label_7", "name": "Work/Invoices", "type": "user"}]})
+    if path == "labels" and r.method == "POST": n = json.loads(r.post_data)["name"]; LABS.append({"id": f"Label_{len(LABS) + 20}", "name": n, "type": "user"}); return out(LABS[-1])
+    if path == "labels": return out({"labels": [{"id": "INBOX", "name": "INBOX", "type": "system"}] + LABS})
     if path == "messages":
         s = q["q"][0]; queries.append(s)
         def ok(m):
@@ -31,7 +32,7 @@ def gmail(route):
             a, b = re.search(r"after:(\d+)", s), re.search(r"before:(\d+)", s)
             if a and m["date"] <= int(a[1]) or b and m["date"] >= int(b[1]): return False
             return all(w.lower() in m["subject"].lower() for w in re.findall(r'(?:^| )(?:subject:)?"([^"]+)"', s))
-        L = [m["id"] for m in box if ok(m) and ("in:trash" in q["q"][0] or not q.get("labelIds") or q["labelIds"][0] in m.get("labels", ["INBOX"]))]; k = int(q.get("pageToken", ["0"])[0]); o = {"messages": [{"id": i} for i in L[k:k + 500]]}
+        L = [m["id"] for m in box if ok(m) and ("has:userlabels" not in q["q"][0] or any(x.startswith("Label") for x in m.get("labels", []))) and ("in:trash" in q["q"][0] or not q.get("labelIds") or q["labelIds"][0] in m.get("labels", ["INBOX"]))]; k = int(q.get("pageToken", ["0"])[0]); o = {"messages": [{"id": i} for i in L[k:k + 500]]}
         if len(L) > k + 500: o["nextPageToken"] = str(k + 500)
         return out(o)
     if path.startswith("settings/filters"):
@@ -41,11 +42,15 @@ def gmail(route):
     if path == "messages/batchModify":
         b = json.loads(r.post_data); moves.append((b.get("addLabelIds", []) if b.get("addLabelIds") not in ([],) else [], b.get("removeLabelIds", [])))
         for m in box:
-            if m["id"] in b["ids"]: m["trash"] = bool({"TRASH", "SPAM"} & set(b.get("addLabelIds", [])))
+            if m["id"] in b["ids"]: 
+                add, off = set(b.get("addLabelIds", [])), set(b.get("removeLabelIds", []))
+                if {"TRASH", "SPAM"} & add: m["trash"] = True
+                elif {"TRASH", "SPAM"} & off: m["trash"] = False
+                else: m["labels"] = sorted((set(m.get("labels", ["INBOX"])) - off) | add)
         return route.fulfill(status=204, headers=cors)
     m = next(x for x in box if x["id"] == path[9:]); assert "bnz" not in m["addr"]
     if q["format"] == ["full"]: full.append(m["id"]); return out({"id": m["id"], "labelIds": m.get("labels", ["INBOX"]), "payload": {"mimeType": "multipart/mixed", "headers": [{"name": "To", "value": "Me <me@gmail.com>"}, {"name": "Cc", "value": "Flatmate <flat@mate.nz>"}, {"name": "Authentication-Results", "value": "mx.google.com; dkim=pass header.i=@power.nz; dmarc=" + ("fail" if m["subject"].endswith("27") else "pass") + " header.from=power.nz"}, {"name": "List-Unsubscribe", "value": "<https://click.mailer.example/u/7>, <mailto:leave@power.nz?subject=off>"}] + ([{"name": "List-Unsubscribe-Post", "value": "List-Unsubscribe=One-Click"}, {"name": "DKIM-Signature", "value": "v=1; d=power.nz; h=From:List-Unsubscribe; b=x"}] if m["name"] == "Power Offers" else []), "parts": [{"mimeType": "text/html", "body": {"data": base64.urlsafe_b64encode(HTML.encode()).decode().rstrip("=")}}, {"filename": "bill.pdf", "mimeType": "application/pdf", "body": {"size": 84000}}]}})
-    return out({"id": m["id"], "sizeEstimate": 20000, "snippet": "Preview of " + m["subject"], "internalDate": str(m["date"] * 1000), "payload": {"headers": [{"name": "From", "value": f'"{m["name"]}" <{m["addr"]}>'}, {"name": "Subject", "value": m["subject"]}]}})
+    return out({"id": m["id"], "labelIds": m.get("labels", ["INBOX"]), "sizeEstimate": 20000, "snippet": "Preview of " + m["subject"], "internalDate": str(m["date"] * 1000), "payload": {"headers": [{"name": "From", "value": f'"{m["name"]}" <{m["addr"]}>'}, {"name": "Subject", "value": m["subject"]}]}})
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"]); c = b.new_context(viewport={"width": 390, "height": 720}, service_workers="block", timezone_id="Pacific/Auckland")
     outside = []; c.on("request", lambda r: None if r.url.startswith((B.rsplit("/", 2)[0], "https://gmail.googleapis.com/")) else outside.append(r.url)); c.route("https://gmail.googleapis.com/**", gmail)
@@ -133,6 +138,20 @@ with sync_playwright() as p:
     def to(name): pg.click("#setBtn"); pg.click("#fdChange"); pg.fill("#fdIn", "2468"); pg.click("#fdOk"); pg.click(f"#fdList .item:has-text('{name}')")
     to("All mail"); ready(689); to("Inbox"); ready(687); d = pg.evaluate("JSON.parse(localStorage['androidGmailCleaner.days'])"); assert d["starts"]["Label_7"]["total"] == 1 and d["starts"]["INBOX"]["total"] == 687 and d["start"]["total"] == 689, (d["start"], d["starts"])
     del box[-2:]
+    # emails kept in another folder: shown only when asked, tagged, and never binned from here; one that's in both stays when all are binned
+    keep = [m for m in box if m["addr"] == "offers@mail.power.nz"]; keep[2]["labels"] = ["Label_7"]; keep[5]["labels"] = ["INBOX", "Label_7"]; pg.click("#scanBtn"); ready(686)
+    pg.click("#list .item:has-text('Power Offers')"); until("document.querySelector('#pageName').textContent==='Emails from Power Offers'"); assert txt("#allBtn") == "Bin all 11"; pg.click("#everyBtn"); count("11 of 686 emails in Inbox, plus 1 in other folders"); until("document.querySelector('#bRows').innerText.includes('Work/Invoices')"); until("document.querySelectorAll('.bRow').length>=6")
+    pg.evaluate("document.querySelector('#bView').scrollTop=1e5"); until("[...document.querySelectorAll('.bRow')].sort((a,b)=>parseInt(a.style.top)-parseInt(b.style.top)).at(-1).innerText.includes('Offer 2')"); shot("b24_all"); assert pg.locator(".bRow:has-text('Offer 2') input").is_disabled(); pg.click("#bFirst"); assert rows()[2][1] == "Offer 2", rows()
+    pg.click(".bRow:has-text('Offer 2') .bOpen"); until("document.querySelector('#bpFrom').innerText.includes('Work/Invoices')"); assert pg.is_disabled("#bpBin1") and pg.is_disabled("#bpMove"); pg.click("#bpBack"); pg.check("#bAll"); assert txt("#bPicked").startswith("10 selected"), txt("#bPicked"); pg.click("#bNone"); pg.click("#bTop [data-close]")
+    pg.click("#allBtn"); pg.wait_for_selector("#ask:not([hidden])"); assert "Bin all 10 emails from Power Offers? 1 email also saved in a folder will stay." in txt("#pText"), txt("#pText"); pg.click("#ask [data-cmd=yes]"); until("document.querySelector('#undoBtn').offsetHeight>0"); assert [m["subject"] for m in keep if not m["trash"]] == ["Offer 2", "Offer 5"]
+    until("!document.querySelector('#undoBtn').disabled"); pg.click("#undoBtn"); until("document.querySelector('#total').innerText=='686 emails'"); assert not any(m["trash"] for m in box); keep[2]["labels"] = keep[5]["labels"] = ["INBOX"]; pg.click("#scanBtn"); ready(687)
+    # moving: a new folder is only made, not used, so one can go inside it first; then Move, Undo, and it leads the recent list
+    if pg.inner_text("#upLink") == "‹ Back": pg.click("#upLink")
+    until("document.querySelector('#pageName').textContent==='List by sender'"); pg.click("#list .item:has-text('Power Co')"); pg.click("#list .item:has-text('bill 1')"); until("!document.querySelector('#bpMove').disabled"); shot("b25_bar"); pg.click("#bpMove"); until("document.querySelector('#mvList .mvRow')"); assert pg.is_disabled("#mvGo")
+    mv = next(m for m in box if m["subject"] == "Your power bill 1"); pg.click("#mvAdd"); pg.fill("#mvName", "Money"); pg.click("#mvMake"); until("document.querySelector('#mvMsg').textContent.includes('Made Money')"); assert mv.get("labels", ["INBOX"]) == ["INBOX"] and txt("#mvAdd") == "New folder in Money"
+    pg.click("#mvAdd"); assert txt("#mvWhere") == "Inside Money"; pg.fill("#mvName", "2027"); pg.click("#mvMake"); until("document.querySelector('#mvMsg').textContent.includes('Made Money/2027')"); assert [l["name"] for l in LABS] == ["Work/Invoices", "Money", "Money/2027"] and mv.get("labels", ["INBOX"]) == ["INBOX"]; shot("b26_move")
+    pg.click("#mvGo"); until("document.querySelector('#bpDone').textContent.includes('Moved to Money/2027')"); assert mv["labels"] == [LABS[2]["id"]] and "Your power bill 2" in txt("#bpInfo") and txt("#bpPos") == "2 of 29"; shot("b27_moved")
+    pg.click("#bpUndo"); until("document.querySelector('#bpInfo').textContent.includes('Your power bill 1Status')"); assert mv["labels"] == ["INBOX"]; until("!document.querySelector('#bpMove').disabled"); pg.click("#bpMove"); until("document.querySelector('#mvList h3')"); assert txt("#mvList .mvRow >> nth=0") == "Money/2027"; shot("b28_recent"); pg.click("#move [data-close]"); pg.click("#bpBack"); pg.click("#upLink"); until("document.querySelector('#pageName').textContent==='List by sender'"); LABS[1:] = []
     # laptop: list and email side by side; the ranking is remembered
     pg.set_viewport_size({"width": 1280, "height": 800}); pg.click("#browseBtn"); count("687 emails"); assert pg.input_value("#bSort") == "subject" or pg.input_value("#bSort") == "date"; pg.select_option("#bSort", "size"); pg.select_option("#bSort", "date"); first("Trade Me"); shot("b8_empty"); pg.click(".bRow:has-text('Watchlist 2') .bOpen"); until("document.querySelector('#bpBody').textContent.includes('Kia ora')"); assert pg.is_visible("#bView") and pg.is_visible("#bpBody"); pg.keyboard.press("ArrowDown"); until("document.querySelector('#bpInfo').textContent.includes('Watchlist 3')"); shot("b9_laptop"); pg.click("#bTop [data-close]")
     # practice mode works the same without connecting

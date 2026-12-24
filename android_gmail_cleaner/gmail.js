@@ -4,7 +4,7 @@
 // one-tap unsubscribing, which happens in a sealed frame that can't see this page, its storage or your sign-in.
 // Drive is used only for one file in this app's own hidden folder, to keep devices in step; it can't see any other Drive file.
 // With your say-so it also adds or removes the Gmail filter that bins a sender you've blocked. Otherwise, only four things are ever asked of Gmail: list emails, read one email's sender/subject/date/preview, read one whole
-// email when you open it on the Browse screen (shown as plain text, not kept), and add or remove the Bin or Spam label. Unsubscribe links are only used when you tap. There is no code here to send, write, or permanently delete an email.
+// email when you open it on the Browse screen (shown as plain text, not kept), and add or remove the Bin, Spam or folder labels (it can also make a folder). Unsubscribe links are only used when you tap. There is no code here to send, write, or permanently delete an email.
 (function () {
   "use strict";
   const Core = window.GmailCore;
@@ -102,10 +102,10 @@
       },
       async profile() { const p = await call("profile", 1, true); return String(p && p.emailAddress || "").toLowerCase(); },
       // Every matching email's ID, latest first. onPage(soFar) after each 500; it returns false to stop early.
-      async list(q, urgent, onPage) {
+      async list(q, urgent, onPage, everywhere) {
         const ids = []; let page = "";
         do {
-          const p = new URLSearchParams({ q, maxResults: "500", fields: "messages/id,nextPageToken" }); if (page) p.set("pageToken", page); if (this.folder && this.folder !== "ALL" && !/(^|\s)in:trash\b/.test(q)) p.set("labelIds", this.folder);   // only the folder being worked on
+          const p = new URLSearchParams({ q, maxResults: "500", fields: "messages/id,nextPageToken" }); if (page) p.set("pageToken", page); if (!everywhere && this.folder && this.folder !== "ALL" && !/(^|\s)in:trash\b/.test(q)) p.set("labelIds", this.folder);   // only the folder being worked on
           const r = await call("messages?" + p, 5, urgent);
           for (const m of (r && r.messages) || []) if (typeof m.id === "string" && /^[0-9a-zA-Z]+$/.test(m.id)) ids.push(m.id);
           page = (r && typeof r.nextPageToken === "string" && r.nextPageToken) || "";
@@ -115,12 +115,16 @@
       },
       // One email's sender, subject, date and preview. null if it no longer exists.
       async meta(id, urgent) {
-        const r = await call("messages/" + id + "?format=metadata&metadataHeaders=From&metadataHeaders=Subject&fields=id,sizeEstimate,snippet,internalDate,payload/headers", 20, urgent);
+        const r = await call("messages/" + id + "?format=metadata&metadataHeaders=From&metadataHeaders=Subject&fields=id,labelIds,sizeEstimate,snippet,internalDate,payload/headers", 20, urgent);
         if (!r) return null;
         const h = n => { const x = ((r.payload && r.payload.headers) || []).find(y => String(y.name).toLowerCase() === n); return x ? String(x.value) : ""; };
         const f = Core.parseFrom(h("from"));
-        return { addr: f.addr, name: f.name, subject: Core.decodeWords(h("subject")).slice(0, 200) || "(no subject)", date: +r.internalDate || 0, size: +r.sizeEstimate || 0, preview: Core.cleanPreview(r.snippet).slice(0, 300) };
+        return { boxes: Array.isArray(r.labelIds) ? r.labelIds.map(String) : [], addr: f.addr, name: f.name, subject: Core.decodeWords(h("subject")).slice(0, 200) || "(no subject)", date: +r.internalDate || 0, size: +r.sizeEstimate || 0, preview: Core.cleanPreview(r.snippet).slice(0, 300) };
       },
+      // A new, empty folder. "Money/2027" is the folder 2027 inside Money.
+      async addLabel(name) { const l = await call("labels", 5, true, { name, labelListVisibility: "labelShow", messageListVisibility: "show" }); if (!l || !/^[\w-]{1,100}$/.test(l.id)) throw new Error("Gmail didn't make the folder. Try again."); return { id: l.id, name: String(l.name).slice(0, 200) }; },
+      // Move emails between folders: put one label on and take another off.
+      async move(ids, add, off) { for (let i = 0; i < ids.length; i += 1000) await call("messages/batchModify", 50, true, Object.assign({ ids: ids.slice(i, i + 1000) }, add.length && { addLabelIds: add }, off.length && { removeLabelIds: off })); },
       // One whole email, only when you open it. It isn't saved, attached files are named but not fetched, and it stays unread.
       async full(id, addr) { const r = await call("messages/" + id + "?format=full&fields=id,labelIds,payload", 20, true); return r && Object.assign(Core.readBody(r.payload), { boxes: Array.isArray(r.labelIds) ? r.labelIds : [], unsub: Core.unsubHeader(r.payload), check: Core.senderCheck(r.payload, addr), one: Core.oneTap(r.payload), signedLink: Core.signedLink(r.payload, Core.senderCheck(r.payload, addr)) }); },
       // Gmail's own filters: look, add one that bins a blocked sender, or take that one away again. No other setting is used.
