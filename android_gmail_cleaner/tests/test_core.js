@@ -23,6 +23,7 @@ const lots = [], T = new Date(2026, 11, 24, 12).getTime(); const l1 = C.addLot(l
 eq([C.mins(0), C.mins(20), C.mins(1500), C.mins(3900)], ["0m", "under 1m", "25m", "1h 5m"]);
 const D = []; C.dayRow(D, "2026-12-25").binned = 4; C.dayRow(D, "2026-12-24"); eq(D.map(x => [x.day, x.binned]), [["2026-12-24", 0], ["2026-12-25", 4]]);
 eq(C.csv([["=1+1", "a,b", -5]]), "\ufeff'=1+1,\"a,b\",-5\r\n");
+eq(C.pareto([{ addr: "a", count: 2 }, { addr: "b", count: 7 }, { addr: "c", count: 1 }]).map(p => [p.n, p.sum]), [[0, 0], [1, 7], [2, 9], [3, 10]]);
 { // sync: two devices end up the same whichever way round they merge
   const part = (t, o) => Object.assign({ t, days: [], lots: [], undo: [], rest: [] }, o), doc = o => C.cleanDoc(Object.assign({ v: 1, skip: {}, phrases: {}, grey: { "tax": { on: true, t: 1 } }, marks: {}, report: {}, parts: {} }, o));
   const a = doc({ skip: { "bnz.co.nz": { on: true, t: 5 }, "x.nz": { on: true, t: 1 } }, marks: { "a@b.nz": { mark: "target", t: 3 } }, parts: { aaaaaaaa: part(9, { start: { day: "2026-12-24", total: 100, unread: 5 }, days: [{ day: "2026-12-24", binned: 30, kept: 1, total: 70, unread: 4, t: 5, active: 60 }], lots: [{ at: 7, who: "A", n: 30 }] }) } });

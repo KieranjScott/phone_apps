@@ -81,6 +81,12 @@
     return groups.slice().sort((a, b) => f(a, b) || b.count - a.count || a.addr.localeCompare(b.addr));
   };
 
+  // Senders from most emails to fewest, each with its place (n) and the emails so far (sum). Starts from an empty point.
+  Core.pareto = function (list) {
+    let sum = 0;
+    return [{ n: 0, sum: 0 }].concat(Core.rank(list, "count").map((g, i) => Object.assign({}, g, { n: i + 1, sum: sum += g.count })));
+  };
+
   // ---------- words ----------
   const ENT = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", zwnj: "" };
   // Gmail's preview, tidied: no codes, web addresses, invisible padding or "view in browser" openers.

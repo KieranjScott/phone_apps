@@ -142,7 +142,7 @@
 
 <dialog id="progress"><h2>Progress</h2>
   <div id="tiles"></div>
-  <div id="chartCard"><label class="f">Plot, by day<select id="plotPick"></select></label><div id="chart" style="margin-top:8px"></div><p class="muted" id="chartRead" role="status"></p></div>
+  <div id="chartCard"><label class="f">Plot<select id="plotPick"></select></label><div id="chart" style="margin-top:8px"></div><p class="muted" id="chartRead" role="status"></p></div>
   <h3>Day by day</h3>
   <div style="overflow-x:auto"><table><thead><tr><th>Day</th><td>Emails</td><td>Processed</td><td>Binned</td><td>Active</td><td>Per hour</td></tr></thead><tbody id="dayRows"></tbody></table></div>
   <p class="muted" style="margin-top:8px">Emails an hour is emails processed for each hour of active time. Processed means binned, or gone past one at a time with Next. Active time counts while voice is on, or up to a minute after you last touched the screen. Your starting point and all the history are kept, and only days you use the app are recorded. Your own emails and never-touch senders aren't counted.</p>
@@ -583,7 +583,7 @@
     binned: ["Binned, running total", x => x.sumBinned, num], size: ["Megabytes left, estimate", x => x.size ? Math.round(x.size / 1e6) : null, v => num(v) + " MB"],
     rate: ["Emails processed per hour", x => rate(x.binned + x.kept, x.active), num], active: ["Active minutes", x => Math.round((x.active || 0) / 60), num], senders: ["Senders", x => x.senders, num]
   };
-  function plot() { let run = 0; const k = PLOTS[cfg.plot] ? cfg.plot : "total"; $("plotPick").value = k; drawChart(view().days.map(x => Object.assign({}, x, { sumBinned: run += x.binned })).map(x => ({ day: x.day, v: PLOTS[k][1](x) })).filter(x => x.v != null), ...PLOTS[k]); }
+  function plot() { let run = 0; const k = PLOTS[cfg.plot] || cfg.plot === "pareto" ? cfg.plot : "total"; $("plotPick").value = k; if (k === "pareto") return drawPareto(); drawChart(view().days.map(x => Object.assign({}, x, { sumBinned: run += x.binned })).map(x => ({ day: x.day, v: PLOTS[k][1](x) })).filter(x => x.v != null), ...PLOTS[k]); }
   function progressText() {
     const d = view(), D = d.days, r = [...D].reverse().find(x => x.total != null); if (!r || !d.start) return "There's nothing to report until the first scan has counted your emails.";
     const t = today(D), b = sum(D, x => x.binned);
@@ -614,6 +614,34 @@
     const cross = el("line", { y1: T, y2: H - B, class: "cross", visibility: "hidden" }), dot = el("circle", { r: 5, class: "dot", visibility: "hidden" }); s.append(cross, dot); box.append(s);
     const read = $("chartRead"), rest = "Touch the line to read a day."; read.textContent = rest;
     s.onpointermove = s.onpointerdown = e => { const px = (e.clientX - s.getBoundingClientRect().left) * W / s.clientWidth, x = D.reduce((a, b) => Math.abs(X(b) - px) < Math.abs(X(a) - px) ? b : a); cross.setAttribute("x1", X(x)); cross.setAttribute("x2", X(x)); dot.setAttribute("cx", X(x)); dot.setAttribute("cy", Y(x.v)); [cross, dot].forEach(n => n.setAttribute("visibility", "visible")); read.textContent = name + " on " + dl(x) + ": " + write(x.v); };
+    s.onpointerleave = () => { [cross, dot].forEach(n => n.setAttribute("visibility", "hidden")); read.textContent = rest; };
+  }
+
+  function drawPareto() {   // senders from biggest to smallest along the bottom, their emails added up on the way. Ignores the filter and the ranking
+    const m = new Map(); let known = 0; ids.forEach(id => { const a = owner.get(id); if (a === undefined || off(a)) return; known++; m.set(a, (m.get(a) || 0) + 1); });
+    const P = C.pareto([...m].map(([addr, count]) => ({ addr, count, name: names.get(addr) || addr || "Unknown sender" }))), N = P.length - 1, box = $("chart"), read = $("chartRead"); box.textContent = "";
+    if (N < 2) { read.textContent = "This plot starts once the scan has found two senders."; return; }
+    const NS = "http://www.w3.org/2000/svg", el = (t, a, x) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (x != null) e.textContent = x; return e; };
+    const W = Math.max(260, box.clientWidth), H = 300, L = 46, R = 42, T = 26, B = 58, all = P[N].sum, X = n => L + n / N * (W - L - R), Y = v => T + (1 - v / all) * (H - T - B);
+    const share = p => C.pct(p.sum, all), rank = p => C.pct(p.n, N), at80 = P.find(p => p.sum >= all * 0.8);
+    const s = el("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%", height: H, role: "img", "aria-label": "Running total of emails against number of senders, biggest sender first. " + C.plural(at80.n, "sender") + " of " + num(N) + " sent " + share(at80) + " of the emails." });
+    s.append(el("text", { x: 0, y: 12 }, "Emails, running total"), el("text", { x: W, y: 12, "text-anchor": "end" }, "Share"));
+    [0, 25, 50, 75, 100].forEach(q => {   // the same five steps read as a number on one side and a percentage on the other
+      const y = Y(all * q / 100), x = X(N * q / 100), end = q ? q === 100 ? "end" : "middle" : "start";
+      s.append(el("line", { x1: L, x2: W - R, y1: y, y2: y, class: "grid" }), el("text", { x: L - 6, y: y + 4, "text-anchor": "end" }, num(Math.round(all * q / 100))), el("text", { x: W - R + 6, y: y + 4 }, q + "%"),
+        el("line", { x1: x, x2: x, y1: H - B, y2: H - B + 4, class: "cross" }), el("text", { x, y: H - B + 17, "text-anchor": end }, q + "%"));
+      if (q === 0 || N >= 8 || q === 100) s.append(el("text", { x, y: H - B + 32, "text-anchor": end }, num(Math.round(N * q / 100))));
+    });
+    s.append(el("text", { x: (L + W - R) / 2, y: H - 6, "text-anchor": "middle" }, "Senders, biggest first: % and number"), el("path", { d: P.map((p, i) => (i ? "L" : "M") + X(p.n).toFixed(1) + " " + Y(p.sum).toFixed(1)).join(""), class: "ln" }));
+    const right = X(at80.n) > W * 0.55;   // keep the label clear of the edge
+    s.append(el("circle", { cx: X(at80.n), cy: Y(at80.sum), r: 4, class: "dot" }), el("text", { x: X(at80.n) + (right ? 2 : 10), y: Y(at80.sum) + 20, class: "end", "text-anchor": right ? "end" : "start" }, "Top " + num(at80.n) + ": " + share(at80)));
+    const cross = el("line", { y1: T, y2: H - B, class: "cross", visibility: "hidden" }), dot = el("circle", { r: 5, class: "dot", visibility: "hidden" }); s.append(cross, dot); box.append(s);
+    const rest = "Your top " + C.plural(at80.n, "sender") + " (" + rank(at80) + " of " + num(N) + ") sent " + share(at80) + " of your emails." + (known < ids.length ? " So far: " + num(ids.length - known) + " emails aren't sorted yet." : "") + " Touch the line to read any point."; read.textContent = rest;
+    s.onpointermove = s.onpointerdown = e => {
+      const px = (e.clientX - s.getBoundingClientRect().left) * W / s.clientWidth, p = P[Math.max(1, Math.min(N, Math.round((px - L) / (W - L - R) * N)))];
+      cross.setAttribute("x1", X(p.n)); cross.setAttribute("x2", X(p.n)); dot.setAttribute("cx", X(p.n)); dot.setAttribute("cy", Y(p.sum)); [cross, dot].forEach(n => n.setAttribute("visibility", "visible"));
+      read.textContent = "Top " + C.plural(p.n, "sender") + " (" + rank(p) + "): " + C.plural(p.sum, "email") + ", " + share(p) + " of the total. Number " + num(p.n) + " is " + p.name + ", with " + num(p.count) + ".";
+    };
     s.onpointerleave = () => { [cross, dot].forEach(n => n.setAttribute("visibility", "hidden")); read.textContent = rest; };
   }
 
@@ -835,7 +863,7 @@
   $("markSave").onclick = () => PhoneFiles.save(MARKFILE, markCsv(), "text/csv").then(t => { $("markMsg").textContent = t; }, e => { $("markMsg").textContent = "Couldn't save: " + e.message; });
   $("markShare").onclick = () => PhoneFiles.share(MARKFILE, markCsv(), "text/csv").catch(e => { if (e.name !== "AbortError") $("markMsg").textContent = "Couldn't share: " + e.message; });
   $("sReport").onchange = e => { const v = e.target.value.trim(); if (v && !C.parseFrom(v).addr) { $("sReport").value = cfg.report; tell("That doesn't look like an email address."); return; } cfg.report = v; cfg.reportT = Date.now(); saveCfg(); syncSoon(); };
-  Object.entries(PLOTS).forEach(([k, v]) => $("plotPick").add(new Option(v[0], k))); $("plotPick").onchange = e => { cfg.plot = e.target.value; saveCfg(); plot(); };
+  [["By sender", [["pareto", ["Running total, biggest senders first"]]]], ["By day", Object.entries(PLOTS)]].forEach(([t, list]) => { const g = document.createElement("optgroup"); g.label = t; list.forEach(([k, v]) => g.append(new Option(v[0], k))); $("plotPick").add(g); }); $("plotPick").onchange = e => { cfg.plot = e.target.value; saveCfg(); plot(); };
   $("progMail").onclick = () => email1("Gmail clean-up progress " + new Date().toLocaleDateString("en-NZ"), progressLines);
   $("progSave").onclick = () => PhoneFiles.save("gmail_progress.csv", C.csv([["Day", "Emails", "Read", "Unread", "Senders", "Processed", "Binned", "Active minutes", "Emails per hour", "Size MB (estimate)"]].concat(view().start ? [["Start " + view().start.day, view().start.total, view().start.total - view().start.unread, view().start.unread, view().start.senders, "", "", "", "", view().start.size ? Math.round(view().start.size / 1e6) : ""]] : [], view().days.map(x => [x.day, x.total, x.total == null ? "" : x.total - x.unread, x.unread, x.senders, x.binned + x.kept, x.binned, Math.round((x.active || 0) / 60), rate(x.binned + x.kept, x.active), x.size ? Math.round(x.size / 1e6) : ""]), [[], ["Lot binned", "Time", "Sender", "Emails still binned", "Restored", "Filter"]], view().lots.map(l => [C.dayKey(l.at), new Date(l.at).toTimeString().slice(0, 5), l.who, l.n, l.back || 0, l.filter || ""]))), "text/csv").then(t => { $("progMsg").textContent = t; }, e => { $("progMsg").textContent = "Couldn't save: " + e.message; });
   $("markMail").onclick = () => email1("Marked Gmail senders " + new Date().toLocaleDateString("en-NZ"), markLines);
