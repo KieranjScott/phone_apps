@@ -23,6 +23,10 @@
   .topbar .gear[aria-pressed=true] { background:var(--accent); color:var(--accent-text); border-radius:10px; }
   .topbar .gear { min-width:40px; justify-content:center; font-size:1.4rem; line-height:1; }
   mark { background:#ffd84d; color:#1b1b1b; border-radius:4px; padding:0 3px; } #bpWhy { background:var(--warn-bg); color:var(--warn-text); border-radius:10px; padding:10px 12px; margin-bottom:12px; font-size:.95rem; } #bpWhy p { margin:0; } #bpWhy p + p { margin-top:6px; } #bWide { flex-wrap:wrap; }
+  .colBtn { display:flex; align-items:center; gap:10px; width:100%; min-height:50px; padding:4px 2px; border:0; border-bottom:1px solid var(--line); background:none; color:var(--text); font:inherit; text-align:left; } .colBtn b { flex:none; width:7.2em; } .colBtn span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--muted); } .colBtn.on span { color:var(--accent); font-weight:600; } .colBtn i { flex:none; font-style:normal; color:var(--accent); }
+  .auTop { display:flex; flex-wrap:wrap; gap:18px; margin:4px 0; } .auTop .link { margin:0; min-height:44px; } #auSort { margin-left:auto !important; } #auList { height:46vh; overflow:auto; overscroll-behavior:contain; border:1px solid var(--line); border-radius:10px; } #auList.short { height:auto; max-height:46vh; }
+  .auRow { display:flex; align-items:center; gap:10px; min-height:46px; padding:4px 10px; } .auRow label { flex:1; min-width:0; display:flex; align-items:center; gap:12px; } .auRow input { flex:none; width:22px; height:22px; margin:0; accent-color:var(--accent); } .auRow .g { flex:1; min-width:0; overflow-wrap:anywhere; } .auRow .s { display:block; color:var(--muted); font-size:.82rem; } .auRow .n { color:var(--muted); font-size:.88rem; } .auRow.deep { padding-left:42px; } .auRow > button { border:0; background:none; min-width:44px; min-height:44px; color:var(--accent); font:inherit; }
+  .bRow.dim { opacity:.45; } .bRow.hit { box-shadow:inset 4px 0 0 var(--accent); }
   .pre { font-weight:400; font-size:.9rem; color:var(--muted); }   /* "Emails from", so the sender's name stands out */
   h2 { font-size:1rem; margin:0 0 8px; } .pageName { font-size:1.2rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } h3 { font-size:.95rem; margin:16px 0 4px; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; }
@@ -151,7 +155,7 @@
       <div class="topbar"><button type="button" data-close>‹ Back</button><h1 id="bName">Browse emails</h1><span style="width:52px"></span></div>
       <div class="row"><button class="btn" id="bFilter" aria-controls="bPanel" style="flex:1.1"></button><select id="bSort" aria-label="Rank by" style="flex:1"></select><button class="btn" id="bDir" style="flex:1.2"></button></div>
       <div class="chips" id="bChips"></div>
-      <div id="bWide"><button class="chip" id="bEvery" aria-pressed="false">Show all folders</button><button class="chip" id="bFirst" aria-pressed="true" hidden></button><button class="chip" id="bFlags" hidden></button></div>
+      <div id="bWide"><button class="chip" id="bEvery" aria-pressed="false">Show all folders</button><button class="chip" id="bFirst" aria-pressed="true" hidden></button><button class="chip" id="bFlags" hidden></button><button class="chip" id="bOnly" hidden>Matches only</button></div>
       <div id="bCount" role="status"></div>
     </div>
     <div style="flex:1;min-height:0;display:flex;flex-direction:column;position:relative">
@@ -160,12 +164,10 @@
       <div class="bFoot" id="bAsk" hidden><b id="bAskText"></b><button class="btn bad" id="bYes">Yes, bin</button><button class="btn" id="bNo">No</button></div>
       <div id="bPanel" style="top:0" hidden>
       <h2 class="pageName" style="margin-top:8px">Filters</h2>
-        <label class="f">Senders<input type="text" id="bSender" placeholder="Name or address" autocapitalize="none" autocomplete="off" spellcheck="false"></label><div id="bSenderList"></div>
-        <label class="f">Domains<input type="text" id="bDomain" placeholder="trademe.co.nz" autocapitalize="none" autocomplete="off" spellcheck="false" inputmode="url"></label><div id="bDomainList"></div>
+        <div id="bCols"></div>
         <label class="f">Keywords<input type="text" id="bWords" placeholder='invoice "power bill" -reminder' autocapitalize="none" autocomplete="off"></label>
         <div class="row"><label class="f">Look in<select id="bWhere"><option value="">Whole email</option><option value="subject">Subject only</option></select></label><label class="f">Must have<select id="bMatch"><option value="">All the words</option><option value="any">Any of them</option></select></label></div>
         <div class="row"><label class="f">From date<input type="date" id="bFrom"></label><label class="f">To date<input type="date" id="bTo"></label></div>
-        <div class="row"><label class="f">Attachments<select id="bAtt"></select></label><label class="f">Read or not<select id="bUnread"><option value="">Either</option><option value="yes">Unread only</option><option value="no">Read only</option></select></label></div>
         <div class="row end"><button class="btn" id="bClear">Clear all</button><button class="btn main" id="bShow" style="flex:2"></button></div>
       </div>
     </div>
@@ -221,6 +223,14 @@
   <p class="muted" style="margin-top:6px">Address to give Google when making the ID: <code id="redir"></code></p>
   <button class="btn bad" id="forget" style="width:100%">Sign out and clear this phone's copy</button>
   <button class="btn main" data-close style="width:100%;margin-top:10px">Done</button>
+</dialog>
+
+<dialog id="auto"><h2 id="auTitle" tabindex="-1" autofocus style="outline:none"></h2>
+  <input type="text" id="auFind" autocapitalize="none" autocomplete="off" spellcheck="false" aria-label="Search this list">
+  <div class="auTop"><button class="link" id="auAll">Select all</button><button class="link" id="auNone">Deselect all</button><button class="link" id="auSort"></button></div>
+  <div id="auList"></div>
+  <p class="muted" id="auMsg" role="status" style="margin:8px 0"></p>
+  <div class="row"><button class="btn" data-close>Cancel</button><button class="btn main" id="auOk">OK</button></div>
 </dialog>
 
 <dialog id="move"><h2 tabindex="-1" autofocus style="outline:none">Move to a folder</h2>
@@ -285,7 +295,8 @@
     <li><b>Rank by size</b>, <b>unread</b>, <b>newest</b>, <b>oldest</b>, <b>name</b> or <b>number</b>.</li>
     <li><b>Only unread</b>, <b>only promotions</b>, <b>older than a year</b>, <b>clear filter</b>. With a filter on, the first item is everything that matches, from all senders, so you can bin the lot.</li>
   </ul>
-  <p><b>Browse and filter emails</b>, or say <b>browse</b>: filter by sender, domain, words, dates and attachments, rank them, and tap the arrows button to reverse the order. Tap an email there, or in a sender's list, to read it, or tick several and bin them together. In Keywords, put "quote marks" around a phrase, and a minus in front of a word to leave it out.</p>
+  <p><b>Browse and filter emails</b>, or say <b>browse</b>: filter by sender, domain, subject, date, attachments and read or not, rank them, and tap the arrows button to reverse the order. Tap an email there, or in a sender's list, to read it, or tick several and bin them together. In Keywords, put "quote marks" around a phrase, and a minus in front of a word to leave it out.</p>
+  <p>The filters there work like a spreadsheet's. Tap one to get a list with tick boxes. <b>Deselect all</b> then tick just the ones you want, or type part of a name to pick everything that matches. Blanks are at the end of the list. Each filter only lists what the others leave. <b>Matches only</b> hides everything else; turn it off to see all your emails with the matches marked.</p>
   <p>Reading an email there doesn't mark it as read. It's shown as plain text with no pictures, so the sender can't tell you've opened it, and it isn't saved.</p>
   <p><b>Flagged</b> emails have a phrase from your grey list in the subject. Open one to see which, highlighted. The flagged button on the main page and on Browse hides or shows them. While they're hidden they aren't listed or binned. While they're shown, <b>Bin all</b> still leaves them, and you can bin them one at a time.</p>
   <p>With an email open, tap <b>Process</b> in the bottom-left corner. The app checks its unsubscribe link and suggests what to do. You choose:</p>

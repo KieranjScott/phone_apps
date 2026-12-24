@@ -35,7 +35,11 @@ eq(C.pareto([{ addr: "a", count: 2 }, { addr: "b", count: 7 }, { addr: "c", coun
 { // browsing
   const B = o => Object.assign({ senders: [], domains: [], words: "", where: "", match: "", from: "", to: "", att: "", unread: "" }, o);
   eq(C.browseQuery(B({ words: 'invoice “power bill” -reminder from:mum OR {x} -' })), '"invoice" "power bill" "from mum" "OR" "x" -"reminder"');
-  eq(C.browseQuery(B({ words: "a1 b2", where: "subject", match: "any", att: "zip" })), '{subject:"a1" subject:"b2"} {filename:zip filename:rar filename:7z}'); eq(C.browseQuery(B({ senders: ["x"], att: "yes" })), "");
+  eq(C.browseQuery(B({ words: "a1 b2", where: "subject", match: "any" })), '{subject:"a1" subject:"b2"}');
+  const Q = cols => C.everywhereQuery(Object.assign(B({}), { cols })), St = (...a) => ({ set: new Set(a) }), Nt = (...a) => ({ not: true, set: new Set(a) });
+  eq([Q({ sender: St("a@x.nz", "b@x.nz"), read: St("unread") }), Q({ sender: Nt("a@x.nz"), file: St("zip", "") }), Q({ sender: St("", "a@x.nz") }), Q({ date: St("2025-03") })], ["{from:a@x.nz from:b@x.nz} is:unread", "-from:a@x.nz {{filename:zip filename:rar filename:7z} -has:attachment}", "", "(after:" + (new Date(2025, 2, 1) / 1000 - 1) + " before:" + new Date(2025, 3, 1) / 1000 + ")"]);
+  eq([C.colHas(St("a"), "b"), C.colHas(Nt("a"), "b"), C.colHas(undefined, "z"), C.dateHas(St("2025"), "2025-03"), C.dateHas(Nt("2025"), "2025-03"), C.dateHas(St("2025-03"), "2025-04")], [false, true, true, true, false, false]);
+  eq(C.browseLabel(Object.assign(B({}), { words: "bill", cols: { sender: Nt("a@x.nz"), subject: St(""), date: St("2025-03", "2024") } }), new Map([["a@x.nz", "Ann"]])), "sender: not Ann, subject: (Blanks), date: March 2025, 2024, containing bill");
   const day = new Date(2026, 11, 24) / 1000; eq(C.browseQuery(B({ from: "2026-12-24", to: "2026-12-24" })), "after:" + (day - 1) + " before:" + new Date(2026, 11, 25) / 1000);
   const own = new Map([["1", "z@a.nz"], ["2", "b@b.nz"], ["3", "z@a.nz"]]), X = { owner: own, names: new Map([["z@a.nz", "Zed"], ["b@b.nz", "bee"]]), size: i => ({ 1: 5, 2: 9, 3: 5 })[i] || 0, subject: i => ({ 1: "Re: Beta", 2: "alpha 10", 3: "Alpha 9" })[i] }, I = ["1", "2", "3", "4"], S = (by, r) => C.sortEmails(I, by, r, X).join("");
   eq([S("date"), S("date", true), S("sender"), S("sender", true), S("domain"), S("size"), S("size", true), S("count"), S("count", true), S("subject"), S("subject", true)], ["1234", "4321", "2134", "1324", "1324", "2134", "1324", "1324", "2134", "3214", "1234"]);

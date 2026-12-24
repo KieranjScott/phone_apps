@@ -43,43 +43,66 @@
   window.GmailLinksIn = allLinks;
   window.GmailBrowse = function (P) {   // P: what the page shares, see index.html
     const { $, mk, num, cfg, S } = P, ROW = 84, el = $("browse"), view = $("bView"), inner = $("bRows");
-    const blank = () => ({ senders: [], domains: [], words: "", where: "", match: "", from: "", to: "", att: "", unread: "", risky: "" });
-    let f = blank(), hits = null, hitKey = "", att = null, attFor = null, rows = [], picked = new Set(), cur = "", step = 0, look = 0, asking = false, working = false, lastUndo = null, locked = false, direct = false, wide = false, extra = new Set(), order = null, texts = new Map(), box = null, loading = "", bad = "";
+    const blank = () => ({ cols: {}, words: "", where: "", match: "", from: "", to: "", risky: "" });
+    let f = blank(), hits = null, hitKey = "", att = null, attFor = null, rows = [], picked = new Set(), cur = "", step = 0, look = 0, asking = false, working = false, lastUndo = null, locked = false, direct = false, wide = false, extra = new Set(), order = null, texts = new Map(), onlyHits = true, hit = new Set(), box = null, loading = "", bad = "";
     const by = () => C.SORTS[cfg.browseBy] ? cfg.browseBy : "date", rev = () => !!cfg.browseRev;
     const domain = a => a.split("@")[1] || "";
 
     // ---------- working out the list ----------
-    const fits = id => {
-      const a = S.owner.get(id); if (a !== undefined && P.off(a)) return false;
-      if (P.hidden(id)) return false;
+    const listable = id => { const a = S.owner.get(id); return !(a !== undefined && P.off(a)) && !P.hidden(id); };
+    const filtering = () => Object.keys(f.cols).length > 0 || !!hits || !!f.risky, shows = id => onlyHits || !filtering() ? fits(id) : listable(id);
+    const sole = () => { const c = f.cols.sender; return c && !c.not && c.set.size === 1 ? [...c.set][0] : ""; };
+    const fits = (id, but) => {   // but: leave this column's own filter out, to see what its list should offer
+      if (!listable(id)) return false; const a = S.owner.get(id), c = f.cols, on = n => n !== but && c[n];
       if (hits && !hits.has(id)) return false;
       if (f.risky && !P.riskOf(id)) return false;
-      if (f.unread && S.unread.has(id) !== (f.unread === "yes")) return false;
-      if (f.att && att && att.has(id) !== (f.att !== "no")) return false;
-      if (f.senders.length || f.domains.length) { if (a === undefined) return false; return f.senders.some(s => s.includes("@") ? a === s : (a + " " + (S.names.get(a) || "")).toLowerCase().includes(s)) || f.domains.some(d => C.isSkipped(a, [d])); }
+      if (on("read") && !C.colHas(c.read, S.unread.has(id) ? "unread" : "read")) return false;
+      if (on("file") && !fileKeys(id).some(k => C.colHas(c.file, k))) return false;
+      if (on("date") && !C.dateHas(c.date, dateKey(id))) return false;
+      if (on("subject")) { const m = S.meta.get(id); if (m ? !C.colHas(c.subject, subjectKey(m)) : !c.subject.not) return false; }
+      if (on("sender") && (a === undefined || !C.colHas(c.sender, a))) return false; if (on("domain") && (a === undefined || !C.colHas(c.domain, domain(a)))) return false;
       return true;
     };
+    const subjectKey = m => m.subject === "(no subject)" ? "" : m.subject;
+    // Kinds of attachment: Gmail says which emails have each.
+    let kinds = null, kindsKey = ""; const fileKeys = id => { if (!kinds || !kinds.any.has(id)) return [""]; const L = Object.keys(C.FILES).filter(k => kinds[k].has(id)); return L.length ? L : ["other"]; };
+    async function getKinds() { const k = P.base() + "|" + P.folderId(), m = S.mail; if (kinds && kindsKey === k && kinds.of === m && Date.now() - kinds.at < 3e5) return; const names = Object.keys(C.FILES), L = await Promise.all(["has:attachment"].concat(names.map(C.fileQuery)).map(q => m.list(P.base() + " " + q, true))); if (m !== S.mail) return; const o = { any: new Set(L[0]), of: m, at: Date.now() }; names.forEach((n, i) => { o[n] = new Set(L[i + 1]); }); kinds = o; kindsKey = k; }
+    // Dates: the list is newest first, so finding where each year (or month) starts gives every email's date without fetching them.
+    let when = null; const monthNow = () => new Date().toLocaleDateString("en-CA").slice(0, 7), ofDate = t => new Date(t).toLocaleDateString("en-CA").slice(0, 7);
+    const dateKey = id => { const k = when && when.get(id); if (k) return k; const m = S.meta.get(id); return m && m.date ? ofDate(m.date) : monthNow(); };
+    async function edges(ids, from, to, keys) {   // ids[from..to) split among keys, newest key first
+      const pos = new Map(ids.map((x, i) => [x, i])), cut = await Promise.all(keys.slice(0, -1).map(async k => { const L = await S.mail.first(P.base() + " before:" + C.dateSpan(k)[0]), x = L.find(y => pos.has(y)); return x === undefined ? to : pos.get(x); }));
+      let at = from; keys.forEach((k, i) => { const z = i < cut.length ? Math.min(to, Math.max(at, cut[i])) : to; for (; at < z; at++) when.set(ids[at], k); });
+    }
+    async function getYears() {
+      const key = P.base() + "|" + P.folderId(), ids = S.ids.slice(); if (when && when.of === S.mail && when.key === key && ids.every(id => when.has(id))) return; if (!ids.length) return;
+      const last = ids[ids.length - 1]; if (!S.meta.has(last)) await P.need([last]); const m = S.meta.get(last), y1 = new Date().getFullYear(), y0 = Math.min(y1, m && m.date ? new Date(m.date).getFullYear() : y1), keys = []; for (let y = y1; y >= Math.max(y0, y1 - 40); y--) keys.push(String(y));
+      const was = when && when.of === S.mail && when.key === key ? when.open : new Set(); when = new Map(); when.of = S.mail; when.key = key; when.open = new Set(); await edges(ids, 0, ids.length, keys); for (const y of was) await getMonths(y);
+    }
+    async function getMonths(y) { if (when.open.has(y)) return; const ids = S.ids.filter(id => when.get(id) === y), keys = []; for (let i = 12; i >= 1; i--) keys.push(y + "-" + String(i).padStart(2, "0")); if (ids.length) await edges(ids, 0, ids.length, keys); when.open.add(y); }
     function rebuild(stay) {
-      const top = view.scrollTop, mine = new Set(S.ids); let L = S.ids.filter(fits);
-      if (wide && order) { const seen = new Set(order); L = L.filter(id => !seen.has(id)).concat(order.filter(id => mine.has(id) ? fits(id) : extra.has(id) && !P.hidden(id))); }
+      const top = view.scrollTop, mine = new Set(S.ids); let L = S.ids.filter(shows);
+      if (wide && order) { const seen = new Set(order); L = L.filter(id => !seen.has(id)).concat(order.filter(id => mine.has(id) ? shows(id) : extra.has(id) && other(id))); }
       rows = C.sortEmails(L, by(), rev(), { owner: S.owner, names: S.names, size: P.sizeOf, subject: id => (S.meta.get(id) || {}).subject });
       if (wide && cfg.hereFirst !== false) rows = rows.filter(id => !extra.has(id)).concat(rows.filter(id => extra.has(id)));   // the folder being worked on first
-      const now = new Set(rows); picked = new Set([...picked].filter(x => now.has(x)));
+      hit = filtering() ? new Set(rows.filter(id => extra.has(id) || fits(id))) : new Set(rows);
+      const now = hit; picked = new Set([...picked].filter(x => now.has(x)));
       inner.style.height = rows.length * ROW + "px"; view.scrollTop = stay ? top : 0; paint();
     }
+    const other = id => { const a = S.owner.get(id), m = S.meta.get(id), c = f.cols; return !P.hidden(id) && !(a !== undefined && (!C.colHas(c.sender, a) || !C.colHas(c.domain, domain(a)))) && !(m && (!C.colHas(c.subject, subjectKey(m)) || !C.dateHas(c.date, ofDate(m.date)))); };   // emails in other folders: Gmail did most of the filtering
     async function apply(stay) {   // words, dates and kinds of attachment are looked up by Gmail; the rest is worked out here
       const me = ++step, q = C.browseQuery(f), k = q + "|" + P.base(); bad = ""; asking = false; head();
       try {
-        if (attFor !== S.mail && f.att) { loading = "Asking Gmail…"; head(); await attached(); if (me !== step) return; }
+        if (f.cols.file || f.cols.date) { loading = "Asking Gmail…"; head(); if (f.cols.file) await getKinds(); if (f.cols.date) { await getYears(); for (const k of f.cols.date.set) if (k.length > 4) await getMonths(k.slice(0, 4)); } if (me !== step) return; }
         if (!q) { hits = null; hitKey = ""; }
         else if (k !== hitKey || Date.now() - look > 3e5) { loading = "Asking Gmail…"; head(); const r = new Set(await S.mail.list(P.base() + " " + q, true, () => me === step)); if (me !== step) return; hits = r; hitKey = k; look = Date.now(); }
         if (wide && P.hasFolders() && P.folderId() !== "ALL") {   // the same filters, asked of every folder
           loading = "Looking in all folders…"; head(); const L = await S.mail.list(P.base() + " " + C.everywhereQuery(f), true, () => me === step, true); if (me !== step) return; await P.folders().catch(() => {}); if (me !== step) return;
-          const mine = new Set(S.ids), one = f.senders.length === 1 && !f.domains.length && f.senders[0].includes("@") ? f.senders[0] : ""; order = L; extra = new Set(L.filter(id => !mine.has(id)));
+          const mine = new Set(S.ids), one = sole(); order = L; extra = new Set(L.filter(id => !mine.has(id)));
           extra.forEach(id => { const m = S.meta.get(id); if (m && (!m.boxes || m.boxes.includes(P.folderId()))) S.meta.delete(id); if (one && !S.owner.has(id)) S.owner.set(id, one); });
         } else { order = null; extra = new Set(); }
         if (by() === "subject") {   // Gmail can't rank by subject, so each one has to be fetched first
-          const need = S.ids.filter(fits).concat([...extra]).filter(id => !S.meta.has(id));
+          const need = S.ids.filter(id => shows(id)).concat([...extra]).filter(id => !S.meta.has(id));
           if (need.length > 500) { cfg.browseBy = "date"; cfg.browseRev = false; bad = "Ranking by subject means fetching every subject. Filter down to about 500 emails first."; }
           else for (let i = 0; i < need.length; i += 20) { loading = "Getting subjects, " + num(need.length - i) + " to go…"; head(); await P.need(need.slice(i, i + 20)); if (me !== step) return; }
         }
@@ -92,22 +115,20 @@
     // ---------- drawing ----------
     function chips() {
       const L = [], add = (t, undo) => L.push([t, undo]);
-      f.senders.forEach(s => add("Sender: " + (s.includes("@") ? S.names.get(s) || s : "“" + s + "”"), () => { f.senders = f.senders.filter(x => x !== s); }));
-      f.domains.forEach(s => add("Domain: " + s, () => { f.domains = f.domains.filter(x => x !== s); }));
+      Object.keys(C.COLS).filter(n => f.cols[n]).forEach(n => add(C.COLS[n] + ": " + C.colSay(n, f.cols[n], S.names), () => { delete f.cols[n]; }));
       if (f.risky) add("Dangerous links", () => { f.risky = ""; });
       if (f.words.trim()) add((f.where ? "Words in subject: " : "Words: ") + f.words.trim() + (f.match === "any" ? " (any)" : ""), () => { f.words = ""; });
       if (f.from) add("From " + C.shortDay(f.from), () => { f.from = ""; }); if (f.to) add("To " + C.shortDay(f.to), () => { f.to = ""; });
-      if (f.att) add((/^(yes|no)$/.test(f.att) ? "" : "Attachment: ") + C.FILES[f.att].name, () => { f.att = ""; }); if (f.unread) add(f.unread === "yes" ? "Unread" : "Read", () => { f.unread = ""; });
       return L;
     }
     function head() {
-      const only = f.senders.length === 1 && f.senders[0].includes("@") ? f.senders[0] : ""; $("bName").textContent = only ? "" : "Browse emails"; if (only) $("bName").append(mk("span", "pre", "Emails from "), S.names.get(only) || only);
-      const can = P.hasFolders() && P.folderId() !== "ALL"; const fl = P.flagTotal(); $("bWide").hidden = !can && !fl; $("bEvery").hidden = !can; $("bFlags").hidden = !fl; $("bFlags").textContent = "⚑ Flagged " + (cfg.hideFlagged ? "hidden" : "shown"); $("bFlags").setAttribute("aria-pressed", String(!cfg.hideFlagged)); $("bFlags").setAttribute("aria-label", (cfg.hideFlagged ? "Show" : "Hide") + " flagged emails"); $("bEvery").setAttribute("aria-pressed", String(wide)); $("bFirst").hidden = !wide; $("bFirst").textContent = P.folderName() + " first"; $("bFirst").setAttribute("aria-pressed", String(cfg.hereFirst !== false));
-      const L = chips(), n = rows.length, open = !$("bPanel").hidden;
+      const only = sole(); $("bName").textContent = only ? "" : "Browse emails"; if (only) $("bName").append(mk("span", "pre", "Emails from "), S.names.get(only) || only);
+      const can = P.hasFolders() && P.folderId() !== "ALL"; const fl = P.flagTotal(); const flt = filtering(); $("bOnly").hidden = !flt; $("bOnly").setAttribute("aria-pressed", String(onlyHits)); $("bWide").hidden = !can && !fl && !flt; $("bEvery").hidden = !can; $("bFlags").hidden = !fl; $("bFlags").textContent = "⚑ Flagged " + (cfg.hideFlagged ? "hidden" : "shown"); $("bFlags").setAttribute("aria-pressed", String(!cfg.hideFlagged)); $("bFlags").setAttribute("aria-label", (cfg.hideFlagged ? "Show" : "Hide") + " flagged emails"); $("bEvery").setAttribute("aria-pressed", String(wide)); $("bFirst").hidden = !wide; $("bFirst").textContent = P.folderName() + " first"; $("bFirst").setAttribute("aria-pressed", String(cfg.hereFirst !== false));
+      const L = chips(), n = hit.size, open = !$("bPanel").hidden;
       $("bFilter").textContent = "Filters" + (L.length ? " (" + L.length + ")" : "") + (open ? " ▴" : " ▾"); $("bFilter").setAttribute("aria-expanded", String(open));
       $("bSort").value = by(); $("bDir").textContent = "⇅ " + C.SORTS[by()][rev() ? 2 : 1]; $("bDir").setAttribute("aria-label", "Reverse the order. Now: " + C.SORTS[by()][rev() ? 2 : 1]);
-      const known = S.ids.reduce((k, id) => k + (S.owner.has(id) ? 1 : 0), 0), part = known < S.ids.length && (f.senders.length || f.domains.length || by() === "sender" || by() === "domain" || by() === "count");
-      $("bCount").textContent = bad || loading || (L.length ? num(n - rows.filter(id => extra.has(id)).length) + " of " : "") + C.plural(S.ids.length, "email") + (P.folderName() ? " in " + P.folderName() : "") + (wide && order ? ", plus " + num(extra.size) + " in other folders" : "") + (part ? " · only " + Math.floor(known / S.ids.length * 100) + "% sorted by sender so far" : "");
+      const known = S.ids.reduce((k, id) => k + (S.owner.has(id) ? 1 : 0), 0), part = known < S.ids.length && (f.cols.sender || f.cols.domain || by() === "sender" || by() === "domain" || by() === "count");
+      $("bCount").textContent = bad || loading || (L.length ? num(n - [...extra].filter(id => hit.has(id)).length) + " of " : "") + C.plural(S.ids.length, "email") + (P.folderName() ? " in " + P.folderName() : "") + (wide && order ? ", plus " + num(extra.size) + " in other folders" : "") + (part ? " · only " + Math.floor(known / S.ids.length * 100) + "% sorted by sender so far" : "");
       $("bCount").classList.toggle("warn", !!bad); $("bShow").textContent = loading || "Show " + C.plural(n, "email");
       const c = $("bChips"); c.textContent = ""; c.hidden = !L.length; if (L.length) c.append(mk("span", "muted", "Filters:"));
       L.forEach(([t, undo]) => { const b = mk("button", "chip", t + "  ✕"); b.setAttribute("aria-label", "Remove filter " + t); b.onclick = () => { undo(); fill(); apply(); }; c.append(b); });
@@ -120,7 +141,7 @@
       $("bBin").hidden = !n || asking; $("bBin").disabled = working; $("bNone").hidden = !n || asking; b.hidden = asking; $("bAsk").hidden = !asking; $("bUndo").hidden = !!n || !lastUndo; $("bUndo").disabled = working;
     }
     // "Select all" leaves grey-listed emails and parked or held senders; a flagged email can still be ticked by itself.
-    const parked = id => { const a = S.owner.get(id); return a !== undefined && P.held(a); }, heldId = id => extra.has(id) || parked(id), free = id => !heldId(id) && !P.isFlag(id) && !P.isFiled(id);
+    const parked = id => { const a = S.owner.get(id); return a !== undefined && P.held(a); }, heldId = id => extra.has(id) || parked(id), free = id => hit.has(id) && !heldId(id) && !P.isFlag(id) && !P.isFiled(id);
     const tagged = list => P.tags(list).map(x => { const e = mk("span", "tag", x.name); e.style.background = x.colour; return e; });
     let want = 0;
     function paint() {
@@ -128,8 +149,8 @@
       const h = view.clientHeight, from = Math.max(0, Math.floor(view.scrollTop / ROW) - 4), to = Math.min(rows.length, Math.ceil((view.scrollTop + h) / ROW) + 4), focus = document.activeElement && inner.contains(document.activeElement) ? [document.activeElement.dataset.id, document.activeElement.className] : null;
       inner.textContent = ""; $("bEmpty").hidden = !!rows.length || !!loading; $("bEmpty").textContent = S.ids.length ? "Nothing matches these filters." : "No emails yet. Let the first scan count them.";
       rows.slice(from, to).forEach((id, i) => {
-        const m = S.meta.get(id), r = mk("div", "bRow" + (id === cur ? " now" : "") + (S.unread.has(id) || (extra.has(id) && m && m.boxes && m.boxes.includes("UNREAD")) ? " new" : "")), l = mk("label", "bTick"), c = mk("input"), b = mk("button", "bOpen"), a = S.owner.get(id);
-        r.style.top = (from + i) * ROW + "px"; c.type = "checkbox"; c.checked = picked.has(id); c.disabled = heldId(id) || working; c.dataset.id = id; c.setAttribute("aria-label", "Select " + (m ? m.subject : "email")); c.onchange = () => { c.checked ? picked.add(id) : picked.delete(id); asking = false; if (id === cur) $("bpTick").checked = c.checked; bar(); }; l.append(c);
+        const m = S.meta.get(id), r = mk("div", "bRow" + (filtering() && !onlyHits ? hit.has(id) ? " hit" : " dim" : "") + (id === cur ? " now" : "") + (S.unread.has(id) || (extra.has(id) && m && m.boxes && m.boxes.includes("UNREAD")) ? " new" : "")), l = mk("label", "bTick"), c = mk("input"), b = mk("button", "bOpen"), a = S.owner.get(id);
+        r.style.top = (from + i) * ROW + "px"; c.type = "checkbox"; c.checked = picked.has(id); c.disabled = heldId(id) || working || !hit.has(id); c.dataset.id = id; c.setAttribute("aria-label", "Select " + (m ? m.subject : "email")); c.onchange = () => { c.checked ? picked.add(id) : picked.delete(id); asking = false; if (id === cur) $("bpTick").checked = c.checked; bar(); }; l.append(c);
         const t = mk("span", "bL1"); t.append(mk("b", "", (m && m.name) || (a !== undefined && S.names.get(a)) || a || "…"), mk("span", "s", m ? C.when(m.date) : ""));
         const s = mk("span", "bL2"); if (P.isFlag(id)) s.append(mk("span", "badge flag", "⚑")); if (P.riskOf(id)) s.append(mk("span", "badge flag", "⚠ Dangerous link")); if (parked(id)) s.append(mk("span", "badge", C.MARKS[P.markOf(a)].name)); s.append(m ? (P.isFlag(id) ? P.marked(m.subject) : m.subject) : "…");
         const p = mk("span", "bL3"); if (m && P.hasFolders() && (wide || P.isFiled(id))) p.append(...tagged(m.boxes || [P.folderId()])); p.append((att && att.has(id) ? "📎 " : "") + (P.sizeOf(id) && by() === "size" ? C.mb(P.sizeOf(id)) + " · " : "") + (m ? m.preview : ""));
@@ -141,41 +162,74 @@
     const asked = new Set();
     async function fetchRows(from, to) {
       const list = rows.slice(from, to + 6).filter(id => !S.meta.has(id) && !asked.has(id)); if (!list.length || !el.open) return; list.forEach(x => asked.add(x));
-      try { await P.need(list); const s = new Set(S.ids); if (list.some(id => !extra.has(id) && (!s.has(id) || !fits(id)))) rebuild(true); else if (el.open) paint(); } catch (e) { fail(e); } finally { list.forEach(x => asked.delete(x)); }
+      try { await P.need(list); const s = new Set(S.ids); if (list.some(id => extra.has(id) ? !other(id) : !s.has(id) || !shows(id) || (filtering() && !onlyHits && hit.has(id) !== fits(id)))) rebuild(true); else if (el.open) paint(); } catch (e) { fail(e); } finally { list.forEach(x => asked.delete(x)); }
     }
 
     // ---------- filters ----------
-    function people() { const m = new Map(); S.ids.forEach(id => { const a = S.owner.get(id); if (a && !P.off(a)) m.set(a, (m.get(a) || 0) + 1); }); return m; }
-    let typing = "";   // suggestions show only under the box in use, so the other filters stay in reach
-    function suggest(kind) {   // known senders or domains that fit what's typed, most emails first
-      const inp = $(kind === "senders" ? "bSender" : "bDomain"), out = $(kind === "senders" ? "bSenderList" : "bDomainList"), t = inp.value.trim().toLowerCase().replace(kind === "domains" ? /^@/ : /^$/, ""), m = new Map(); out.textContent = ""; if (typing !== kind) return;
-      people().forEach((n, a) => { const k = kind === "senders" ? a : domain(a); if (k) m.set(k, (m.get(k) || 0) + n); });
-      [...m].filter(([k]) => !f[kind].includes(k) && (!t || (k + " " + (kind === "senders" ? S.names.get(k) || "" : "")).toLowerCase().includes(t))).sort((a, b) => b[1] - a[1]).slice(0, t ? 8 : 5).forEach(([k, n]) => {
-        const b = mk("button", "bSug"), g = mk("span", "g"); g.append(mk("b", "", kind === "senders" ? S.names.get(k) || k : k)); if (kind === "senders") g.append(mk("span", "s", k)); b.append(g, mk("span", "", num(n))); b.onclick = () => add(kind, k); out.append(b);
-      });
-      if (t && kind === "senders" && !t.includes("@")) { const b = mk("button", "bSug"); b.append(mk("span", "g", "Every sender with “" + t + "” in the name or address")); b.onclick = () => add(kind, t); out.prepend(b); }
-    }
-    function add(kind, v) {
-      v = v.trim().toLowerCase(); if (kind === "domains") { v = C.cleanSkip(v); if (v.includes("@")) v = domain(v); }
-      if (!v) { bad = "Type a domain like trademe.co.nz."; head(); return; }
-      if (!f[kind].includes(v)) f[kind].push(v); $(kind === "senders" ? "bSender" : "bDomain").value = ""; typing = ""; document.activeElement.blur(); fill(); apply();
-    }
     function fill() {   // show the filters as they stand
-      suggest("senders"); suggest("domains");
-      [["bWords", "words"], ["bWhere", "where"], ["bMatch", "match"], ["bFrom", "from"], ["bTo", "to"], ["bAtt", "att"], ["bUnread", "unread"]].forEach(([i, k]) => { if ($(i).value !== f[k]) $(i).value = f[k]; });
+      const b = $("bCols"); b.textContent = ""; Object.keys(C.COLS).forEach(n => { const c = f.cols[n], x = mk("button", "colBtn" + (c ? " on" : "")); x.dataset.col = n; x.append(mk("b", "", C.COLS[n]), mk("span", "", c ? C.colSay(n, c, S.names) : "All"), mk("i", "", "▾")); x.onclick = () => openCol(n); b.append(x); });
+      [["bWords", "words"], ["bWhere", "where"], ["bMatch", "match"], ["bFrom", "from"], ["bTo", "to"]].forEach(([i, k]) => { if ($(i).value !== f[k]) $(i).value = f[k]; });
     }
-    function clear() { f = blank(); $("bSender").value = $("bDomain").value = ""; fill(); apply(); }
-    function panel(on) { $("bPanel").hidden = !on; typing = ""; if (on) fill(); head(); }
+    // One column's drop-down: every value the other filters leave, with a tick box and a count.
+    let au = null;
+    async function openCol(n) {
+      const me = au = { n, items: [], sel: new Set(), before: null, open: new Set() }; $("auTitle").textContent = "Filter by " + C.COLS[n].toLowerCase(); $("auFind").value = ""; $("auFind").placeholder = "Type part of a " + ({ sender: "name or address", domain: "domain", subject: "subject" }[n] || "name"); $("auFind").hidden = /^(file|read|date)$/.test(n); $("auList").hidden = $("auAll").hidden = $("auNone").hidden = false; $("auList").classList.toggle("short", n === "file" || n === "read"); $("auSort").hidden = !/^(sender|domain|subject)$/.test(n); $("auList").textContent = ""; $("auMsg").textContent = "Getting the list…"; $("auOk").disabled = true; $("auto").showModal();
+      try {
+        if (n === "file") await getKinds(); if (n === "date") { await getYears(); if (when) when.open.forEach(y => me.open.add(y)); }
+        if (n === "subject") {
+          const L = S.ids.filter(id => fits(id, "subject")), need = L.filter(id => !S.meta.has(id));
+          if (need.length > 500) { me.words = true; $("auList").hidden = $("auAll").hidden = $("auNone").hidden = $("auSort").hidden = true; $("auMsg").textContent = num(need.length) + " subjects would have to be fetched to list them. Pick a sender first to get the list, or type whole words from the subject and tap OK."; $("auFind").placeholder = "Words in the subject"; $("auFind").value = f.where === "subject" ? f.words : ""; $("auOk").disabled = false; return; }
+          for (let i = 0; i < need.length; i += 20) { $("auMsg").textContent = "Getting subjects, " + num(need.length - i) + " to go…"; await P.need(need.slice(i, i + 20)); if (au !== me || !$("auto").open) return; }
+        }
+        if (au !== me || !$("auto").open) return; listCol(me, true); drawCol();
+      } catch (e) { if (au !== me) return; if (e && e.signIn) { $("auto").close(); fail(e); return; } $("auMsg").textContent = (e && e.message) || "Something went wrong."; }
+    }
+    function listCol(me, fresh) {
+      const n = me.n, m = new Map(), c = f.cols[n]; S.ids.forEach(id => { if (!fits(id, n)) return; const a = S.owner.get(id); (n === "sender" ? [a] : n === "domain" ? [a === undefined ? a : domain(a)] : n === "subject" ? [S.meta.has(id) ? subjectKey(S.meta.get(id)) : undefined] : n === "date" ? [dateKey(id)] : n === "file" ? fileKeys(id) : [S.unread.has(id) ? "unread" : "read"]).forEach(k => { if (k !== undefined) m.set(k, (m.get(k) || 0) + 1); }); });
+      me.items = [...m].map(([k, num]) => ({ k, num, name: C.colName(n, k, S.names), sub: n === "sender" && k && S.names.get(k) && S.names.get(k) !== k ? k : "" })); if (fresh) me.sel = new Set(me.items.map(x => x.k).filter(k => n === "date" ? C.dateHas(c, k) : C.colHas(c, k)));
+    }
+    const colMatch = me => { const t = $("auFind").value.trim().toLowerCase(); return t ? me.items.filter(x => (x.name + " " + x.sub).toLowerCase().includes(t)) : me.items; };
+    function drawCol() {
+      const me = au, L = colMatch(me).slice(), col = new Intl.Collator("en-NZ", { numeric: true }), box = $("auList"), top = box.scrollTop, byNum = cfg.colSort !== "name"; box.textContent = ""; $("auSort").textContent = byNum ? "Sorted by most" : "Sorted A to Z";
+      const row = (x, o) => { const r = mk("div", "auRow" + (o.deep ? " deep" : "")), l = mk("label"), c = mk("input"), g = mk("span", "g", o.name || x.name); c.type = "checkbox"; c.checked = o.on; c.indeterminate = !!o.part; c.onchange = () => { o.keys.forEach(k => c.checked ? me.sel.add(k) : me.sel.delete(k)); drawCol(); }; if (x.sub) g.append(mk("span", "s", x.sub)); l.append(c, g, mk("span", "n", num(x.num))); r.append(l); box.append(r); return r; };
+      if (me.n === "date") {
+        const Y = new Map(); L.forEach(x => { const y = x.k.slice(0, 4); if (!Y.has(y)) Y.set(y, []); Y.get(y).push(x); });
+        [...Y].sort((a, b) => b[0] - a[0]).forEach(([y, X]) => { const n = X.filter(x => me.sel.has(x.k)).length, r = row({ name: y, num: X.reduce((t, x) => t + x.num, 0) }, { keys: X.map(x => x.k), on: n === X.length, part: n > 0 && n < X.length }), open = me.open.has(y) && when.open.has(y), b = mk("button", "", open ? "▴" : "▾"); b.setAttribute("aria-label", (open ? "Hide" : "Show") + " the months of " + y); b.onclick = () => months(me, y, open); r.append(b); if (open) X.sort((a, b) => a.k < b.k ? 1 : -1).forEach(x => row(x, { deep: true, keys: [x.k], on: me.sel.has(x.k), name: x.k.length > 4 ? x.name.replace(/ \d+$/, "") : x.name })); });
+      } else {
+        const F = Object.keys(C.FILES).concat("other"); L.sort((a, b) => (a.k === "") - (b.k === "") || (me.n === "file" ? F.indexOf(a.k) - F.indexOf(b.k) : (byNum ? b.num - a.num : 0) || col.compare(a.name, b.name)));   // blanks last, as in a spreadsheet
+        L.slice(0, 1500).forEach(x => row(x, { keys: [x.k], on: me.sel.has(x.k) })); if (L.length > 1500) box.append(mk("p", "muted", "Showing the first 1,500. Type part of a name to find the rest."));
+      }
+      box.scrollTop = top; const n = me.items.filter(x => me.sel.has(x.k)).length, miss = S.ids.some(id => !S.owner.has(id)) && /^(sender|domain)$/.test(me.n);
+      $("auMsg").textContent = (!L.length ? "Nothing matches. " : "") + (me.n === "date" ? "" : num(n) + " of " + num(me.items.length) + " ticked.") + (miss ? " The scan is still finding senders." : ""); $("auOk").disabled = !n;
+    }
+    async function months(me, y, shut) {
+      if (shut) { me.open.delete(y); drawCol(); return; } $("auMsg").textContent = "Getting the months…";
+      try { const had = me.sel.has(y), was = new Set(me.items.map(x => x.k)); await getMonths(y); if (au !== me) return; me.open.add(y); listCol(me); if (had) { me.sel.delete(y); me.items.forEach(x => { if (x.k.startsWith(y + "-") && !was.has(x.k)) me.sel.add(x.k); }); } if (me.before) me.before = null; drawCol(); } catch (e) { if (fail(e)) { $("auto").close(); return; } $("auMsg").textContent = e.message; }
+    }
+    $("auFind").oninput = () => {   // typing ticks everything that matches and nothing else; clearing the box puts the ticks back
+      const me = au; if (me.words) return; if (!$("auFind").value.trim()) { if (me.before) me.sel = me.before; me.before = null; } else { if (!me.before) me.before = new Set(me.sel); me.sel = new Set(colMatch(me).map(x => x.k)); } $("auList").scrollTop = 0; drawCol();
+    };
+    $("auFind").onkeydown = e => { if (e.key === "Enter" && !$("auOk").disabled) $("auOk").click(); };
+    $("auAll").onclick = () => { if (au.words) return; colMatch(au).forEach(x => au.sel.add(x.k)); drawCol(); }; $("auNone").onclick = () => { if (au.words) return; colMatch(au).forEach(x => au.sel.delete(x.k)); drawCol(); };
+    $("auSort").onclick = () => { cfg.colSort = cfg.colSort === "name" ? "" : "name"; P.saveCfg(); if (!au.words) { $("auList").scrollTop = 0; drawCol(); } };
+    $("auOk").onclick = () => {
+      const me = au; $("auto").close(); if (me.words) { f.words = $("auFind").value; f.where = "subject"; delete f.cols.subject; fill(); apply(); return; }
+      const keys = me.items.map(x => x.k), on = keys.filter(k => me.sel.has(k)), out = keys.filter(k => !me.sel.has(k));
+      if (!out.length) delete f.cols[me.n]; else f.cols[me.n] = me.n !== "file" && on.length > out.length && on.length > 2 ? { not: true, set: new Set(out) } : { set: new Set(on) };
+      fill(); apply();
+    };
+    function clear() { f = blank(); fill(); apply(); }
+    function panel(on) { $("bPanel").hidden = !on; if (on) fill(); head(); }
 
     // ---------- reading one email ----------
     async function read(id, keep) {
       shown = null; if (!keep) tellDone = "";
       cur = id; el.classList.add("reading"); const i = rows.indexOf(id), m = S.meta.get(id), body = $("bpBody"); paint();
-      $("bpPrev").disabled = i <= 0; $("bpNext").disabled = i < 0 || i >= rows.length - 1; $("bpTick").checked = picked.has(id); $("bpTick").disabled = heldId(id); $("bpPos").textContent = i < 0 ? "" : num(i + 1) + " of " + num(rows.length);
+      $("bpPrev").disabled = i <= 0; $("bpNext").disabled = i < 0 || i >= rows.length - 1; $("bpTick").checked = picked.has(id); $("bpTick").disabled = heldId(id) || !hit.has(id); $("bpPos").textContent = i < 0 ? "" : num(i + 1) + " of " + num(rows.length);
       header(id, m); sure = ""; all1 = false; sheet(false); leave(id, m, null); lower(id, m);
       body.textContent = m ? m.preview : ""; $("bpNote").textContent = "Getting the email…"; $("bpMail").scrollTop = 0; $("bpWeb").href = "https://mail.google.com/mail/#all/" + id;
       try {
-        if (!m) { await P.need([id]); if (cur !== id) return; if (!S.meta.has(id) || !(extra.has(id) || fits(id))) { shut(); return rebuild(true); } return read(id, keep); }
+        if (!m) { await P.need([id]); if (cur !== id) return; if (!S.meta.has(id) || !(extra.has(id) || shows(id))) { shut(); return rebuild(true); } return read(id, keep); }
         let t = texts.get(id); if (!t) { const r = await S.mail.full(id, m.addr); if (!r) { if (cur === id) $("bpNote").textContent = "This email is no longer in Gmail."; return; } const w = bodyLink(r.html, r.text), u = r.unsub || {}; const RANK = { good: 0, unsure: 1, bad: 2 }; const chk = r.check || { sender: "unknown", signed: [] }; t = { where: await P.whereIs(r.boxes), boxes: r.boxes || [], check: chk, links: allLinks(r.html, r.text), unsub: [w, u.web !== w && u.web, u.mail].filter(Boolean).map(x => { const k = C.checkLink(x, m.addr, chk); if (x === u.web && r.signedLink && k.level === "unsure" && chk.sender === "real") Object.assign(k, { level: "good", why: "Google confirms the email is from " + C.owner(domain(m.addr)) + ", and the link was signed as part of it." }); return Object.assign({ u: x, one: x === r.one && chk.sender === "real" }, k); }).sort((a, b) => RANK[a.level] - RANK[b.level] || b.one - a.one), files: r.files, to: r.to, cc: r.cc, reply: r.reply, text: C.tidyBody(r.text || htmlText(r.html)) }; texts.set(id, t); if (texts.size > 30) texts.delete(texts.keys().next().value); }
         if (cur !== id) return; body.textContent = t.text || m.preview || "(No text in this email.)"; $("bpNote").textContent = t.text ? "" : "This email has no text, only pictures. This is Gmail's own preview.";
         header(id, m, t); shown = [id, m, t]; leave(id, m, t); lower(id, m); checks(id, m, t);
@@ -299,17 +353,16 @@
     }
 
     // ---------- buttons ----------
-    Object.entries(C.SORTS).forEach(([k, v]) => $("bSort").add(new Option(v[0], k))); $("bAtt").add(new Option("Any", "")); Object.entries(C.FILES).forEach(([k, v]) => $("bAtt").add(new Option(v.name, k)));
+    Object.entries(C.SORTS).forEach(([k, v]) => $("bSort").add(new Option(v[0], k))); 
     $("bSort").onchange = e => { cfg.browseBy = e.target.value; cfg.browseRev = false; P.saveCfg(); apply(); }; $("bDir").onclick = () => { cfg.browseRev = !rev(); P.saveCfg(); rebuild(); };
     $("bFilter").onclick = () => panel($("bPanel").hidden); $("bShow").onclick = () => panel(false); $("bClear").onclick = clear;
     $("bFlags").onclick = () => { P.flagsShown(!!cfg.hideFlagged); rebuild(true); };
     $("bEvery").onclick = () => { wide = !wide; apply(); }; $("bFirst").onclick = () => { cfg.hereFirst = cfg.hereFirst === false; P.saveCfg(); rebuild(); };
     let typeT = 0; $("bWords").oninput = e => { f.words = e.target.value; clearTimeout(typeT); typeT = setTimeout(apply, 700); }; $("bWords").onkeydown = e => { if (e.key === "Enter") { clearTimeout(typeT); panel(false); apply(); } };
-    ["bWords", "bFrom", "bTo"].forEach(i => { $(i).onfocus = () => { typing = ""; suggest("senders"); suggest("domains"); }; });
-    [["bWhere", "where"], ["bMatch", "match"], ["bFrom", "from"], ["bTo", "to"], ["bAtt", "att"], ["bUnread", "unread"]].forEach(([i, k]) => { $(i).onchange = e => { f[k] = e.target.value; apply(); }; });
-    [["bSender", "senders"], ["bDomain", "domains"]].forEach(([i, k]) => { $(i).onfocus = () => { typing = k; suggest("senders"); suggest("domains"); }; $(i).oninput = () => suggest(k); $(i).onkeydown = e => { if (e.key === "Enter" && e.target.value.trim()) add(k, e.target.value); }; });
+    $("bOnly").onclick = () => { onlyHits = !onlyHits; rebuild(); };
+    [["bWhere", "where"], ["bMatch", "match"], ["bFrom", "from"], ["bTo", "to"]].forEach(([i, k]) => { $(i).onchange = e => { f[k] = e.target.value; apply(); }; });
     let raf = 0; view.onscroll = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; paint(); }); }; addEventListener("resize", () => { if (el.open) paint(); });
-    $("bAll").onchange = e => { asking = false; if (e.target.checked) { rows.filter(free).forEach(x => picked.add(x)); const left = rows.length - rows.filter(free).length; if (left) { bad = "Left out " + C.plural(left, "flagged, parked or held email") + "."; } } else { picked = new Set(); bad = ""; } $("bpTick").checked = picked.has(cur); paint(); };
+    $("bAll").onchange = e => { asking = false; if (e.target.checked) { rows.filter(free).forEach(x => picked.add(x)); const left = hit.size - rows.filter(free).length; if (left) { bad = "Left out " + C.plural(left, "flagged, parked or held email") + "."; } } else { picked = new Set(); bad = ""; } $("bpTick").checked = picked.has(cur); paint(); };
     $("bNone").onclick = () => { picked = new Set(); bad = ""; $("bpTick").checked = false; paint(); }; $("bBin").onclick = ask; $("bYes").onclick = bin; $("bNo").onclick = () => { asking = false; bar(); }; $("bUndo").onclick = undo;
     $("bpBack").onclick = shut; $("bpPrev").onclick = () => move(-1); $("bpNext").onclick = () => move(1); $("bpTick").onchange = e => { e.target.checked ? picked.add(cur) : picked.delete(cur); asking = false; paint(); };
     el.addEventListener("cancel", e => { if (el.classList.contains("reading")) { e.preventDefault(); if ($("bpSheet").hidden) shut(); else sheet(false); } else if (!$("bPanel").hidden) { e.preventDefault(); panel(false); } });   // the phone's back button closes one layer at a time
@@ -320,8 +373,8 @@
     return {
       show(o) {   // o: { sender, id } when it's opened from one sender's emails, or from one of the emails itself
         if (box !== S.mail) { box = S.mail; f = blank(); hits = null; hitKey = ""; att = null; attFor = null; picked = new Set(); lastUndo = null; texts = new Map(); }
-        if (o && o.sender) { f = blank(); f.senders = [o.sender]; locked = true; } else if (o && o.risky) { f = blank(); f.risky = "yes"; locked = true; } else if (locked || (o && o.id)) { f = blank(); locked = false; }
-        wide = !!(o && o.all); extra = new Set(); order = null; if (P.hasFolders()) P.folders().then(() => { if (el.open) paint(); }, () => {}); direct = !!(o && o.id); cur = ""; bad = ""; el.classList.remove("reading"); $("bPanel").hidden = true; if (!el.open) el.showModal(); fill(); const go = apply(); if (direct) go.then(() => { if (el.open && direct) read(o.id); });
+        if (o && o.sender) { f = blank(); f.cols.sender = { set: new Set([o.sender]) }; locked = true; } else if (o && o.risky) { f = blank(); f.risky = "yes"; locked = true; } else if (locked || (o && o.id)) { f = blank(); locked = false; }
+        onlyHits = true; wide = !!(o && o.all); extra = new Set(); order = null; if (P.hasFolders()) P.folders().then(() => { if (el.open) paint(); }, () => {}); direct = !!(o && o.id); cur = ""; bad = ""; el.classList.remove("reading"); $("bPanel").hidden = true; if (!el.open) el.showModal(); fill(); const go = apply(); if (direct) go.then(() => { if (el.open && direct) read(o.id); });
         if (attFor !== S.mail) attached().then(() => { if (el.open) paint(); }).catch(fail);
       },
       tick() { if (el.open && !tickT && !working) tickT = setTimeout(() => { tickT = 0; if (el.open && !working && !loading) rebuild(true); }, 1200); }   // the scan is still filling in senders

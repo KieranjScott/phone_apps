@@ -114,6 +114,8 @@
         } while (page);
         return ids;
       },
+      // The newest few emails that fit, enough to see where a date falls in the list.
+      async first(q) { const p = new URLSearchParams({ q, maxResults: "20", fields: "messages/id" }); if (this.folder && this.folder !== "ALL") p.set("labelIds", this.folder); const r = await call("messages?" + p, 5, true); return ((r && r.messages) || []).map(m => m.id); },
       // One email's sender, subject, date and preview. null if it no longer exists.
       async meta(id, urgent) {
         const r = await call("messages/" + id + "?format=metadata&metadataHeaders=From&metadataHeaders=Subject&fields=id,labelIds,sizeEstimate,snippet,internalDate,payload/headers", 20, urgent);
@@ -165,6 +167,7 @@
     const age = { "1m": 30, "6m": 182, "1y": 365, "2y": 730, "5y": 1825 }, wait = () => new Promise(r => setTimeout(r, 15));
     return {
       demo: true, async profile() { return "practice@example.com"; },
+      async first(q) { return (await this.list(q)).slice(0, 20); },
       async list(q) {
         await wait(); const bin = /(^|\s)in:trash\b/.test(q);
         return box.filter(m => m.bin === bin && Core.matches(q, (k, v) => {

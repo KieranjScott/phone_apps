@@ -76,8 +76,8 @@
   // Each way to rank: [name, the normal way round, reversed]
   Core.SORTS = { date: ["Date", "Newest first", "Oldest first"], sender: ["Sender", "A to Z", "Z to A"], domain: ["Domain", "A to Z", "Z to A"], subject: ["Subject", "A to Z", "Z to A"], size: ["Size", "Biggest first", "Smallest first"], count: ["Emails from sender", "Most first", "Fewest first"] };
   Core.FILES = {
-    yes: { name: "Has attachment" }, no: { name: "No attachment" }, pdf: { name: "PDF", ext: ["pdf"] }, image: { name: "Pictures", ext: ["jpg", "jpeg", "png", "gif", "heic", "webp"] },
-    doc: { name: "Documents", ext: ["doc", "docx", "odt", "rtf", "txt"] }, sheet: { name: "Spreadsheets", ext: ["xls", "xlsx", "csv", "ods"] }, zip: { name: "Zip files", ext: ["zip", "rar", "7z"] }
+    pdf: { name: "PDF", ext: ["pdf"] }, image: { name: "Pictures", ext: ["jpg", "jpeg", "png", "gif", "heic", "webp"] }, doc: { name: "Documents", ext: ["doc", "docx", "odt", "rtf", "txt"] },
+    sheet: { name: "Spreadsheets", ext: ["xls", "xlsx", "csv", "ods"] }, zip: { name: "Zip files", ext: ["zip", "rar", "7z"] }
   };
   // ids arrive newest first. Ties stay newest first whichever way round, and anything not known yet goes last.
   Core.sortEmails = function (ids, by, rev, x) {
@@ -97,21 +97,30 @@
     const q = [], W = Core.words(f.words), one = x => (f.where === "subject" ? "subject:" : "") + '"' + x.w + '"', yes = W.filter(x => !x.no).map(one);
     if (yes.length) q.push(f.match === "any" && yes.length > 1 ? "{" + yes.join(" ") + "}" : yes.join(" ")); W.filter(x => x.no).forEach(x => q.push("-" + one(x)));
     if (dayAt(f.from, 0)) q.push("after:" + (dayAt(f.from, 0) - 1)); if (dayAt(f.to, 1)) q.push("before:" + dayAt(f.to, 1));
-    const e = (Core.FILES[f.att] || {}).ext; if (e) q.push("{" + e.map(x => "filename:" + x).join(" ") + "}");
     return q.join(" ");
   };
   // The whole of the filters as one Gmail search, for looking in every folder at once.
+  // Drop-down filters, as in a spreadsheet. f.cols holds one for each column in use: { set: the values ticked } or, when nearly
+  // everything is ticked, { not: true, set: the values unticked }. "" is a blank. Columns narrow each other.
+  Core.COLS = { sender: "Sender", domain: "Domain", subject: "Subject", date: "Date", file: "Attachments", read: "Read or not" };
+  Core.colHas = (c, k) => !c || c.set.has(k) !== !!c.not;
+  Core.dateHas = (c, k) => !c || (c.set.has(k) || c.set.has(k.slice(0, 4))) !== !!c.not;   // a ticked year covers its months
+  Core.dateSpan = k => { const y = +k.slice(0, 4), m = +k.slice(5, 7), t = (a, b) => Math.floor(new Date(a, b, 1) / 1000); return m ? [t(y, m - 1), t(y, m)] : [t(y, 0), t(y + 1, 0)]; };
+  Core.dateName = k => k.length > 4 ? ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][k.slice(5) - 1] + " " + k.slice(0, 4) : k;
+  Core.fileQuery = k => k === "" ? "-has:attachment" : k === "other" ? "has:attachment" : "{" + Core.FILES[k].ext.map(x => "filename:" + x).join(" ") + "}";
   Core.everywhereQuery = function (f) {
-    const who = f.senders.map(s => "from:" + (s.includes("@") ? s : '"' + s.replace(/[^\p{L}\p{N}.'&-]+/gu, " ").trim() + '"')).concat(f.domains.map(d => "from:" + d));
-    return [who.length > 1 ? "{" + who.join(" ") + "}" : who.join(""), Core.browseQuery(f), f.unread === "yes" ? "is:unread" : f.unread ? "is:read" : "", f.att === "no" ? "-has:attachment" : f.att ? "has:attachment" : ""].filter(Boolean).join(" ");
+    const col = (n, say) => { const c = f.cols[n], L = c ? [...c.set].filter(k => k || n === "file") : []; return !L.length || L.length > 60 || (c.not && n === "file") ? "" : c.not ? L.map(k => "-" + say(k)).join(" ") : c.set.size > L.length ? "" : L.length > 1 ? "{" + L.map(say).join(" ") + "}" : say(L[0]); };
+    return [col("sender", k => "from:" + k), col("domain", k => "from:" + k), col("subject", k => 'subject:"' + plain(k) + '"'), col("date", k => { const [a, z] = Core.dateSpan(k); return "(after:" + (a - 1) + " before:" + z + ")"; }), col("file", Core.fileQuery), col("read", k => "is:" + k), Core.browseQuery(f)].filter(Boolean).join(" ");
   };
   // A folder's colour: always the same for the same folder. The name is always shown too.
   const TAGS = ["#7c3aed", "#b45309", "#0f766e", "#be185d", "#4d7c0f", "#0369a1", "#9f1239", "#57534e"];
   Core.tagColour = id => { if (id === "INBOX") return "#1d4ed8"; let h = 5381; for (const c of String(id)) h = (h * 33 ^ c.charCodeAt(0)) >>> 0; return TAGS[h % TAGS.length]; };
   Core.shortDay = k => { const p = k.split("-"); return +p[2] + "/" + +p[1] + "/" + p[0]; };
+  Core.colName = (n, k, names) => k === "" ? (n === "file" ? "No attachment" : "(Blanks)") : n === "sender" ? names.get(k) || k : n === "date" ? Core.dateName(k) : n === "file" ? (k === "other" ? "Other attachments" : Core.FILES[k].name) : n === "read" ? (k === "read" ? "Read" : "Unread") : k;
+  Core.colSay = function (n, c, names) { const L = [...c.set]; return L.length > 2 ? (c.not ? "all but " : "") + L.length.toLocaleString("en-NZ") + (c.not ? "" : " chosen") : (c.not ? "not " : "") + L.map(k => Core.colName(n, k, names)).join(c.not ? " or " : ", "); };
   Core.browseLabel = function (f, names) {   // for the history
-    const p = f.senders.map(s => names.get(s) || s).concat(f.domains.map(d => "@" + d)), o = p.length ? ["from " + p.join(" or ")] : [];
-    if (f.unread) o.push(f.unread === "yes" ? "unread" : "read"); if (f.words.trim()) o.push("containing " + f.words.trim()); if (f.from) o.push("since " + Core.shortDay(f.from)); if (f.to) o.push("up to " + Core.shortDay(f.to)); if (f.att) o.push(Core.FILES[f.att].name.toLowerCase());
+    const o = Object.keys(Core.COLS).filter(n => f.cols[n]).map(n => Core.COLS[n].toLowerCase() + ": " + Core.colSay(n, f.cols[n], names));
+    if (f.words.trim()) o.push("containing " + f.words.trim()); if (f.from) o.push("since " + Core.shortDay(f.from)); if (f.to) o.push("up to " + Core.shortDay(f.to));
     return o.join(", ").slice(0, 200);
   };
   // Answers a Gmail-style search for the practice mailbox. test(command, value) says whether one term fits.
