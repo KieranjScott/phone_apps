@@ -3,7 +3,7 @@
 // Two more connections, both only from an opened email: Google's list of dangerous sites (if you've added a key for it), and
 // one-tap unsubscribing, which happens in a sealed frame that can't see this page, its storage or your sign-in.
 // Drive is used only for one file in this app's own hidden folder, to keep devices in step; it can't see any other Drive file.
-// Only four things are ever asked of Gmail: list emails, read one email's sender/subject/date/preview, read one whole
+// With your say-so it also adds or removes the Gmail filter that bins a sender you've blocked. Otherwise, only four things are ever asked of Gmail: list emails, read one email's sender/subject/date/preview, read one whole
 // email when you open it on the Browse screen (shown as plain text, not kept), and add or remove the Bin or Spam label. Unsubscribe links are only used when you tap. There is no code here to send, write, or permanently delete an email.
 (function () {
   "use strict";
@@ -11,6 +11,7 @@
   const API = "https://gmail.googleapis.com/gmail/v1/users/me/";
   const SCOPE = "https://www.googleapis.com/auth/gmail.modify";
   const DRIVE = "https://www.googleapis.com/auth/drive.appdata";
+  const RULES = "https://www.googleapis.com/auth/gmail.settings.basic";   // Gmail filters, for blocked senders
   const PENDING = "androidGmailCleaner.signin", TOKEN = "androidGmailCleaner.token", TRIED = "androidGmailCleaner.autoTried";
   const redirect = () => location.origin + location.pathname.replace(/index\.html$/, "");
   const store = { get(s, k) { try { return JSON.parse(s.getItem(k)); } catch (e) { return null; } }, set(s, k, v) { try { s.setItem(k, JSON.stringify(v)); } catch (e) {} }, del(s, k) { try { s.removeItem(k); } catch (e) {} } };
@@ -18,20 +19,20 @@
   const Auth = {
     redirect,
     validId: id => /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(id),
-    signIn(clientId, email, sync, quiet) {
+    signIn(clientId, email, sync, rules, quiet) {
       const state = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join("");
       store.set(localStorage, PENDING, { state, at: Date.now() });
-      const p = new URLSearchParams({ client_id: clientId, redirect_uri: redirect(), response_type: "token", scope: sync ? SCOPE + " " + DRIVE : SCOPE, state });
+      const p = new URLSearchParams({ client_id: clientId, redirect_uri: redirect(), response_type: "token", scope: [SCOPE].concat(sync ? DRIVE : [], rules ? RULES : []).join(" "), state });
       if (email) p.set("login_hint", email); else p.set("prompt", "select_account");
       if (quiet) p.set("prompt", "none");   // Google answers straight away and shows nothing, or says it needs you
       location[quiet ? "replace" : "assign"]("https://accounts.google.com/o/oauth2/v2/auth?" + p);
     },
     // Opening the app: sign in without a tap, as the account last used here. Only once until a sign-in works, so it
     // can never go round in circles; if this browser can't remember that it tried, it doesn't try.
-    auto(clientId, email, sync) {
+    auto(clientId, email, sync, rules) {
       if (!email || !Auth.validId(clientId) || !navigator.onLine || store.get(sessionStorage, TRIED)) return false;
       store.set(sessionStorage, TRIED, 1); if (!store.get(sessionStorage, TRIED)) return false;
-      Auth.signIn(clientId, email, sync, true); return true;
+      Auth.signIn(clientId, email, sync, rules, true); return true;
     },
     // Coming back from Google: take the pass out of the address bar straight away, and only accept it if it answers
     // a sign-in started on this phone in the last 15 minutes. Returns "", "ok" or an error in plain words.
@@ -44,12 +45,13 @@
       if (/^(login|consent|interaction|account_selection)_required$/.test(h.get("error"))) return "Google needs you to sign in yourself this time. Tap Sign in with Google.";
       if (h.has("error")) return h.get("error") === "access_denied" ? "Google sign-in was cancelled." : "Google said no: " + h.get("error").slice(0, 60);
       if (!(h.get("scope") || "").split(" ").includes(SCOPE)) return "The box allowing access to Gmail wasn't ticked. Sign in again and tick it.";
-      store.set(sessionStorage, TOKEN, { t: h.get("access_token"), drive: h.get("scope").split(" ").includes(DRIVE), until: Date.now() + (Math.min(+h.get("expires_in") || 3600, 86400) - 60) * 1000 });
+      store.set(sessionStorage, TOKEN, { t: h.get("access_token"), drive: h.get("scope").split(" ").includes(DRIVE), rules: h.get("scope").split(" ").includes(RULES), until: Date.now() + (Math.min(+h.get("expires_in") || 3600, 86400) - 60) * 1000 });
       if (Auth.token()) store.del(sessionStorage, TRIED);
       return "ok";
     },
     token() { const k = store.get(sessionStorage, TOKEN); return k && typeof k.t === "string" && k.until > Date.now() ? k.t : ""; },
     canSync() { const k = store.get(sessionStorage, TOKEN); return !!(k && k.drive && Auth.token()); },
+    canFilter() { const k = store.get(sessionStorage, TOKEN); return !!(k && k.rules && Auth.token()); },
     forget() { store.del(sessionStorage, TOKEN); store.del(localStorage, PENDING); }
   };
 
@@ -57,18 +59,19 @@
 
   function live() {
     const take = Core.pacer(90, 500);
-    async function call(path, units, urgent, body) {
+    async function call(path, units, urgent, body, method) {
       for (let tries = 0; ; tries++) {
         await take(units, urgent);
         const t = Auth.token(); if (!t) throw new NeedSignIn();
         let r;
         try {
-          r = await fetch(API + path, { method: body ? "POST" : "GET", cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer",
+          r = await fetch(API + path, { method: method || (body ? "POST" : "GET"), cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer",
             headers: Object.assign({ Authorization: "Bearer " + t }, body ? { "Content-Type": "application/json" } : {}), body: body ? JSON.stringify(body) : undefined });
         } catch (e) { if (tries < 3) { await new Promise(s => setTimeout(s, 1000 * 2 ** tries)); continue; } throw new Error("Can't reach Gmail. Check your connection."); }
         if (r.ok) return r.status === 204 ? null : r.json().catch(() => null);
         if (r.status === 401) { Auth.forget(); throw new NeedSignIn(); }
         if (r.status === 404) return null;
+        if (r.status === 403 && path.startsWith("settings/")) throw new Error("Gmail didn't allow the filter. Sign in again and tick the box for Gmail settings.");
         const why = JSON.stringify(await r.json().catch(() => ""));
         const slow = r.status === 429 || r.status >= 500 || (r.status === 403 && /rateLimit|quota/i.test(why));
         if (slow && tries < 6) { await new Promise(s => setTimeout(s, Math.min(32000, 1000 * 2 ** tries) + Math.random() * 500)); continue; }
@@ -118,6 +121,12 @@
       },
       // One whole email, only when you open it. It isn't saved, attached files are named but not fetched, and it stays unread.
       async full(id, addr) { const r = await call("messages/" + id + "?format=full&fields=id,payload", 20, true); return r && Object.assign(Core.readBody(r.payload), { unsub: Core.unsubHeader(r.payload), check: Core.senderCheck(r.payload, addr), one: Core.oneTap(r.payload), signedLink: Core.signedLink(r.payload, Core.senderCheck(r.payload, addr)) }); },
+      // Gmail's own filters: look, add one that bins a blocked sender, or take that one away again. No other setting is used.
+      rules: {
+        async list() { const r = await call("settings/filters", 1, true); return ((r && r.filter) || []).filter(f => f && typeof f.id === "string" && /^[\w-]+$/.test(f.id)); },
+        async add(f) { const r = await call("settings/filters", 5, true, f); return String((r && r.id) || ""); },
+        async remove(id) { await call("settings/filters/" + id, 5, true, null, "DELETE"); }
+      },
       async size(id) { const r = await call("messages/" + id + "?format=minimal&fields=sizeEstimate", 20, false); return (r && +r.sizeEstimate) || 0; },
       // The one change this app can make: put emails in the Bin, or take them out again. onDone(ids) after each 1,000.
       // spam: put them in Spam instead, which is what Gmail's own "Report spam" does; undoing that puts them back in the Inbox.

@@ -188,6 +188,13 @@
     const path = u.pathname.replace(/\/{2,}/g, "/"), paths = u.search ? [path + u.search, path] : [path], dirs = path.split("/").slice(1, -1); let at = "/"; paths.push(at); dirs.slice(0, 3).forEach(d => { at += d + "/"; paths.push(at); });
     return [...new Set([...new Set(hosts)].flatMap(h => paths.map(x => h + x)))].slice(0, 30);
   };
+  // The Gmail filter for a blocked sender: straight to the Bin, except emails with a protected or grey-listed phrase in the subject.
+  Core.blockFilter = (addr, phrases) => { const criteria = { from: addr }; if (phrases.length) criteria.negatedQuery = Core.phraseQuery(phrases); return { criteria, action: { addLabelIds: ["TRASH"] } }; };
+  // Is this filter one of that kind? Then it's the sender's address, otherwise "". Any other filter in Gmail is never touched.
+  Core.blockedBy = function (f) {
+    const c = (f && f.criteria) || {}, a = (f && f.action) || {}, set = o => Object.keys(o).filter(k => o[k] && !(Array.isArray(o[k]) && !o[k].length));
+    return set(c).every(k => k === "from" || k === "negatedQuery") && Core.parseFrom(c.from || "").addr === c.from && set(a).join() === "addLabelIds" && a.addLabelIds.join() === "TRASH" ? c.from : "";
+  };
   // The same name from a different owner's address, when you have plenty from the other and hardly any from this one. "" if not.
   Core.twin = function (addr, names, counts) {
     const n = (names.get(addr) || "").trim().toLowerCase(), mine = Core.owner(addr.split("@")[1]); if (n.length < 3 || n === addr || (counts.get(addr) || 0) > 2) return ""; let best = "", most = 4;

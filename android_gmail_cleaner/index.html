@@ -60,8 +60,11 @@
   #chart svg { display:block; touch-action:pan-y; } #chart text { fill:var(--muted); font:11px system-ui, sans-serif; } #chart .end { fill:var(--text); font-weight:600; } #chart .grid { stroke:var(--line); } #chart .ln { fill:none; stroke:var(--accent); stroke-width:2; stroke-linejoin:round; stroke-linecap:round; } #chart .dot { fill:var(--accent); stroke:var(--card); stroke-width:2; } #chart .cross { stroke:var(--muted); }
   code { background:var(--bg); padding:2px 5px; border-radius:5px; font-size:.85em; word-break:break-all; } ul,ol { margin:0 0 10px; padding-left:20px; } li { margin:4px 0; font-size:.95rem; }
   #browse { width:100vw; max-width:none; height:100vh; height:100dvh; max-height:none; margin:0; padding:0; border-radius:0; overflow:hidden; background:var(--bg); } #browse[open] { display:flex; }
-  #bMain { flex:1; min-width:0; display:flex; flex-direction:column; position:relative; } #bPrev { display:none; flex:1; min-width:0; overflow:auto; background:var(--card); padding:0 14px 24px; overflow-wrap:anywhere; }
-  #browse.reading #bMain { display:none; } #browse.reading #bPrev { display:block; }
+  #bMain { flex:1; min-width:0; display:flex; flex-direction:column; position:relative; } #bPrev { display:none; flex:1; min-width:0; min-height:0; position:relative; flex-direction:column; overflow:hidden; background:var(--card); overflow-wrap:anywhere; }
+  #bpMail { flex:1; min-height:0; overflow:auto; padding:12px 14px 20px; overscroll-behavior:contain; } #bpStay { flex:none; padding:10px 14px 8px; border-bottom:1px solid var(--line); } #bpStay h2 { margin-bottom:4px; } #bpFrom b, #bpFrom span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #bpFrom span { color:var(--muted); font-size:.88rem; }
+  #bpBar { flex:none; display:flex; gap:8px; padding:10px 14px calc(10px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); background:var(--card); z-index:2; } #bpBar .btn { flex:1 1 0; padding:0 4px; font-size:.95rem; } #bpDone { flex:none; padding:4px 14px; background:var(--warn-bg); color:var(--warn-text); font-size:.92rem; } #bpDone .link { margin:0 0 0 8px; }
+  #bpSheet { position:absolute; left:8px; right:8px; bottom:calc(78px + env(safe-area-inset-bottom)); max-height:calc(100% - 140px); z-index:2; overflow:auto; overscroll-behavior:contain; background:var(--card); border:2px solid var(--accent); border-radius:16px; padding:12px 14px; box-shadow:0 4px 24px rgba(0,0,0,.35); }
+  #browse.reading #bMain { display:none; } #browse.reading #bPrev { display:flex; }
   #bTop { background:var(--card); border-bottom:1px solid var(--line); padding:4px 12px 8px; } #bTop .topbar { margin:0; } #bTop .btn, #bTop select { min-height:44px; padding:0 8px; font-size:.9rem; } #bTop select { background:var(--card); font-weight:600; } #bTop .row { flex-wrap:nowrap; }
   #bCount { font-size:.85rem; color:var(--muted); margin-top:6px; } #bCount.warn { color:var(--warn-text); } #bChips, #fNow { align-items:center; margin:6px 0 0; max-height:134px; overflow-y:auto; } #bChips .chip, #fNow .chip { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   #bView { flex:1; min-height:0; overflow-y:auto; position:relative; overscroll-behavior:contain; } #bRows { position:relative; } #bEmpty { padding:24px 14px; text-align:center; }
@@ -71,12 +74,12 @@
   .bFoot { background:var(--card); border-top:1px solid var(--line); padding:6px 12px calc(6px + env(safe-area-inset-bottom)); display:flex; align-items:center; gap:8px; min-height:60px; } .bFoot label { flex:1; min-width:0; display:flex; align-items:center; gap:12px; min-height:48px; font-size:.95rem; } .bFoot b { flex:1; } .bFoot .link { margin:0; }
   #bPanel { position:absolute; left:0; right:0; bottom:0; z-index:3; background:var(--card); overflow:auto; padding:4px 14px 0; } #bPanel .end { position:sticky; bottom:0; background:var(--card); padding:10px 0 calc(10px + env(safe-area-inset-bottom)); margin-top:6px; }
   .bSug { display:flex; width:100%; align-items:center; gap:10px; min-height:48px; padding:4px 6px; border:0; border-bottom:1px solid var(--line); background:none; color:var(--text); font:inherit; font-size:.92rem; text-align:left; } .bSug .g { flex:1; min-width:0; } .bSug b, .bSug .s { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .bSug .s { color:var(--muted); font-size:.8rem; }
-  #bpHead { position:sticky; top:0; background:var(--card); display:flex; align-items:center; gap:4px; padding:4px 0; border-bottom:1px solid var(--line); margin-bottom:12px; } #bpHead label { display:flex; align-items:center; gap:8px; min-height:44px; padding:0 6px; } #bpHead .btn { min-width:44px; min-height:44px; padding:0 8px; } #bpPos { flex:1; text-align:center; }
-  #bpInfo { display:grid; grid-template-columns:auto 1fr; gap:5px 12px; margin:0; padding-bottom:12px; border-bottom:1px solid var(--line); font-size:.92rem; } #bpInfo dt { color:var(--muted); } #bpInfo dd { margin:0; min-width:0; max-height:6em; overflow-y:auto; } #bpBody { white-space:pre-wrap; margin:14px 0; line-height:1.55; } .bFile { display:inline-block; border:1px solid var(--line); border-radius:8px; padding:2px 8px; margin:0 6px 4px 0; font-size:.85rem; } #bpWeb, #bpUnsub .alt { color:var(--accent); font-weight:600; } #bpUnsub { padding:12px 0; border-bottom:1px solid var(--line); } #bpUnsub .btn { width:100%; text-decoration:none; } #bpUnsub p { margin:6px 0 0; } #bpUnsub .chk { margin:0 0 10px; font-size:.92rem; } .chk b { display:block; } .chk.good b { color:var(--ok); } .chk.bad { background:var(--warn-bg); color:var(--warn-text); border-radius:10px; padding:10px 12px; } .chk.bad b { color:var(--bad); } #bpUnsub .row { margin-top:10px; } #bpUnsub .row .btn { padding:0 6px; width:auto; } #bpUnsub .ask { font-weight:600; } .checks { list-style:none; padding:0; margin:0 0 12px; } .checks li { display:flex; gap:8px; font-size:.9rem; } .checks .i { flex:none; width:1.1em; text-align:center; font-weight:700; color:var(--muted); } .checks .good .i { color:var(--ok); } .checks .bad .i { color:var(--bad); }
+  #bpHead { flex:none; background:var(--card); display:flex; align-items:center; gap:4px; padding:4px 14px; border-bottom:1px solid var(--line); } #bpHead label { display:flex; align-items:center; gap:8px; min-height:44px; padding:0 6px; } #bpHead .btn { min-width:44px; min-height:44px; padding:0 8px; } #bpPos { flex:1; text-align:center; }
+  #bpInfo { display:grid; grid-template-columns:auto 1fr; gap:5px 12px; margin:0; padding-bottom:12px; border-bottom:1px solid var(--line); font-size:.92rem; } #bpInfo dt { color:var(--muted); } #bpInfo dd { margin:0; min-width:0; max-height:6em; overflow-y:auto; } #bpBody { white-space:pre-wrap; margin:14px 0; line-height:1.55; } .bFile { display:inline-block; border:1px solid var(--line); border-radius:8px; padding:2px 8px; margin:0 6px 4px 0; font-size:.85rem; } #bpWeb, #bpUnsub .alt { color:var(--accent); font-weight:600; } #bpUnsub .btn { width:100%; text-decoration:none; } #bpUnsub p { margin:6px 0 0; } #bpUnsub .chk { margin:0 0 10px; font-size:.92rem; } .chk b { display:block; } .chk.good b { color:var(--ok); } .chk.bad { background:var(--warn-bg); color:var(--warn-text); border-radius:10px; padding:10px 12px; } .chk.bad b { color:var(--bad); } #bpUnsub .row { margin-top:10px; } #bpUnsub .row .btn { padding:0 6px; width:auto; } #bpUnsub .ask { font-weight:600; } .checks { list-style:none; padding:0; margin:14px 0 0; } .checks li { display:flex; gap:8px; font-size:.9rem; } .checks .i { flex:none; width:1.1em; text-align:center; font-weight:700; color:var(--muted); } .checks .good .i { color:var(--ok); } .checks .bad .i { color:var(--bad); }
   .fold summary { min-height:48px; display:flex; align-items:center; justify-content:space-between; font-weight:600; cursor:pointer; list-style:none; } .fold summary::-webkit-details-marker { display:none; } .fold summary::after { content:""; width:9px; height:9px; margin:0 8px; border:solid var(--accent); border-width:0 3px 3px 0; transform:translateY(-3px) rotate(45deg); } .fold[open] summary::after { transform:translateY(3px) rotate(-135deg); }
   .fold .line { display:flex; align-items:center; gap:8px; border-top:1px solid var(--line); min-height:48px; } .fold .line span { flex:1; min-width:0; overflow-wrap:anywhere; } .fold .line button { border:0; background:none; min-height:48px; min-width:48px; padding:0 8px; color:var(--bad); font:inherit; font-weight:600; }
   #bpUnsub .alt { display:block; padding:12px 0 2px; }
-  @media (min-width:900px) { #bMain, #browse.reading #bMain { display:flex; flex:0 0 44%; border-right:1px solid var(--line); } #bPrev, #browse.reading #bPrev { display:block; padding:0 28px 24px; } #browse:not(.reading) #bPrev > * { display:none; } #browse:not(.reading) #bPrev::before { content:"Pick an email to read it here."; display:block; padding:80px 0; text-align:center; color:var(--muted); } #bpBack { display:none !important; } #bpBody { max-width:70ch; } }
+  @media (min-width:900px) { #bMain, #browse.reading #bMain { display:flex; flex:0 0 44%; border-right:1px solid var(--line); } #bPrev, #browse.reading #bPrev { display:flex; } #bpMail, #bpStay { padding-left:28px; padding-right:28px; } #bpBar .btn { flex:0 1 160px; } #bpSheet { right:auto; width:min(480px, calc(100% - 16px)); } #browse:not(.reading) #bPrev > * { display:none; } #browse:not(.reading) #bPrev::before { content:"Pick an email to read it here."; display:block; padding:80px 0; text-align:center; color:var(--muted); } #bpBack { display:none !important; } #bpBody { max-width:70ch; } }
 </style>
 </head>
 <body class="nobar">
@@ -161,11 +164,14 @@
   </div>
   <div id="bPrev">
     <div id="bpHead"><button class="btn" id="bpBack">‹ List</button><label><input type="checkbox" id="bpTick">Select</label><span class="muted" id="bpPos"></span><button class="btn" id="bpPrev" aria-label="Previous email">‹</button><button class="btn" id="bpNext" aria-label="Next email">›</button></div>
-    <h2 class="pageName">Email preview</h2>
+    <div id="bpStay"><h2 class="pageName">Email preview</h2><div id="bpFrom"></div></div>
+    <div id="bpMail">
     <dl id="bpInfo"></dl>
-    <div id="bpUnsub" hidden></div>
     <div id="bpBody"></div><p class="muted" id="bpNote" role="status"></p>
-    <a id="bpWeb" target="_blank" rel="noopener noreferrer">Open in Gmail</a>
+    <a id="bpWeb" target="_blank" rel="noopener noreferrer">Open in Gmail</a></div>
+    <div id="bpSheet" hidden><h2 class="pageName">Process this email</h2><div id="bpUnsub"></div></div>
+    <div id="bpDone" role="status" hidden></div>
+    <div id="bpBar"><button class="btn main" id="bpGo" aria-controls="bpSheet" aria-expanded="false">Process ▴</button><button class="btn bad" id="bpBin1">Bin this one</button><button class="btn bad" id="bpBinAll"></button></div>
   </div>
 </dialog>
 
@@ -188,6 +194,9 @@
   <label class="sw">Sync between my devices<input type="checkbox" id="sSync"></label>
   <p class="muted" id="syncText" role="status"></p>
   <button class="btn" id="syncDel" style="width:100%">Delete the synced copy</button>
+  <h3>Blocked senders</h3>
+  <label class="sw">Block in Gmail too, with a filter<input type="checkbox" id="sRules"></label>
+  <p class="muted" id="rulesText" role="status"></p>
   <h3>Google's list of dangerous sites</h3>
   <p class="muted">Optional. Checks unsubscribe links when you open an email. In your Google Cloud project, turn on the <b>Safe Browsing API</b>, then under Credentials create an API key, limit it to that API, and paste it here.</p>
   <label class="f">Safe Browsing key<input type="text" id="sSite" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
@@ -247,12 +256,12 @@
   </ul>
   <p><b>Browse and filter emails</b>, or say <b>browse</b>: filter by sender, domain, words, dates and attachments, rank them, and tap the arrows button to reverse the order. Tap an email there, or in a sender's list, to read it, or tick several and bin them together. In Keywords, put "quote marks" around a phrase, and a minus in front of a word to leave it out.</p>
   <p>Reading an email there doesn't mark it as read. It's shown as plain text with no pictures, so the sender can't tell you've opened it, and it isn't saved.</p>
-  <p>Under an opened email's details, the app checks its unsubscribe link and suggests what to do. You choose:</p>
+  <p>With an email open, tap <b>Process</b> in the bottom-left corner. The app checks its unsubscribe link and suggests what to do. You choose:</p>
   <ul>
     <li><b>Unsubscribe</b>: one tap where the sender supports it, otherwise their page or an email to send. It tells them your address is in use, so only for senders you know. Never type a password on an unsubscribe page.</li>
-    <li><b>Bin</b>: bins their emails. The sender isn't told.</li>
+    <li><b>Bin this one</b>, along the bottom, bins the open email straight away and moves to the next, with an Undo. <b>Bin all</b> asks first, then bins everything from that sender. The sender isn't told.</li>
     <li><b>Report spam</b>: moves their emails to Gmail's Spam. The sender isn't told.</li>
-    <li><b>Block</b>: bins their emails now, and new ones each time you open this app. It can't do that while the app is closed. To unblock, open <b>Marked</b> and tap Clear.</li>
+    <li><b>Block</b>: bins their emails now, and adds a filter to your Gmail so new ones go straight to the Bin, even with this app closed. Protected and grey-listed subjects are left alone. Gmail's filters can occasionally catch a very similar address. To unblock, open <b>Marked</b> and tap Clear, which removes the filter too.</li>
   </ul>
   <p>The checks show who is behind a link, not whether they're honest. A tick means no problem was found, not that it's certainly safe. The dangerous-site check uses Google Safe Browsing, which can miss sites or be wrong.</p>
   <p>Sizes are estimates: Gmail is asked which emails are over certain sizes, and up to 600 of the largest are then looked up exactly.</p>
@@ -273,7 +282,7 @@
   const BANKS = ["anz.co.nz", "anz.com", "asb.co.nz", "bnz.co.nz", "westpac.co.nz", "kiwibank.co.nz", "tsb.co.nz", "co-operativebank.co.nz", "sbsbank.co.nz", "heartland.co.nz", "rabobank.co.nz", "rabobank.com"];
 
   // ---------- settings (this phone only, not in the shared settings export) ----------
-  const cfg = Object.assign({ skip: [], phrases: [], grey: [], marks: [], clientId: "", report: "", sync: true, listen: true, rate: 1, rank: "count" }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
+  const cfg = Object.assign({ skip: [], phrases: [], grey: [], marks: [], clientId: "", report: "", sync: true, rules: true, listen: true, rate: 1, rank: "count" }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
   cfg.skip = (Array.isArray(cfg.skip) ? cfg.skip : []).map(C.cleanSkip).filter(Boolean);
   ["phrases", "grey"].forEach(k => { cfg[k] = [...new Set((Array.isArray(cfg[k]) ? cfg[k] : []).map(C.cleanPhrase).filter(Boolean))]; });
   cfg.marks = (Array.isArray(cfg.marks) ? cfg.marks : []).filter(p => p && C.MARKS[p.mark] && C.parseFrom(p.addr).addr === p.addr).map(p => ({ addr: p.addr, mark: p.mark, name: String(p.name || p.addr).slice(0, 80), day: String(p.day || "") }));
@@ -441,7 +450,7 @@
       };
       await Promise.all([1, 2, 3, 4].map(worker));
       if (!alive()) return; note();
-      const cut = await sweep(); if (!alive()) return; if (cut) tell("Binned " + C.plural(cut, "email") + " from blocked senders. Undo is in History.");
+      rulesSoon(); const cut = await sweep(); if (!alive()) return; if (cut) tell("Binned " + C.plural(cut, "email") + " from blocked senders. Undo is in History.");
       if (!sized) {
         me.sizing = true; draw(); const g = new Map(ids.map(id => [id, C.BANDS[0][1]])); let top = [];
         for (const [over, typical] of C.BANDS.slice(1)) { top = await box.list(base() + " larger:" + over, false, () => alive()); if (!alive()) return; top.forEach(id => { if (g.has(id)) g.set(id, typical); }); if (!top.length) break; }
@@ -512,15 +521,34 @@
     }
     return n;
   }
+  // Keeps Gmail's own filters in step with the blocked senders, so new emails are binned even with this app closed.
+  // Only filters of exactly the kind this app makes are touched, and only for senders blocked or unblocked here.
+  const canFilter = () => !!mail && !mail.demo && cfg.rules && Auth.canFilter();
+  let ruling = Promise.resolve();
+  function rules(freed) { return ruling = ruling.catch(() => {}).then(() => rulesNow(freed)); }
+  async function rulesNow(freed) {
+    if (!canFilter()) return false; const box = mail, mine = cfg.ruleIds = cfg.ruleIds && typeof cfg.ruleIds === "object" ? cfg.ruleIds : {};
+    const want = new Set(cfg.marks.filter(p => p.mark === "blocked" && !off(p.addr)).map(p => p.addr)); if (!want.size && !Object.keys(mine).length && !freed) return true;
+    const words = [...new Set([...cfg.phrases, ...cfg.grey])], q = C.phraseQuery(words), have = new Map();
+    for (const f of await box.rules.list()) {
+      const a = C.blockedBy(f); if (!a) continue; const known = (mine[a] || {}).id === f.id, ours = want.has(a) || known || a === freed; if (!ours) continue;
+      const same = (known ? mine[a].q : f.criteria.negatedQuery || "") === q;   // the protected and grey phrases it leaves alone
+      if (want.has(a) && same && !have.has(a)) have.set(a, f.id); else await box.rules.remove(f.id);
+    }
+    for (const a of want) mine[a] = { id: have.get(a) || await box.rules.add(C.blockFilter(a, words)), q };
+    for (const a of Object.keys(mine)) if (!want.has(a)) delete mine[a];
+    saveCfg(); return true;
+  }
+  const rulesSoon = freed => { rules(freed).catch(e => tell("Couldn't update the filter in Gmail. " + e.message)); };
   // From an opened email: bin, report or block. only: just this one email.
   async function actOn(k, a, id, only) {
-    let n = 0; const before = undo[undo.length - 1];
-    if (k === "block") { if (held(a) || off(a)) throw new Error("That sender is protected."); setMark(a, "blocked"); n = await sweep(a); }
+    let n = 0, rule = false, note = ""; const before = undo[undo.length - 1];
+    if (k === "block") { if (held(a) || off(a)) throw new Error("That sender is protected."); setMark(a, "blocked"); try { rule = await rules(); } catch (e) { if (e.signIn) throw e; note = "The filter in Gmail wasn't made: " + e.message; } n = await sweep(a); }
     else {
       const c = only ? { list: [id] } : await checked(theirs(a), a); if (c.bad) throw new Error(MIXED); if (cfg.grey.length && !only) await flagged();
       n = await binSome(c.list, !only && c.list.length > 1, true, k === "spam" ? SPAMLOT : "", k === "spam"); if (!n) throw new Error("Those emails are protected or flagged, so they were left alone.");
     }
-    const u = undo[undo.length - 1]; return { n, undo: n && u !== before ? u : null };
+    const u = undo[undo.length - 1]; return { n, rule, note, undo: n && u !== before ? u : null };
   }
   async function askAll() {
     const inside = level === "emails", a = inside ? group : (now() || {}).addr; if (a === undefined) return;
@@ -805,10 +833,11 @@
 
   // ---------- marks: kept on this phone only, nothing changes in Gmail. The list can be saved as a file for the laptop ----------
   function setMark(a, v) {
+    const freed = markOf(a) === "blocked" && v !== "blocked";
     const t = Date.now(); cfg.marks.forEach(p => { if (p.addr === a || (v === "target" && p.mark === "target")) cfg.markT[p.addr] = t; }); cfg.markT[a] = t; syncSoon();
     cfg.marks = cfg.marks.filter(p => p.addr !== a && !(v === "target" && p.mark === "target"));
     if (C.MARKS[v]) cfg.marks.push({ addr: a, mark: v, name: names.get(a) || a, day: C.dayKey(Date.now()) });
-    saveCfg(); changed();
+    saveCfg(); changed(); if (freed) rulesSoon(a);
   }
   function askMark(a) {
     const box = $("markPick"), had = markOf(a); box.textContent = ""; $("markWho").textContent = names.get(a) || a;
@@ -878,7 +907,7 @@
       finally { syncing = null; drawSync(); }
     })();
   }
-  function syncTap() { if (!Auth.canSync()) Auth.signIn(cfg.clientId, cfg.email, true); else sync(); }
+  function syncTap() { if (!Auth.canSync()) Auth.signIn(cfg.clientId, cfg.email, true, cfg.rules); else sync(); }
   function drawSync() {
     const t = !cfg.sync ? "Sync is off." : syncBad ? syncBad : !Auth.canSync() ? "Sync starts once you've signed in." : syncAt ? "Synced " + new Date(syncAt).toLocaleTimeString("en-NZ", { hour: "numeric", minute: "2-digit" }) + (Object.keys(others).length ? ", with " + C.plural(Object.keys(others).length, "other device") : "") : "Syncing…";
     const act = cfg.sync && mail && !mail.demo && !Auth.canSync() ? ["Not syncing yet. Tap ", "here", " to sign in again. If Google shows tick boxes, tick them all."] : syncBad ? [syncBad + " Tap ", "here", " to try again."] : null;
@@ -904,12 +933,12 @@
   }
 
   // ---------- never-touch list ----------
-  function putSkip(list) { list.forEach(e => { if (!cfg.skip.includes(e)) cfg.skip.push(e); cfg.skipT[e] = Date.now(); }); cfg.skip.sort(); saveCfg(); purge(); syncSoon(); }
+  function putSkip(list) { list.forEach(e => { if (!cfg.skip.includes(e)) cfg.skip.push(e); cfg.skipT[e] = Date.now(); }); cfg.skip.sort(); saveCfg(); purge(); syncSoon(); if (mail) rulesSoon(); }
   function putPhrase(p, on) {
-    cfg.phrases = cfg.phrases.filter(x => x !== p); if (on) cfg.phrases.push(p); cfg.phrases.sort(); cfg.phraseT[p] = Date.now(); saveCfg(); drawSkip(); syncSoon(); shield = null;
+    cfg.phrases = cfg.phrases.filter(x => x !== p); if (on) cfg.phrases.push(p); cfg.phrases.sort(); cfg.phraseT[p] = Date.now(); saveCfg(); drawSkip(); syncSoon(); shield = null; if (mail) rulesSoon();
     if (scan) { stopScan(); startScan(true); } if (on) dropSafe().catch(problem); else if (mail) tell("Removed. Tap Refresh to include those emails.");
   }
-  function putGrey(p, on) { cfg.grey = cfg.grey.filter(x => x !== p); if (on) cfg.grey.push(p); cfg.grey.sort(); cfg.greyT[p] = Date.now(); saveCfg(); drawSkip(); syncSoon(); if (mail) { changed(); flagged().catch(problem); } }
+  function putGrey(p, on) { cfg.grey = cfg.grey.filter(x => x !== p); if (on) cfg.grey.push(p); cfg.grey.sort(); cfg.greyT[p] = Date.now(); saveCfg(); drawSkip(); syncSoon(); if (mail) { rulesSoon(); changed(); flagged().catch(problem); } }
   function addGrey(t) { const p = C.cleanPhrase(t); if (!p) { tell("Type a word or phrase from the subject."); return false; } putGrey(p, true); return true; }
   function addPhrase(t) { const p = C.cleanPhrase(t); if (!p) { tell("Type a word or phrase from the subject."); return false; } putPhrase(p, true); return true; }
   function addSkip(t) {
@@ -938,7 +967,7 @@
   // ---------- start screen ----------
   function showStart(note) {
     $("upLink").textContent = "‹ Home"; $("start").hidden = false; $("main").hidden = $("player").hidden = true; document.body.classList.add("nobar"); drawSkip();
-    $("startNote").textContent = note || (Auth.validId(cfg.clientId) ? "You'll go to Google's own page to sign in, then come straight back. Tick both boxes if it shows them: Gmail, and the app's own Drive data for sync." + (cfg.email ? "" : " First time here? Add your bank and anyone else to the never-touch lists below before you sign in.") : "First put your Google client ID in Settings (the cog at the top). Until then, practise with pretend emails.");
+    $("startNote").textContent = note || (Auth.validId(cfg.clientId) ? "You'll go to Google's own page to sign in, then come straight back. Tick the boxes if it shows them: Gmail, the app's own Drive data for sync, and Gmail settings so blocked senders are binned by Gmail itself." + (cfg.email ? "" : " First time here? Add your bank and anyone else to the never-touch lists below before you sign in.") : "First put your Google client ID in Settings (the cog at the top). Until then, practise with pretend emails.");
     $("signIn").disabled = !Auth.validId(cfg.clientId);
   }
   function showMain() { $("start").hidden = true; $("main").hidden = $("player").hidden = false; document.body.classList.remove("nobar"); draw(); }
@@ -972,7 +1001,7 @@
   document.querySelectorAll(".skipAdd").forEach(b => { const i = b.parentNode.querySelector(".skipIn"); b.onclick = () => { if (addSkip(i.value)) i.value = ""; }; i.onkeydown = e => { if (e.key === "Enter") b.click(); }; });
   [[".phrAdd", ".phrIn", addPhrase], [".greyAdd", ".greyIn", addGrey]].forEach(([add, inp, fn]) => document.querySelectorAll(add).forEach(b => { const i = b.parentNode.querySelector(inp); b.onclick = () => { if (fn(i.value)) i.value = ""; }; i.onkeydown = e => { if (e.key === "Enter") b.click(); }; }));
   document.querySelectorAll(".banks").forEach(b => { b.onclick = () => { putSkip(BANKS); tell("Added. Check your own bank is in the list."); }; });
-  $("signIn").onclick = () => Auth.signIn(cfg.clientId, cfg.email, cfg.sync);
+  $("signIn").onclick = () => Auth.signIn(cfg.clientId, cfg.email, cfg.sync, cfg.rules);
   $("sSync").onchange = e => { cfg.sync = e.target.checked; saveCfg(); syncBad = ""; drawSync(); if (cfg.sync) sync(); };
   $("syncDel").onclick = async e => { if (!confirmTwice(e.target, "Tap again to delete it")) return; try { if (!mail || mail.demo || !Auth.canSync()) throw new Error("Sign in first."); await syncing; cfg.sync = false; saveCfg(); $("sSync").checked = false; clearTimeout(syncT); await mail.drive.remove(); others = {}; dbDo(s => s.delete("others")); drawSync(); changed(); $("syncText").textContent = "Deleted from Google Drive, and sync is off on this device. Turn it off on your others too, or they'll put it back."; } catch (x) { $("syncText").textContent = x.message; } };
   $("tryDemo").onclick = () => { reset(); shield = null; flagKey = ""; mail = demo(); email = "practice@example.com"; showMain(); flagged().catch(() => {}); startScan(true); };
@@ -980,7 +1009,7 @@
     $, mk, num, cfg, saveCfg, off, held, markOf, isFlag, base, sizeOf, need, problem, sized: () => sized,
     S: { get mail() { return mail; }, get ids() { return ids; }, get owner() { return owner; }, get names() { return names; }, get unread() { return unread; }, get meta() { return meta; } },
     async bin(list, label) { const n = await binSome(list, false, list.length > 1, label); if (!n) await dropSafe(); return { n, undo: n && undo.length ? undo[undo.length - 1] : null }; },
-    theirs, act: actOn, oneTap, badSite, siteKey: () => mail && !mail.demo ? cfg.siteKey || "" : "", counts() { const m = new Map(); ids.forEach(id => { const a = owner.get(id); if (a) m.set(a, (m.get(a) || 0) + 1); }); return m; },
+    theirs, canFilter, act: actOn, oneTap, badSite, siteKey: () => mail && !mail.demo ? cfg.siteKey || "" : "", counts() { const m = new Map(); ids.forEach(id => { const a = owner.get(id); if (a) m.set(a, (m.get(a) || 0) + 1); }); return m; },
     async history(a) { const L = theirs(a), last = L[L.length - 1]; if (last) await need([last]); const m = meta.get(last); return { n: theirs(a).length, first: m ? m.date : 0 }; },
     async undo(u) { return undo.includes(u) ? (await bringBack(u)).length : 0; },
     closed() { if (level === "emails") { const at = emails[pos]; emails = idsOf(group); pos = Math.max(0, emails.indexOf(at)); if (!emails.length) level = "groups"; } if (mail) changed(); }   // back to the sender you were on
@@ -998,16 +1027,22 @@
   $("markMail").onclick = () => email1("Marked Gmail senders " + new Date().toLocaleDateString("en-NZ"), markLines);
   $("mailOk").onclick = () => { const v = $("mailIn").value.trim(); if (!C.parseFrom(v).addr) { $("mailBad").textContent = "That doesn't look like an email address."; return; } cfg.report = v; cfg.reportT = Date.now(); saveCfg(); syncSoon(); $("mailTo").close(); if (afterMail) afterMail(); };
   $("helpBtn").onclick = () => $("help").showModal();
-  $("setBtn").onclick = () => { $("sListen").checked = cfg.listen; $("sRate").value = String(cfg.rate); $("sId").value = cfg.clientId; $("sSite").value = cfg.siteKey || ""; $("sReport").value = cfg.report; $("sSync").checked = cfg.sync; drawSync(); $("redir").textContent = Auth.redirect(); drawSkip(); $("settings").showModal(); };
+  $("setBtn").onclick = () => { $("sListen").checked = cfg.listen; $("sRate").value = String(cfg.rate); $("sId").value = cfg.clientId; $("sSite").value = cfg.siteKey || ""; $("sReport").value = cfg.report; $("sSync").checked = cfg.sync; drawRules(); drawSync(); $("redir").textContent = Auth.redirect(); drawSkip(); $("settings").showModal(); };
   $("sListen").onchange = e => { cfg.listen = e.target.checked; saveCfg(); }; $("sRate").onchange = e => { cfg.rate = +e.target.value; saveCfg(); };
+  function drawRules() {
+    $("sRules").checked = cfg.rules; const b = $("rulesText"); b.textContent = !cfg.rules ? "Off. New emails from blocked senders are binned only when this app is open. Filters already made stay in Gmail." : Auth.canFilter() ? "On. Gmail bins their new emails as they arrive. You can see the filters in Gmail's own settings." : "";
+    if (cfg.rules && !Auth.canFilter()) { const a = mk("button", "link", "here"); a.type = "button"; a.onclick = () => Auth.signIn(cfg.clientId, cfg.email, cfg.sync, true); b.append("Tap ", a, " to sign in and allow it. Tick the box for Gmail settings."); }
+  }
+  $("sRules").onchange = e => { cfg.rules = e.target.checked; saveCfg(); drawRules(); if (mail) rulesSoon(); };
   $("sSite").onchange = e => { const v = e.target.value.trim(); if (v && !/^[\w.-]{30,120}$/.test(v)) { tell("That doesn't look like a Google API key."); return; } cfg.siteKey = v; saveCfg(); };
   $("sId").onchange = e => { const v = e.target.value.trim(); if (v && !Auth.validId(v)) { tell("That doesn't look like a client ID. It ends in apps.googleusercontent.com."); return; } cfg.clientId = v; saveCfg(); if (!$("start").hidden) showStart(); };
   $("forget").onclick = async () => { const kept = await sync(); Auth.forget(); reset(); mail = null; delete cfg.email; saveCfg(); await dbDo(s => s.clear()); $("settings").close(); showStart("Signed out, and this device's copy of your email list is cleared. " + (kept ? "Your lists, marks and history are safe in your Google Drive and come back when you sign in." : "Your never-touch list, marks and progress stay here, but History can no longer restore. Emails you've binned can still be restored in Gmail itself for 30 days.")); };
   document.querySelectorAll("[data-close]").forEach(b => { b.onclick = () => b.closest("dialog").close(); });
 
   const back = Auth.finish();
-  if (back && back !== "ok") showStart(back); else if (Auth.token()) { showStart("Connecting to Gmail…"); begin(); }
-  else { const going = Auth.auto(cfg.clientId, cfg.email, cfg.sync); showStart(going ? "Signing you in with Google…" : ""); }
+  if (back === "ok") { if (Auth.canFilter()) cfg.rulesOk = true; else if (cfg.rules) { cfg.rules = false; tell("Gmail settings wasn't allowed, so blocking works only while this app is open. You can change that in Settings."); } saveCfg(); }   // not asked again until it's switched back on
+  if (back && back !== "ok") showStart(back + (cfg.rules && !cfg.rulesOk && /yourself/.test(back) ? " It will ask for one new permission, Gmail settings, so blocked senders can be binned by Gmail itself." : "")); else if (Auth.token()) { showStart("Connecting to Gmail…"); begin(); }
+  else { const going = Auth.auto(cfg.clientId, cfg.email, cfg.sync, cfg.rules); showStart(going ? "Signing you in with Google…" : ""); }
 })();
 </script>
 <script src="app_version.js"></script><script src="../version.js"></script>

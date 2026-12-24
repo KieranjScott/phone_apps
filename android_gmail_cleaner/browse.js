@@ -148,29 +148,52 @@
     function panel(on) { $("bPanel").hidden = !on; typing = ""; if (on) fill(); head(); }
 
     // ---------- reading one email ----------
-    async function read(id) {
+    async function read(id, keep) {
+      shown = null; if (!keep) tellDone = "";
       cur = id; el.classList.add("reading"); const i = rows.indexOf(id), m = S.meta.get(id), body = $("bpBody"); paint();
       $("bpPrev").disabled = i <= 0; $("bpNext").disabled = i < 0 || i >= rows.length - 1; $("bpTick").checked = picked.has(id); $("bpTick").disabled = heldId(id); $("bpPos").textContent = i < 0 ? "" : num(i + 1) + " of " + num(rows.length);
-      header(id, m); sure = ""; leave(id, m, null);
-      body.textContent = m ? m.preview : ""; $("bpNote").textContent = "Getting the email…"; $("bPrev").scrollTop = 0; $("bpWeb").href = "https://mail.google.com/mail/#all/" + id;
+      header(id, m); sure = ""; all1 = false; sheet(false); leave(id, m, null); lower(id, m);
+      body.textContent = m ? m.preview : ""; $("bpNote").textContent = "Getting the email…"; $("bpMail").scrollTop = 0; $("bpWeb").href = "https://mail.google.com/mail/#all/" + id;
       try {
-        if (!m) { await P.need([id]); if (cur !== id) return; if (!S.meta.has(id) || !fits(id)) { shut(); return rebuild(true); } return read(id); }
+        if (!m) { await P.need([id]); if (cur !== id) return; if (!S.meta.has(id) || !fits(id)) { shut(); return rebuild(true); } return read(id, keep); }
         let t = texts.get(id); if (!t) { const r = await S.mail.full(id, m.addr); if (!r) { if (cur === id) $("bpNote").textContent = "This email is no longer in Gmail."; return; } const w = bodyLink(r.html, r.text), u = r.unsub || {}; const RANK = { good: 0, unsure: 1, bad: 2 }; const chk = r.check || { sender: "unknown", signed: [] }; t = { check: chk, unsub: [w, u.web !== w && u.web, u.mail].filter(Boolean).map(x => { const k = C.checkLink(x, m.addr, chk); if (x === u.web && r.signedLink && k.level === "unsure" && chk.sender === "real") Object.assign(k, { level: "good", why: "Google confirms the email is from " + C.owner(domain(m.addr)) + ", and the link was signed as part of it." }); return Object.assign({ u: x, one: x === r.one && chk.sender === "real" }, k); }).sort((a, b) => RANK[a.level] - RANK[b.level] || b.one - a.one), files: r.files, to: r.to, cc: r.cc, reply: r.reply, text: C.tidyBody(r.text || htmlText(r.html)) }; texts.set(id, t); if (texts.size > 30) texts.delete(texts.keys().next().value); }
         if (cur !== id) return; body.textContent = t.text || m.preview || "(No text in this email.)"; $("bpNote").textContent = t.text ? "" : "This email has no text, only pictures. This is Gmail's own preview.";
-        header(id, m, t); leave(id, m, t); checks(id, m, t);
+        header(id, m, t); shown = [id, m, t]; leave(id, m, t); lower(id, m); checks(id, m, t);
       } catch (e) { if (cur === id && !fail(e)) $("bpNote").textContent = "Couldn't get the whole email. " + e.message; }
     }
     function header(id, m, t) {   // who, when and what, one labelled line each. To, Cc and attachments arrive with the whole email
-      const h = $("bpInfo"); h.textContent = ""; if (!m) return;
+      const h = $("bpInfo"), who = $("bpFrom"); h.textContent = who.textContent = ""; if (!m) return;   // who it's from stays put while the rest scrolls
+      who.append(mk("b", "", m.name || m.addr || "Unknown sender"), mk("span", "", m.addr || "No address given"));
       const line = (k, v) => { if (!v) return; const d = mk("dd"); d.append(v); h.append(mk("dt", "", k), d); };
-      line("From", m.name === m.addr ? "" : m.name); line("Email", m.addr || "No address given"); if (t) { line("To", t.to); line("Cc", t.cc); if (t.reply && C.parseFrom(t.reply).addr !== m.addr) line("Reply to", t.reply); }
+      if (t) { line("To", t.to); line("Cc", t.cc); if (t.reply && C.parseFrom(t.reply).addr !== m.addr) line("Reply to", t.reply); }
       line("Date", m.date ? new Date(m.date).toLocaleString("en-NZ", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : ""); line("Subject", mk("b", "", m.subject)); line("Status", S.unread.has(id) ? "Unread" : "Read"); if (P.sizeOf(id)) line("Size", C.fileSize(P.sizeOf(id)));
       if (t && t.files.length) { const g = mk("span"); t.files.forEach(x => g.append(mk("span", "bFile", "📎 " + x.name + (x.size ? " · " + C.fileSize(x.size) : "")))); line("Attached", g); }
     }
     // Unsubscribe, bin, report or block: the checks, a suggestion, then you choose. Nothing happens until it's tapped.
+    // The choices stay out of the way behind one button, which keeps its place while the email scrolls.
+    function sheet(on) { $("bpSheet").hidden = !on; $("bpGo").textContent = on ? "✕ Close" : "Process ▴"; $("bpGo").setAttribute("aria-expanded", String(on)); if (on) $("bpSheet").scrollTop = 0; }
+    $("bpGo").onclick = () => { sure = ""; if (shown) leave(...shown); sheet($("bpSheet").hidden); };
+    let shown = null, tellDone = "";   // the email whose choices are ready, and what was just binned
+    function lower(id, m) {   // the buttons along the bottom
+      const n = m ? P.theirs(m.addr).length : 0, no = !m || working || heldId(id); $("bpBin1").disabled = no; $("bpBinAll").disabled = no || !shown || !m.addr; $("bpBinAll").textContent = "Bin all" + (n ? " " + num(n) : "");
+      const d = $("bpDone"); d.hidden = !tellDone; d.textContent = tellDone; if (tellDone && lastUndo) { const b = mk("button", "link", "Undo"); b.id = "bpUndo"; b.onclick = undoOne; d.append(b); }
+    }
+    $("bpBinAll").onclick = () => { if (!shown || working) return; sure = "bin"; all1 = true; leave(...shown); sheet(true); };
+    $("bpBin1").onclick = async () => {   // straight away, then on to the next one. Undo is right there
+      const id = cur, i = rows.indexOf(id), m = S.meta.get(id); if (!id || !m || working) return; working = true; lower(id, m); let r = null, e = null;
+      try { r = await P.act("bin", m.addr, id, true); } catch (x) { e = x; } working = false;
+      if (e) { if (!fail(e)) { tellDone = e.message; lastUndo = null; lower(id, m); } return; }
+      lastUndo = r.undo; back1 = id; picked.delete(id); rebuild(true); tellDone = "Binned: " + m.subject.slice(0, 40) + "."; const next = rows[Math.min(Math.max(i, 0), rows.length - 1)];
+      if (cur !== id) { bar(); return; } if (next) read(next, true); else { direct = false; shut(); $("bCount").textContent = "Binned 1. " + $("bCount").textContent; }
+    };
+    let back1 = "", all1 = false;
+    async function undoOne() {
+      if (working || !lastUndo) return; working = true; const u = lastUndo; let n = 0;
+      try { n = await P.undo(u); lastUndo = null; } catch (e) { working = false; fail(e); return; } working = false; tellDone = n ? "Brought back." : ""; rebuild(true); if (rows.includes(back1)) read(back1, true); else lower(cur, S.meta.get(cur));
+    }
     let sure = "";   // the choice waiting for a yes
     function leave(id, m, t) {
-      const h = $("bpUnsub"); h.textContent = ""; h.hidden = !t || !m || !m.addr; if (h.hidden) return;
+      const h = $("bpUnsub"); h.textContent = ""; $("bpGo").hidden = !m || !m.addr; if ($("bpGo").hidden) return; if (!t) { h.append(mk("p", "muted", "Checking how to unsubscribe…")); return; }
       const a = m.addr, x = t.info || {}, L = t.unsub, top = L[0] || null, mail = u => u.startsWith("mailto:"), site = u => new URL(u).hostname.replace(/^www\./, ""), asked = (cfg.asked || {})[a] || 0;
       const adv = C.advise({ chk: t.check, link: top, hist: x.hist, threat: x.threat, twin: x.twin, asked, date: m.date, now: Date.now() }), all = P.theirs(a), risky = !!x.threat || (top && top.level === "bad") || t.check.sender === "fake";
       if (x.hist && adv.act) { const v = mk("p", "chk " + (adv.act === "unsub" ? "good" : "bad")); v.append(mk("b", "", "Suggestion: " + adv.title), " " + adv.why); h.append(v); }
@@ -178,14 +201,14 @@
       if (top) row(top.level, top.why); else row("", "No unsubscribe link in this email.");
       if (top) x.threat ? row("bad", "Google lists this site as suspected of " + x.threat + ".") : x.threat === "" ? row("good", "Not on Google's list of dangerous sites.") : row("", x.lookup ? "Google's list of dangerous sites " + x.lookup + "." : P.siteKey() ? "Checking Google's list of dangerous sites…" : "Google's list of dangerous sites isn't set up. See Settings.");
       row("", x.hist ? C.plural(x.hist.n, "email") + " from this address here" + (x.hist.first ? ", the oldest from " + new Date(x.hist.first).toLocaleDateString("en-NZ", { month: "long", year: "numeric" }) : "") + "." : "Looking up your history with them…");
-      if (asked) row("", "You asked them to stop on " + new Date(asked).toLocaleDateString("en-NZ", { day: "numeric", month: "short", year: "numeric" }) + "."); h.append(ul);
+      if (asked) row("", "You asked them to stop on " + new Date(asked).toLocaleDateString("en-NZ", { day: "numeric", month: "short", year: "numeric" }) + ".");
       const note = w => h.append(mk("p", "muted", w)), main = k => "btn" + (adv.act === k && x.hist ? " main" : "");
       const mark = () => { if (S.mail && !S.mail.demo) { cfg.asked = Object.assign({}, cfg.asked, { [a]: Date.now() }); P.saveCfg(); } };
       const link = (u, cls, words) => { const e = mk("a", cls, words); e.href = u; if (!mail(u)) { e.target = "_blank"; e.rel = "noopener noreferrer"; } e.addEventListener("click", mark); return e; };
       if (sure) {
-        const n = adv.only ? 1 : all.length, who = adv.only ? "this email" : (n === 1 ? "the 1 email" : "all " + num(n) + " emails") + " from " + (S.names.get(a) || a);
-        h.append(mk("p", "ask", sure === "spam" ? "Move " + who + " to Gmail's Spam?" : sure === "block" ? "Block them? This bins " + who + " now, and any new ones each time you open this app." : "Bin " + who + "?"));
-        const r = mk("div", "row"), y = mk("button", "btn main", "Yes"), no = mk("button", "btn", "No"); y.id = "bpYes"; no.id = "bpNo"; y.disabled = no.disabled = working; no.onclick = () => { sure = ""; leave(id, m, t); }; y.onclick = () => act(sure, id, m, t, adv.only); r.append(y, no); h.append(r); if (t.said) note(t.said); return;
+        const one = adv.only && !all1, n = one ? 1 : all.length, who = one ? "this email" : (n === 1 ? "the 1 email" : "all " + num(n) + " emails") + " from " + (S.names.get(a) || a);
+        h.append(mk("p", "ask", sure === "spam" ? "Move " + who + " to Gmail's Spam?" : sure === "block" ? "Block them? This bins " + who + " now, and " + (P.canFilter() ? "Gmail bins new ones as they arrive, even with this app closed." : "any new ones each time you open this app.") : "Bin " + who + "?"));
+        const r = mk("div", "row"), y = mk("button", "btn main", "Yes"), no = mk("button", "btn", "No"); y.id = "bpYes"; no.id = "bpNo"; y.disabled = no.disabled = working; no.onclick = () => { sure = ""; if (all1) { all1 = false; sheet(false); } leave(id, m, t); }; y.onclick = () => act(sure, id, m, t, one); r.append(y, no); h.append(r); if (t.said) note(t.said); return;
       }
       if (top) {
         const words = risky ? "Unsubscribe anyway" : "Unsubscribe";
@@ -194,10 +217,10 @@
       }
       if (P.held(a)) note("This sender is parked or on hold, so their emails can't be binned.");
       else {
-        const r = mk("div", "row"), b = (k, w) => { const e = mk("button", main(k), w); e.dataset.act = k; e.onclick = () => { sure = k; t.said = ""; leave(id, m, t); }; r.append(e); };
-        b("bin", adv.only || all.length < 2 ? "Bin" : "Bin all " + num(all.length)); b("spam", "Report spam"); if (!adv.only && P.markOf(a) !== "blocked") b("block", "Block"); h.append(r);
+        const r = mk("div", "row"), b = (k, w) => { const e = mk("button", main(k), w); e.dataset.act = k; e.onclick = () => { sure = k; all1 = false; t.said = ""; leave(id, m, t); }; r.append(e); };
+        b("bin", adv.only ? "Bin this one" : all.length < 2 ? "Bin" : "Bin all " + num(all.length)); b("spam", "Report spam"); if (!adv.only && P.markOf(a) !== "blocked") b("block", "Block"); h.append(r);
       }
-      if (top) { if (top.one && !risky) h.append(link(top.u, "alt", "Or open their page, " + site(top.u))); L.slice(1).forEach(y => h.append(link(y.u, "alt", (mail(y.u) ? "Or unsubscribe by email" : "Or try the other link, " + site(y.u)) + { good: "", unsure: " (not sure about it)", bad: " (be careful)" }[y.level]))); }
+      h.append(ul); if (top) { if (top.one && !risky) h.append(link(top.u, "alt", "Or open their page, " + site(top.u))); L.slice(1).forEach(y => h.append(link(y.u, "alt", (mail(y.u) ? "Or unsubscribe by email" : "Or try the other link, " + site(y.u)) + { good: "", unsure: " (not sure about it)", bad: " (be careful)" }[y.level]))); }
     }
     async function tap(id, m, t, x, mark) {
       const show = () => { if (cur === id) leave(id, m, t); }; t.sending = true; t.said = "Sending…"; show();
@@ -209,7 +232,7 @@
       try { r = await P.act(k, m.addr, id, only); } catch (x) { e = x; }
       working = false; sure = ""; t.said = ""; if (e) { if (fail(e)) return; leave(id, m, t); $("bpNote").textContent = e.message; return; }
       lastUndo = r.undo; picked = new Set(); bad = ""; loading = ""; direct = false; shut(); rebuild(true);
-      $("bCount").textContent = (k === "spam" ? "Reported " + num(r.n) + " as spam. " : k === "block" ? "Blocked, and binned " + num(r.n) + ". " : "Binned " + num(r.n) + ". ") + $("bCount").textContent;
+      $("bCount").textContent = (k === "spam" ? "Reported " + num(r.n) + " as spam. " : k === "block" ? "Blocked" + (r.rule ? " in Gmail too" : "") + ", and binned " + num(r.n) + ". " + (r.note ? r.note + " " : "") : "Binned " + num(r.n) + ". ") + $("bCount").textContent;
     }
     async function checks(id, m, t) {   // your history with the sender, and Google's list. Each shows as it arrives
       const x = t.info = t.info || {}, show = () => { if (cur === id && !sure) leave(id, m, t); };
@@ -250,7 +273,7 @@
     $("bAll").onchange = e => { asking = false; if (e.target.checked) { rows.filter(free).forEach(x => picked.add(x)); const left = rows.length - rows.filter(free).length; if (left) { bad = "Left out " + C.plural(left, "flagged, parked or held email") + "."; } } else { picked = new Set(); bad = ""; } $("bpTick").checked = picked.has(cur); paint(); };
     $("bNone").onclick = () => { picked = new Set(); bad = ""; $("bpTick").checked = false; paint(); }; $("bBin").onclick = ask; $("bYes").onclick = bin; $("bNo").onclick = () => { asking = false; bar(); }; $("bUndo").onclick = undo;
     $("bpBack").onclick = shut; $("bpPrev").onclick = () => move(-1); $("bpNext").onclick = () => move(1); $("bpTick").onchange = e => { e.target.checked ? picked.add(cur) : picked.delete(cur); asking = false; paint(); };
-    el.addEventListener("cancel", e => { if (el.classList.contains("reading")) { e.preventDefault(); shut(); } else if (!$("bPanel").hidden) { e.preventDefault(); panel(false); } });   // the phone's back button closes one layer at a time
+    el.addEventListener("cancel", e => { if (el.classList.contains("reading")) { e.preventDefault(); if ($("bpSheet").hidden) shut(); else sheet(false); } else if (!$("bPanel").hidden) { e.preventDefault(); panel(false); } });   // the phone's back button closes one layer at a time
     el.addEventListener("close", () => { clearTimeout(want); step++; loading = ""; P.closed(); });
     el.addEventListener("keydown", e => { if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== "checkbox") return; if (cur && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); move(e.key === "ArrowDown" ? 1 : -1); } });
 

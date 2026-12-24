@@ -250,6 +250,15 @@
     <li><b>Block:</b> after a yes, bins that sender's emails, then any new ones after each scan while the app is open. This is the only binning done without a tap each time. Never-touch senders, protected subjects and grey-listed emails are still left alone, each lot is in History, and undoing it unblocks the sender. The list of blocked senders is synced with the other marks.</li>
     <li><b>Scope:</b> the Android Gmail cleaner page only. No outside code is used, and no new Google permission.</li>
   </ul>
+  <h3>Approval record: Gmail filters for blocked senders (built in Android Gmail cleaner 1.16.0)</h3>
+  <ul>
+    <li><b>Approved by:</b> Kieran Scott (owner), 25 December 2026, by voice, after being told it needs one more Google permission, to manage his Gmail settings.</li>
+    <li><b>Permission asked for:</b> <code>gmail.settings.basic</code>, the one Google requires for filters. It also covers other basic Gmail settings, such as signatures and the holiday reply, but the page has no code that reads or changes those.</li>
+    <li><b>What it does:</b> when he blocks a sender, adds one Gmail filter that puts their new emails in the Bin, except those with a protected or grey-listed phrase in the subject. Unblocking removes it. The page reads his list of filters to find its own, and changes only filters of exactly that kind, for senders blocked or unblocked in the app.</li>
+    <li><b>Difference from before:</b> Gmail does this binning itself, with the app closed, so those emails aren't in the app's History. They stay in Gmail's Bin for 30 days.</li>
+    <li><b>Turning it off:</b> a switch in that page's Settings stops the page asking for the permission. Filters already made stay until the sender is unblocked with it on, or they are deleted in Gmail.</li>
+    <li><b>Scope:</b> the Android Gmail cleaner page only. No new address is contacted.</li>
+  </ul>
   <h3>Approval record: Google Drive sync (built in Android Gmail cleaner 1.3.0)</h3>
   <ul>
     <li><b>Approved by:</b> Kieran Scott (owner), 24 December 2026, by voice, after being told the app could read and write only its own hidden folder, and that his sender names, marks and history would be kept there.</li>
