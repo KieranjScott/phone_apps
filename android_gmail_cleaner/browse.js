@@ -81,6 +81,7 @@
     }
     async function getMonths(y) { if (when.open.has(y)) return; const ids = S.ids.filter(id => when.get(id) === y), keys = []; for (let i = 12; i >= 1; i--) keys.push(y + "-" + String(i).padStart(2, "0")); if (ids.length) await edges(ids, 0, ids.length, keys); when.open.add(y); }
     function rebuild(stay) {
+      if (!stay) did = "";
       const top = view.scrollTop, mine = new Set(S.ids); let L = S.ids.filter(shows);
       if (wide && order) { const seen = new Set(order); L = L.filter(id => !seen.has(id)).concat(order.filter(id => mine.has(id) ? shows(id) : extra.has(id) && other(id))); }
       rows = C.sortEmails(L, by(), rev(), { owner: S.owner, names: S.names, size: P.sizeOf, subject: id => (S.meta.get(id) || {}).subject });
@@ -91,7 +92,7 @@
     }
     const other = id => { const a = S.owner.get(id), m = S.meta.get(id), c = f.cols; return !P.hidden(id) && !(a !== undefined && (!C.colHas(c.sender, a) || !C.colHas(c.domain, domain(a)))) && !(m && (!C.colHas(c.subject, subjectKey(m)) || !C.dateHas(c.date, ofDate(m.date)))); };   // emails in other folders: Gmail did most of the filtering
     async function apply(stay) {   // words, dates and kinds of attachment are looked up by Gmail; the rest is worked out here
-      const me = ++step, q = C.browseQuery(f), k = q + "|" + P.base(); bad = ""; asking = false; head();
+      const me = ++step, q = C.browseQuery(f), k = q + "|" + P.base(); bad = ""; did = ""; asking = false; head();
       try {
         if (f.cols.file || f.cols.date) { loading = "Asking Gmail…"; head(); if (f.cols.file) await getKinds(); if (f.cols.date) { await getYears(); for (const k of f.cols.date.set) if (k.length > 4) await getMonths(k.slice(0, 4)); } if (me !== step) return; }
         if (!q) { hits = null; hitKey = ""; }
@@ -121,14 +122,17 @@
       if (f.from) add("From " + C.shortDay(f.from), () => { f.from = ""; }); if (f.to) add("To " + C.shortDay(f.to), () => { f.to = ""; });
       return L;
     }
+    // What was just done stays up for 6 seconds, or until the next thing you do: a redraw in the background doesn't wipe it.
+    let did = "", didT = 0;
+    function tell(t) { did = t; clearTimeout(didT); didT = setTimeout(() => { did = ""; if (el.open) head(); }, 6000); head(); }
     function head() {
       const only = sole(); $("bName").textContent = only ? "" : "Browse emails"; if (only) $("bName").append(mk("span", "pre", "Emails from "), S.names.get(only) || only);
-      const can = P.hasFolders() && P.folderId() !== "ALL"; const fl = P.flagTotal(); const flt = filtering(); $("bOnly").hidden = !flt; $("bOnly").setAttribute("aria-pressed", String(onlyHits)); $("bWide").hidden = !can && !fl && !flt; $("bEvery").hidden = !can; $("bFlags").hidden = !fl; $("bFlags").textContent = "⚑ Flagged " + (cfg.hideFlagged ? "hidden" : "shown"); $("bFlags").setAttribute("aria-pressed", String(!cfg.hideFlagged)); $("bFlags").setAttribute("aria-label", (cfg.hideFlagged ? "Show" : "Hide") + " flagged emails"); $("bEvery").setAttribute("aria-pressed", String(wide)); $("bFirst").hidden = !wide; $("bFirst").textContent = P.folderName() + " first"; $("bFirst").setAttribute("aria-pressed", String(cfg.hereFirst !== false));
+      const can = P.hasFolders() && P.folderId() !== "ALL"; const fl = P.flagTotal(); const flt = filtering(); $("bOnly").hidden = !flt; $("bOnly").setAttribute("aria-pressed", String(onlyHits)); $("bWide").hidden = !can && !fl && !flt && cfg.flagView === "all"; $("bEvery").hidden = !can; P.drawFlagSel($("bFlags")); $("bEvery").setAttribute("aria-pressed", String(wide)); $("bFirst").hidden = !wide; $("bFirst").textContent = P.folderName() + " first"; $("bFirst").setAttribute("aria-pressed", String(cfg.hereFirst !== false));
       const L = chips(), n = hit.size, open = !$("bPanel").hidden;
       $("bFilter").textContent = "Filters" + (L.length ? " (" + L.length + ")" : "") + (open ? " ▴" : " ▾"); $("bFilter").setAttribute("aria-expanded", String(open));
       $("bSort").value = by(); $("bDir").textContent = "⇅ " + C.SORTS[by()][rev() ? 2 : 1]; $("bDir").setAttribute("aria-label", "Reverse the order. Now: " + C.SORTS[by()][rev() ? 2 : 1]);
       const known = S.ids.reduce((k, id) => k + (S.owner.has(id) ? 1 : 0), 0), part = known < S.ids.length && (f.cols.sender || f.cols.domain || by() === "sender" || by() === "domain" || by() === "count");
-      $("bCount").textContent = bad || loading || (L.length ? num(n - [...extra].filter(id => hit.has(id)).length) + " of " : "") + C.plural(S.ids.length, "email") + (P.folderName() ? " in " + P.folderName() : "") + (wide && order ? ", plus " + num(extra.size) + " in other folders" : "") + (part ? " · only " + Math.floor(known / S.ids.length * 100) + "% sorted by sender so far" : "");
+      $("bCount").textContent = bad || loading || (did ? did + " " : "") + (L.length ? num(n - [...extra].filter(id => hit.has(id)).length) + " of " : "") + C.plural(S.ids.length, "email") + (P.folderName() ? " in " + P.folderName() : "") + (wide && order ? ", plus " + num(extra.size) + " in other folders" : "") + (part ? " · only " + Math.floor(known / S.ids.length * 100) + "% sorted by sender so far" : "");
       $("bCount").classList.toggle("warn", !!bad); $("bShow").textContent = loading || "Show " + C.plural(n, "email");
       const c = $("bChips"); c.textContent = ""; c.hidden = !L.length; if (L.length) c.append(mk("span", "muted", "Filters:"));
       L.forEach(([t, undo]) => { const b = mk("button", "chip", t + "  ✕"); b.setAttribute("aria-label", "Remove filter " + t); b.onclick = () => { undo(); fill(); apply(); }; c.append(b); });
@@ -141,7 +145,7 @@
       $("bBin").hidden = !n || asking; $("bBin").disabled = working; $("bNone").hidden = !n || asking; b.hidden = asking; $("bAsk").hidden = !asking; $("bUndo").hidden = !!n || !lastUndo; $("bUndo").disabled = working;
     }
     // "Select all" leaves grey-listed emails and parked or held senders; a flagged email can still be ticked by itself.
-    const parked = id => { const a = S.owner.get(id); return a !== undefined && P.held(a); }, heldId = id => extra.has(id) || parked(id), free = id => hit.has(id) && !heldId(id) && !P.isFlag(id) && !P.isFiled(id);
+    const parked = id => { const a = S.owner.get(id); return a !== undefined && P.held(a); }, heldId = id => extra.has(id) || parked(id) || P.isProt(id), free = id => hit.has(id) && !heldId(id) && !P.isFlag(id) && !P.isFiled(id);
     const tagged = list => P.tags(list).map(x => { const e = mk("span", "tag", x.name); e.style.background = x.colour; return e; });
     let want = 0;
     function paint() {
@@ -152,8 +156,8 @@
         const m = S.meta.get(id), r = mk("div", "bRow" + (filtering() && !onlyHits ? hit.has(id) ? " hit" : " dim" : "") + (id === cur ? " now" : "") + (S.unread.has(id) || (extra.has(id) && m && m.boxes && m.boxes.includes("UNREAD")) ? " new" : "")), l = mk("label", "bTick"), c = mk("input"), b = mk("button", "bOpen"), a = S.owner.get(id);
         r.style.top = (from + i) * ROW + "px"; c.type = "checkbox"; c.checked = picked.has(id); c.disabled = heldId(id) || working || !hit.has(id); c.dataset.id = id; c.setAttribute("aria-label", "Select " + (m ? m.subject : "email")); c.onchange = () => { c.checked ? picked.add(id) : picked.delete(id); asking = false; if (id === cur) $("bpTick").checked = c.checked; bar(); }; l.append(c);
         const t = mk("span", "bL1"); t.append(mk("b", "", (m && m.name) || (a !== undefined && S.names.get(a)) || a || "…"), mk("span", "s", m ? C.when(m.date) : ""));
-        const s = mk("span", "bL2"); if (P.isFlag(id)) s.append(mk("span", "badge flag", "⚑")); if (P.riskOf(id)) s.append(mk("span", "badge flag", "⚠ Dangerous link")); if (parked(id)) s.append(mk("span", "badge", C.MARKS[P.markOf(a)].name)); s.append(m ? (P.isFlag(id) ? P.marked(m.subject) : m.subject) : "…");
-        const p = mk("span", "bL3"); if (m && P.hasFolders() && (wide || P.isFiled(id))) p.append(...tagged(m.boxes || [P.folderId()])); p.append((att && att.has(id) ? "📎 " : "") + (P.sizeOf(id) && by() === "size" ? C.mb(P.sizeOf(id)) + " · " : "") + (m ? m.preview : ""));
+        const s = mk("span", "bL2"); if (P.isFlag(id)) s.append(mk("span", "badge flag", "⚑")); if (P.isProt(id)) s.append(mk("span", "badge prot", "🛡 Protected")); if (P.riskOf(id)) s.append(mk("span", "badge flag", "⚠ Dangerous link")); if (parked(id)) s.append(mk("span", "badge", C.MARKS[P.markOf(a)].name)); s.append(m ? (P.isFlag(id) ? P.marked(m.subject) : m.subject) : "…");
+        const p = mk("span", "bL3"); if (m && P.hasFolders() && (wide || (P.isFiled(id) && !P.isProt(id)))) p.append(...tagged(m.boxes || [P.folderId()])); p.append((att && att.has(id) ? "📎 " : "") + (P.sizeOf(id) && by() === "size" ? C.mb(P.sizeOf(id)) + " · " : "") + (m ? m.preview : ""));
         b.append(t, s, p); b.dataset.id = id; b.onclick = () => read(id); r.append(l, b); inner.append(r);
       });
       if (focus && focus[0]) { const x = [...inner.querySelectorAll("[data-id]")].find(e => e.dataset.id === focus[0] && e.className === focus[1]); if (x) x.focus({ preventScroll: true }); }
@@ -223,7 +227,7 @@
 
     // ---------- reading one email ----------
     async function read(id, keep) {
-      shown = null; if (!keep) tellDone = "";
+      shown = null; tellLink = null; tellPlain = false; if (!keep) tellDone = "";
       cur = id; el.classList.add("reading"); const i = rows.indexOf(id), m = S.meta.get(id), body = $("bpBody"); paint();
       $("bpPrev").disabled = i <= 0; $("bpNext").disabled = i < 0 || i >= rows.length - 1; $("bpTick").checked = picked.has(id); $("bpTick").disabled = heldId(id) || !hit.has(id); $("bpPos").textContent = i < 0 ? "" : num(i + 1) + " of " + num(rows.length);
       header(id, m); sure = ""; all1 = false; sheet(false); leave(id, m, null); lower(id, m);
@@ -245,25 +249,34 @@
       who.append(mk("b", "", m.name || m.addr || "Unknown sender"), mk("span", "", m.addr || "No address given"), (() => { const e = mk("span", "", "Folder: "); if (t && P.hasFolders()) e.append(...tagged(t.boxes)); else e.append(t ? t.where : "…"); return e; })());
       const line = (k, v) => { if (!v) return; const d = mk("dd"); d.append(v); h.append(mk("dt", "", k), d); };
       if (t) { line("To", t.to); line("Cc", t.cc); if (t.reply && C.parseFrom(t.reply).addr !== m.addr) line("Reply to", t.reply); }
-      line("Date", m.date ? new Date(m.date).toLocaleString("en-NZ", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : ""); { const b = mk("b"); b.append(P.isFlag(id) ? P.marked(m.subject) : m.subject); line("Subject", b); } line("Status", S.unread.has(id) || (extra.has(id) && t && t.boxes.includes("UNREAD")) ? "Unread" : "Read"); if (P.sizeOf(id)) line("Size", C.fileSize(P.sizeOf(id)));
+      line("Date", m.date ? new Date(m.date).toLocaleString("en-NZ", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : ""); { const b = mk("b"); b.append(P.isFlag(id) ? P.marked(m.subject) : m.subject); line("Subject", b); } line("Status", S.unread.has(id) || (extra.has(id) && t && t.boxes.includes("UNREAD")) ? "Unread" : "Read"); if (P.isProt(id)) line("Protection", mk("span", "badge prot", "🛡 Protected")); if (P.sizeOf(id)) line("Size", C.fileSize(P.sizeOf(id)));
       if (t && t.files.length) { const g = mk("span"); t.files.forEach(x => g.append(mk("span", "bFile", "📎 " + x.name + (x.size ? " · " + C.fileSize(x.size) : "")))); line("Attached", g); }
     }
     // Unsubscribe, bin, report or block: the checks, a suggestion, then you choose. Nothing happens until it's tapped.
     // The choices stay out of the way behind one button, which keeps its place while the email scrolls.
     function sheet(on) { $("bpSheet").hidden = !on; $("bpGo").textContent = on ? "✕ Close" : "Process ▴"; $("bpGo").setAttribute("aria-expanded", String(on)); if (on) $("bpSheet").scrollTop = 0; }
     $("bpGo").onclick = () => { sure = ""; if (shown) leave(...shown); sheet($("bpSheet").hidden); };
-    let shown = null, tellDone = "";   // the email whose choices are ready, and what was just binned
+    let shown = null, tellDone = "", tellLink = null, tellPlain = false;   // the email whose choices are ready, and what was just binned
     function lower(id, m) {   // the buttons along the bottom
-      const n = m ? P.theirs(m.addr).length : 0, no = !m || working || heldId(id); $("bpBin1").disabled = no; $("bpMove").hidden = !P.hasFolders(); $("bpMove").disabled = !m || working || !shown || extra.has(id); $("bpBinAll").disabled = no || !shown || !m.addr; $("bpBinAll").textContent = "Bin all" + (n ? " " + num(n) : "");
-      const d = $("bpDone"); d.hidden = !tellDone; d.textContent = tellDone; if (tellDone && lastUndo) { const b = mk("button", "link", "Undo"); b.id = "bpUndo"; b.onclick = undoOne; d.append(b); }
+      const n = m ? P.theirs(m.addr).length : 0, no = !m || working || heldId(id); $("bpBin1").disabled = no; $("bpMove").hidden = !P.hasFolders(); $("bpMove").disabled = !m || working || !shown || extra.has(id); $("bpBinAll").disabled = !m || working || !shown || !m.addr || !n || extra.has(id) || parked(id); { const on = !!m && P.isProt(id), b = $("bpProt"); b.textContent = on ? "Protected" : "Protect"; b.setAttribute("aria-pressed", String(on)); b.disabled = !m || working; } $("bpBinAll").textContent = "Bin all" + (n ? " " + num(n) : "");
+      const d = $("bpDone"); d.hidden = !tellDone; d.textContent = tellDone; if (tellDone && tellLink) { const b = mk("button", "link", tellLink[0]); b.id = "bpLink"; b.onclick = tellLink[1]; d.append(b); } else if (tellDone && lastUndo && !tellPlain) { const b = mk("button", "link", "Undo"); b.id = "bpUndo"; b.onclick = undoOne; d.append(b); }
     }
     $("bpBinAll").onclick = () => { if (!shown || working) return; sure = "bin"; all1 = true; leave(...shown); sheet(true); };
+    async function guardOne(on) {
+      const id = cur, m = S.meta.get(id); if (!id || !m || working) return; working = true; tellLink = null; tellPlain = true; tellDone = on ? "Protecting…" : "Unprotecting…"; lower(id, m); let e = null;
+      try { await P.protect(id, on); } catch (x) { e = x; } working = false; if (e && fail(e)) return;
+      if (!e && on) picked.delete(id); if (cur !== id) { paint(); return; } tellDone = e ? e.message : on ? "Protected. It won't be binned." : "Not protected any more."; const t = texts.get(id); header(id, m, t); if (shown && t) leave(id, m, t); $("bpTick").checked = picked.has(id); $("bpTick").disabled = heldId(id) || !hit.has(id); lower(id, m); paint();
+    }
+    $("bpProt").onclick = () => {   // protecting is one tap; taking it off is two
+      const id = cur, m = S.meta.get(id); if (!m || working) return; if (!P.isProt(id)) { guardOne(true); return; }
+      tellPlain = true; tellDone = "This email is protected."; tellLink = ["Unprotect", () => guardOne(false)]; lower(id, m);
+    };
     $("bpBin1").onclick = async () => {   // straight away, then on to the next one. Undo is right there
       const id = cur, i = rows.indexOf(id), m = S.meta.get(id); if (!id || !m || working) return; working = true; lower(id, m); let r = null, e = null;
       try { r = await P.act("bin", m.addr, id, true); } catch (x) { e = x; } working = false;
       if (e) { if (!fail(e)) { tellDone = e.message; lastUndo = null; lower(id, m); } return; }
       lastUndo = r.undo; back1 = id; picked.delete(id); rebuild(true); tellDone = "Binned: " + m.subject.slice(0, 40) + "."; const next = rows[Math.min(Math.max(i, 0), rows.length - 1)];
-      if (cur !== id) { bar(); return; } if (next) read(next, true); else { direct = false; shut(); $("bCount").textContent = "Binned 1. " + $("bCount").textContent; }
+      if (cur !== id) { bar(); return; } if (next) read(next, true); else { direct = false; shut(); tell("Binned 1."); }
     };
     $("bpMove").onclick = () => {
       if (!shown || working) return; const [id, m, t] = shown; sheet(false);
@@ -271,7 +284,7 @@
         if (working) return; working = true; const i = rows.indexOf(id); lower(id, m); let u = null, e = null; try { u = await P.moveOne(id, to, t.boxes); } catch (x) { e = x; } working = false;
         if (e) { if (!fail(e)) { tellDone = e.message; lastUndo = null; lower(id, m); } return; }
         texts.delete(id); lastUndo = u; back1 = id; picked.delete(id); extra.delete(id); if (order) order = order.filter(x => x !== id); rebuild(true); tellDone = "Moved to " + to.name + "."; const next = rows.includes(id) ? id : rows[Math.min(Math.max(i, 0), rows.length - 1)];
-        if (cur !== id) { bar(); return; } if (next) read(next, true); else { direct = false; shut(); $("bCount").textContent = tellDone + " " + $("bCount").textContent; }
+        if (cur !== id) { bar(); return; } if (next) read(next, true); else { direct = false; shut(); tell(tellDone); }
       });
     };
     let back1 = "", all1 = false;
@@ -309,7 +322,7 @@
       else if (P.held(a)) note("This sender is parked or on hold, so their emails can't be binned.");
       else {
         const r = mk("div", "row"), b = (k, w) => { const e = mk("button", main(k), w); e.dataset.act = k; e.onclick = () => { sure = k; all1 = false; t.said = ""; leave(id, m, t); }; r.append(e); };
-        b("bin", adv.only ? "Bin this one" : all.length < 2 ? "Bin" : "Bin all " + num(all.length)); b("spam", "Report spam"); if (!adv.only && P.markOf(a) !== "blocked") b("block", "Block"); h.append(r);
+        if (P.isProt(id)) note("This email is protected, so it stays."); if (!(P.isProt(id) && adv.only)) { b("bin", adv.only ? "Bin this one" : all.length < 2 ? "Bin" : "Bin all " + num(all.length)); b("spam", "Report spam"); if (!adv.only && P.markOf(a) !== "blocked") b("block", "Block"); h.append(r); }
       }
       h.append(ul); if (top) { if (top.one && !risky) h.append(link(top.u, "alt", "Or open their page, " + site(top.u))); L.slice(1).forEach(y => h.append(link(y.u, "alt", (mail(y.u) ? "Or unsubscribe by email" : "Or try the other link, " + site(y.u)) + { good: "", unsure: " (not sure about it)", bad: " (be careful)" }[y.level]))); }
     }
@@ -323,7 +336,7 @@
       try { r = await P.act(k, m.addr, id, only); } catch (x) { e = x; }
       working = false; sure = ""; t.said = ""; if (e) { if (fail(e)) return; leave(id, m, t); $("bpNote").textContent = e.message; return; }
       lastUndo = r.undo; picked = new Set(); bad = ""; loading = ""; direct = false; shut(); rebuild(true);
-      $("bCount").textContent = (k === "spam" ? "Reported " + num(r.n) + " as spam. " : k === "block" ? "Blocked" + (r.rule ? " in Gmail too" : "") + ", and binned " + num(r.n) + ". " + (r.note ? r.note + " " : "") : "Binned " + num(r.n) + ". ") + $("bCount").textContent;
+      tell((k === "spam" ? "Reported " + num(r.n) + " as spam. " : k === "block" ? "Blocked" + (r.rule ? " in Gmail too" : "") + ", and binned " + num(r.n) + ". " + (r.note ? r.note + " " : "") : "Binned " + num(r.n) + ". ").trim());
     }
     async function checks(id, m, t) {   // your history with the sender, and Google's list. Each shows as it arrives
       const x = t.info = t.info || {}, show = () => { if (cur === id && !sure) leave(id, m, t); };
@@ -344,25 +357,25 @@
       if (working) return; const L = [...picked], at = rows.indexOf(cur), gone = new Set(L); working = true; asking = false; loading = "Binning…"; paint();
       try { const r = await P.bin(L, C.browseLabel(f, S.names)); lastUndo = r.undo; picked = new Set(); bad = ""; loading = "";
         const next = gone.has(cur) ? rows.slice(at).find(x => !gone.has(x)) || "" : cur; working = false; rebuild(true); if (next !== cur) next ? read(next) : shut();
-        $("bCount").textContent = "Binned " + num(r.n) + (r.n < L.length ? ". " + num(L.length - r.n) + " protected, so left alone" : "") + ". " + $("bCount").textContent;
+        tell("Binned " + num(r.n) + (r.n < L.length ? ". " + num(L.length - r.n) + " protected, so left alone" : "") + ".");
       } catch (e) { working = false; if (!fail(e)) { rebuild(true); } } finally { working = false; loading = ""; bar(); }
     }
     async function undo() {
-      if (working || !lastUndo) return; working = true; loading = "Bringing them back…"; head();
-      try { const n = await P.undo(lastUndo); lastUndo = null; loading = ""; working = false; rebuild(true); $("bCount").textContent = "Brought back " + C.plural(n, "email") + ". " + $("bCount").textContent; } catch (e) { working = false; fail(e); } finally { working = false; loading = ""; bar(); }
+      if (working || !lastUndo) return; working = true; did = ""; loading = "Bringing them back…"; head();
+      try { const n = await P.undo(lastUndo); lastUndo = null; loading = ""; working = false; rebuild(true); tell("Brought back " + C.plural(n, "email") + "."); } catch (e) { working = false; fail(e); } finally { working = false; loading = ""; bar(); }
     }
 
     // ---------- buttons ----------
     Object.entries(C.SORTS).forEach(([k, v]) => $("bSort").add(new Option(v[0], k))); 
     $("bSort").onchange = e => { cfg.browseBy = e.target.value; cfg.browseRev = false; P.saveCfg(); apply(); }; $("bDir").onclick = () => { cfg.browseRev = !rev(); P.saveCfg(); rebuild(); };
     $("bFilter").onclick = () => panel($("bPanel").hidden); $("bShow").onclick = () => panel(false); $("bClear").onclick = clear;
-    $("bFlags").onclick = () => { P.flagsShown(!!cfg.hideFlagged); rebuild(true); };
+    $("bFlags").onchange = e => { P.setFlagView(e.target.value); rebuild(); };
     $("bEvery").onclick = () => { wide = !wide; apply(); }; $("bFirst").onclick = () => { cfg.hereFirst = cfg.hereFirst === false; P.saveCfg(); rebuild(); };
     let typeT = 0; $("bWords").oninput = e => { f.words = e.target.value; clearTimeout(typeT); typeT = setTimeout(apply, 700); }; $("bWords").onkeydown = e => { if (e.key === "Enter") { clearTimeout(typeT); panel(false); apply(); } };
     $("bOnly").onclick = () => { onlyHits = !onlyHits; rebuild(); };
     [["bWhere", "where"], ["bMatch", "match"], ["bFrom", "from"], ["bTo", "to"]].forEach(([i, k]) => { $(i).onchange = e => { f[k] = e.target.value; apply(); }; });
     let raf = 0; view.onscroll = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; paint(); }); }; addEventListener("resize", () => { if (el.open) paint(); });
-    $("bAll").onchange = e => { asking = false; if (e.target.checked) { rows.filter(free).forEach(x => picked.add(x)); const left = hit.size - rows.filter(free).length; if (left) { bad = "Left out " + C.plural(left, "flagged, parked or held email") + "."; } } else { picked = new Set(); bad = ""; } $("bpTick").checked = picked.has(cur); paint(); };
+    $("bAll").onchange = e => { asking = false; if (e.target.checked) { rows.filter(free).forEach(x => picked.add(x)); const left = hit.size - rows.filter(free).length; if (left) { bad = "Left out " + C.plural(left, "protected, flagged, parked or held email") + "."; } } else { picked = new Set(); bad = ""; } $("bpTick").checked = picked.has(cur); paint(); };
     $("bNone").onclick = () => { picked = new Set(); bad = ""; $("bpTick").checked = false; paint(); }; $("bBin").onclick = ask; $("bYes").onclick = bin; $("bNo").onclick = () => { asking = false; bar(); }; $("bUndo").onclick = undo;
     $("bpBack").onclick = shut; $("bpPrev").onclick = () => move(-1); $("bpNext").onclick = () => move(1); $("bpTick").onchange = e => { e.target.checked ? picked.add(cur) : picked.delete(cur); asking = false; paint(); };
     el.addEventListener("cancel", e => { if (el.classList.contains("reading")) { e.preventDefault(); if ($("bpSheet").hidden) shut(); else sheet(false); } else if (!$("bPanel").hidden) { e.preventDefault(); panel(false); } });   // the phone's back button closes one layer at a time
