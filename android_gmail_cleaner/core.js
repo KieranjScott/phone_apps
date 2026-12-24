@@ -45,6 +45,8 @@
     const parts = []; let at = 0; hit.sort((x, y) => x[0] - y[0]).forEach(([a, z]) => { if (z <= at) return; if (a > at) parts.push([subject.slice(at, a), false]); parts.push([subject.slice(Math.max(a, at), z), true]); at = z; });
     if (at < subject.length) parts.push([subject.slice(at), false]); return { found, parts };
   };
+  // Every dangerous site found in an email, each once. hits: [name, kind of danger]. The first is the one named in short messages.
+  Core.riskOf = hits => { const all = []; hits.forEach(([n, what]) => { const site = n.split("/")[0]; if (!all.some(x => x.site === site)) all.push({ what, site }); }); return all.length ? { what: all[0].what, site: all[0].site, all } : ""; };
   Core.phraseQuery = list => list.length ? "{" + list.map(p => 'subject:"' + p + '"').join(" ") + "}" : "";
   // What every search starts with: never your own emails, chats or drafts, never anyone on the list.
   Core.baseQuery = (list, phrases) => ["-from:me", "-in:chats", "-in:drafts"].concat(list.map(e => "-from:" + e), (phrases || []).map(p => '-subject:"' + p + '"')).join(" ");

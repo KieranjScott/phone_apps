@@ -49,7 +49,7 @@
     const domain = a => a.split("@")[1] || "";
 
     // ---------- working out the list ----------
-    const listable = id => { const a = S.owner.get(id); return !(a !== undefined && P.off(a)) && !P.hidden(id); };
+    const listable = id => { const a = S.owner.get(id); return !(a !== undefined && P.off(a)) && (!!f.risky || !P.hidden(id)); };   // the "to look at" list shows every dangerous one, hidden flags or not
     const filtering = () => Object.keys(f.cols).length > 0 || !!hits || !!f.risky, shows = id => onlyHits || !filtering() ? fits(id) : listable(id);
     const sole = () => { const c = f.cols.sender; return c && !c.not && c.set.size === 1 ? [...c.set][0] : ""; };
     const fits = (id, but) => {   // but: leave this column's own filter out, to see what its list should offer
@@ -127,7 +127,7 @@
     function tell(t) { did = t; clearTimeout(didT); didT = setTimeout(() => { did = ""; if (el.open) head(); }, 6000); head(); }
     function head() {
       const only = sole(); $("bName").textContent = only ? "" : "Browse emails"; if (only) $("bName").append(mk("span", "pre", "Emails from "), S.names.get(only) || only);
-      const can = P.hasFolders() && P.folderId() !== "ALL"; const fl = P.flagTotal(); const flt = filtering(); $("bOnly").hidden = !flt; $("bOnly").setAttribute("aria-pressed", String(onlyHits)); $("bWide").hidden = !can && !fl && !flt && cfg.flagView === "all"; $("bEvery").hidden = !can; P.drawFlagSel($("bFlags")); $("bEvery").setAttribute("aria-pressed", String(wide)); $("bFirst").hidden = !wide; $("bFirst").textContent = P.folderName() + " first"; $("bFirst").setAttribute("aria-pressed", String(cfg.hereFirst !== false));
+      const can = P.hasFolders() && P.folderId() !== "ALL"; const fl = P.flagTotal(); const flt = filtering(); $("bOnly").hidden = !flt; $("bOnly").setAttribute("aria-pressed", String(onlyHits)); $("bWide").hidden = !can && !fl && !flt && P.flagView() === "all"; $("bEvery").hidden = !can; P.drawFlagBtn($("bFlags")); $("bEvery").setAttribute("aria-pressed", String(wide)); $("bFirst").hidden = !wide; $("bFirst").textContent = P.folderName() + " first"; $("bFirst").setAttribute("aria-pressed", String(cfg.hereFirst !== false));
       const L = chips(), n = hit.size, open = !$("bPanel").hidden;
       $("bFilter").textContent = "Filters" + (L.length ? " (" + L.length + ")" : "") + (open ? " ▴" : " ▾"); $("bFilter").setAttribute("aria-expanded", String(open));
       $("bSort").value = by(); $("bDir").textContent = "⇅ " + C.SORTS[by()][rev() ? 2 : 1]; $("bDir").setAttribute("aria-label", "Reverse the order. Now: " + C.SORTS[by()][rev() ? 2 : 1]);
@@ -241,6 +241,10 @@
     }
     function why(id, m) {   // why it's flagged, in words. The matching words are highlighted in the subject
       const w = $("bpWhy"), risk = m && P.riskOf(id); w.textContent = ""; w.hidden = !m || !(P.isFlag(id) || risk); if (w.hidden) return;
+      const words = P.isFlag(id) ? C.phraseSpots(m.subject, cfg.grey).found : [], sites = risk ? risk.all || [risk] : [], L = [];   // one line for each reason, when there are several
+      words.forEach(x => L.push([mk("mark", "", x), " is in the subject, and on your grey list."])); if (P.isFlag(id) && !words.length) L.push(["The subject matches a phrase on your grey list."]);
+      sites.forEach(x => L.push([mk("b", "", "Dangerous link: "), mk("mark", "", x.site), " is on Google's list, suspected of " + x.what + "."]));
+      if (L.length > 1) { const o = mk("ol"); L.forEach(x => { const li = mk("li"); li.append(...x); o.append(li); }); w.append(mk("b", "", "⚑ " + L.length + " flags on this email"), o); return; }
       if (P.isFlag(id)) { const f = C.phraseSpots(m.subject, cfg.grey).found, p = mk("p"); p.append(mk("b", "", "⚑ Flagged. ")); if (f.length) { p.append("The subject has "); f.forEach((x, i) => p.append(i ? (i === f.length - 1 ? " and " : ", ") : "", mk("mark", "", x))); p.append(", from your grey list."); } else p.append("Gmail matched the subject to a phrase on your grey list."); w.append(p); }
       if (risk) { const p = mk("p"); p.append(mk("b", "", "⚠ Dangerous link. "), "Google lists " + risk.site + " as suspected of " + risk.what + "."); w.append(p); }
     }
@@ -369,7 +373,7 @@
     Object.entries(C.SORTS).forEach(([k, v]) => $("bSort").add(new Option(v[0], k))); 
     $("bSort").onchange = e => { cfg.browseBy = e.target.value; cfg.browseRev = false; P.saveCfg(); apply(); }; $("bDir").onclick = () => { cfg.browseRev = !rev(); P.saveCfg(); rebuild(); };
     $("bFilter").onclick = () => panel($("bPanel").hidden); $("bShow").onclick = () => panel(false); $("bClear").onclick = clear;
-    $("bFlags").onchange = e => { P.setFlagView(e.target.value); rebuild(); };
+    $("bFlags").onclick = P.openFlags;
     $("bEvery").onclick = () => { wide = !wide; apply(); }; $("bFirst").onclick = () => { cfg.hereFirst = cfg.hereFirst === false; P.saveCfg(); rebuild(); };
     let typeT = 0; $("bWords").oninput = e => { f.words = e.target.value; clearTimeout(typeT); typeT = setTimeout(apply, 700); }; $("bWords").onkeydown = e => { if (e.key === "Enter") { clearTimeout(typeT); panel(false); apply(); } };
     $("bOnly").onclick = () => { onlyHits = !onlyHits; rebuild(); };
@@ -390,6 +394,7 @@
         onlyHits = true; wide = !!(o && o.all); extra = new Set(); order = null; if (P.hasFolders()) P.folders().then(() => { if (el.open) paint(); }, () => {}); direct = !!(o && o.id); cur = ""; bad = ""; el.classList.remove("reading"); $("bPanel").hidden = true; if (!el.open) el.showModal(); fill(); const go = apply(); if (direct) go.then(() => { if (el.open && direct) read(o.id); });
         if (attFor !== S.mail) attached().then(() => { if (el.open) paint(); }).catch(fail);
       },
+      flags() { if (el.open) rebuild(); },   // the flag choices have changed
       tick() { if (el.open && !tickT && !working) tickT = setTimeout(() => { tickT = 0; if (el.open && !working && !loading) rebuild(true); }, 1200); }   // the scan is still filling in senders
     };
   };

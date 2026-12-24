@@ -193,15 +193,14 @@
   // Google Safe Browsing. The link isn't sent: its site and folder names are scrambled into codes, and only the first 4 bytes
   // of each go to Google, which answers with any full codes that start that way. This page's own address goes too, so a key locked to this website is accepted. Returns the kind of danger, or "".
   const BADSITE = { 1: "harmful software", 2: "scams or fake pages", 3: "unwanted software", 4: "harmful apps" };   // Google's ThreatType numbers
-  // links: every link in the email. Returns { what, site } for the first one listed, or "".
+  // links: every link in the email. Returns { what, site, all: [{ what, site }] }, or "" if none is listed.
   async function badSite(key, links) {
     const root = [], rest = [];
     new Set(links.slice(0, 1000)).forEach(l => Core.siteNames(l).forEach(n => (n.indexOf("/") === n.length - 1 ? root : rest).push(n)));   // whole sites first, then the pages on them
-    for (const [n, what] of await listed(key, [...new Set(root.concat(rest))].slice(0, 500), true)) return { what, site: n.split("/")[0] };
-    return "";
+    return Core.riskOf([...await listed(key, [...new Set(root.concat(rest))].slice(0, 500))]);
   }
-  // Which of these names are on the list? Map of name -> kind of danger. one: stop at the first.
-  async function listed(key, names, one) {
+  // Which of these names are on the list? Map of name -> kind of danger.
+  async function listed(key, names) {
     const b64 = b => btoa(String.fromCharCode(...b)), site = new Map(), out = new Map(); if (!names.length) return out;
     const full = await Promise.all(names.map(async n => { const b = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(n))); site.set(b64(b), n); return b; })), pre = [...new Set(full.map(b => b64(b.slice(0, 4))))];
     for (let i = 0; i < pre.length; i += 100) {
@@ -210,7 +209,6 @@
       if (!r.ok) throw new Error(r.status === 400 || r.status === 401 || r.status === 403 ? "didn't accept the key in Settings" : "didn't answer (error " + r.status + ")");
       let d; try { d = Core.readHashes(new Uint8Array(await r.arrayBuffer())); } catch (e) { throw new Error("sent an answer the app couldn't read"); }
       for (const f of d) { const hit = site.get(b64(f.hash)); if (hit) for (const x of f.details) if (BADSITE[x.type] && !x.attrs) out.set(hit, BADSITE[x.type]); }
-      if (one && out.size) break;
     }
     return out;
   }

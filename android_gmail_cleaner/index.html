@@ -22,8 +22,8 @@
   .topbar a, .topbar button { flex:none; min-height:44px; padding:0 4px; border:0; background:none; color:var(--accent); font:inherit; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; }
   .topbar .gear[aria-pressed=true] { background:var(--accent); color:var(--accent-text); border-radius:10px; }
   .topbar .gear { min-width:40px; justify-content:center; font-size:1.4rem; line-height:1; }
-  .chipSel { width:auto !important; max-width:100%; min-height:40px !important; border-radius:20px; padding:0 12px; font-size:.9rem; background:var(--bg); } .chipSel.on { border-color:var(--accent) !important; color:var(--accent); font-weight:600; }
-  mark { background:#ffd84d; color:#1b1b1b; border-radius:4px; padding:0 3px; } #bpWhy { background:var(--warn-bg); color:var(--warn-text); border-radius:10px; padding:10px 12px; margin-bottom:12px; font-size:.95rem; } #bpWhy p { margin:0; } #bpWhy p + p { margin-top:6px; } #bWide { flex-wrap:wrap; }
+  #flagBtn.on, #bFlags.on { border-color:var(--accent); color:var(--accent); font-weight:600; } #fpList { max-height:38vh; overflow:auto; border:1px solid var(--line); border-radius:12px; } #fpView .auRow input { width:22px; height:22px; }
+  mark { background:#ffd84d; color:#1b1b1b; border-radius:4px; padding:0 3px; } #bpWhy { background:var(--warn-bg); color:var(--warn-text); border-radius:10px; padding:10px 12px; margin-bottom:12px; font-size:.95rem; } #bpWhy p { margin:0; } #bpWhy p + p { margin-top:6px; } #bpWhy ol { margin:6px 0 0; padding-left:22px; } #bpWhy li + li { margin-top:6px; } #bWide { flex-wrap:wrap; }
   .colBtn { display:flex; align-items:center; gap:10px; width:100%; min-height:50px; padding:4px 2px; border:0; border-bottom:1px solid var(--line); background:none; color:var(--text); font:inherit; text-align:left; } .colBtn b { flex:none; width:7.2em; } .colBtn span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--muted); } .colBtn.on span { color:var(--accent); font-weight:600; } .colBtn i { flex:none; font-style:normal; color:var(--accent); }
   .auTop { display:flex; flex-wrap:wrap; gap:18px; margin:4px 0; } .auTop .link { margin:0; min-height:44px; } #auSort { margin-left:auto !important; } #auList { height:46vh; overflow:auto; overscroll-behavior:contain; border:1px solid var(--line); border-radius:10px; } #auList.short { height:auto; max-height:46vh; }
   .auRow { display:flex; align-items:center; gap:10px; min-height:46px; padding:4px 10px; } .auRow label { flex:1; min-width:0; display:flex; align-items:center; gap:12px; } .auRow input { flex:none; width:22px; height:22px; margin:0; accent-color:var(--accent); } .auRow .g { flex:1; min-width:0; overflow-wrap:anywhere; } .auRow .s { display:block; color:var(--muted); font-size:.82rem; } .auRow .n { color:var(--muted); font-size:.88rem; } .auRow.deep { padding-left:42px; } .auRow > button { border:0; background:none; min-width:44px; min-height:44px; color:var(--accent); font:inherit; }
@@ -126,7 +126,7 @@
     <button class="btn main" id="browseBtn" style="width:100%;margin-top:8px">Browse and filter emails</button>
     <div class="row" style="margin-top:8px"><button class="btn" id="progBtn">Progress</button><button class="btn" id="markBtn">Marked</button><button class="btn" id="histBtn">History</button></div>
     <div class="row"><label class="f">Rank by<select id="rank"></select></label><label class="f">Filter<button class="btn" id="filterBtn" aria-expanded="false" style="width:100%"></button></label></div>
-    <select id="flagSel" class="chipSel" aria-label="Flagged emails" style="margin-top:8px" hidden></select>
+    <button id="flagBtn" class="chip" aria-haspopup="dialog" style="margin-top:8px" hidden></button>
     <div class="chips" id="fNow" hidden></div>
     <div id="filters" hidden>
       <label class="sw">Flagged only (grey list)<input type="checkbox" id="fFlag"></label>
@@ -157,7 +157,7 @@
       <div class="topbar"><button type="button" data-close>‹ Back</button><h1 id="bName">Browse emails</h1><span style="width:52px"></span></div>
       <div class="row"><button class="btn" id="bFilter" aria-controls="bPanel" style="flex:1.1"></button><select id="bSort" aria-label="Rank by" style="flex:1"></select><button class="btn" id="bDir" style="flex:1.2"></button></div>
       <div class="chips" id="bChips"></div>
-      <div id="bWide"><button class="chip" id="bEvery" aria-pressed="false">Show all folders</button><button class="chip" id="bFirst" aria-pressed="true" hidden></button><select id="bFlags" class="chipSel" aria-label="Flagged emails" hidden></select><button class="chip" id="bOnly" hidden>Matches only</button></div>
+      <div id="bWide"><button class="chip" id="bEvery" aria-pressed="false">Show all folders</button><button class="chip" id="bFirst" aria-pressed="true" hidden></button><button id="bFlags" class="chip" aria-haspopup="dialog" hidden></button><button class="chip" id="bOnly" hidden>Matches only</button></div>
       <div id="bCount" role="status"></div>
     </div>
     <div style="flex:1;min-height:0;display:flex;flex-direction:column;position:relative">
@@ -235,6 +235,14 @@
   <div class="row"><button class="btn" data-close>Cancel</button><button class="btn main" id="auOk">OK</button></div>
 </dialog>
 
+<dialog id="flagPick"><h2 tabindex="-1" autofocus style="outline:none">Flagged emails</h2>
+  <div id="fpView" role="radiogroup" aria-label="Which emails to list"></div>
+  <h3>Flags</h3>
+  <div id="fpList"></div>
+  <p class="muted" id="fpNote" role="status" style="margin:8px 0"></p>
+  <button class="btn main" data-close style="width:100%">Done</button>
+</dialog>
+
 <dialog id="move"><h2 tabindex="-1" autofocus style="outline:none">Move to a folder</h2>
   <input type="text" id="mvFind" placeholder="Find a folder" autocapitalize="none" autocomplete="off" aria-label="Find a folder">
   <div id="mvList"></div>
@@ -300,7 +308,7 @@
   <p><b>Browse and filter emails</b>, or say <b>browse</b>: filter by sender, domain, subject, date, attachments and read or not, rank them, and tap the arrows button to reverse the order. Tap an email there, or in a sender's list, to read it, or tick several and bin them together. In Keywords, put "quote marks" around a phrase, and a minus in front of a word to leave it out.</p>
   <p>The filters there work like a spreadsheet's. Tap one to get a list with tick boxes. <b>Deselect all</b> then tick just the ones you want, or type part of a name to pick everything that matches. Blanks are at the end of the list. Each filter only lists what the others leave. <b>Matches only</b> hides everything else; turn it off to see all your emails with the matches marked.</p>
   <p>Reading an email there doesn't mark it as read. It's shown as plain text with no pictures, so the sender can't tell you've opened it, and it isn't saved.</p>
-  <p><b>Flagged</b> emails have a phrase from your grey list in the subject. Open one to see which, highlighted. The flagged drop-down on the main page and on Browse has three choices: show all, hide flagged, or only flagged. Hidden emails aren't listed or binned. <b>Bin all</b> always leaves flagged emails, and you can bin them one at a time.</p>
+  <p><b>Flagged</b> emails have a phrase from your grey list in the subject. Open one to see which, highlighted, with a line for each if there are several. Tap the flagged button, on the main page, a sender's page or Browse, to show all, only flagged, or hide flagged. It also lists each of your flags with a tick box, so you can choose which ones count. Emails with a dangerous link are on that list too. Hidden emails aren't listed or binned. <b>Bin all</b> always leaves emails with a phrase from your grey list, ticked or not, and you can bin them one at a time.</p>
   <p><b>Protect</b>, on an open email, keeps that one email from being binned or reported as spam, here or on your other devices. It then shows as <b>Protected</b>. To undo it, tap Protected, then Unprotect. It works by putting a label called Protected on the email in Gmail. You can still move it, and Gmail itself can still delete it.</p>
   <p>With an email open, tap <b>Process</b> in the bottom-left corner. The app checks its unsubscribe link and suggests what to do. You choose:</p>
   <ul>
@@ -375,10 +383,10 @@
   }
   const isSafe = (id, s) => s.has(id) || (meta.has(id) && C.hasPhrase(meta.get(id).subject, cfg.phrases));
   // The grey list: emails with these phrases are flagged. "Bin all" leaves them, so each gets its own decision.
-  let flags = new Set(), flagKey = "", flagAt = 0;
+  let flags = new Set(), flagBy = new Map(), flagKey = "", flagAt = 0;   // flagBy: which emails have each phrase
   async function flagged() {
     const k = listKey() + "|" + cfg.grey.join();
-    if (k !== flagKey || Date.now() - flagAt > 3e5) { const s = cfg.grey.length && mail ? new Set(await mail.list(base() + " " + C.phraseQuery(cfg.grey), true)) : new Set(); if (k !== listKey() + "|" + cfg.grey.join()) return flagged(); flags = s; flagKey = k; flagAt = Date.now(); changed(); }
+    if (k !== flagKey || Date.now() - flagAt > 3e5) { const words = cfg.grey.slice(), by = new Map(mail ? await Promise.all(words.map(async p => [p, new Set(await mail.list(base() + " " + C.phraseQuery([p]), true))])) : []), s = new Set([...by.values()].flatMap(x => [...x])); if (k !== listKey() + "|" + cfg.grey.join()) return flagged(); flags = s; flagBy = by; flagKey = k; flagAt = Date.now(); changed(); }
     return flags;
   }
   // Emails in the Inbox (or all mail) that are also kept in a folder. "Bin all" leaves them, so saved emails aren't swept up.
@@ -403,13 +411,25 @@
   const isFlag = id => cfg.grey.length > 0 && (flags.has(id) || (meta.has(id) && C.hasPhrase(meta.get(id).subject, cfg.grey)));
   // Flagged emails can be hidden: then they aren't listed, counted for a sender, read out or binned. "Flagged only" still shows them.
   // The other choice, "only", hides everything that isn't flagged.
-  const FLAGVIEW = { all: "Show all", hide: "Hide flagged", only: "Only flagged" }; if (!FLAGVIEW[cfg.flagView]) cfg.flagView = cfg.hideFlagged ? "hide" : "all"; delete cfg.hideFlagged;
-  let flagTotal = 0; const flagView = () => cfg.grey.length ? cfg.flagView : "all", hidden = id => { const v = flagView(); return v !== "all" && !filter.flag && isFlag(id) === (v === "hide"); };
-  function drawFlagSel(s) {   // the same three choices on the main page and on Browse
-    s.hidden = !(flagTotal || flagView() !== "all") || !!filter.flag; if (!s.options.length) Object.keys(FLAGVIEW).forEach(k => s.add(new Option("", k)));
-    [...s.options].forEach(o => { o.text = "⚑ " + num(flagTotal) + " flagged: " + FLAGVIEW[o.value].toLowerCase(); }); s.value = flagView(); s.classList.toggle("on", flagView() !== "all"); s.disabled = busy;
+  // The flags are the grey-list phrases, and dangerous links. Each can be switched off in the flag list, and then hiding or
+  // showing "only flagged" ignores it. That's about what's listed: "Bin all" leaves every grey-listed email either way.
+  const FLAGVIEW = { all: ["Show all", "Flagged and unflagged"], only: ["Only flagged", "Hide everything else"], hide: ["Hide flagged", "Not listed, and not binned"] }, RISK = "!link"; if (!FLAGVIEW[cfg.flagView]) cfg.flagView = cfg.hideFlagged ? "hide" : "all"; delete cfg.hideFlagged;
+  if (!Array.isArray(cfg.flagOff)) cfg.flagOff = [];
+  const flagKeys = () => cfg.grey.concat(risky.size ? [RISK] : []), flagOn = k => !cfg.flagOff.includes(k);
+  const flagsOf = id => (isFlag(id) ? cfg.grey.filter(p => (flagBy.get(p) || flags0).has(id) || (meta.has(id) && C.hasPhrase(meta.get(id).subject, [p]))) : []).concat(risky.has(id) ? [RISK] : []), flags0 = new Set();
+  let flagTotal = 0, flagNum = new Map(); const flagView = () => flagKeys().length ? cfg.flagView : "all", hidden = id => { const v = flagView(); return v !== "all" && !filter.flag && flagsOf(id).some(flagOn) === (v === "hide"); };
+  function drawFlagBtn(b) {   // the same button on the main page, a sender's page and Browse
+    const v = flagView(), K = flagKeys(), on = K.filter(flagOn).length; b.hidden = !(flagTotal || v !== "all") || !!filter.flag; b.disabled = busy; b.classList.toggle("on", v !== "all");
+    b.textContent = "⚑ " + num(flagTotal) + " flagged: " + { all: "shown", hide: "hidden", only: "only these" }[v] + (v !== "all" && on < K.length ? " (" + on + " of " + K.length + " flags)" : "") + " ▾";
   }
-  function setFlagView(v) { cfg.flagView = FLAGVIEW[v] ? v : "all"; saveCfg(); cache = null; if (level === "emails") { const at = emails[pos]; emails = idsOf(group); pos = Math.max(0, emails.indexOf(at)); if (!emails.length) level = "groups"; } changed(); }
+  function openFlags() { if (busy) return; drawFlags(); $("flagPick").showModal(); }
+  function drawFlags() {
+    const v = flagView(), box = $("fpView"), list = $("fpList"), top = list.scrollTop, K = flagKeys(), N = k => flagNum.get(k) || 0; groups(); box.textContent = list.textContent = "";
+    Object.entries(FLAGVIEW).forEach(([k, [name, about]]) => { const l = mk("label", "auRow"), c = mk("input"), g = mk("span", "g", name); c.type = "radio"; c.name = "fpv"; c.value = k; c.checked = k === v; c.onchange = () => setFlagView(k); g.append(mk("span", "s", about)); l.append(c, g); box.append(l); });
+    K.sort((a, b) => (b === RISK) - (a === RISK) || N(b) - N(a) || a.localeCompare(b)).forEach(k => { const r = mk("div", "auRow"), l = mk("label"), c = mk("input"); c.type = "checkbox"; c.checked = flagOn(k); c.disabled = v === "all"; c.onchange = () => { cfg.flagOff = cfg.flagOff.filter(x => x !== k).concat(c.checked ? [] : [k]); setFlagView(v); }; l.append(c, mk("span", "g", k === RISK ? "⚠ Dangerous links" : k), mk("span", "n", num(N(k)))); r.append(l); list.append(r); });
+    list.scrollTop = top; $("fpNote").textContent = v === "all" ? "Pick Only flagged or Hide flagged, then tick which flags count." : !K.some(flagOn) ? "No flags are ticked, so " + (v === "hide" ? "nothing is hidden." : "nothing is listed.") : v === "hide" ? "Emails with a ticked flag are hidden." : "Only emails with a ticked flag are listed.";
+  }
+  function setFlagView(v) { cfg.flagView = FLAGVIEW[v] ? v : "all"; cfg.flagOff = cfg.flagOff.filter(k => k === RISK || cfg.grey.includes(k)); saveCfg(); cache = null; if (level === "emails") { const at = emails[pos]; emails = idsOf(group); pos = Math.max(0, emails.indexOf(at)); if (!emails.length) level = "groups"; } changed(); if (Browse) Browse.flags(); if ($("flagPick").open) drawFlags(); if (level === "emails") need(emails.slice(0, 25)).then(draw, problem); }
   function marked(subject) { const e = mk("span"); C.phraseSpots(subject, cfg.grey).parts.forEach(([t, on]) => e.append(on ? mk("mark", "", t) : t)); return e; }   // the words that got it flagged
   async function dropSafe() { shield = null; if (!mail || !cfg.phrases.length) return; const s = await shielded(), out = ids.filter(id => isSafe(id, s)); if (out.length) { out.forEach(id => meta.delete(id)); drop(out); note(); save(); changed(); } }
   function problem(e) {
@@ -421,11 +441,11 @@
   let cache = null;
   function groups() {
     if (cache) return cache;
-    flagTotal = 0; const m = new Map(); let hits = 0, un = 0, senders = 0, first = -1, bytes = 0;
+    flagTotal = 0; flagNum = new Map(); const m = new Map(); let hits = 0, un = 0, senders = 0, first = -1, bytes = 0;
     ids.forEach((id, i) => {
       if (fset && !fset.has(id)) return;
       const a = owner.get(id); if (a !== undefined && (off(a) || held(a))) return;
-      if (isFlag(id)) flagTotal++; if (hidden(id)) return;
+      const F = flagsOf(id); if (F.length) { flagTotal++; F.forEach(k => flagNum.set(k, (flagNum.get(k) || 0) + 1)); } if (hidden(id)) return;
       hits++; bytes += sizeOf(id); if (unread.has(id)) un++; if (first < 0) first = i;
       if (a === undefined) return;
       let g = m.get(a); if (!g) { m.set(a, g = { addr: a, name: names.get(a) || a || "Unknown sender", count: 0, unread: 0, newest: i, size: 0, flags: 0, risky: 0 }); senders++; }
@@ -450,14 +470,14 @@
     const G = groups(), g = now();   // until you pick or hear one, the marked sender is whichever is at the top
     const known = ids.reduce((n, id) => n + (owner.has(id) ? 1 : 0), 0);
     $("total").textContent = (mail.demo ? "Practice: " : "") + C.plural(ids.length, "email");
-    drawGuard(); drawFlagSel($("flagSel"));
+    drawGuard(); drawFlagBtn($("flagBtn"));
     $("scanText").textContent = scan ? (scan.sizing ? "Working out sizes…" : ids.length ? "Sorting by sender: " + Math.floor(known / ids.length * 100) + "%" : "Counting… " + scan.found.toLocaleString("en-NZ")) : known < ids.length ? "Paused at " + Math.floor(known / ids.length * 100) + "%" : scanned ? C.plural(G.filter(x => x.addr !== ALL).length, "sender") : ""; if (!mail.demo) $("scanText").textContent += ($("scanText").textContent ? " · " : "") + cfg.folder.name;
     $("scanBtn").textContent = scan ? "Pause" : known < ids.length ? "Carry on" : "Refresh";
     $("scanBar").hidden = !scan; $("scanBar").firstChild.style.width = (ids.length ? known / ids.length * 100 : 0) + "%";
     const fl = C.filterLabel(filter); $("filterBtn").textContent = fl ? "On ▾" : "None ▾"; $("filterBtn").title = fl; $("rank").value = cfg.rank;
     drawName(); drawNow(); const box = $("list"); box.textContent = "";
     if (level === "groups") {
-      if (!G.length) box.append(mk("p", "muted", scan ? "Finding your biggest senders…" : fset ? "Nothing matches that filter." : "Nothing left to clean. Nice."));
+      if (!G.length) box.append(mk("p", "muted", scan ? "Finding your biggest senders…" : flagView() === "only" ? "No emails have the flags you've ticked." : fset ? "Nothing matches that filter." : "Nothing left to clean. Nice."));
       G.slice(0, shown).forEach(x => {
         const b = mk("button", "item" + (audio && x === g ? " now" : "")), t = mk("span", "g"), n = mk("span", "n", x.count.toLocaleString("en-NZ"));
         if (x.risky) t.append(mk("span", "badge flag", "⚠ " + num(x.risky) + " dangerous")); if (x.flags) t.append(mk("span", "badge flag", "⚑ " + num(x.flags) + " flagged")); if (markOf(x.addr)) t.append(mk("span", "badge", C.MARKS[markOf(x.addr)].name)); t.append(mk("b", "", x.name), mk("span", "s", x.addr === ALL ? fl + " · " + C.plural(x.senders, "sender") : x.addr)); if (sizeText(x)) t.append(mk("span", "s", sizeText(x).replace(/^[au]/, c => c.toUpperCase()).replace(",", " ·"))); n.append(mk("small", "", x.unread.toLocaleString("en-NZ") + " unread"));
@@ -522,7 +542,7 @@
         const batch = first.concat(more).slice(0, 20); if (!batch.length) break;
         const of = new Map(), left = batch.slice(); await Promise.all([1, 2, 3].map(async () => { while (alive() && left.length) { const id = left.shift(), r = await box.links(id), a = owner.get(id) || "", L = r ? GmailLinksIn(r.html, r.text) : []; if (a.includes("@")) L.push("https://" + a.split("@")[1] + "/"); of.set(id, new Set(L.map(u => { try { return new URL(u).origin + "/"; } catch (e) { return ""; } }).flatMap(C.siteNames))); } }));
         if (!alive()) return; const ask = [...new Set([...of.values()].flatMap(s => [...s]))].filter(n => !clean.has(n)), hit = await listed(cfg.siteKey, ask); if (!alive()) return; ask.forEach(n => { if (!hit.has(n)) clean.add(n); });
-        let found = false; of.forEach((s, id) => { const n = [...s].find(x => hit.has(x)); setRisk(id, n ? { what: hit.get(n), site: n.split("/")[0] } : ""); if (n) found = true; });
+        let found = false; of.forEach((s, id) => { const n = C.riskOf([...s].filter(x => hit.has(x)).map(x => [x, hit.get(x)])); setRisk(id, n); if (n) found = true; });
         if (found) changed(); else drawGuard();
       }
     } catch (e) { if (guard === me) guardSay = e.signIn ? "carries on when you next sign in" : "stopped. Google's list " + (/^(couldn't|didn't|sent)/.test(e.message) ? e.message : "wasn't checked: " + e.message.replace(/\.$/, "")); }
@@ -1129,7 +1149,7 @@
   $("syncDel").onclick = async e => { if (!confirmTwice(e.target, "Tap again to delete it")) return; try { if (!mail || mail.demo || !Auth.canSync()) throw new Error("Sign in first."); await syncing; cfg.sync = false; saveCfg(); $("sSync").checked = false; clearTimeout(syncT); await mail.drive.remove(); others = {}; dbDo(s => s.delete("others")); drawSync(); changed(); $("syncText").textContent = "Deleted from Google Drive, and sync is off on this device. Turn it off on your others too, or they'll put it back."; } catch (x) { $("syncText").textContent = x.message; } };
   $("tryDemo").onclick = () => { reset(); shield = null; flagKey = ""; mail = demo(); email = "practice@example.com"; showMain(); flagged().catch(() => {}); startScan(true); };
   Browse = GmailBrowse({
-    $, mk, num, cfg, saveCfg, off, held, markOf, isFlag, hidden, marked, setFlagView, drawFlagSel, flagTotal: () => flagTotal, base, sizeOf, need, problem, sized: () => sized,
+    $, mk, num, cfg, saveCfg, off, held, markOf, isFlag, hidden, marked, drawFlagBtn, openFlags, flagView, flagTotal: () => flagTotal, base, sizeOf, need, problem, sized: () => sized,
     S: { get mail() { return mail; }, get ids() { return ids; }, get owner() { return owner; }, get names() { return names; }, get unread() { return unread; }, get meta() { return meta; } },
     async bin(list, label) { const n = await binSome(list, false, list.length > 1, label); if (!n) await dropSafe(); return { n, undo: n && undo.length ? undo[undo.length - 1] : null }; },
     theirs: canBin, isProt, protect, canFilter, whereIs, folderName: () => mail && !mail.demo ? cfg.folder.name : "", act: actOn, oneTap, badSite, setRisk, riskOf: id => risky.get(id), ageOn: () => !!mail && !mail.demo && !!cfg.ageOn, siteAge: ageOf, siteKey: () => mail && !mail.demo ? cfg.siteKey || "" : "", counts() { const m = new Map(); ids.forEach(id => { const a = owner.get(id); if (a) m.set(a, (m.get(a) || 0) + 1); }); return m; },
@@ -1222,7 +1242,7 @@
     if (cfg.rules && !Auth.canFilter()) { const a = mk("button", "link", "here"); a.type = "button"; a.onclick = () => Auth.signIn(cfg.clientId, cfg.email, cfg.sync, true); b.append("Tap ", a, " to sign in and allow it. Tick the box for Gmail settings."); }
   }
   $("sRules").onchange = e => { cfg.rules = e.target.checked; saveCfg(); drawRules(); if (mail) rulesSoon(); };
-  $("flagSel").onchange = e => { if (!busy) setFlagView(e.target.value); };
+  $("flagBtn").onclick = openFlags;
   $("sAge").onchange = e => { cfg.ageOn = e.target.checked; saveCfg(); };
   $("sSite").onchange = e => { const v = e.target.value.trim(); if (v && !/^[\w.-]{30,120}$/.test(v)) { tell("That doesn't look like a Google API key."); return; } cfg.siteKey = v; saveCfg(); startGuard(); };
   $("sGuard").onchange = e => { cfg.guardOn = e.target.checked; saveCfg(); if (mail) startGuard(); };

@@ -67,7 +67,7 @@ eq(C.pareto([{ addr: "a", count: 2 }, { addr: "b", count: 7 }, { addr: "c", coun
   const un = v => C.unsubHeader({ headers: [{ name: "List-Unsubscribe", value: v }] });
   eq(un("<mailto:u@x.nz?subject=stop%20me&bcc=evil@x.nz>, <https://x.nz/u?a=1>"), { web: "https://x.nz/u?a=1", mail: "mailto:u@x.nz?subject=stop%20me" });
   eq(un("<javascript:alert(1)>, <data:text/html,x>, <mailto:a@x.nz,b@x.nz>, <https://bank.nz@evil.nz/>"), { web: "", mail: "" }); eq(C.unsubHeader(null), { web: "", mail: "" });
-  eq(C.tidyBody("a\r\n\r\n\r\n\r\nb \u200b https://www.shop.nz/" + "x".repeat(60) + " https://b.nz/1"), "a\n\nb [link to shop.nz] https://b.nz/1"); eq(C.command("Browse"), "browse");
+  eq(C.tidyBody("a\r\n\r\n\r\n\r\nb \u200b https://www.shop.nz/" + "x".repeat(60) + " https://b.nz/1"), "a\n\nb [link to shop.nz] https://b.nz/1"); eq(C.command("Browse"), "browse"); eq(C.riskOf([["a.nz/", "malware"], ["b.nz/x", "phishing"], ["a.nz/y", "malware"]]), { what: "malware", site: "a.nz", all: [{ what: "malware", site: "a.nz" }, { what: "phishing", site: "b.nz" }] }); eq(C.riskOf([]), "");
 }
 (async () => {   // pacing: 1,000 reads of 20 units can't beat 6,000 units a minute
   let t = 0; const take = C.pacer(90, 900, () => t, async ms => { t += ms; });
