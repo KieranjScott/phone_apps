@@ -1,5 +1,5 @@
 {
-  "version": "1.4.3",
-  "summary": "Unsubscribe record now covers the check made before tapping",
-  "built": "2026-12-24 23:53"
+  "version": "1.4.4",
+  "summary": "Added the record for one-tap unsubscribe, block and dangerous-site check",
+  "built": "2026-12-25 00:17"
 }

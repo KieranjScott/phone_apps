@@ -1,6 +1,6 @@
 """The Browse screen, against a pretend Gmail (nothing real is contacted).
    python3 android_gmail_cleaner/tests/test_browse.py [screenshot folder]"""
-import base64, functools, http.server, json, pathlib, re, sys, threading, time, urllib.parse as U
+import base64, functools, hashlib, http.server, json, pathlib, re, sys, threading, time, urllib.parse as U
 from playwright.sync_api import sync_playwright
 root = pathlib.Path(__file__).resolve().parents[2]; shots = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else None
 class H(http.server.SimpleHTTPRequestHandler):
@@ -12,7 +12,7 @@ def add(name, addr, n, subj, pdf=False):
     for i in range(n): box.append(dict(id=f"m{len(box):04x}", name=name, addr=addr, subject=f"{subj} {i}", unread=i % 2 == 0, trash=False, pdf=pdf, date=T0 - len(box) * 3600))
 add("Trade Me", "noreply@trademe.nz", 640, "Watchlist"); add("Power Co", "bills@power.nz", 30, "Your power bill", True); add("Power Offers", "offers@mail.power.nz", 12, "Offer"); add("My Bank", "alerts@bnz.co.nz", 9, "Statement"); add("Held Co", "x@held.nz", 5, "Held")
 HTML = "<html><head><style>.a{}</style><title>T</title></head><body><div style='display:none'>hidden preheader</div><script>window.HACKED=1</script><img src='https://evil.example/pixel.png' onerror='window.HACKED=1'><p>Kia ora &amp; hello</p><table><tr><td>Total</td><td>$42</td></tr></table><p>Sick of these? <a href='javascript:window.HACKED=1'>Unsubscribe</a> <a href='https://www.power.nz/leave?id=7'>Unsubscribe</a></p></body></html>"
-queries = []; full = []
+queries = []; full = []; moves = []
 def gmail(route):
     r = route.request; u = U.urlparse(r.url); q = U.parse_qs(u.query); path = u.path.split("/users/me/")[1]; cors = {"access-control-allow-origin": "*", "access-control-allow-headers": "*"}
     if r.method == "OPTIONS": return route.fulfill(status=200, headers=cors)
@@ -34,17 +34,18 @@ def gmail(route):
         if len(L) > k + 500: o["nextPageToken"] = str(k + 500)
         return out(o)
     if path == "messages/batchModify":
-        b = json.loads(r.post_data)
+        b = json.loads(r.post_data); moves.append((b.get("addLabelIds", []) if b.get("addLabelIds") not in ([],) else [], b.get("removeLabelIds", [])))
         for m in box:
-            if m["id"] in b["ids"]: m["trash"] = "addLabelIds" in b
+            if m["id"] in b["ids"]: m["trash"] = bool({"TRASH", "SPAM"} & set(b.get("addLabelIds", [])))
         return route.fulfill(status=204, headers=cors)
     m = next(x for x in box if x["id"] == path[9:]); assert "bnz" not in m["addr"]
-    if q["format"] == ["full"]: full.append(m["id"]); return out({"id": m["id"], "payload": {"mimeType": "multipart/mixed", "headers": [{"name": "To", "value": "Me <me@gmail.com>"}, {"name": "Cc", "value": "Flatmate <flat@mate.nz>"}, {"name": "Authentication-Results", "value": "mx.google.com; dkim=pass header.i=@power.nz; dmarc=" + ("fail" if m["subject"].endswith("27") else "pass") + " header.from=power.nz"}, {"name": "List-Unsubscribe", "value": "<https://click.mailer.example/u/7>, <mailto:leave@power.nz?subject=off>"}], "parts": [{"mimeType": "text/html", "body": {"data": base64.urlsafe_b64encode(HTML.encode()).decode().rstrip("=")}}, {"filename": "bill.pdf", "mimeType": "application/pdf", "body": {"size": 84000}}]}})
+    if q["format"] == ["full"]: full.append(m["id"]); return out({"id": m["id"], "payload": {"mimeType": "multipart/mixed", "headers": [{"name": "To", "value": "Me <me@gmail.com>"}, {"name": "Cc", "value": "Flatmate <flat@mate.nz>"}, {"name": "Authentication-Results", "value": "mx.google.com; dkim=pass header.i=@power.nz; dmarc=" + ("fail" if m["subject"].endswith("27") else "pass") + " header.from=power.nz"}, {"name": "List-Unsubscribe", "value": "<https://click.mailer.example/u/7>, <mailto:leave@power.nz?subject=off>"}] + ([{"name": "List-Unsubscribe-Post", "value": "List-Unsubscribe=One-Click"}, {"name": "DKIM-Signature", "value": "v=1; d=power.nz; h=From:List-Unsubscribe; b=x"}] if m["name"] == "Power Offers" else []), "parts": [{"mimeType": "text/html", "body": {"data": base64.urlsafe_b64encode(HTML.encode()).decode().rstrip("=")}}, {"filename": "bill.pdf", "mimeType": "application/pdf", "body": {"size": 84000}}]}})
     return out({"id": m["id"], "sizeEstimate": 20000, "snippet": "Preview of " + m["subject"], "internalDate": str(m["date"] * 1000), "payload": {"headers": [{"name": "From", "value": f'"{m["name"]}" <{m["addr"]}>'}, {"name": "Subject", "value": m["subject"]}]}})
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"]); c = b.new_context(viewport={"width": 390, "height": 720}, service_workers="block", timezone_id="Pacific/Auckland")
     outside = []; c.on("request", lambda r: None if r.url.startswith((B.rsplit("/", 2)[0], "https://gmail.googleapis.com/")) else outside.append(r.url)); c.route("https://gmail.googleapis.com/**", gmail)
-    pg = c.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
+    pg = c.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)) if "'serviceWorker' property" not in str(e) else None)   # the test browser's own script trips in the sealed frame
+    pg.on("console", lambda m: errs.append(m.text) if m.type == "error" and "serviceWorker" not in m.text else None)
     txt = pg.inner_text
     def shot(n): shots and pg.screenshot(path=str(shots / (n + ".png")))
     def until(js, ms=20000):
@@ -78,8 +79,8 @@ with sync_playwright() as p:
     # read one: plain text only, nothing in it runs or loads
     pg.click(".bRow:has-text('bill 28') .bOpen"); until("document.querySelector('#bpBody').textContent.includes('Kia ora & hello')"); shot("b5_read"); t = txt("#bpBody"); assert "Total $42" in t and "preheader" not in t and "HACKED" not in t, t; h = txt("#bpInfo"); assert all(x in h for x in ["Power Co", "bills@power.nz", "Me <me@gmail.com>", "Flatmate <flat@mate.nz>", "20 Nov 2025", "Your power bill 28", "Unread", "bill.pdf · 84 KB"]) and "Reply to" not in h, h; assert txt("#bpPos") == "2 of 30"
     links = pg.evaluate("[...document.querySelectorAll('#bpUnsub a')].map(a=>[a.getAttribute('href'),a.target,a.rel])"); assert links == [["https://www.power.nz/leave?id=7", "_blank", "noopener noreferrer"], ["mailto:leave@power.nz?subject=off", "", ""], ["https://click.mailer.example/u/7", "_blank", "noopener noreferrer"]], links
-    assert "Opens power.nz in a new tab" in txt("#bpUnsub") and "Link looks genuine" in txt("#bpUnsub") and "not sure about it" in txt("#bpUnsub") and not outside, outside   # shown, never opened by itself
-    pg.click("#bpNext"); until("document.querySelector('#bpInfo').textContent.includes('Your power bill 27')"); until("document.querySelector('#bpUnsub').textContent.includes('Unsubscribe anyway')"); assert "Be careful" in txt("#bpUnsub"); shot("b5_bad"); pg.check("#bpTick"); pg.keyboard.press("Escape"); assert pg.is_visible("#bView") and pg.evaluate("document.querySelector('#browse').open")   # back closes the email, not the screen
+    assert "Opens power.nz in a new tab" in txt("#bpUnsub") and "the link is theirs" in txt("#bpUnsub") and "not sure about it" in txt("#bpUnsub") and not outside, outside   # shown, never opened by itself
+    pg.click("#bpNext"); until("document.querySelector('#bpInfo').textContent.includes('Your power bill 27')"); until("document.querySelector('#bpUnsub').textContent.includes('Unsubscribe anyway')"); until("document.querySelector('#bpUnsub').textContent.includes('Suggestion: Bin this email')"); shot("b5_bad"); pg.check("#bpTick"); pg.keyboard.press("Escape"); assert pg.is_visible("#bView") and pg.evaluate("document.querySelector('#browse').open")   # back closes the email, not the screen
     # tick several, change your mind, then bin and undo
     pg.check(".bRow:has-text('bill 29') input"); assert txt("#bPicked").startswith("2 selected"); pg.click("#bBin"); shot("b6_ask"); assert "Bin 2 emails?" in txt("#bAskText"); pg.click("#bNo"); assert not any(m["trash"] for m in box)
     pg.click("#bBin"); pg.click("#bYes"); count("Binned 2. 28 of 685"); assert [m["subject"][-2:] for m in box if m["trash"]] == ["27", "29"]
@@ -89,11 +90,33 @@ with sync_playwright() as p:
     pg.click("#bChips .link"); until("document.querySelector('#bCount').textContent.includes('about 500')"); pg.select_option("#bSort", "date"); pg.select_option("#bSort", "size"); count("687 emails"); pg.select_option("#bSort", "date"); pg.check("#bAll"); assert txt("#bPicked").startswith("682 selected") and "Left out 5" in txt("#bCount"), txt("#bPicked"); shot("b7_all"); pg.click("#bNone")
     assert pg.evaluate("document.querySelector('#browse').scrollWidth<=innerWidth"); pg.click("#bTop [data-close]"); assert "Trade Me" in txt("#list")
     # the main screen names the sender opened and each filter that's on
-    pg.click("#filterBtn"); pg.check("#fUnread"); pg.click("#fApply"); until("document.querySelector('#fNow').innerText.includes('Unread')"); pg.click("#list .item:has-text('Power Co')"); until("document.querySelector('#fNow').innerText.includes('Sender: Power Co')"); assert "Unread" in txt("#fNow"); until("document.querySelector('#pText').innerText.includes('From: Power Co · bills@power.nz')"); pg.wait_for_timeout(300); shot("b11_main")
+    pg.click("#filterBtn"); pg.check("#fUnread"); pg.click("#fApply"); until("document.querySelector('#fNow').innerText.includes('Unread')"); pg.click("#list .item:has-text('Power Co')"); until("document.querySelector('#fNow').innerText.includes('Sender: Power Co')"); assert txt("#pageName") == "Emails from Power Co" and txt("#upLink") == "‹ Back"; pg.click("#upLink"); until("document.querySelector('#pageName').textContent==='List by sender'"); assert txt("#upLink") == "‹ Home" and pg.url.startswith(B); pg.click("#list .item:has-text('Power Co')"); until("document.querySelector('#fNow').innerText.includes('Sender: Power Co')"); assert "Unread" in txt("#fNow"); until("document.querySelector('#pText').innerText.includes('From: Power Co · bills@power.nz')"); pg.wait_for_timeout(300); shot("b11_main")
     pg.click("#fNow .chip:has-text('Sender')"); until("!document.querySelector('#fNow').innerText.includes('Sender')"); pg.click("#fNow .chip:has-text('Unread')"); until("document.querySelector('#fNow').hidden")
+    # from a sender's emails: tapping one opens its preview, Back returns to that sender, and Browse stays on them
+    pg.click("#list .item:has-text('Power Co')"); until("document.querySelector('#pageName').textContent==='Emails from Power Co'"); pg.click("#list .item:has-text('bill 1')"); until("document.querySelector('#bpBody').textContent.includes('Kia ora')"); assert "Your power bill 1" in txt("#bpInfo") and txt("#bpPos") == "2 of 30"; shot("b16_tap")
+    pg.click("#bpBack"); assert not pg.evaluate("document.querySelector('#browse').open") and txt("#pageName") == "Emails from Power Co" and "bill 1" in txt("#list"); pg.click("#browseBtn"); count("30 of 687"); assert txt("#bName") == "Emails from Power Co"; shot("b17_locked")
+    pg.click("#bTop [data-close]"); pg.click("#upLink"); until("document.querySelector('#pageName').textContent==='List by sender'"); pg.click("#browseBtn"); count("687 emails"); assert txt("#bName") == "Browse emails"; pg.click("#bTop [data-close]")
+    # one tap unsubscribes from a sealed frame, with only the one fixed line; then the dangerous-site list, spam, and block with undo
+    taps = []; look = []; bad = [""]; c.route("https://click.mailer.example/**", lambda r: (taps.append((r.request.method, r.request.post_data, r.request.headers)), r.fulfill(status=200, body="ok"))[1])
+    def sb(route):
+        q = U.parse_qs(U.urlparse(route.request.url).query); look.append(route.request.url); full_ = hashlib.sha256(bad[0].encode()).digest(); hit = bad[0] and base64.b64encode(full_[:4]).decode() in q["hashPrefixes"]
+        route.fulfill(status=200, headers={"access-control-allow-origin": "*", "content-type": "application/json"}, body=json.dumps({"fullHashes": [{"fullHash": base64.b64encode(full_).decode(), "fullHashDetails": [{"threatType": "SOCIAL_ENGINEERING"}]}]} if hit else {"cacheDuration": "300s"}))
+    c.route("https://safebrowsing.googleapis.com/**", sb); has = lambda s: until(f"document.querySelector('#bpUnsub').textContent.includes({json.dumps(s)})")
+    pg.click("#setBtn"); pg.fill("#sSite", "AIza" + "x" * 35); pg.click("#settings [data-close]")
+    pg.click("#browseBtn"); pg.click("#bFilter"); pg.fill("#bSender", "offers@"); pg.click("#bSenderList .bSug:has-text('offers@mail.power.nz')"); pg.click("#bShow"); count("12 of 687"); pg.click(".bRow:has-text('Offer 3') .bOpen"); has("Suggestion: Unsubscribe"); has("Not on Google's list"); has("12 emails from this address"); shot("b12_suggest")
+    assert look and "mailer" not in look[0] and "power" not in look[0] and not taps; pg.click("#bpOne") if pg.locator("#bpOne").count() else (_ for _ in ()).throw(AssertionError(txt("#bpUnsub")))
+    has("Request sent"); assert len(taps) == 1 and taps[0][:2] == ("POST", "List-Unsubscribe=One-Click") and "cookie" not in taps[0][2] and "referer" not in taps[0][2], taps; has("You asked them to stop"); shot("b13_sent")
+    bad[0] = "power.nz/"; pg.click("#bpNext"); has("Suggestion: Report as spam"); assert "scams or fake pages" in txt("#bpUnsub") and "Unsubscribe anyway" in txt("#bpUnsub") and not pg.locator("#bpOne").count(); shot("b14_danger"); bad[0] = ""
+    pg.click("#bpUnsub [data-act=spam]"); has("Move all 12 emails"); pg.click("#bpNo"); assert not any(m["trash"] for m in box); pg.click("#bpUnsub [data-act=spam]"); pg.click("#bpYes"); count("Reported 12 as spam"); assert moves[-1] == (["SPAM"], ["INBOX"]), moves[-1]; assert sum(m["trash"] for m in box) == 12
+    pg.click("#bUndo"); count("Brought back 12"); assert moves[-1] == (["INBOX"], ["SPAM"]) and not any(m["trash"] for m in box)
+    pg.click(".bRow:has-text('Offer 3') .bOpen"); has("Suggestion"); pg.click("#bpUnsub [data-act=block]"); has("any new ones each time"); shot("b15_block"); pg.click("#bpYes"); count("Blocked, and binned 12"); assert moves[-1] == (["TRASH"], [])
+    box.append(dict(id="mffff", name="Power Offers", addr="offers@mail.power.nz", subject="Offer again", unread=True, trash=False, pdf=False, date=T0 + 60)); pg.click("#bTop [data-close]"); pg.click("#scanBtn"); until("document.querySelector('#msg').textContent.includes('Binned 1 email from blocked')"); assert box[-1]["trash"]
+    pg.reload(); until("document.querySelector('#scanText').innerText.match(/^[0-9]+ sender/)"); pg.click("#undoBtn"); until("document.querySelector('#msg').textContent.includes('blocked any more')||JSON.parse(localStorage['androidGmailCleaner.v1']).marks.every(m=>m.mark!='blocked')")
+    until("!document.querySelector('#undoBtn').disabled"); pg.click("#undoBtn"); until("document.querySelector('#undoBtn').disabled"); assert not any(m["trash"] for m in box); pg.click("#scanBtn"); ready = lambda n: (until(f"document.querySelector('#total').innerText=='{n} emails'"), until("document.querySelector('#scanText').innerText.match(/^[0-9]+ sender/)")); ready(688); pg.wait_for_timeout(500); box.pop(); pg.click("#scanBtn"); ready(687)
+    outside[:] = [u for u in outside if not u.startswith(("https://click.mailer.example/", "https://safebrowsing.googleapis.com/"))]
     # laptop: list and email side by side; the ranking is remembered
     pg.set_viewport_size({"width": 1280, "height": 800}); pg.click("#browseBtn"); count("687 emails"); assert pg.input_value("#bSort") == "subject" or pg.input_value("#bSort") == "date"; pg.select_option("#bSort", "size"); pg.select_option("#bSort", "date"); first("Trade Me"); shot("b8_empty"); pg.click(".bRow:has-text('Watchlist 2') .bOpen"); until("document.querySelector('#bpBody').textContent.includes('Kia ora')"); assert pg.is_visible("#bView") and pg.is_visible("#bpBody"); pg.keyboard.press("ArrowDown"); until("document.querySelector('#bpInfo').textContent.includes('Watchlist 3')"); shot("b9_laptop"); pg.click("#bTop [data-close]")
     # practice mode works the same without connecting
     pg.set_viewport_size({"width": 390, "height": 720}); pg.evaluate("sessionStorage.clear()"); pg.reload(); n = len(queries); pg.click("#tryDemo"); until("document.querySelector('#scanText').innerText.match(/^[0-9]+ sender/)"); pg.click("#browseBtn"); count("131 emails"); pg.click("#bFilter"); pg.fill("#bWords", "bill"); pg.select_option("#bAtt", "pdf"); until("document.querySelector('#bShow').textContent==='Show 14 emails'"); pg.click("#bShow"); pg.locator(".bOpen").first.click(); until("document.querySelector('#bpBody').textContent.includes('Hi there')"); shot("b10_practice"); assert len(queries) == n
-    assert not errs, errs; assert not outside, outside; assert not pg.evaluate("window.HACKED||0"); b.close()
+    outside[:] = [u for u in outside if not u.startswith("https://safebrowsing.googleapis.com/")]; assert not errs, errs; assert not outside, outside; assert not pg.evaluate("window.HACKED||0"); b.close()
 print("browse tests pass")

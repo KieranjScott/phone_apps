@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!-- Security: Chrome blocks this page from connecting to anything except this site, Gmail and this app's own Google Drive folder (approved by Kieran Scott, 24 Dec 2026; see the security page). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://gmail.googleapis.com https://www.googleapis.com; worker-src 'self'; font-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<!-- Security: Chrome blocks this page from connecting to anything except this site, Gmail, this app's own Google Drive folder and Google's list of dangerous sites (approved by Kieran Scott, 24 and 25 Dec 2026; see the security page). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://gmail.googleapis.com https://www.googleapis.com https://safebrowsing.googleapis.com; worker-src 'self'; font-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Android Gmail cleaner</title>
 <meta name="description" content="Clear out Gmail by sender, by voice or by touch.">
@@ -21,7 +21,7 @@
   .topbar h1 { flex:1; min-width:0; margin:0; text-align:center; font-size:min(1.1rem,4.2vw); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .topbar a, .topbar button { flex:none; min-height:44px; padding:0 4px; border:0; background:none; color:var(--accent); font:inherit; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; }
   .topbar .gear { min-width:40px; justify-content:center; font-size:1.4rem; line-height:1; }
-  h2 { font-size:1rem; margin:0 0 8px; } h3 { font-size:.95rem; margin:16px 0 4px; }
+  h2 { font-size:1rem; margin:0 0 8px; } .pageName { font-size:1.2rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } h3 { font-size:.95rem; margin:16px 0 4px; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; }
   .muted { color:var(--muted); font-size:.9rem; } p { margin:0 0 10px; }
   .btn { display:inline-flex; align-items:center; justify-content:center; min-height:48px; padding:0 14px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--text); font:inherit; font-weight:600; }
@@ -72,12 +72,15 @@
   #bPanel { position:absolute; left:0; right:0; bottom:0; z-index:3; background:var(--card); overflow:auto; padding:4px 14px 0; } #bPanel .end { position:sticky; bottom:0; background:var(--card); padding:10px 0 calc(10px + env(safe-area-inset-bottom)); margin-top:6px; }
   .bSug { display:flex; width:100%; align-items:center; gap:10px; min-height:48px; padding:4px 6px; border:0; border-bottom:1px solid var(--line); background:none; color:var(--text); font:inherit; font-size:.92rem; text-align:left; } .bSug .g { flex:1; min-width:0; } .bSug b, .bSug .s { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .bSug .s { color:var(--muted); font-size:.8rem; }
   #bpHead { position:sticky; top:0; background:var(--card); display:flex; align-items:center; gap:4px; padding:4px 0; border-bottom:1px solid var(--line); margin-bottom:12px; } #bpHead label { display:flex; align-items:center; gap:8px; min-height:44px; padding:0 6px; } #bpHead .btn { min-width:44px; min-height:44px; padding:0 8px; } #bpPos { flex:1; text-align:center; }
-  #bpInfo { display:grid; grid-template-columns:auto 1fr; gap:5px 12px; margin:0; padding-bottom:12px; border-bottom:1px solid var(--line); font-size:.92rem; } #bpInfo dt { color:var(--muted); } #bpInfo dd { margin:0; min-width:0; max-height:6em; overflow-y:auto; } #bpBody { white-space:pre-wrap; margin:14px 0; line-height:1.55; } .bFile { display:inline-block; border:1px solid var(--line); border-radius:8px; padding:2px 8px; margin:0 6px 4px 0; font-size:.85rem; } #bpWeb, #bpUnsub .alt { color:var(--accent); font-weight:600; } #bpUnsub { padding:12px 0; border-bottom:1px solid var(--line); } #bpUnsub .btn { width:100%; text-decoration:none; } #bpUnsub p { margin:6px 0 0; } #bpUnsub .chk { margin:0 0 10px; font-size:.92rem; } .chk b { display:block; } .chk.good b { color:var(--ok); } .chk.bad { background:var(--warn-bg); color:var(--warn-text); border-radius:10px; padding:10px 12px; } .chk.bad b { color:var(--bad); } #bpUnsub .alt { display:block; padding:12px 0 2px; }
+  #bpInfo { display:grid; grid-template-columns:auto 1fr; gap:5px 12px; margin:0; padding-bottom:12px; border-bottom:1px solid var(--line); font-size:.92rem; } #bpInfo dt { color:var(--muted); } #bpInfo dd { margin:0; min-width:0; max-height:6em; overflow-y:auto; } #bpBody { white-space:pre-wrap; margin:14px 0; line-height:1.55; } .bFile { display:inline-block; border:1px solid var(--line); border-radius:8px; padding:2px 8px; margin:0 6px 4px 0; font-size:.85rem; } #bpWeb, #bpUnsub .alt { color:var(--accent); font-weight:600; } #bpUnsub { padding:12px 0; border-bottom:1px solid var(--line); } #bpUnsub .btn { width:100%; text-decoration:none; } #bpUnsub p { margin:6px 0 0; } #bpUnsub .chk { margin:0 0 10px; font-size:.92rem; } .chk b { display:block; } .chk.good b { color:var(--ok); } .chk.bad { background:var(--warn-bg); color:var(--warn-text); border-radius:10px; padding:10px 12px; } .chk.bad b { color:var(--bad); } #bpUnsub .row { margin-top:10px; } #bpUnsub .row .btn { padding:0 6px; width:auto; } #bpUnsub .ask { font-weight:600; } .checks { list-style:none; padding:0; margin:0 0 12px; } .checks li { display:flex; gap:8px; font-size:.9rem; } .checks .i { flex:none; width:1.1em; text-align:center; font-weight:700; color:var(--muted); } .checks .good .i { color:var(--ok); } .checks .bad .i { color:var(--bad); }
+  .fold summary { min-height:48px; display:flex; align-items:center; justify-content:space-between; font-weight:600; cursor:pointer; list-style:none; } .fold summary::-webkit-details-marker { display:none; } .fold summary::after { content:""; width:9px; height:9px; margin:0 8px; border:solid var(--accent); border-width:0 3px 3px 0; transform:translateY(-3px) rotate(45deg); } .fold[open] summary::after { transform:translateY(3px) rotate(-135deg); }
+  .fold .line { display:flex; align-items:center; gap:8px; border-top:1px solid var(--line); min-height:48px; } .fold .line span { flex:1; min-width:0; overflow-wrap:anywhere; } .fold .line button { border:0; background:none; min-height:48px; min-width:48px; padding:0 8px; color:var(--bad); font:inherit; font-weight:600; }
+  #bpUnsub .alt { display:block; padding:12px 0 2px; }
   @media (min-width:900px) { #bMain, #browse.reading #bMain { display:flex; flex:0 0 44%; border-right:1px solid var(--line); } #bPrev, #browse.reading #bPrev { display:block; padding:0 28px 24px; } #browse:not(.reading) #bPrev > * { display:none; } #browse:not(.reading) #bPrev::before { content:"Pick an email to read it here."; display:block; padding:80px 0; text-align:center; color:var(--muted); } #bpBack { display:none !important; } #bpBody { max-width:70ch; } }
 </style>
 </head>
 <body class="nobar">
-<div class="topbar"><a href="../">‹ Home</a><h1>Android Gmail cleaner</h1><span style="display:flex"><button type="button" class="gear" id="setBtn" aria-label="Settings">⚙</button><button type="button" id="helpBtn">Help</button></span></div>
+<div class="topbar"><a href="../" id="upLink">‹ Home</a><h1>Android Gmail cleaner</h1><span style="display:flex"><button type="button" class="gear" id="setBtn" aria-label="Settings">⚙</button><button type="button" id="helpBtn">Help</button></span></div>
 <div id="msg" role="alert" hidden></div>
 
 <section class="card" id="start">
@@ -87,19 +90,20 @@
   <h3>Never touch these senders</h3>
   <p class="muted">Their emails are left out of every search, so they're never read out, listed or binned. Your own emails are always left out. Add your bank and anyone else here before the first scan.</p>
   <div class="row" style="flex-wrap:nowrap"><input type="text" class="skipIn" placeholder="mum@example.com or bnz.co.nz" autocapitalize="none" autocomplete="off" spellcheck="false" inputmode="email" aria-label="Address or domain" style="flex:3"><button class="btn skipAdd">Add</button></div>
-  <div class="chips skipList"></div>
+  <div class="skipList"></div>
   <button class="btn banks" style="width:100%">Add the main NZ banks</button>
   <h3>Never touch these subjects</h3>
   <p class="muted">Any email with one of these words or phrases in its subject is left out and can't be binned here, whoever sent it.</p>
   <div class="row" style="flex-wrap:nowrap"><input type="text" class="phrIn" placeholder="tax return" autocapitalize="none" autocomplete="off" aria-label="Subject phrase" style="flex:3"><button class="btn phrAdd">Add</button></div>
-  <div class="chips phrList"></div>
+  <div class="phrList"></div>
   <h3>Grey list: check one by one</h3>
   <p class="muted">Emails with one of these in the subject are flagged. "Bin all" leaves them behind, and you decide on each one.</p>
   <div class="row" style="flex-wrap:nowrap"><input type="text" class="greyIn" placeholder="invoice" autocapitalize="none" autocomplete="off" aria-label="Grey list phrase" style="flex:3"><button class="btn greyAdd">Add</button></div>
-  <div class="chips greyList"></div>
+  <div class="greyList"></div>
 </section>
 
 <main id="main" hidden>
+  <h2 class="pageName" id="pageName">List by sender</h2>
   <section class="card">
     <div class="row" style="align-items:center"><div style="flex:3"><b id="total"></b><div class="muted" id="scanText"></div></div><button class="btn" id="scanBtn"></button></div>
     <p id="syncLine" class="muted" style="margin:8px 0 0" hidden></p>
@@ -116,7 +120,6 @@
       <div class="row" style="margin-top:10px"><button class="btn main" id="fApply">Apply</button><button class="btn" id="fClear">Clear</button></div>
     </div>
   </section>
-  <button class="btn" id="backBtn" style="width:100%;margin-bottom:8px" hidden>‹ All senders</button>
   <div id="list"></div>
   <button class="btn" id="more" style="width:100%" hidden>Show more</button>
 </main>
@@ -135,7 +138,7 @@
 <dialog id="browse" aria-label="Browse emails">
   <div id="bMain">
     <div id="bTop">
-      <div class="topbar"><button type="button" data-close>‹ Back</button><h1>Browse emails</h1><span style="width:52px"></span></div>
+      <div class="topbar"><button type="button" data-close>‹ Back</button><h1 id="bName">Browse emails</h1><span style="width:52px"></span></div>
       <div class="row"><button class="btn" id="bFilter" aria-controls="bPanel" style="flex:1.1"></button><select id="bSort" aria-label="Rank by" style="flex:1"></select><button class="btn" id="bDir" style="flex:1.2"></button></div>
       <div class="chips" id="bChips"></div>
       <div id="bCount" role="status"></div>
@@ -145,6 +148,7 @@
       <div class="bFoot" id="bBar"><label><input type="checkbox" id="bAll"><span id="bPicked"></span></label><button class="link" id="bUndo" hidden>Undo</button><button class="link" id="bNone" hidden>Clear</button><button class="btn bad" id="bBin" hidden>Bin</button></div>
       <div class="bFoot" id="bAsk" hidden><b id="bAskText"></b><button class="btn bad" id="bYes">Yes, bin</button><button class="btn" id="bNo">No</button></div>
       <div id="bPanel" style="top:0" hidden>
+      <h2 class="pageName" style="margin-top:8px">Filters</h2>
         <label class="f">Senders<input type="text" id="bSender" placeholder="Name or address" autocapitalize="none" autocomplete="off" spellcheck="false"></label><div id="bSenderList"></div>
         <label class="f">Domains<input type="text" id="bDomain" placeholder="trademe.co.nz" autocapitalize="none" autocomplete="off" spellcheck="false" inputmode="url"></label><div id="bDomainList"></div>
         <label class="f">Keywords<input type="text" id="bWords" placeholder='invoice "power bill" -reminder' autocapitalize="none" autocomplete="off"></label>
@@ -157,6 +161,7 @@
   </div>
   <div id="bPrev">
     <div id="bpHead"><button class="btn" id="bpBack">‹ List</button><label><input type="checkbox" id="bpTick">Select</label><span class="muted" id="bpPos"></span><button class="btn" id="bpPrev" aria-label="Previous email">‹</button><button class="btn" id="bpNext" aria-label="Next email">›</button></div>
+    <h2 class="pageName">Email preview</h2>
     <dl id="bpInfo"></dl>
     <div id="bpUnsub" hidden></div>
     <div id="bpBody"></div><p class="muted" id="bpNote" role="status"></p>
@@ -169,20 +174,23 @@
   <label class="f">Reading speed<select id="sRate"><option value="0.85">Slower</option><option value="1">Normal</option><option value="1.2">Faster</option><option value="1.45">Fastest</option></select></label>
   <h3>Never touch these senders</h3>
   <div class="row" style="flex-wrap:nowrap"><input type="text" class="skipIn" placeholder="mum@example.com or bnz.co.nz" autocapitalize="none" autocomplete="off" spellcheck="false" inputmode="email" aria-label="Address or domain" style="flex:3"><button class="btn skipAdd">Add</button></div>
-  <div class="chips skipList"></div><button class="btn banks" style="width:100%">Add the main NZ banks</button>
+  <div class="skipList"></div><button class="btn banks" style="width:100%">Add the main NZ banks</button>
   <h3>Never touch these subjects</h3>
   <p class="muted">Any email with one of these words or phrases in its subject is left out and can't be binned here, whoever sent it.</p>
   <div class="row" style="flex-wrap:nowrap"><input type="text" class="phrIn" placeholder="tax return" autocapitalize="none" autocomplete="off" aria-label="Subject phrase" style="flex:3"><button class="btn phrAdd">Add</button></div>
-  <div class="chips phrList"></div>
+  <div class="phrList"></div>
   <h3>Grey list: check one by one</h3>
   <p class="muted">Emails with one of these in the subject are flagged. "Bin all" leaves them behind, and you decide on each one.</p>
   <div class="row" style="flex-wrap:nowrap"><input type="text" class="greyIn" placeholder="invoice" autocapitalize="none" autocomplete="off" aria-label="Grey list phrase" style="flex:3"><button class="btn greyAdd">Add</button></div>
-  <div class="chips greyList"></div>
+  <div class="greyList"></div>
   <label class="f">Email reports to<input type="text" id="sReport" inputmode="email" autocapitalize="none" autocomplete="email" spellcheck="false"></label>
   <h3>Sync</h3>
   <label class="sw">Sync between my devices<input type="checkbox" id="sSync"></label>
   <p class="muted" id="syncText" role="status"></p>
   <button class="btn" id="syncDel" style="width:100%">Delete the synced copy</button>
+  <h3>Google's list of dangerous sites</h3>
+  <p class="muted">Optional. Checks unsubscribe links when you open an email. In your Google Cloud project, turn on the <b>Safe Browsing API</b>, then under Credentials create an API key, limit it to that API, and paste it here.</p>
+  <label class="f">Safe Browsing key<input type="text" id="sSite" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
   <h3>Google</h3>
   <label class="f">Client ID<input type="text" id="sId" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="…apps.googleusercontent.com"></label>
   <p class="muted" style="margin-top:6px">Address to give Google when making the ID: <code id="redir"></code></p>
@@ -237,15 +245,21 @@
     <li><b>Rank by size</b>, <b>unread</b>, <b>newest</b>, <b>oldest</b>, <b>name</b> or <b>number</b>.</li>
     <li><b>Only unread</b>, <b>only promotions</b>, <b>older than a year</b>, <b>clear filter</b>. With a filter on, the first item is everything that matches, from all senders, so you can bin the lot.</li>
   </ul>
-  <p><b>Browse and filter emails</b>, or say <b>browse</b>: filter by sender, domain, words, dates and attachments, rank them, and tap the arrows button to reverse the order. Tap an email to read it, or tick several and bin them together. In Keywords, put "quote marks" around a phrase, and a minus in front of a word to leave it out.</p>
+  <p><b>Browse and filter emails</b>, or say <b>browse</b>: filter by sender, domain, words, dates and attachments, rank them, and tap the arrows button to reverse the order. Tap an email there, or in a sender's list, to read it, or tick several and bin them together. In Keywords, put "quote marks" around a phrase, and a minus in front of a word to leave it out.</p>
   <p>Reading an email there doesn't mark it as read. It's shown as plain text with no pictures, so the sender can't tell you've opened it, and it isn't saved.</p>
-  <p><b>Unsubscribe</b> is under an email's details there. It opens the sender's own unsubscribe page, or an email for you to send. Use the sender's newest email, as old links can stop working. Leave it alone if you don't recognise the sender: it tells them your address is in use. It doesn't bin the emails you already have.</p>
-  <p>Above the button, the app says whether the link looks genuine. It uses Google's own check on who sent the email, and whether the link belongs to them, without opening it. That shows who is behind the link, not whether they're honest or the link still works.</p>
+  <p>Under an opened email's details, the app checks its unsubscribe link and suggests what to do. You choose:</p>
+  <ul>
+    <li><b>Unsubscribe</b>: one tap where the sender supports it, otherwise their page or an email to send. It tells them your address is in use, so only for senders you know. Never type a password on an unsubscribe page.</li>
+    <li><b>Bin</b>: bins their emails. The sender isn't told.</li>
+    <li><b>Report spam</b>: moves their emails to Gmail's Spam. The sender isn't told.</li>
+    <li><b>Block</b>: bins their emails now, and new ones each time you open this app. It can't do that while the app is closed. To unblock, open <b>Marked</b> and tap Clear.</li>
+  </ul>
+  <p>The checks show who is behind a link, not whether they're honest. A tick means no problem was found, not that it's certainly safe. The dangerous-site check uses Google Safe Browsing, which can miss sites or be wrong.</p>
   <p>Sizes are estimates: Gmail is asked which emails are over certain sizes, and up to 600 of the largest are then looked up exactly.</p>
   <p><b>Sync</b> keeps your never-touch lists, marks, progress and history the same on your phone and laptop, through a hidden folder in your Google Drive that only this app can open. Each device does its own first scan.</p>
   <p>The <b>Control panel</b> at the bottom has the controls for the sender with the blue outline. Tap its title to fold it away, and again to bring it back.</p>
   <p>It listens only after it finishes talking. Tap <b>Stop voice</b> to cut it short.</p>
-  <p>Binned emails go to Gmail's Bin, where Google keeps them for 30 days. This app can't permanently delete or send anything.</p>
+  <p>Binned emails go to Gmail's Bin, where Google keeps them for 30 days. This app can't permanently delete emails, or send any.</p>
   <p>To keep the scan quick, the app asks Gmail for all of a sender's emails at once. Gmail's search can occasionally include a very similar address, so before a <b>Bin all</b> it checks up to 40 of them and takes out any that don't belong.</p>
   <button class="btn main" data-close style="width:100%">Close</button>
 </dialog>
@@ -254,7 +268,7 @@
 <script>
 (function () {
   "use strict";
-  const C = GmailCore, { Auth, live, demo } = GmailLink, V = GmailVoice, $ = id => document.getElementById(id);
+  const C = GmailCore, { Auth, live, demo, badSite, oneTap } = GmailLink, V = GmailVoice, $ = id => document.getElementById(id);
   const KEY = "androidGmailCleaner.v1", ALL = "*";
   const BANKS = ["anz.co.nz", "anz.com", "asb.co.nz", "bnz.co.nz", "westpac.co.nz", "kiwibank.co.nz", "tsb.co.nz", "co-operativebank.co.nz", "sbsbank.co.nz", "heartland.co.nz", "rabobank.co.nz", "rabobank.com"];
 
@@ -349,7 +363,7 @@
     $("scanBtn").textContent = scan ? "Pause" : known < ids.length ? "Carry on" : "Refresh";
     $("scanBar").hidden = !scan; $("scanBar").firstChild.style.width = (ids.length ? known / ids.length * 100 : 0) + "%";
     const fl = C.filterLabel(filter); $("filterBtn").textContent = fl ? "On ▾" : "None ▾"; $("filterBtn").title = fl; $("rank").value = cfg.rank;
-    drawNow(); const box = $("list"); box.textContent = ""; $("backBtn").hidden = level === "groups";
+    drawName(); drawNow(); const box = $("list"); box.textContent = "";
     if (level === "groups") {
       if (!G.length) box.append(mk("p", "muted", scan ? "Finding your biggest senders…" : fset ? "Nothing matches that filter." : "Nothing left to clean. Nice."));
       G.slice(0, shown).forEach(x => {
@@ -363,12 +377,13 @@
       emails.slice(from, from + 25).forEach((id, i) => {
         const m = meta.get(id), b = mk("button", "item" + (from + i === pos ? " now" : "")), t = mk("span", "g");
         if (isFlag(id)) t.append(mk("span", "badge flag", "⚑ Flagged")); t.append(mk("b", "", m ? m.subject : "…"), mk("span", "s", m ? (group === ALL ? m.name + " · " : "") + C.when(m.date) : ""), mk("span", "p", m ? m.preview : ""));
-        b.append(t); b.onclick = () => { pos = from + i; go(); }; box.append(b);
+        b.append(t); b.onclick = () => { if (busy) return; pos = from + i; lookAt = id; run("browse"); }; box.append(b);
       });
       $("more").hidden = true;
     }
     drawPlayer(g); if (Browse) Browse.tick();
   }
+  function drawName() { $("upLink").textContent = level === "groups" ? "‹ Home" : "‹ Back"; $("pageName").textContent = level === "groups" ? "List by sender" : group === ALL ? "Emails that match" : "Emails from " + (names.get(group) || group || "unknown sender"); }
   function drawNow() {   // the filters that are on, and the sender you've opened, each with a cross to take it off
     const L = [], b = $("fNow"), F = filter, without = k => () => setFilter(Object.assign({}, F, { [k]: "" })).catch(problem);
     if (level === "emails" && group !== ALL) L.push(["Sender: " + (names.get(group) || group || "Unknown sender"), () => run("back")]);
@@ -426,6 +441,7 @@
       };
       await Promise.all([1, 2, 3, 4].map(worker));
       if (!alive()) return; note();
+      const cut = await sweep(); if (!alive()) return; if (cut) tell("Binned " + C.plural(cut, "email") + " from blocked senders. Undo is in History.");
       if (!sized) {
         me.sizing = true; draw(); const g = new Map(ids.map(id => [id, C.BANDS[0][1]])); let top = [];
         for (const [over, typical] of C.BANDS.slice(1)) { top = await box.list(base() + " larger:" + over, false, () => alive()); if (!alive()) return; top.forEach(id => { if (g.has(id)) g.set(id, typical); }); if (!top.length) break; }
@@ -480,13 +496,38 @@
   async function speak(t) { const me = ++step; ready(); if (!voiceOn) { if (!asking) tell(t); return; } if (await V.say(t, cfg.rate) && me === step) listen(); }
 
   // ---------- binning ----------
+  async function checked(list, a) {   // check a spread of up to 40 really are from this sender
+    const gap = Math.max(1, list.length / 40); let bad = 1, rounds = 0;
+    while (bad && rounds++ < 3 && list.length) { bad = await need(list.filter((x, i) => Math.floor(i / gap) !== Math.floor((i - 1) / gap))); list = list.filter(id => owner.get(id) === a && ids.includes(id)); }
+    return { list, bad: !!bad };
+  }
+  const MIXED = "Gmail keeps mixing another sender in with this one, so they weren't binned all at once.", SPAMLOT = "Reported as spam";
+  const theirs = a => ids.filter(id => owner.get(id) === a);
+  // Blocked senders: whatever has arrived from them is binned after each scan. Protected and flagged emails still stay.
+  async function sweep(only) {
+    let n = 0;
+    for (const p of cfg.marks.filter(x => x.mark === "blocked" && (!only || x.addr === only))) {
+      const box = mail, c = await checked(theirs(p.addr), p.addr); if (mail !== box) return n; if (c.bad) { if (only) throw new Error(MIXED); continue; }
+      if (c.list.length) { if (cfg.grey.length) await flagged(); n += await binSome(c.list, true, true, "Blocked sender"); }
+    }
+    return n;
+  }
+  // From an opened email: bin, report or block. only: just this one email.
+  async function actOn(k, a, id, only) {
+    let n = 0; const before = undo[undo.length - 1];
+    if (k === "block") { if (held(a) || off(a)) throw new Error("That sender is protected."); setMark(a, "blocked"); n = await sweep(a); }
+    else {
+      const c = only ? { list: [id] } : await checked(theirs(a), a); if (c.bad) throw new Error(MIXED); if (cfg.grey.length && !only) await flagged();
+      n = await binSome(c.list, !only && c.list.length > 1, true, k === "spam" ? SPAMLOT : "", k === "spam"); if (!n) throw new Error("Those emails are protected or flagged, so they were left alone.");
+    }
+    const u = undo[undo.length - 1]; return { n, undo: n && u !== before ? u : null };
+  }
   async function askAll() {
     const inside = level === "emails", a = inside ? group : (now() || {}).addr; if (a === undefined) return;
     let list = inside ? emails.slice() : idsOf(a); if (!list.length) return;
-    if (a !== ALL) {   // check a spread of up to 40 really are from this sender
-      const gap = Math.max(1, list.length / 40); let bad = 1, rounds = 0;
-      while (bad && rounds++ < 3 && list.length) { bad = await need(list.filter((x, i) => Math.floor(i / gap) !== Math.floor((i - 1) / gap))); list = list.filter(id => owner.get(id) === a && ids.includes(id)); }
-      if (bad) { inside ? emails = list : 0; return speak("Gmail keeps mixing another sender in with this one, so I won't bin them all at once. Open it and go one by one."); }
+    if (a !== ALL) {
+      const c = await checked(list, a); list = c.list;
+      if (c.bad) { inside ? emails = list : 0; return speak("Gmail keeps mixing another sender in with this one, so I won't bin them all at once. Open it and go one by one."); }
     }
     if (cfg.phrases.length) { const s = await shielded(), safe = list.filter(id => isSafe(id, s)); if (safe.length) { drop(safe); list = list.filter(id => !safe.includes(id)); } }
     const had = list.length; if (cfg.grey.length) { await flagged(); list = list.filter(id => !isFlag(id)); }
@@ -502,11 +543,11 @@
     return go("Binned.");
   }
   // Every bin goes through here. all: leave flagged emails. lot: record as one lot in the history, with this filter. Returns how many were binned.
-  async function binSome(list, all, lot, label) {
+  async function binSome(list, all, lot, label, spam) {
     const here = new Set(ids), safe = await shielded(); list = list.filter(id => { const o = owner.get(id); return here.has(id) && !isSafe(id, safe) && !(all && isFlag(id)) && !(o !== undefined && (off(o) || held(o))); });   // last check against the never-touch lists and the parked and held marks
     if (!list.length) return 0;
     const done = [], order = new Map(ids.map((x, i) => [x, i]));
-    try { await mail.bin(list, false, part => done.push(...part)); }
+    try { await mail.bin(list, false, part => done.push(...part), spam); }
     finally {
       if (done.length) { done.forEach(x => gone.add(x)); undo.push({ ids: done, at: done.map(x => order.get(x)), un: done.filter(x => unread.has(x)), day: C.dayKey(Date.now()), a: new Set(done.map(x => owner.get(x))).size === 1 ? owner.get(done[0]) : undefined, lot: addLot(done, all || lot, label) }); syncSoon(); tally("binned", done.length); undo = undo.filter(u => !u.lot || Date.now() - u.lot < KEEP); if (fset) done.forEach(x => fset.delete(x)); drop(done); note(); save(true); }
     }
@@ -514,9 +555,11 @@
   }
   const KEEP = 30 * 864e5;   // Gmail empties its Bin after 30 days
   async function bringBack(u, only) {   // take one lot (or just the emails in "only") back out of the Bin; returns the emails brought back
-    const back = []; try { await mail.bin(only ? u.ids.filter(x => only.has(x)) : u.ids, true, p => back.push(...p)); }
+    const spam = view().lots.some(l => l.at === u.lot && l.filter === SPAMLOT);
+    const back = []; try { await mail.bin(only ? u.ids.filter(x => only.has(x)) : u.ids, true, p => back.push(...p), spam); }
     finally {
-      back.forEach(x => gone.delete(x)); if (back.length) { tally("binned", -back.length, u.day); const d = days(); d.backAt = Date.now();
+      back.forEach(x => gone.delete(x)); if (back.length && u.a && markOf(u.a) === "blocked") { setMark(u.a, "none"); tell((names.get(u.a) || u.a) + " isn't blocked any more."); }   // or they'd be binned again
+      if (back.length) { tally("binned", -back.length, u.day); const d = days(); d.backAt = Date.now();
         if (u.far) { d.rest = (d.rest || []).concat(back.map(x => [u.lot, x])); back.forEach(x => { if (u.a && !owner.has(x)) owner.set(x, u.a); }); } else C.undoLot(d.lots, u.lot, back.length);
         putDays(d); syncSoon(); } const b = new Set(back), had = new Set(ids);
       u.ids.map((x, i) => [x, u.at[i] || 0]).filter(p => b.has(p[0]) && !had.has(p[0])).sort((x, y) => x[1] - y[1]).forEach(([x, i]) => { ids.splice(Math.min(i, ids.length), 0, x); if (fset) fset.add(x); });
@@ -550,6 +593,7 @@
   // ---------- commands, the same for voice and buttons ----------
   let turn = 0;   // buttons are off only while something is being fetched, not while it's talking
   const ready = () => { busy = false; draw(); };
+  let lookAt = "";   // the email tapped in a sender's list, to open on the Browse screen
   async function run(c) {
     if (busy || !mail) return; busy = true; const me = ++turn; V.hush(); step++; draw();
     try {
@@ -578,7 +622,7 @@
         else if (v === "ask") askMark(a);
         else { setMark(a, v); if (held(a)) level = "groups"; else if (level === "groups") cur = a; const t = C.sayable(names.get(a) || a, 60) + " " + (v === "none" ? "has no mark now." : C.MARKS[v].said); await (held(a) ? go(t) : speak(t)); }
       }
-      else if (c === "browse") { voiceOff(); Browse.show(); }
+      else if (c === "browse") { const id = lookAt; lookAt = ""; voiceOff(); Browse.show(level === "emails" ? { sender: group === ALL ? "" : group, id } : null); }
       else if (c === "history") { voiceOff(); showHist(); }
       else if (c === "progress") await speak(progressText());
       else if (k === "rank") await setRank(v);
@@ -768,7 +812,7 @@
   }
   function askMark(a) {
     const box = $("markPick"), had = markOf(a); box.textContent = ""; $("markWho").textContent = names.get(a) || a;
-    Object.entries(C.MARKS).concat(had ? [["none", { name: "No mark", about: "Puts it back to normal." }]] : []).forEach(([k, m]) => { const b = mk("button", "item" + (k === had ? " now" : "")), t = mk("span", "g"); t.append(mk("b", "", m.name), mk("span", "p", m.about)); b.append(t); b.onclick = () => { $("mark").close(); if (level === "groups") cur = a; run("mark:" + k); }; box.append(b); });
+    Object.entries(C.MARKS).filter(([, m]) => !m.button).concat(had ? [["none", { name: "No mark", about: "Puts it back to normal." }]] : []).forEach(([k, m]) => { const b = mk("button", "item" + (k === had ? " now" : "")), t = mk("span", "g"); t.append(mk("b", "", m.name), mk("span", "p", m.about)); b.append(t); b.onclick = () => { $("mark").close(); if (level === "groups") cur = a; run("mark:" + k); }; box.append(b); });
     $("mark").showModal();
   }
   function markedNow() {
@@ -881,15 +925,19 @@
     if (was) startScan(true);
     drawSkip(); changed();
   }
-  function drawSkip() {
-    [["phrList", "phrases", putPhrase], ["greyList", "grey", putGrey]].forEach(([cls, k, put]) => document.querySelectorAll("." + cls).forEach(b => { b.textContent = ""; if (!cfg[k].length) b.append(mk("span", "muted", "No phrases yet.")); cfg[k].forEach(p => { const c = mk("button", "chip", "“" + p + "”  ✕"); c.setAttribute("aria-label", "Remove " + p); c.onclick = () => { if (confirmTwice(c)) put(p, false); }; b.append(c); }); }));
-    document.querySelectorAll(".skipList").forEach(b => { b.textContent = ""; if (!cfg.skip.length) b.append(mk("span", "muted", "Nobody added yet.")); cfg.skip.forEach(e => { const c = mk("button", "chip", e + "  ✕"); c.setAttribute("aria-label", "Remove " + e); c.onclick = () => { if (!confirmTwice(c)) return; cfg.skip = cfg.skip.filter(x => x !== e); cfg.skipT[e] = Date.now(); saveCfg(); syncSoon(); drawSkip(); if (mail) tell("Removed. Tap Refresh to include their emails."); }; b.append(c); }); });
+  function drawSkip() {   // each list folds away behind its count
+    const wipeSkip = e => { cfg.skip = cfg.skip.filter(x => x !== e); cfg.skipT[e] = Date.now(); saveCfg(); syncSoon(); drawSkip(); if (mail) tell("Removed. Tap Refresh to include their emails."); };
+    [["skipList", cfg.skip, wipeSkip, "sender", "Nobody added yet."], ["phrList", cfg.phrases, p => putPhrase(p, false), "phrase", "No phrases yet."], ["greyList", cfg.grey, p => putGrey(p, false), "phrase", "No phrases yet."]].forEach(([cls, list, remove, word, none]) => document.querySelectorAll("." + cls).forEach(b => {
+      const was = b.querySelector("details"), open = !!was && was.open; b.textContent = ""; if (!list.length) { const p = mk("p", "muted", none); p.style.margin = "8px 0"; b.append(p); return; }
+      const d = mk("details", "fold"); d.open = open; d.append(mk("summary", "", C.plural(list.length, word)));
+      list.forEach(e => { const r = mk("div", "line"), x = mk("button", "", "✕"); x.setAttribute("aria-label", "Remove " + e); x.onclick = () => { if (confirmTwice(x)) remove(e); }; r.append(mk("span", "", e), x); d.append(r); }); b.append(d);
+    }));
   }
   function confirmTwice(b, ask) { if (b.dataset.sure) return true; b.dataset.sure = 1; const t = b.textContent; b.textContent = ask || "Tap again to remove"; setTimeout(() => { delete b.dataset.sure; b.textContent = t; }, 3000); return false; }
 
   // ---------- start screen ----------
   function showStart(note) {
-    $("start").hidden = false; $("main").hidden = $("player").hidden = true; document.body.classList.add("nobar"); drawSkip();
+    $("upLink").textContent = "‹ Home"; $("start").hidden = false; $("main").hidden = $("player").hidden = true; document.body.classList.add("nobar"); drawSkip();
     $("startNote").textContent = note || (Auth.validId(cfg.clientId) ? "You'll go to Google's own page to sign in, then come straight back. Tick both boxes if it shows them: Gmail, and the app's own Drive data for sync." + (cfg.email ? "" : " First time here? Add your bank and anyone else to the never-touch lists below before you sign in.") : "First put your Google client ID in Settings (the cog at the top). Until then, practise with pretend emails.");
     $("signIn").disabled = !Auth.validId(cfg.clientId);
   }
@@ -905,7 +953,7 @@
       cfg.email = who; saveCfg(); showMain(); drawSync();
       if (await Promise.race([sync(), new Promise(r => setTimeout(r, 20e3))]) === false && mail !== box) return;   // first, so the never-touch list is in place before anything is read
       flagged().catch(() => {});
-      startScan(stale || Date.now() - scanned > 6 * 3600e3);
+      startScan(stale || Date.now() - scanned > (cfg.marks.some(p => p.mark === "blocked") ? 600e3 : 6 * 3600e3));   // look sooner when there are blocked senders to catch
     } catch (e) { mail = null; showStart(e.message); }
   }
 
@@ -913,7 +961,8 @@
   document.querySelectorAll("#player [data-cmd]").forEach(b => { b.onclick = () => run(b.dataset.cmd); });
   $("voiceBtn").onclick = $("miniVoice").onclick = () => voiceOn ? voiceOff() : voiceStart();
   $("foldBtn").onclick = () => { if (asking) return; cfg.fold = !cfg.fold; saveCfg(); draw(); };
-  $("backBtn").onclick = () => run("back"); $("more").onclick = () => { shown += 100; draw(); };
+  $("upLink").onclick = e => { if (mail && level === "emails" && !$("main").hidden) { e.preventDefault(); run("back"); } };   // up one screen: a sender's emails, then the sender list, then Home
+  $("more").onclick = () => { shown += 100; draw(); };
   $("scanBtn").onclick = () => { if (scan) { stopScan(); draw(); } else startScan(ids.every(id => owner.has(id))); };
   Object.entries(C.RANKS).forEach(([k, v]) => $("rank").add(new Option(v, k))); $("rank").onchange = e => run("rank:" + e.target.value);
   Object.entries(C.TYPES).forEach(([k, v]) => $("fType").add(new Option(v, k))); Object.entries(C.AGES).forEach(([k, v]) => $("fAge").add(new Option(v[0].toUpperCase() + v.slice(1), k)));
@@ -931,8 +980,10 @@
     $, mk, num, cfg, saveCfg, off, held, markOf, isFlag, base, sizeOf, need, problem, sized: () => sized,
     S: { get mail() { return mail; }, get ids() { return ids; }, get owner() { return owner; }, get names() { return names; }, get unread() { return unread; }, get meta() { return meta; } },
     async bin(list, label) { const n = await binSome(list, false, list.length > 1, label); if (!n) await dropSafe(); return { n, undo: n && undo.length ? undo[undo.length - 1] : null }; },
+    theirs, act: actOn, oneTap, badSite, siteKey: () => mail && !mail.demo ? cfg.siteKey || "" : "", counts() { const m = new Map(); ids.forEach(id => { const a = owner.get(id); if (a) m.set(a, (m.get(a) || 0) + 1); }); return m; },
+    async history(a) { const L = theirs(a), last = L[L.length - 1]; if (last) await need([last]); const m = meta.get(last); return { n: theirs(a).length, first: m ? m.date : 0 }; },
     async undo(u) { return undo.includes(u) ? (await bringBack(u)).length : 0; },
-    closed() { if (level === "emails") { level = "groups"; emails = []; } if (mail) changed(); }
+    closed() { if (level === "emails") { const at = emails[pos]; emails = idsOf(group); pos = Math.max(0, emails.indexOf(at)); if (!emails.length) level = "groups"; } if (mail) changed(); }   // back to the sender you were on
   });
   $("browseBtn").onclick = () => run("browse");
   $("histBtn").onclick = showHist; $("hGo").onclick = searchHist; $("hClear").onclick = showHist; $("hText").onkeydown = e => { if (e.key === "Enter") searchHist(); };
@@ -947,8 +998,9 @@
   $("markMail").onclick = () => email1("Marked Gmail senders " + new Date().toLocaleDateString("en-NZ"), markLines);
   $("mailOk").onclick = () => { const v = $("mailIn").value.trim(); if (!C.parseFrom(v).addr) { $("mailBad").textContent = "That doesn't look like an email address."; return; } cfg.report = v; cfg.reportT = Date.now(); saveCfg(); syncSoon(); $("mailTo").close(); if (afterMail) afterMail(); };
   $("helpBtn").onclick = () => $("help").showModal();
-  $("setBtn").onclick = () => { $("sListen").checked = cfg.listen; $("sRate").value = String(cfg.rate); $("sId").value = cfg.clientId; $("sReport").value = cfg.report; $("sSync").checked = cfg.sync; drawSync(); $("redir").textContent = Auth.redirect(); drawSkip(); $("settings").showModal(); };
+  $("setBtn").onclick = () => { $("sListen").checked = cfg.listen; $("sRate").value = String(cfg.rate); $("sId").value = cfg.clientId; $("sSite").value = cfg.siteKey || ""; $("sReport").value = cfg.report; $("sSync").checked = cfg.sync; drawSync(); $("redir").textContent = Auth.redirect(); drawSkip(); $("settings").showModal(); };
   $("sListen").onchange = e => { cfg.listen = e.target.checked; saveCfg(); }; $("sRate").onchange = e => { cfg.rate = +e.target.value; saveCfg(); };
+  $("sSite").onchange = e => { const v = e.target.value.trim(); if (v && !/^[\w.-]{30,120}$/.test(v)) { tell("That doesn't look like a Google API key."); return; } cfg.siteKey = v; saveCfg(); };
   $("sId").onchange = e => { const v = e.target.value.trim(); if (v && !Auth.validId(v)) { tell("That doesn't look like a client ID. It ends in apps.googleusercontent.com."); return; } cfg.clientId = v; saveCfg(); if (!$("start").hidden) showStart(); };
   $("forget").onclick = async () => { const kept = await sync(); Auth.forget(); reset(); mail = null; delete cfg.email; saveCfg(); await dbDo(s => s.clear()); $("settings").close(); showStart("Signed out, and this device's copy of your email list is cleared. " + (kept ? "Your lists, marks and history are safe in your Google Drive and come back when you sign in." : "Your never-touch list, marks and progress stay here, but History can no longer restore. Emails you've binned can still be restored in Gmail itself for 30 days.")); };
   document.querySelectorAll("[data-close]").forEach(b => { b.onclick = () => b.closest("dialog").close(); });

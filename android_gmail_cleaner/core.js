@@ -172,6 +172,41 @@
     if (MAILERS.includes(own)) return say("good", "Google confirms the email is from " + from + ", and the link goes to a well-known mailing service.");
     return say("unsure", "Google confirms the email is from " + from + ", but the link goes to a different site, " + own + ".");
   };
+  // One-tap unsubscribing (RFC 8058): the sender says it takes a single fixed request, with no page to open.
+  Core.oneTap = function (payload) {
+    const h = (payload && Array.isArray(payload.headers) && payload.headers) || [], v = n => h.filter(x => x && String(x.name).toLowerCase() === n).map(x => String(x.value)), web = Core.unsubHeader(payload).web;
+    return /^\s*List-Unsubscribe\s*=\s*One-Click\s*$/i.test(v("list-unsubscribe-post")[0] || "") && /^https:/.test(web) ? web : "";
+  };
+  // Who signed the email with its unsubscribe line included, so nobody could have swapped the link on the way.
+  Core.signedLink = function (payload, chk) {
+    return ((payload && Array.isArray(payload.headers) && payload.headers) || []).some(x => { if (!x || String(x.name).toLowerCase() !== "dkim-signature") return false; const v = String(x.value).replace(/\s+/g, ""), d = /(?:^|;)d=([^;]+)/i.exec(v), n = /(?:^|;)h=([^;]+)/i.exec(v); return !!d && !!n && n[1].toLowerCase().split(":").includes("list-unsubscribe") && chk.signed.includes(Core.owner(d[1])); });
+  };
+  // What Google's list of dangerous sites is asked about: the site and folder names in a link, which are turned into short codes first.
+  Core.siteNames = function (link) {
+    let u; try { u = new URL(link); } catch (e) { return []; } if (!/^https?:$/.test(u.protocol)) return [];
+    const p = u.hostname.toLowerCase().replace(/\.+$/, "").split("."), hosts = [p.join(".")]; for (let n = Math.min(5, p.length - 1); n >= 2; n--) hosts.push(p.slice(-n).join("."));
+    const path = u.pathname.replace(/\/{2,}/g, "/"), paths = u.search ? [path + u.search, path] : [path], dirs = path.split("/").slice(1, -1); let at = "/"; paths.push(at); dirs.slice(0, 3).forEach(d => { at += d + "/"; paths.push(at); });
+    return [...new Set([...new Set(hosts)].flatMap(h => paths.map(x => h + x)))].slice(0, 30);
+  };
+  // The same name from a different owner's address, when you have plenty from the other and hardly any from this one. "" if not.
+  Core.twin = function (addr, names, counts) {
+    const n = (names.get(addr) || "").trim().toLowerCase(), mine = Core.owner(addr.split("@")[1]); if (n.length < 3 || n === addr || (counts.get(addr) || 0) > 2) return ""; let best = "", most = 4;
+    counts.forEach((c, a) => { if (c > most && a.includes("@") && (names.get(a) || "").trim().toLowerCase() === n && Core.owner(a.split("@")[1]) !== mine) { best = Core.owner(a.split("@")[1]); most = c; } });
+    return best;
+  };
+  // The suggestion. o: { chk, link, hist: { n, first }, threat, twin, asked, date, now }. only: act on this one email, not all of them.
+  Core.advise = function (o) {
+    const DAY = 864e5, h = o.hist || { n: 0, first: 0 }, known = h.n >= 5 || (h.first > 0 && o.now - h.first > 180 * DAY), say = (act, title, why, only) => ({ act, title, why, only: !!only });
+    if (o.threat) return say("spam", "Report as spam", "Don't unsubscribe.", o.chk.sender === "fake");
+    if (o.chk.sender === "fake") return say("bin", "Bin this email", "It may be pretending to be someone else, so don't unsubscribe.", true);
+    if (o.twin) return say("bin", "Bin", "Your emails from this name usually come from " + o.twin + ", not this address.");
+    if (o.link && o.link.level === "bad") return say("bin", "Bin", "Don't unsubscribe with this link.");
+    if (o.asked && o.date > o.asked + 10 * DAY) return say("block", "Block", "You asked them to stop, and they're still emailing.");
+    if (!o.link) return say("", "", "");
+    if (o.chk.sender !== "real") return say("bin", "Bin", "Nobody can confirm who sent this. Unsubscribe only if you know them.");
+    if (!known) return say("bin", "Bin", "They're new here. Unsubscribe only if you remember signing up.");
+    return say("unsub", "Unsubscribe", o.link.level === "good" ? "If you know them, it looks safe." : "The sender is real, but check you know them first.");
+  };
   // Easy to read on a phone: no invisible padding, no page-long web addresses, no big gaps.
   Core.tidyBody = t => String(t || "").replace(/[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g, "").replace(/\r\n?/g, "\n").replace(/https?:\/\/([^\s/<>"')\]]+)[^\s<>"')\]]*/gi, (u, h) => u.length > 50 ? "[link to " + h.replace(/^www\./, "") + "]" : u).replace(/[^\S\n]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, 60000);
   Core.fileSize = b => b >= 1e6 ? (b / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1e3)) + " KB";
@@ -274,7 +309,8 @@
     target: { name: "Current target", about: "Goes to the top of the list. One sender at a time.", said: "is your current target." },
     part: { name: "Partly processed", about: "Stays on the list with a label, so you know you've started.", said: "is marked partly processed." },
     laptop: { name: "Parked for laptop", about: "Off the list and never binned, to deal with on the laptop.", said: "is parked for the laptop.", away: true },
-    hold: { name: "Hold, no processing", about: "Off the list and never binned. Nothing needs doing.", said: "is on hold.", away: true }
+    hold: { name: "Hold, no processing", about: "Off the list and never binned. Nothing needs doing.", said: "is on hold.", away: true },
+    blocked: { name: "Blocked", about: "Their emails are binned each time the app opens.", said: "is blocked.", button: true }   // set from an opened email, after a yes
   };
 
   // ---------- marked senders file ----------

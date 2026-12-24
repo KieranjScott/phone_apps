@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- One-tap unsubscribe. This tiny page can contact any secure site, because senders' unsubscribe addresses are all different.
+     So it is kept apart: it only ever runs in a sealed frame (sandbox) inside the Gmail cleaner, where it has no access to
+     the app, its storage or the Google sign-in. It is handed one address and sends that address one fixed line. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; connect-src https:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>One-tap unsubscribe</title>
+</head>
+<body>
+<script>
+"use strict";
+if (window.parent !== window && self.origin === "null") {   // only inside the sealed frame
+  addEventListener("message", async e => {
+    if (e.source !== parent || !e.data || typeof e.data.url !== "string" || !/^https:\/\//i.test(e.data.url)) return;
+    const stop = new AbortController(), t = setTimeout(() => stop.abort(), 20000); let ok = false;
+    try { await fetch(e.data.url, { method: "POST", mode: "no-cors", credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store", signal: stop.signal, body: new URLSearchParams("List-Unsubscribe=One-Click") }); ok = true; } catch (x) {}
+    clearTimeout(t); parent.postMessage({ unsubscribe: ok }, "*");
+  });
+  parent.postMessage({ unsubscribe: "ready" }, "*");
+}
+</script>
+</body>
+</html>

@@ -37,7 +37,7 @@
   window.GmailBrowse = function (P) {   // P: what the page shares, see index.html
     const { $, mk, num, cfg, S } = P, ROW = 84, el = $("browse"), view = $("bView"), inner = $("bRows");
     const blank = () => ({ senders: [], domains: [], words: "", where: "", match: "", from: "", to: "", att: "", unread: "" });
-    let f = blank(), hits = null, hitKey = "", att = null, attFor = null, rows = [], picked = new Set(), cur = "", step = 0, look = 0, asking = false, working = false, lastUndo = null, texts = new Map(), box = null, loading = "", bad = "";
+    let f = blank(), hits = null, hitKey = "", att = null, attFor = null, rows = [], picked = new Set(), cur = "", step = 0, look = 0, asking = false, working = false, lastUndo = null, locked = false, direct = false, texts = new Map(), box = null, loading = "", bad = "";
     const by = () => C.SORTS[cfg.browseBy] ? cfg.browseBy : "date", rev = () => !!cfg.browseRev;
     const domain = a => a.split("@")[1] || "";
 
@@ -83,6 +83,7 @@
       return L;
     }
     function head() {
+      $("bName").textContent = f.senders.length === 1 && f.senders[0].includes("@") ? "Emails from " + (S.names.get(f.senders[0]) || f.senders[0]) : "Browse emails";
       const L = chips(), n = rows.length, open = !$("bPanel").hidden;
       $("bFilter").textContent = "Filters" + (L.length ? " (" + L.length + ")" : "") + (open ? " ▴" : " ▾"); $("bFilter").setAttribute("aria-expanded", String(open));
       $("bSort").value = by(); $("bDir").textContent = "⇅ " + C.SORTS[by()][rev() ? 2 : 1]; $("bDir").setAttribute("aria-label", "Reverse the order. Now: " + C.SORTS[by()][rev() ? 2 : 1]);
@@ -150,13 +151,13 @@
     async function read(id) {
       cur = id; el.classList.add("reading"); const i = rows.indexOf(id), m = S.meta.get(id), body = $("bpBody"); paint();
       $("bpPrev").disabled = i <= 0; $("bpNext").disabled = i < 0 || i >= rows.length - 1; $("bpTick").checked = picked.has(id); $("bpTick").disabled = heldId(id); $("bpPos").textContent = i < 0 ? "" : num(i + 1) + " of " + num(rows.length);
-      header(id, m); leave(null);
+      header(id, m); sure = ""; leave(id, m, null);
       body.textContent = m ? m.preview : ""; $("bpNote").textContent = "Getting the email…"; $("bPrev").scrollTop = 0; $("bpWeb").href = "https://mail.google.com/mail/#all/" + id;
       try {
         if (!m) { await P.need([id]); if (cur !== id) return; if (!S.meta.has(id) || !fits(id)) { shut(); return rebuild(true); } return read(id); }
-        let t = texts.get(id); if (!t) { const r = await S.mail.full(id, m.addr); if (!r) { if (cur === id) $("bpNote").textContent = "This email is no longer in Gmail."; return; } const w = bodyLink(r.html, r.text), u = r.unsub || {}; const RANK = { good: 0, unsure: 1, bad: 2 }; t = { unsub: [w, u.web !== w && u.web, u.mail].filter(Boolean).map(x => Object.assign({ u: x }, C.checkLink(x, m.addr, r.check || { sender: "unknown", signed: [] }))).sort((a, b) => RANK[a.level] - RANK[b.level]), files: r.files, to: r.to, cc: r.cc, reply: r.reply, text: C.tidyBody(r.text || htmlText(r.html)) }; texts.set(id, t); if (texts.size > 30) texts.delete(texts.keys().next().value); }
+        let t = texts.get(id); if (!t) { const r = await S.mail.full(id, m.addr); if (!r) { if (cur === id) $("bpNote").textContent = "This email is no longer in Gmail."; return; } const w = bodyLink(r.html, r.text), u = r.unsub || {}; const RANK = { good: 0, unsure: 1, bad: 2 }; const chk = r.check || { sender: "unknown", signed: [] }; t = { check: chk, unsub: [w, u.web !== w && u.web, u.mail].filter(Boolean).map(x => { const k = C.checkLink(x, m.addr, chk); if (x === u.web && r.signedLink && k.level === "unsure" && chk.sender === "real") Object.assign(k, { level: "good", why: "Google confirms the email is from " + C.owner(domain(m.addr)) + ", and the link was signed as part of it." }); return Object.assign({ u: x, one: x === r.one && chk.sender === "real" }, k); }).sort((a, b) => RANK[a.level] - RANK[b.level] || b.one - a.one), files: r.files, to: r.to, cc: r.cc, reply: r.reply, text: C.tidyBody(r.text || htmlText(r.html)) }; texts.set(id, t); if (texts.size > 30) texts.delete(texts.keys().next().value); }
         if (cur !== id) return; body.textContent = t.text || m.preview || "(No text in this email.)"; $("bpNote").textContent = t.text ? "" : "This email has no text, only pictures. This is Gmail's own preview.";
-        header(id, m, t); leave(t.unsub);
+        header(id, m, t); leave(id, m, t); checks(id, m, t);
       } catch (e) { if (cur === id && !fail(e)) $("bpNote").textContent = "Couldn't get the whole email. " + e.message; }
     }
     function header(id, m, t) {   // who, when and what, one labelled line each. To, Cc and attachments arrive with the whole email
@@ -166,17 +167,58 @@
       line("Date", m.date ? new Date(m.date).toLocaleString("en-NZ", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : ""); line("Subject", mk("b", "", m.subject)); line("Status", S.unread.has(id) ? "Unread" : "Read"); if (P.sizeOf(id)) line("Size", C.fileSize(P.sizeOf(id)));
       if (t && t.files.length) { const g = mk("span"); t.files.forEach(x => g.append(mk("span", "bFile", "📎 " + x.name + (x.size ? " · " + C.fileSize(x.size) : "")))); line("Attached", g); }
     }
-    function leave(list) {   // Unsubscribe: the first way as a button, any others as links under it. Nothing opens until it's tapped
-      const h = $("bpUnsub"); h.textContent = ""; h.hidden = !list; if (!list) return;
-      if (!list.length) { h.append(mk("span", "muted", "No unsubscribe link found in this email.")); return; }
-      const link = (u, cls, words) => { const a = mk("a", cls, words); a.href = u; if (!u.startsWith("mailto:")) { a.target = "_blank"; a.rel = "noopener noreferrer"; } return a; };
-      const mail = u => u.startsWith("mailto:"), site = u => new URL(u).hostname.replace(/^www\./, "");
-      const top = list[0], SAY = { good: "✓ Link looks genuine", unsure: "? Can't be sure about this link", bad: "⚠ Be careful with this link" };
-      const v = mk("p", "chk " + top.level); v.append(mk("b", "", SAY[top.level]), " " + top.why); h.append(v);
-      h.append(link(top.u, "btn", top.level === "bad" ? "Unsubscribe anyway" : "Unsubscribe"), mk("p", "muted", (mail(top.u) ? "Opens your mail app with the request filled in. Tap Send there." : "Opens " + site(top.u) + " in a new tab.") + (top.level === "bad" ? " Safer to just bin this sender's emails." : " Only use it for senders you recognise.")));
-      list.slice(1).forEach(x => h.append(link(x.u, "alt", (mail(x.u) ? "Or unsubscribe by email" : "Or try the other link, " + site(x.u)) + { good: "", unsure: " (not sure about it)", bad: " (be careful)" }[x.level])));
+    // Unsubscribe, bin, report or block: the checks, a suggestion, then you choose. Nothing happens until it's tapped.
+    let sure = "";   // the choice waiting for a yes
+    function leave(id, m, t) {
+      const h = $("bpUnsub"); h.textContent = ""; h.hidden = !t || !m || !m.addr; if (h.hidden) return;
+      const a = m.addr, x = t.info || {}, L = t.unsub, top = L[0] || null, mail = u => u.startsWith("mailto:"), site = u => new URL(u).hostname.replace(/^www\./, ""), asked = (cfg.asked || {})[a] || 0;
+      const adv = C.advise({ chk: t.check, link: top, hist: x.hist, threat: x.threat, twin: x.twin, asked, date: m.date, now: Date.now() }), all = P.theirs(a), risky = !!x.threat || (top && top.level === "bad") || t.check.sender === "fake";
+      if (x.hist && adv.act) { const v = mk("p", "chk " + (adv.act === "unsub" ? "good" : "bad")); v.append(mk("b", "", "Suggestion: " + adv.title), " " + adv.why); h.append(v); }
+      const ul = mk("ul", "checks"), row = (s, w) => { const li = mk("li", s); li.append(mk("span", "i", { good: "✓", bad: "⚠", unsure: "?", "": "·" }[s]), mk("span", "", w)); ul.append(li); };
+      if (top) row(top.level, top.why); else row("", "No unsubscribe link in this email.");
+      if (top) x.threat ? row("bad", "Google lists this site as suspected of " + x.threat + ".") : x.threat === "" ? row("good", "Not on Google's list of dangerous sites.") : row("", x.lookup ? "Google's list of dangerous sites " + x.lookup + "." : P.siteKey() ? "Checking Google's list of dangerous sites…" : "Google's list of dangerous sites isn't set up. See Settings.");
+      row("", x.hist ? C.plural(x.hist.n, "email") + " from this address here" + (x.hist.first ? ", the oldest from " + new Date(x.hist.first).toLocaleDateString("en-NZ", { month: "long", year: "numeric" }) : "") + "." : "Looking up your history with them…");
+      if (asked) row("", "You asked them to stop on " + new Date(asked).toLocaleDateString("en-NZ", { day: "numeric", month: "short", year: "numeric" }) + "."); h.append(ul);
+      const note = w => h.append(mk("p", "muted", w)), main = k => "btn" + (adv.act === k && x.hist ? " main" : "");
+      const mark = () => { if (S.mail && !S.mail.demo) { cfg.asked = Object.assign({}, cfg.asked, { [a]: Date.now() }); P.saveCfg(); } };
+      const link = (u, cls, words) => { const e = mk("a", cls, words); e.href = u; if (!mail(u)) { e.target = "_blank"; e.rel = "noopener noreferrer"; } e.addEventListener("click", mark); return e; };
+      if (sure) {
+        const n = adv.only ? 1 : all.length, who = adv.only ? "this email" : (n === 1 ? "the 1 email" : "all " + num(n) + " emails") + " from " + (S.names.get(a) || a);
+        h.append(mk("p", "ask", sure === "spam" ? "Move " + who + " to Gmail's Spam?" : sure === "block" ? "Block them? This bins " + who + " now, and any new ones each time you open this app." : "Bin " + who + "?"));
+        const r = mk("div", "row"), y = mk("button", "btn main", "Yes"), no = mk("button", "btn", "No"); y.id = "bpYes"; no.id = "bpNo"; y.disabled = no.disabled = working; no.onclick = () => { sure = ""; leave(id, m, t); }; y.onclick = () => act(sure, id, m, t, adv.only); r.append(y, no); h.append(r); if (t.said) note(t.said); return;
+      }
+      if (top) {
+        const words = risky ? "Unsubscribe anyway" : "Unsubscribe";
+        if (top.one && !risky) { const b = mk("button", main("unsub"), t.sent ? "✓ Request sent" : words); b.id = "bpOne"; b.disabled = !!t.sent || t.sending; b.onclick = () => tap(id, m, t, top, mark); h.append(b); note(t.said || "One tap: sends the request to " + site(top.u) + " and no page opens. Only for senders you know."); }
+        else { h.append(link(top.u, main("unsub"), words)); note(mail(top.u) ? "Opens your mail app with the request filled in. Tap Send there." : "Opens " + site(top.u) + " in a new tab. Never type a password there."); }
+      }
+      if (P.held(a)) note("This sender is parked or on hold, so their emails can't be binned.");
+      else {
+        const r = mk("div", "row"), b = (k, w) => { const e = mk("button", main(k), w); e.dataset.act = k; e.onclick = () => { sure = k; t.said = ""; leave(id, m, t); }; r.append(e); };
+        b("bin", adv.only || all.length < 2 ? "Bin" : "Bin all " + num(all.length)); b("spam", "Report spam"); if (!adv.only && P.markOf(a) !== "blocked") b("block", "Block"); h.append(r);
+      }
+      if (top) { if (top.one && !risky) h.append(link(top.u, "alt", "Or open their page, " + site(top.u))); L.slice(1).forEach(y => h.append(link(y.u, "alt", (mail(y.u) ? "Or unsubscribe by email" : "Or try the other link, " + site(y.u)) + { good: "", unsure: " (not sure about it)", bad: " (be careful)" }[y.level]))); }
     }
-    function shut() { cur = ""; el.classList.remove("reading"); paint(); }
+    async function tap(id, m, t, x, mark) {
+      const show = () => { if (cur === id) leave(id, m, t); }; t.sending = true; t.said = "Sending…"; show();
+      const ok = await P.oneTap(x.u); t.sending = false; t.sent = ok; if (ok) mark();
+      t.said = ok ? "Sent. Senders don't confirm it to the app, so watch whether their emails stop over the next few days. You can bin the ones you have now." : "Couldn't reach them. Try the link to their page below."; show();
+    }
+    async function act(k, id, m, t, only) {
+      if (working) return; working = true; t.said = "Working…"; leave(id, m, t); let r = null, e = null;
+      try { r = await P.act(k, m.addr, id, only); } catch (x) { e = x; }
+      working = false; sure = ""; t.said = ""; if (e) { if (fail(e)) return; leave(id, m, t); $("bpNote").textContent = e.message; return; }
+      lastUndo = r.undo; picked = new Set(); bad = ""; loading = ""; direct = false; shut(); rebuild(true);
+      $("bCount").textContent = (k === "spam" ? "Reported " + num(r.n) + " as spam. " : k === "block" ? "Blocked, and binned " + num(r.n) + ". " : "Binned " + num(r.n) + ". ") + $("bCount").textContent;
+    }
+    async function checks(id, m, t) {   // your history with the sender, and Google's list. Each shows as it arrives
+      const x = t.info = t.info || {}, show = () => { if (cur === id && !sure) leave(id, m, t); };
+      if (!x.hist) P.history(m.addr).then(h => { x.twin = C.twin(m.addr, S.names, P.counts()); x.hist = h; show(); }, () => { x.hist = { n: P.theirs(m.addr).length, first: 0 }; show(); });
+      const web = t.unsub.map(y => y.u).filter(u => !u.startsWith("mailto:")), key = P.siteKey();
+      if (key && x.threat === undefined && web.length) try { x.threat = await P.badSite(key, web.concat("https://" + domain(m.addr) + "/")); show(); } catch (e) { x.lookup = e.message; show(); }
+      else if (key && !web.length && x.threat === undefined) { x.lookup = "wasn't needed, as there's no web link"; show(); }
+    }
+    function shut() { if (direct) { direct = false; el.close(); } cur = ""; el.classList.remove("reading"); paint(); }
     function move(d) { const i = rows.indexOf(cur) + d; if (i < 0 || i >= rows.length) return; const y = i * ROW; if (view.clientHeight && (y < view.scrollTop || y + ROW > view.scrollTop + view.clientHeight)) view.scrollTop = y - view.clientHeight / 2 + ROW / 2; read(rows[i]); }
 
     // ---------- binning what's ticked ----------
@@ -214,9 +256,10 @@
 
     let tickT = 0;
     return {
-      show() {
+      show(o) {   // o: { sender, id } when it's opened from one sender's emails, or from one of the emails itself
         if (box !== S.mail) { box = S.mail; f = blank(); hits = null; hitKey = ""; att = null; attFor = null; picked = new Set(); lastUndo = null; texts = new Map(); }
-        cur = ""; bad = ""; el.classList.remove("reading"); $("bPanel").hidden = true; if (!el.open) el.showModal(); fill(); apply();
+        if (o && o.sender) { f = blank(); f.senders = [o.sender]; locked = true; } else if (locked || (o && o.id)) { f = blank(); locked = false; }
+        direct = !!(o && o.id); cur = ""; bad = ""; el.classList.remove("reading"); $("bPanel").hidden = true; if (!el.open) el.showModal(); fill(); const go = apply(); if (direct) go.then(() => { if (el.open && direct) read(o.id); });
         if (attFor !== S.mail) attached().then(() => { if (el.open) paint(); }).catch(fail);
       },
       tick() { if (el.open && !tickT && !working) tickT = setTimeout(() => { tickT = 0; if (el.open && !working && !loading) rebuild(true); }, 1200); }   // the scan is still filling in senders

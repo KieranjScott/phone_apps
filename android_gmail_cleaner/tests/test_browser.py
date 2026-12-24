@@ -39,7 +39,7 @@ def gmail(route):
         if len(L) > s + 500: o["nextPageToken"] = str(s + 500)
         return out(o)
     if path == "messages/batchModify":
-        b = json.loads(r.post_data); assert set(b) <= {"ids", "addLabelIds", "removeLabelIds"} and (b.get("addLabelIds") or b.get("removeLabelIds")) == ["TRASH"] and len(b["ids"]) <= 1000
+        b = json.loads(r.post_data); assert set(b) <= {"ids", "addLabelIds", "removeLabelIds"} and (b.get("addLabelIds") or b.get("removeLabelIds")) in (["TRASH"], ["SPAM"]) and len(b["ids"]) <= 1000
         for m in box:
             if m["id"] in b["ids"]: m["trash"] = "addLabelIds" in b
         return route.fulfill(status=204, headers=cors)
@@ -112,13 +112,13 @@ with sync_playwright() as p:
     # a protected subject phrase takes its emails off the list, out of "bin all", and comes back when removed
     pg.click("#setBtn"); pg.fill("#settings .phrIn", "Ride 7"); pg.click("#settings .phrAdd"); shot("20_phrases"); pg.click("#settings [data-close]"); until("document.querySelector('#total').innerText=='35 emails'"); assert "29" in txt("#list .item:first-child")
     pg.click("#list .item:first-child"); pg.click("#allBtn"); pg.wait_for_selector("#ask:not([hidden])"); assert "Bin all 29" in txt("#pText"); pg.click("#ask [data-cmd=yes]"); until("!document.querySelector('#undoBtn').disabled"); assert [m["subject"] for m in box if m["addr"] == "club@ride.nz" and not m["trash"]] == ["Ride 7"]; pg.click("#undoBtn"); until("document.querySelector('#undoBtn').disabled")
-    pg.click("#setBtn"); pg.click("#settings .phrList .chip"); pg.click("#settings .phrList .chip"); pg.click("#settings [data-close]"); pg.click("#scanBtn"); until("document.querySelector('#total').innerText=='36 emails'"); until("document.querySelector('#scanText').innerText.match(/^[0-9]+ sender/)")
+    pg.click("#setBtn"); pg.click("#settings .phrList summary"); pg.click("#settings .phrList .line button"); pg.click("#settings .phrList .line button"); pg.click("#settings [data-close]"); pg.click("#scanBtn"); until("document.querySelector('#total').innerText=='36 emails'"); until("document.querySelector('#scanText').innerText.match(/^[0-9]+ sender/)")
     # the grey list: "bin all" leaves flagged emails, which can still be binned one at a time
     pg.click("#setBtn"); pg.fill("#settings .greyIn", "Ride 3"); pg.click("#settings .greyAdd"); shot("21_grey"); pg.click("#settings [data-close]"); until("document.querySelector('#list').innerText.includes('1 flagged')"); shot("22_flag")
     pg.click("#list .item:has-text('flagged')"); pg.click("#allBtn"); pg.wait_for_selector("#ask:not([hidden])"); assert "Bin all 29 emails from Club? 1 flagged email will stay" in txt("#pText"), txt("#pText"); pg.click("#ask [data-cmd=yes]"); until("!document.querySelector('#undoBtn').disabled")
     assert [m["subject"] for m in box if m["addr"] == "club@ride.nz" and not m["trash"]] == ["Ride 3"]; pg.click("#voiceBtn"); say("only flagged", "Everything flagged. 1 email"); say("bin all", "The only email here is flagged"); say("open", "Flagged. "); say("bin", "Binned."); assert next(m for m in box if m["subject"] == "Ride 3")["trash"]
     say("undo", "Brought back 1 email"); say("clear filter", "Filter off"); say("undo", "Brought back 29 emails"); pg.click("#voiceBtn"); assert not any(m["trash"] for m in box)
-    pg.click("#setBtn"); pg.click("#settings .greyList .chip"); pg.click("#settings .greyList .chip"); pg.click("#settings [data-close]"); until("!document.querySelector('#list').innerText.includes('flagged')")
+    pg.click("#setBtn"); pg.click("#settings .greyList summary"); pg.click("#settings .greyList .line button"); pg.click("#settings .greyList .line button"); pg.click("#settings [data-close]"); until("!document.querySelector('#list').innerText.includes('flagged')")
     pg.evaluate("localStorage.removeItem('androidGmailCleaner.days')"); pg.evaluate("()=>{const k='androidGmailCleaner.days';localStorage[k]=JSON.stringify(window.KEEPDAYS)}")
     # sizes, progress and parking
     pg.click("#voiceBtn"); say("rank by size", "Ranked by most megabytes. Club. 30 emails, 15 unread. About 150 megabytes, "); shot("9_size")

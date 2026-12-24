@@ -1,8 +1,10 @@
 // Android Gmail cleaner: signing in to Google and talking to Gmail. No Google code is loaded: the page sends you to
 // Google's own sign-in page, and Google sends you back with a pass that lasts about an hour.
+// Two more connections, both only from an opened email: Google's list of dangerous sites (if you've added a key for it), and
+// one-tap unsubscribing, which happens in a sealed frame that can't see this page, its storage or your sign-in.
 // Drive is used only for one file in this app's own hidden folder, to keep devices in step; it can't see any other Drive file.
 // Only four things are ever asked of Gmail: list emails, read one email's sender/subject/date/preview, read one whole
-// email when you open it on the Browse screen (shown as plain text, not kept), and add or remove the Bin label. Unsubscribe links are only shown for you to tap; nothing here opens them. There is no code here to send, write, or permanently delete an email.
+// email when you open it on the Browse screen (shown as plain text, not kept), and add or remove the Bin or Spam label. Unsubscribe links are only used when you tap. There is no code here to send, write, or permanently delete an email.
 (function () {
   "use strict";
   const Core = window.GmailCore;
@@ -115,13 +117,15 @@
         return { addr: f.addr, name: f.name, subject: Core.decodeWords(h("subject")).slice(0, 200) || "(no subject)", date: +r.internalDate || 0, size: +r.sizeEstimate || 0, preview: Core.cleanPreview(r.snippet).slice(0, 300) };
       },
       // One whole email, only when you open it. It isn't saved, attached files are named but not fetched, and it stays unread.
-      async full(id, addr) { const r = await call("messages/" + id + "?format=full&fields=id,payload", 20, true); return r && Object.assign(Core.readBody(r.payload), { unsub: Core.unsubHeader(r.payload), check: Core.senderCheck(r.payload, addr) }); },
+      async full(id, addr) { const r = await call("messages/" + id + "?format=full&fields=id,payload", 20, true); return r && Object.assign(Core.readBody(r.payload), { unsub: Core.unsubHeader(r.payload), check: Core.senderCheck(r.payload, addr), one: Core.oneTap(r.payload), signedLink: Core.signedLink(r.payload, Core.senderCheck(r.payload, addr)) }); },
       async size(id) { const r = await call("messages/" + id + "?format=minimal&fields=sizeEstimate", 20, false); return (r && +r.sizeEstimate) || 0; },
       // The one change this app can make: put emails in the Bin, or take them out again. onDone(ids) after each 1,000.
-      async bin(ids, undo, onDone) {
+      // spam: put them in Spam instead, which is what Gmail's own "Report spam" does; undoing that puts them back in the Inbox.
+      async bin(ids, undo, onDone, spam) {
+        const box = [spam ? "SPAM" : "TRASH"], main = spam ? ["INBOX"] : null;
         for (let i = 0; i < ids.length; i += 1000) {
           const part = ids.slice(i, i + 1000);
-          await call("messages/batchModify", 50, true, undo ? { ids: part, removeLabelIds: ["TRASH"] } : { ids: part, addLabelIds: ["TRASH"] });
+          await call("messages/batchModify", 50, true, Object.assign({ ids: part, [undo ? "removeLabelIds" : "addLabelIds"]: box }, main && { [undo ? "addLabelIds" : "removeLabelIds"]: main }));
           onDone(part);
         }
       }
@@ -165,5 +169,26 @@
       async bin(ids, undo, onDone) { await wait(); const s = new Set(ids); box.forEach(m => { if (s.has(m.id)) m.bin = !undo; }); onDone(ids); }
     };
   }
-  window.GmailLink = { Auth, live, demo };
+  // Google Safe Browsing. The link isn't sent: its site and folder names are scrambled into codes, and only the first 4 bytes
+  // of each go to Google, which answers with any full codes that start that way. Returns the kind of danger, or "".
+  const BADSITE = { MALWARE: "harmful software", SOCIAL_ENGINEERING: "scams or fake pages", UNWANTED_SOFTWARE: "unwanted software", POTENTIALLY_HARMFUL_APPLICATION: "harmful apps" };
+  async function badSite(key, links) {
+    const b64 = b => btoa(String.fromCharCode(...b)), names = [...new Set(links.flatMap(Core.siteNames))].slice(0, 60); if (!names.length) return "";
+    const full = await Promise.all(names.map(async n => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(n))))), mine = new Set(full.map(b64));
+    const q = new URLSearchParams(); new Set(full.map(b => b64(b.slice(0, 4)))).forEach(x => q.append("hashPrefixes", x)); q.set("key", key);
+    let r; try { r = await fetch("https://safebrowsing.googleapis.com/v5/hashes:search?" + q, { cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" }); } catch (e) { throw new Error("couldn't be reached"); }
+    if (!r.ok) throw new Error(r.status === 400 || r.status === 401 || r.status === 403 ? "didn't accept the key in Settings" : "didn't answer (error " + r.status + ")");
+    const d = await r.json(); for (const f of (d && d.fullHashes) || []) if (mine.has(String(f.fullHash).replace(/-/g, "+").replace(/_/g, "/"))) for (const x of f.fullHashDetails || []) if (BADSITE[x.threatType] && !(x.attributes || []).length) return BADSITE[x.threatType];
+    return "";
+  }
+  // Sends the sender's one-tap request from the sealed frame. true: it was delivered. The sender's answer can't be read.
+  function oneTap(url) {
+    return new Promise(done => {
+      const f = document.createElement("iframe"); f.setAttribute("sandbox", "allow-scripts"); f.hidden = true; f.src = "unsubscribe.html";
+      const end = ok => { clearTimeout(t); removeEventListener("message", hear); f.remove(); done(ok); }, t = setTimeout(() => end(false), 30000);
+      const hear = e => { if (e.source !== f.contentWindow || !e.data) return; if (e.data.unsubscribe === "ready") f.contentWindow.postMessage({ url }, "*"); else end(e.data.unsubscribe === true); };
+      addEventListener("message", hear); document.body.append(f);
+    });
+  }
+  window.GmailLink = { Auth, live, demo, badSite, oneTap };
 })();

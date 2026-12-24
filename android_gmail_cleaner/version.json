@@ -1,5 +1,5 @@
 {
-  "version": "1.10.0",
-  "summary": "Checks whether an unsubscribe link looks genuine before you tap it",
-  "built": "2026-12-24 23:53"
+  "version": "1.12.2",
+  "summary": "Tap an email to preview it, plus unsubscribe help, blocking and page titles",
+  "built": "2026-12-25 00:22"
 }
