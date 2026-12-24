@@ -951,7 +951,8 @@
   document.querySelectorAll("[data-close]").forEach(b => { b.onclick = () => b.closest("dialog").close(); });
 
   const back = Auth.finish();
-  if (back && back !== "ok") showStart(back); else if (Auth.token()) { showStart("Connecting to Gmail…"); begin(); } else showStart();
+  if (back && back !== "ok") showStart(back); else if (Auth.token()) { showStart("Connecting to Gmail…"); begin(); }
+  else { const going = Auth.auto(cfg.clientId, cfg.email, cfg.sync); showStart(going ? "Signing you in with Google…" : ""); }
 })();
 </script>
 <script src="app_version.js"></script><script src="../version.js"></script>

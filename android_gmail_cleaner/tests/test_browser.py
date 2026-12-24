@@ -165,6 +165,14 @@ with sync_playwright() as p:
     drive["on"] = False; pg.reload(); until("document.querySelector('#syncLine').innerText.includes('Drive API')"); until("document.querySelector('#scanText').innerText.match(/^[0-9]+ sender/)"); shot("19_driveoff"); drive["on"] = True; pg.click("#setBtn"); shot("23_link"); pg.click("#syncText .link"); until("document.querySelector('#syncText').innerText.startsWith('Synced')"); pg.click("#settings [data-close]"); until("document.querySelector('#syncLine').hidden")
     pg.click("#setBtn"); pg.click("#syncDel"); pg.click("#syncDel"); until("document.querySelector('#syncText').innerText.startsWith('Deleted')"); assert drive["file"] is None; pg.click("#settings [data-close]")
     expired[0] = True; pg.click("#scanBtn"); pg.wait_for_selector("#start:not([hidden])"); assert "run out" in txt("#startNote")
+    # opening the app signs in without a tap, once; if Google needs you, the button is there and it doesn't go round again
+    n = len(auth); pg.goto(B + "?open"); pg.wait_for_url("https://accounts.google.com/**"); q = U.parse_qs(U.urlparse(auth[-1]).query)
+    assert len(auth) == n + 1 and q["prompt"] == ["none"] and q["login_hint"] == ["me@gmail.com"], auth[-1]
+    pg.goto(B + f"#error=interaction_required&state={q['state'][0]}"); assert "sign in yourself" in txt("#startNote") and pg.is_enabled("#signIn"); shot("26_needs_you")
+    pg.reload(); pg.wait_for_timeout(500); assert pg.url.startswith(B) and len(auth) == n + 1
+    pg.evaluate("sessionStorage.clear()"); pg.reload(); pg.wait_for_url("https://accounts.google.com/**"); st = U.parse_qs(U.urlparse(auth[-1]).query)["state"][0]; expired[0] = False
+    pg.goto(B + f"#access_token=TOK&expires_in=3600&state={st}&scope={U.quote(scope)}"); until("document.querySelector('#scanText').innerText.match(/^[0-9]+ sender/)"); assert pg.evaluate("sessionStorage['androidGmailCleaner.autoTried']===undefined")
+    n = len(auth); pg.click("#setBtn"); pg.click("#forget"); pg.wait_for_selector("#start:not([hidden])"); pg.reload(); pg.wait_for_timeout(500); assert len(auth) == n and pg.url.startswith(B)   # signed out stays signed out
     # practice mode makes no connections
     pg.wait_for_timeout(200); k = len(calls); pg.click("#tryDemo"); until("document.querySelector('#list').innerText.includes('Trade Me')"); until("document.querySelector('#scanText').innerText.match(/^[0-9]+ sender/)"); shot("8_practice"); assert len(calls) == k
     assert pg.evaluate("document.documentElement.scrollWidth<=innerWidth")

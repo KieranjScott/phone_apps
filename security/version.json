@@ -1,5 +1,5 @@
 {
-  "version": "1.4.0",
-  "summary": "Recorded approval for the Gmail cleaner to read a whole email",
-  "built": "2026-12-24 22:04"
+  "version": "1.4.1",
+  "summary": "Gmail cleaner approval record now covers automatic Google sign-in",
+  "built": "2026-12-24 23:48"
 }

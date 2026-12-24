@@ -9,19 +9,27 @@
   const API = "https://gmail.googleapis.com/gmail/v1/users/me/";
   const SCOPE = "https://www.googleapis.com/auth/gmail.modify";
   const DRIVE = "https://www.googleapis.com/auth/drive.appdata";
-  const PENDING = "androidGmailCleaner.signin", TOKEN = "androidGmailCleaner.token";
+  const PENDING = "androidGmailCleaner.signin", TOKEN = "androidGmailCleaner.token", TRIED = "androidGmailCleaner.autoTried";
   const redirect = () => location.origin + location.pathname.replace(/index\.html$/, "");
   const store = { get(s, k) { try { return JSON.parse(s.getItem(k)); } catch (e) { return null; } }, set(s, k, v) { try { s.setItem(k, JSON.stringify(v)); } catch (e) {} }, del(s, k) { try { s.removeItem(k); } catch (e) {} } };
 
   const Auth = {
     redirect,
     validId: id => /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(id),
-    signIn(clientId, email, sync) {
+    signIn(clientId, email, sync, quiet) {
       const state = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join("");
       store.set(localStorage, PENDING, { state, at: Date.now() });
       const p = new URLSearchParams({ client_id: clientId, redirect_uri: redirect(), response_type: "token", scope: sync ? SCOPE + " " + DRIVE : SCOPE, state });
       if (email) p.set("login_hint", email); else p.set("prompt", "select_account");
-      location.assign("https://accounts.google.com/o/oauth2/v2/auth?" + p);
+      if (quiet) p.set("prompt", "none");   // Google answers straight away and shows nothing, or says it needs you
+      location[quiet ? "replace" : "assign"]("https://accounts.google.com/o/oauth2/v2/auth?" + p);
+    },
+    // Opening the app: sign in without a tap, as the account last used here. Only once until a sign-in works, so it
+    // can never go round in circles; if this browser can't remember that it tried, it doesn't try.
+    auto(clientId, email, sync) {
+      if (!email || !Auth.validId(clientId) || !navigator.onLine || store.get(sessionStorage, TRIED)) return false;
+      store.set(sessionStorage, TRIED, 1); if (!store.get(sessionStorage, TRIED)) return false;
+      Auth.signIn(clientId, email, sync, true); return true;
     },
     // Coming back from Google: take the pass out of the address bar straight away, and only accept it if it answers
     // a sign-in started on this phone in the last 15 minutes. Returns "", "ok" or an error in plain words.
@@ -31,9 +39,11 @@
       history.replaceState(null, "", location.pathname + location.search);
       const p = store.get(localStorage, PENDING); store.del(localStorage, PENDING);
       if (!p || p.state !== h.get("state") || Date.now() - p.at > 15 * 60e3) return "That sign-in didn't match one started here. Please try again.";
+      if (/^(login|consent|interaction|account_selection)_required$/.test(h.get("error"))) return "Google needs you to sign in yourself this time. Tap Sign in with Google.";
       if (h.has("error")) return h.get("error") === "access_denied" ? "Google sign-in was cancelled." : "Google said no: " + h.get("error").slice(0, 60);
       if (!(h.get("scope") || "").split(" ").includes(SCOPE)) return "The box allowing access to Gmail wasn't ticked. Sign in again and tick it.";
       store.set(sessionStorage, TOKEN, { t: h.get("access_token"), drive: h.get("scope").split(" ").includes(DRIVE), until: Date.now() + (Math.min(+h.get("expires_in") || 3600, 86400) - 60) * 1000 });
+      if (Auth.token()) store.del(sessionStorage, TRIED);
       return "ok";
     },
     token() { const k = store.get(sessionStorage, TOKEN); return k && typeof k.t === "string" && k.until > Date.now() ? k.t : ""; },
