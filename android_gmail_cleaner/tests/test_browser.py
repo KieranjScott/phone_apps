@@ -96,7 +96,7 @@ with sync_playwright() as p:
     first = txt("#list .item:first-child"); assert "Shop" in first and "700" in first, first; assert not forbidden, forbidden; assert "Bank" not in txt("#list") and "Mum" not in txt("#list"); shot("3_senders")
     print("calls to sort 736 emails:", len(calls)); assert len(calls) < 90
     # voice
-    pg.click("#voiceBtn"); until("SAID.some(x=>x.startsWith('Shop. 700 emails, 350 unread'))"); until("document.querySelector('#pState').innerText=='Listening'"); shot("4_listening")
+    pg.click("#voiceBtn" if pg.is_visible("#voiceBtn") else "#earBtn"); until("SAID.some(x=>x.startsWith('Shop. 700 emails, 350 unread'))"); until("document.querySelector('#pState').innerText=='Listening'"); shot("4_listening")
     say("next", "Club"); say("bin all", "Bin all 30 emails from Club?"); shot("5_confirm")   # the 5 from the near-identical address were found and left out
     say("maybe", "Please say yes or no"); say(["yesterday", "yes"], "I wasn't sure"); say("no", "Left alone."); assert not any(m["trash"] for m in box)
     say("bin all", "Bin all 30 emails"); say("yes", "Binned 30."); assert sum(m["trash"] for m in box) == 30 and all(m["addr"] == "club@ride.nz" for m in box if m["trash"])
@@ -104,11 +104,11 @@ with sync_playwright() as p:
     say("rank by name", "Ranked by name"); say("rank by number of emails", "Shop"); say("only unread", "Everything unread"); shot("6_filter")
     say("bin all", "matching your filter?"); say("no", "Left alone."); say("clear filter", "Shop. 700"); say("open", "Sale"); assert "<" not in pg.evaluate("SAID.at(-1)"); shot("7_emails")
     say("bin", "Binned."); assert sum(m["trash"] for m in box) == 1; say("undo", "Brought back 1 email."); say("next", "Preview of Shop"); say("back", "Shop. 700")
-    say("blah blah", "I heard blah blah"); say("never touch", "won't be touched"); assert "Shop" not in txt("#list"); pg.click("#voiceBtn")
+    say("blah blah", "I heard blah blah"); say("never touch", "won't be touched"); assert "Shop" not in txt("#list"); pg.click("#voiceBtn" if pg.is_visible("#voiceBtn") else "#earBtn")
     pg.evaluate("()=>{window.KEEPDAYS=JSON.parse(localStorage['androidGmailCleaner.days'])}")
-    # the control panel folds to one line, stays that way after a reload, and opens itself for a yes-or-no
-    pg.click("#foldBtn"); until("document.querySelector('#player').offsetHeight<90"); shot("24_folded"); assert pg.is_hidden("#allBtn")
-    pg.click("#miniVoice"); until("document.querySelector('#pState').innerText=='Listening'"); say("bin all", "Bin all"); assert pg.is_visible("#ask"); say("no", "Left alone"); until("document.querySelector('#player').offsetHeight<90"); pg.click("#miniVoice"); pg.click("#foldBtn"); until("document.querySelector('#allBtn').offsetHeight>0"); shot("25_open")
+    # audio mode is behind the ear, and out of the way until it is tapped
+    assert pg.is_visible("#player"); pg.click("#earBtn"); until("document.querySelector('#player').hidden"); assert pg.is_hidden("#player") and pg.get_attribute("#earBtn", "aria-pressed") == "false"; shot("24_quiet")
+    pg.click("#earBtn"); until("document.querySelector('#pState').innerText=='Listening'"); say("bin all", "Bin all"); assert pg.is_visible("#ask"); say("no", "Left alone"); shot("25_open"); pg.click("#earBtn"); until("document.querySelector('#player').hidden"); assert pg.is_hidden("#player")
     # a protected subject phrase takes its emails off the list, out of "bin all", and comes back when removed
     pg.click("#setBtn"); pg.fill("#settings .phrIn", "Ride 7"); pg.click("#settings .phrAdd"); shot("20_phrases"); pg.click("#settings [data-close]"); until("document.querySelector('#total').innerText=='35 emails'"); assert "29" in txt("#list .item:first-child")
     pg.click("#list .item:first-child"); pg.click("#allBtn"); pg.wait_for_selector("#ask:not([hidden])"); assert "Bin all 29" in txt("#pText"); pg.click("#ask [data-cmd=yes]"); until("!document.querySelector('#undoBtn').disabled"); assert [m["subject"] for m in box if m["addr"] == "club@ride.nz" and not m["trash"]] == ["Ride 7"]; pg.click("#undoBtn"); until("document.querySelector('#undoBtn').disabled")
@@ -116,18 +116,18 @@ with sync_playwright() as p:
     # the grey list: "bin all" leaves flagged emails, which can still be binned one at a time
     pg.click("#setBtn"); pg.fill("#settings .greyIn", "Ride 3"); pg.click("#settings .greyAdd"); shot("21_grey"); pg.click("#settings [data-close]"); until("document.querySelector('#list').innerText.includes('1 flagged')"); shot("22_flag")
     pg.click("#list .item:has-text('flagged')"); pg.click("#allBtn"); pg.wait_for_selector("#ask:not([hidden])"); assert "Bin all 29 emails from Club? 1 flagged email will stay" in txt("#pText"), txt("#pText"); pg.click("#ask [data-cmd=yes]"); until("!document.querySelector('#undoBtn').disabled")
-    assert [m["subject"] for m in box if m["addr"] == "club@ride.nz" and not m["trash"]] == ["Ride 3"]; pg.click("#voiceBtn"); say("only flagged", "Everything flagged. 1 email"); say("bin all", "The only email here is flagged"); say("open", "Flagged. "); say("bin", "Binned."); assert next(m for m in box if m["subject"] == "Ride 3")["trash"]
-    say("undo", "Brought back 1 email"); say("clear filter", "Filter off"); say("undo", "Brought back 29 emails"); pg.click("#voiceBtn"); assert not any(m["trash"] for m in box)
+    assert [m["subject"] for m in box if m["addr"] == "club@ride.nz" and not m["trash"]] == ["Ride 3"]; pg.click("#voiceBtn" if pg.is_visible("#voiceBtn") else "#earBtn"); say("only flagged", "Everything flagged. 1 email"); say("bin all", "The only email here is flagged"); say("open", "Flagged. "); say("bin", "Binned."); assert next(m for m in box if m["subject"] == "Ride 3")["trash"]
+    say("undo", "Brought back 1 email"); say("clear filter", "Filter off"); say("undo", "Brought back 29 emails"); pg.click("#voiceBtn" if pg.is_visible("#voiceBtn") else "#earBtn"); assert not any(m["trash"] for m in box)
     pg.click("#setBtn"); pg.click("#settings .greyList summary"); pg.click("#settings .greyList .line button"); pg.click("#settings .greyList .line button"); pg.click("#settings [data-close]"); until("!document.querySelector('#list').innerText.includes('flagged')")
     pg.evaluate("localStorage.removeItem('androidGmailCleaner.days')"); pg.evaluate("()=>{const k='androidGmailCleaner.days';localStorage[k]=JSON.stringify(window.KEEPDAYS)}")
     # sizes, progress and parking
-    pg.click("#voiceBtn"); say("rank by size", "Ranked by most megabytes. Club. 30 emails, 15 unread. About 150 megabytes, "); shot("9_size")
+    pg.click("#voiceBtn" if pg.is_visible("#voiceBtn") else "#earBtn"); say("rank by size", "Ranked by most megabytes. Club. 30 emails, 15 unread. About 150 megabytes, "); shot("9_size")
     today = "JSON.parse(localStorage['androidGmailCleaner.days']).days.at(-1)"; r = pg.evaluate(today); assert r["binned"] == 0 and r["kept"] == 1 and r["total"] == 36 and r["senders"] == 3, r
     say("how am I doing", "with 736 emails. You've binned 0 so far, and have 36 left"); say("current target", "Club is your current target."); say("rank by name", "Ranked by name"); say("rank by number of emails", "Current target. Club. 30")
     say("next", "Club other"); say("target", "Club other is your current target"); shot("10_target"); assert txt("#list .item:first-child").startswith("Current target\nClub other"); say("partially processed", "partly processed"); say("previous", "Club. 30")
     say("park", "Club is parked for the laptop"); shown = [x.split("\n") for x in pg.locator("#list .item").all_inner_texts()]; assert not any("club@ride.nz" in x for x in shown), shown
     say("only unread", "Everything unread. 4 emails from 2 senders"); say("clear filter", "Club other")   # a parked sender is left out of filters too
-    say("hold", "Club other is on hold"); pg.click("#voiceBtn"); pg.click("#holdBtn"); shot("11_mark"); pg.click("#mark [data-close]"); pg.click("#markBtn"); shot("12_marked")
+    say("hold", "Club other is on hold"); pg.click("#voiceBtn" if pg.is_visible("#voiceBtn") else "#earBtn"); pg.click("#list .item:first-child"); pg.click("#holdBtn"); shot("11_mark"); pg.click("#mark [data-close]"); pg.click("#upLink"); until("document.querySelector('#pageName').textContent==='List by sender'"); pg.click("#markBtn"); shot("12_marked")
     with pg.expect_download() as dl: pg.evaluate("()=>{PhoneFiles.save=(n,t,y)=>{PhoneFiles.download(n,t,y);return Promise.resolve('Saved')}}"); pg.click("#markSave")
     f = pathlib.Path(dl.value.path()).read_text("utf-8-sig"); assert "Parked for laptop,Club,club@ride.nz,30,15,150," in f and '"Hold, no processing",Club other' in f and "https://mail.google.com/mail/#search/from%3Aclub%40ride.nz" in f, f
     pg.locator("#markList .btn").first.click(); pg.locator("#markList .btn").first.click(); pg.click("#marked [data-close]"); assert "club@ride.nz" in txt("#list .item:first-child"); assert not any(m["trash"] for m in box)

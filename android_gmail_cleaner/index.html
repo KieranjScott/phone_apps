@@ -15,11 +15,12 @@
   :root { --bg:#f4f5f7; --card:#fff; --text:#15181d; --muted:#5d6470; --line:#d9dce1; --accent:#1d4ed8; --accent-text:#fff; --bad:#b42318; --warn-bg:#fff4d6; --warn-text:#6b4a00; --ok:#15803d; }
   @media (prefers-color-scheme: dark) { :root { --bg:#111317; --card:#1b1e24; --text:#eceef2; --muted:#9aa1ad; --line:#2e333b; --accent:#5b8cff; --accent-text:#0b1020; --bad:#ff8a80; --warn-bg:#3a2e0c; --warn-text:#f5d37a; --ok:#4ade80; } }
   * { box-sizing:border-box; }
-  body { margin:0 auto; max-width:560px; padding:12px 14px 345px; background:var(--bg); color:var(--text); font:16px/1.45 system-ui, sans-serif; }
+  body { margin:0 auto; max-width:560px; padding:12px 14px 290px; background:var(--bg); color:var(--text); font:16px/1.45 system-ui, sans-serif; }
   body.nobar { padding-bottom:24px; }
   .topbar { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; }
-  .topbar h1 { flex:1; min-width:0; margin:0; text-align:center; font-size:min(1.1rem,4.2vw); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .topbar h1 { flex:1; min-width:0; margin:0; text-align:center; font-size:min(1.1rem,3.65vw); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .topbar a, .topbar button { flex:none; min-height:44px; padding:0 4px; border:0; background:none; color:var(--accent); font:inherit; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; }
+  .topbar .gear[aria-pressed=true] { background:var(--accent); color:var(--accent-text); border-radius:10px; }
   .topbar .gear { min-width:40px; justify-content:center; font-size:1.4rem; line-height:1; }
   h2 { font-size:1rem; margin:0 0 8px; } .pageName { font-size:1.2rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } h3 { font-size:.95rem; margin:16px 0 4px; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; }
@@ -43,11 +44,9 @@
   .bar { height:6px; border-radius:3px; background:var(--line); overflow:hidden; margin:6px 0; } .bar i { display:block; height:100%; width:0; background:var(--accent); }
   #player { position:fixed; left:0; right:0; bottom:0; z-index:20; background:var(--card); border:2px solid var(--accent); border-bottom:0; border-radius:16px 16px 0 0; max-width:564px; margin:0 auto; box-shadow:0 -4px 18px rgba(0,0,0,.18); padding:8px 12px calc(10px + env(safe-area-inset-bottom)); }
   #player > div { max-width:532px; margin:0 auto; }
-  #pHead { display:flex; align-items:center; gap:8px; } #foldBtn { flex:1; min-width:0; display:flex; align-items:center; gap:8px; min-height:44px; padding:0; border:0; background:none; color:var(--text); font:inherit; text-align:left; } #pNames { flex:1; min-width:0; } #pLabel, #pTitle { display:block; } #pLabel { font-size:.74rem; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--accent); } #pState { flex:none; }
-  #pChev { flex:none; width:12px; height:12px; margin:0 8px; border:solid var(--accent); border-width:0 3px 3px 0; transform:translateY(-3px) rotate(45deg); } .folded #pChev { transform:translateY(3px) rotate(-135deg); }
-  #miniVoice { display:none; } .folded #miniVoice { display:inline-flex; flex:none; min-width:56px; min-height:44px; } .folded #pText, .folded #ctl { display:none; } body.folded { padding-bottom:100px; }
+  #pHead { display:flex; align-items:center; gap:8px; } #pNames { flex:1; min-width:0; } #pLabel, #pTitle { display:block; } #pLabel { font-size:.74rem; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--accent); } #pState { flex:none; }
   #pTitle { font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #pText { font-size:.9rem; color:var(--muted); height:2.7em; line-height:1.35; overflow:hidden; margin-bottom:8px; }
-  #pText.mailInfo { height:5.4em; } #pText.mailInfo > span { display:block; } #pText .one { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text); } body.tall:not(.folded) { padding-bottom:385px; }
+  #pText.mailInfo { height:5.4em; } #pText.mailInfo > span { display:block; } #pText .one { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text); } body.tall:not(.nobar) { padding-bottom:335px; }
   #player .row { margin-top:8px; flex-wrap:nowrap; } #player .btn { min-height:52px; padding:0 6px; }
   #player .btn.big { min-height:60px; font-size:1.1rem; }
   #pState { font-size:.85rem; font-weight:600; color:var(--accent); } #player.listening #pState { color:var(--ok); }
@@ -83,7 +82,7 @@
 </style>
 </head>
 <body class="nobar">
-<div class="topbar"><a href="../" id="upLink">‹ Home</a><h1>Android Gmail cleaner</h1><span style="display:flex"><button type="button" class="gear" id="setBtn" aria-label="Settings">⚙</button><button type="button" id="helpBtn">Help</button></span></div>
+<div class="topbar"><a href="../" id="upLink">‹ Home</a><h1>Android Gmail cleaner</h1><span style="display:flex"><button type="button" class="gear" id="earBtn" aria-label="Audio mode" title="Audio mode" aria-pressed="false" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 3.6-3.3 4.6-3.9 7.6-.5 2.7-2.1 4.4-4.2 4.4a3.4 3.4 0 0 1-3.4-3.4"/><path d="M9.2 10.2V9a2.8 2.8 0 0 1 5.6 0c0 1.7-2.3 2-2.3 3.8"/></svg></button><button type="button" class="gear" id="setBtn" aria-label="Settings">⚙</button><button type="button" id="helpBtn">Help</button></span></div>
 <div id="msg" role="alert" hidden></div>
 
 <section class="card" id="start">
@@ -109,6 +108,7 @@
   <h2 class="pageName" id="pageName">List by sender</h2>
   <section class="card">
     <div class="row" style="align-items:center"><div style="flex:3"><b id="total"></b><div class="muted" id="scanText"></div></div><button class="btn" id="scanBtn"></button></div>
+    <div class="row" id="quick" style="margin-top:8px"><button class="btn bad" id="allBtn" data-cmd="binAll">Bin all</button><button class="btn" id="holdBtn" data-cmd="mark:ask">Mark</button><button class="btn" data-cmd="undo" id="undoBtn">Undo</button></div>
     <p id="syncLine" class="muted" style="margin:8px 0 0" hidden></p>
     <div class="bar" id="scanBar" hidden><i></i></div>
     <button class="btn main" id="browseBtn" style="width:100%;margin-top:8px">Browse and filter emails</button>
@@ -128,13 +128,13 @@
 </main>
 
 <div id="player" hidden><div>
-  <div id="pHead"><button type="button" id="foldBtn" aria-controls="ctl"><span id="pNames"><span id="pLabel">Control panel</span><span id="pTitle"></span></span><span id="pState" role="status"></span><span id="pChev" aria-hidden="true"></span></button><button class="btn main" id="miniVoice"></button></div>
+  <div id="pHead"><span id="pNames"><span id="pLabel">Audio mode</span><span id="pTitle"></span></span><span id="pState" role="status"></span></div>
   <div id="pText"></div>
   <div class="row" id="ask" hidden><button class="btn bad big" data-cmd="yes">Yes, bin them</button><button class="btn big" data-cmd="no">No</button></div>
   <div id="ctl">
     <button class="btn main big" id="voiceBtn" style="width:100%"></button>
     <div class="row"><button class="btn" data-cmd="prev">‹ Prev</button><button class="btn" id="openBtn" data-cmd="open">Open</button><button class="btn" data-cmd="next">Next ›</button></div>
-    <div class="row"><button class="btn bad" id="binBtn" data-cmd="bin">Bin</button><button class="btn bad" id="allBtn" data-cmd="binAll">Bin all</button><button class="btn" id="holdBtn" data-cmd="mark:ask">Mark</button><button class="btn" data-cmd="undo" id="undoBtn">Undo</button></div>
+    <div class="row" id="binRow"><button class="btn bad" id="binBtn" data-cmd="bin">Bin this one</button></div>
   </div>
 </div></div>
 
@@ -241,7 +241,7 @@
 </dialog>
 
 <dialog id="help"><h2>How to use</h2>
-  <p>Senders are listed with the biggest first. Tap <b>Start voice</b> and it reads each one out, then listens. Every spoken command has a button too.</p>
+  <p>Senders are listed with the biggest first. Tap one to see its emails, and an email to read it. Tap the ear at the top for <b>audio mode</b>: it reads each sender out, then listens for these commands.</p>
   <ul>
     <li><b>Bin all</b>: bins everything from that sender, after you say yes.</li>
     <li><b>Open</b>: goes through that sender's emails one at a time. Then <b>bin</b>, <b>next</b>, <b>previous</b>, <b>back</b>.</li>
@@ -266,7 +266,7 @@
   <p>The checks show who is behind a link, not whether they're honest. A tick means no problem was found, not that it's certainly safe. The dangerous-site check uses Google Safe Browsing, which can miss sites or be wrong.</p>
   <p>Sizes are estimates: Gmail is asked which emails are over certain sizes, and up to 600 of the largest are then looked up exactly.</p>
   <p><b>Sync</b> keeps your never-touch lists, marks, progress and history the same on your phone and laptop, through a hidden folder in your Google Drive that only this app can open. Each device does its own first scan.</p>
-  <p>The <b>Control panel</b> at the bottom has the controls for the sender with the blue outline. Tap its title to fold it away, and again to bring it back.</p>
+  <p><b>Audio mode</b> is the ear at the top, beside Settings. Tap it and the app reads out senders and emails, listens for your answers, and shows its controls at the bottom. The blue outline is the one it's reading. Tap the ear again to turn it off.</p>
   <p>It listens only after it finishes talking. Tap <b>Stop voice</b> to cut it short.</p>
   <p>Binned emails go to Gmail's Bin, where Google keeps them for 30 days. This app can't permanently delete emails, or send any.</p>
   <p>To keep the scan quick, the app asks Gmail for all of a sender's emails at once. Gmail's search can occasionally include a very similar address, so before a <b>Bin all</b> it checks up to 40 of them and takes out any that don't belong.</p>
@@ -376,7 +376,7 @@
     if (level === "groups") {
       if (!G.length) box.append(mk("p", "muted", scan ? "Finding your biggest senders…" : fset ? "Nothing matches that filter." : "Nothing left to clean. Nice."));
       G.slice(0, shown).forEach(x => {
-        const b = mk("button", "item" + (x === g ? " now" : "")), t = mk("span", "g"), n = mk("span", "n", x.count.toLocaleString("en-NZ"));
+        const b = mk("button", "item" + (audio && x === g ? " now" : "")), t = mk("span", "g"), n = mk("span", "n", x.count.toLocaleString("en-NZ"));
         if (x.flags) t.append(mk("span", "badge flag", "⚑ " + num(x.flags) + " flagged")); if (markOf(x.addr)) t.append(mk("span", "badge", C.MARKS[markOf(x.addr)].name)); t.append(mk("b", "", x.name), mk("span", "s", x.addr === ALL ? fl + " · " + C.plural(x.senders, "sender") : x.addr)); if (sizeText(x)) t.append(mk("span", "s", sizeText(x).replace(/^[au]/, c => c.toUpperCase()).replace(",", " ·"))); n.append(mk("small", "", x.unread.toLocaleString("en-NZ") + " unread"));
         b.append(t, n); b.onclick = () => { cur = x.addr; run("open"); }; box.append(b);
       });
@@ -384,7 +384,7 @@
     } else {
       const from = Math.max(0, pos - 2);
       emails.slice(from, from + 25).forEach((id, i) => {
-        const m = meta.get(id), b = mk("button", "item" + (from + i === pos ? " now" : "")), t = mk("span", "g");
+        const m = meta.get(id), b = mk("button", "item" + (audio && from + i === pos ? " now" : "")), t = mk("span", "g");
         if (isFlag(id)) t.append(mk("span", "badge flag", "⚑ Flagged")); t.append(mk("b", "", m ? m.subject : "…"), mk("span", "s", m ? (group === ALL ? m.name + " · " : "") + C.when(m.date) : ""), mk("span", "p", m ? m.preview : ""));
         b.append(t); b.onclick = () => { if (busy) return; pos = from + i; lookAt = id; run("browse"); }; box.append(b);
       });
@@ -400,20 +400,20 @@
     b.textContent = ""; b.hidden = !L.length; if (L.length) b.append(mk("span", "muted", "Filters:"));
     L.forEach(([t, go]) => { const c = mk("button", "chip", t + "  ✕"); c.setAttribute("aria-label", "Remove filter " + t); c.disabled = busy; c.onclick = go; b.append(c); });
   }
+  let audio = false;
   function drawPlayer(g) {
     const e = level === "emails", m = e && meta.get(emails[pos]);
     $("pTitle").textContent = asking ? "Are you sure?" : e ? (emails.length ? (pos + 1).toLocaleString("en-NZ") + " of " + emails.length.toLocaleString("en-NZ") + (m ? " · " + m.subject : "") : "No emails left") : g ? g.name : "";
     $("pText").textContent = asking ? asking.text : e ? "" : g ? C.plural(g.count, "email") + ", " + g.unread.toLocaleString("en-NZ") + " unread" + (sizeText(g) ? ". " + sizeText(g).replace(/^[au]/, c => c.toUpperCase()) : "") : "";
     const info = e && !asking && m; $("pText").classList.toggle("mailInfo", !!info); document.body.classList.toggle("tall", !!info);
     if (info) $("pText").append(mk("span", "one", "From: " + (m.name === m.addr ? "" : m.name + " · ") + (m.addr || "no address given")), mk("span", "one", "Date: " + (m.date ? new Date(m.date).toLocaleString("en-NZ", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : "")), mk("span", "", m.preview));
-    const fold = !!cfg.fold && !asking;   // a yes-or-no question always opens it
-    document.body.classList.toggle("folded", fold); $("foldBtn").setAttribute("aria-expanded", String(!fold)); $("foldBtn").setAttribute("aria-label", (fold ? "Show" : "Hide") + " the controls for " + $("pTitle").textContent);
-    $("miniVoice").textContent = voiceOn ? "■" : "▶"; $("miniVoice").setAttribute("aria-label", voiceOn ? "Stop voice" : "Start voice"); $("miniVoice").disabled = !voiceOn && !g;
+    const open = audio || !!asking; $("player").hidden = !open; document.body.classList.toggle("nobar", !open);   // out of the way until the ear is tapped; a yes-or-no question always shows
+    $("pLabel").textContent = audio ? "Audio mode" : "Please confirm"; $("earBtn").setAttribute("aria-pressed", String(audio)); $("earBtn").disabled = !audio && !g;
     $("ask").hidden = !asking; $("ctl").hidden = !!asking;
     $("voiceBtn").textContent = voiceOn ? "■ Stop voice" : "▶ Start voice"; $("voiceBtn").disabled = !voiceOn && !g;
     $("openBtn").textContent = e ? "Back" : "Open"; $("openBtn").dataset.cmd = e ? "back" : "open";
-    $("binBtn").hidden = !e; $("holdBtn").hidden = e; $("markBtn").textContent = "Marked" + (cfg.marks.length ? " (" + cfg.marks.length + ")" : ""); $("allBtn").textContent = e ? "Bin all " + emails.length.toLocaleString("en-NZ") : "Bin all"; $("undoBtn").disabled = !undo.length;
-    document.querySelectorAll("#player [data-cmd]").forEach(b => { if (b.id !== "undoBtn") b.disabled = busy; });
+    $("binRow").hidden = !e; $("allBtn").hidden = $("holdBtn").hidden = !e; $("undoBtn").hidden = !undo.length; $("quick").hidden = !e && !undo.length; $("markBtn").textContent = "Marked" + (cfg.marks.length ? " (" + cfg.marks.length + ")" : ""); $("allBtn").textContent = e ? "Bin all " + emails.length.toLocaleString("en-NZ") : "Bin all"; $("undoBtn").disabled = !undo.length;
+    document.querySelectorAll("#player [data-cmd], #quick [data-cmd]").forEach(b => { if (b.id !== "undoBtn") b.disabled = busy; });
   }
   V.onstate = s => { $("pState").textContent = !voiceOn ? "" : { speaking: "Speaking", listening: "Listening", idle: "" }[s]; $("player").classList.toggle("listening", s === "listening"); };
 
@@ -966,11 +966,11 @@
 
   // ---------- start screen ----------
   function showStart(note) {
-    $("upLink").textContent = "‹ Home"; $("start").hidden = false; $("main").hidden = $("player").hidden = true; document.body.classList.add("nobar"); drawSkip();
+    $("upLink").textContent = "‹ Home"; $("start").hidden = false; audio = false; $("earBtn").hidden = $("main").hidden = $("player").hidden = true; document.body.classList.add("nobar"); drawSkip();
     $("startNote").textContent = note || (Auth.validId(cfg.clientId) ? "You'll go to Google's own page to sign in, then come straight back. Tick the boxes if it shows them: Gmail, the app's own Drive data for sync, and Gmail settings so blocked senders are binned by Gmail itself." + (cfg.email ? "" : " First time here? Add your bank and anyone else to the never-touch lists below before you sign in.") : "First put your Google client ID in Settings (the cog at the top). Until then, practise with pretend emails.");
     $("signIn").disabled = !Auth.validId(cfg.clientId);
   }
-  function showMain() { $("start").hidden = true; $("main").hidden = $("player").hidden = false; document.body.classList.remove("nobar"); draw(); }
+  function showMain() { $("start").hidden = true; $("earBtn").hidden = $("main").hidden = false; draw(); }
   function reset() { stopScan(); voiceOff(); wipe(); filter = {}; fset = null; level = "groups"; cur = ""; seen = new Set(); past = []; emails = []; asking = null; cache = null; }
   async function begin() {
     const box = live();
@@ -987,9 +987,9 @@
   }
 
   // ---------- buttons ----------
-  document.querySelectorAll("#player [data-cmd]").forEach(b => { b.onclick = () => run(b.dataset.cmd); });
-  $("voiceBtn").onclick = $("miniVoice").onclick = () => voiceOn ? voiceOff() : voiceStart();
-  $("foldBtn").onclick = () => { if (asking) return; cfg.fold = !cfg.fold; saveCfg(); draw(); };
+  document.querySelectorAll("#player [data-cmd], #quick [data-cmd]").forEach(b => { b.onclick = () => run(b.dataset.cmd); });
+  $("earBtn").onclick = () => { if (audio) { audio = false; voiceOff(); } else { audio = true; voiceStart(); } };   // audio mode: the panel opens and it starts reading out
+  $("voiceBtn").onclick = () => voiceOn ? voiceOff() : voiceStart();
   $("upLink").onclick = e => { if (mail && level === "emails" && !$("main").hidden) { e.preventDefault(); run("back"); } };   // up one screen: a sender's emails, then the sender list, then Home
   $("more").onclick = () => { shown += 100; draw(); };
   $("scanBtn").onclick = () => { if (scan) { stopScan(); draw(); } else startScan(ids.every(id => owner.has(id))); };
