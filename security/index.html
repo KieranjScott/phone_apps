@@ -259,6 +259,15 @@
     <li><b>Turning it off:</b> a switch in that page's Settings stops the page asking for the permission. Filters already made stay until the sender is unblocked with it on, or they are deleted in Gmail.</li>
     <li><b>Scope:</b> the Android Gmail cleaner page only. No new address is contacted.</li>
   </ul>
+  <h3>Approval record: checking every link, and the age of web addresses (built in Android Gmail cleaner 1.21.0)</h3>
+  <ul>
+    <li><b>Asked for by:</b> Kieran Scott (owner), 25 December 2026, by voice.</li>
+    <li><b>Every link:</b> the dangerous-site check approved above now covers all the web links in an email he opens, and the sender's own site, where before it covered only the unsubscribe links and the sender. It is sent to Google in the same scrambled form, and no link is opened.</li>
+    <li><b>In the background:</b> at his request the same day, once he has added a Google key the page also checks every email in the folder after each scan. To find the links it now fetches the full text of <b>every</b> email from Gmail, not only the ones he opens. The text stays on the device, is read for its links and is then dropped; only the result is kept. Google's list is sent scrambled codes for the sites, never the links or text. It waits for Wi-Fi, and a switch in Settings turns it off.</li>
+    <li><b>Age of a web address:</b> a new outside connection, <b>off until he switches it on in Settings</b>. The sender's web address (such as <code>example.com</code>) is sent to <code>rdap.org</code>, a public service, which passes the question to the official register for that ending. They can see the web address asked about and his internet address. The email, the sender's name and the part before the @ aren't sent.</li>
+    <li><b>How it's contained:</b> every register is a different site, so the small page that asks (<code>webage.html</code>) runs in a sealed frame that can't read the app, its storage or the Google sign-in, like the one for unsubscribing. Dates found are remembered on the device, so each web address is asked about once.</li>
+    <li><b>Scope:</b> the Android Gmail cleaner page only.</li>
+  </ul>
   <h3>Approval record: folders (built in Android Gmail cleaner 1.18.0 and 1.19.0)</h3>
   <ul>
     <li><b>Asked for by:</b> Kieran Scott (owner), 25 December 2026, by voice.</li>

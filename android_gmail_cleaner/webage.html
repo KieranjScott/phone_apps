@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- When was a sender's web address first registered? Asks the public register (RDAP) through rdap.org, which passes the question on
+     to whichever registry runs that ending (.com, .nz and so on). Those are all different sites, so this page may contact any secure
+     site, and is kept apart like unsubscribe.html: it only runs in a sealed frame, with no access to the app, its storage or the
+     Google sign-in. It is handed one web address, such as example.com, and hands back one date. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; connect-src https:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Web address age</title>
+</head>
+<body>
+<script>
+"use strict";
+if (window.parent !== window && self.origin === "null") {   // only inside the sealed frame
+  addEventListener("message", async e => {
+    if (e.source !== parent || !e.data || !/^([a-z0-9-]+\.)+[a-z0-9-]{2,}$/.test(String(e.data.name))) return;
+    const stop = new AbortController(), t = setTimeout(() => stop.abort(), 15000); let made = 0;
+    try {
+      const r = await fetch("https://rdap.org/domain/" + e.data.name, { credentials: "omit", referrerPolicy: "no-referrer", signal: stop.signal });
+      const d = r.ok ? await r.json() : null, ev = ((d && Array.isArray(d.events) && d.events) || []).find(x => x && String(x.eventAction).toLowerCase() === "registration"); made = (ev && Date.parse(ev.eventDate)) || 0;
+    } catch (x) {}
+    clearTimeout(t); parent.postMessage({ age: made }, "*");
+  });
+  parent.postMessage({ age: "ready" }, "*");
+}
+</script>
+</body>
+</html>

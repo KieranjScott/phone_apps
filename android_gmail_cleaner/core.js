@@ -196,6 +196,12 @@
     const path = u.pathname.replace(/\/{2,}/g, "/"), paths = u.search ? [path + u.search, path] : [path], dirs = path.split("/").slice(1, -1); let at = "/"; paths.push(at); dirs.slice(0, 3).forEach(d => { at += d + "/"; paths.push(at); });
     return [...new Set([...new Set(hosts)].flatMap(h => paths.map(x => h + x)))].slice(0, 30);
   };
+  // How old a sender's web address is, in words. made: when it was first registered.
+  Core.ageSay = function (made, now) {
+    const d = Math.floor((now - made) / 864e5); if (d < 90) return { level: "bad", why: "was only set up " + (d < 1 ? "today" : Core.plural(d, "day") + " ago") + "." };
+    if (d < 365) return { level: "unsure", why: "is " + Math.floor(d / 30.4) + " months old." };
+    return { level: "", why: "has been around since " + new Date(made).getFullYear() + "." };
+  };
   // The Gmail filter for a blocked sender: straight to the Bin, except emails with a protected or grey-listed phrase in the subject.
   Core.blockFilter = (addr, phrases) => { const criteria = { from: addr }; if (phrases.length) criteria.negatedQuery = Core.phraseQuery(phrases); return { criteria, action: { addLabelIds: ["TRASH"] } }; };
   // Is this filter one of that kind? Then it's the sender's address, otherwise "". Any other filter in Gmail is never touched.
@@ -215,6 +221,7 @@
     if (o.threat) return say("spam", "Report as spam", "Don't unsubscribe.", o.chk.sender === "fake");
     if (o.chk.sender === "fake") return say("bin", "Bin this email", "It may be pretending to be someone else, so don't unsubscribe.", true);
     if (o.twin) return say("bin", "Bin", "Your emails from this name usually come from " + o.twin + ", not this address.");
+    if (o.made && o.now - o.made < 90 * DAY) return say("bin", "Bin", "Their web address is brand new, which is common with scams. Don't unsubscribe unless you're sure who they are.");
     if (o.link && o.link.level === "bad") return say("bin", "Bin", "Don't unsubscribe with this link.");
     if (o.asked && o.date > o.asked + 10 * DAY) return say("block", "Block", "You asked them to stop, and they're still emailing.");
     if (!o.link) return say("", "", "");

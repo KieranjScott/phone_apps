@@ -1,6 +1,7 @@
 // Android Gmail cleaner: signing in to Google and talking to Gmail. No Google code is loaded: the page sends you to
 // Google's own sign-in page, and Google sends you back with a pass that lasts about an hour.
-// Two more connections, both only from an opened email: Google's list of dangerous sites (if you've added a key for it), and
+// Three more connections, all only from an opened email: Google's list of dangerous sites (if you've added a key for it), the public
+// register of web addresses (if you've switched that on; also in a sealed frame), and
 // one-tap unsubscribing, which happens in a sealed frame that can't see this page, its storage or your sign-in.
 // Drive is used only for one file in this app's own hidden folder, to keep devices in step; it can't see any other Drive file.
 // With your say-so it also adds or removes the Gmail filter that bins a sender you've blocked. Otherwise, only four things are ever asked of Gmail: list emails, read one email's sender/subject/date/preview, read one whole
@@ -127,6 +128,8 @@
       async move(ids, add, off) { for (let i = 0; i < ids.length; i += 1000) await call("messages/batchModify", 50, true, Object.assign({ ids: ids.slice(i, i + 1000) }, add.length && { addLabelIds: add }, off.length && { removeLabelIds: off })); },
       // One whole email, only when you open it. It isn't saved, attached files are named but not fetched, and it stays unread.
       async full(id, addr) { const r = await call("messages/" + id + "?format=full&fields=id,labelIds,payload", 20, true); return r && Object.assign(Core.readBody(r.payload), { boxes: Array.isArray(r.labelIds) ? r.labelIds : [], unsub: Core.unsubHeader(r.payload), check: Core.senderCheck(r.payload, addr), one: Core.oneTap(r.payload), signedLink: Core.signedLink(r.payload, Core.senderCheck(r.payload, addr)) }); },
+      // For the background safety check: the email's text is read for its links and then let go. It waits its turn behind everything else.
+      async links(id) { const r = await call("messages/" + id + "?format=full&fields=id,payload", 20, false); return r ? Core.readBody(r.payload) : null; },
       // Gmail's own filters: look, add one that bins a blocked sender, or take that one away again. No other setting is used.
       rules: {
         async list() { const r = await call("settings/filters", 1, true); return ((r && r.filter) || []).filter(f => f && typeof f.id === "string" && /^[\w-]+$/.test(f.id)); },
@@ -187,23 +190,38 @@
   // Google Safe Browsing. The link isn't sent: its site and folder names are scrambled into codes, and only the first 4 bytes
   // of each go to Google, which answers with any full codes that start that way. This page's own address goes too, so a key locked to this website is accepted. Returns the kind of danger, or "".
   const BADSITE = { MALWARE: "harmful software", SOCIAL_ENGINEERING: "scams or fake pages", UNWANTED_SOFTWARE: "unwanted software", POTENTIALLY_HARMFUL_APPLICATION: "harmful apps" };
+  // links: every link in the email. Returns { what, site } for the first one listed, or "".
   async function badSite(key, links) {
-    const b64 = b => btoa(String.fromCharCode(...b)), names = [...new Set(links.flatMap(Core.siteNames))].slice(0, 60); if (!names.length) return "";
-    const full = await Promise.all(names.map(async n => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(n))))), mine = new Set(full.map(b64));
-    const q = new URLSearchParams(); new Set(full.map(b => b64(b.slice(0, 4)))).forEach(x => q.append("hashPrefixes", x)); q.set("key", key);
-    let r; try { r = await fetch("https://safebrowsing.googleapis.com/v5/hashes:search?" + q, { cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer-when-downgrade" }); } catch (e) { throw new Error("couldn't be reached"); }
-    if (!r.ok) throw new Error(r.status === 400 || r.status === 401 || r.status === 403 ? "didn't accept the key in Settings" : "didn't answer (error " + r.status + ")");
-    const d = await r.json(); for (const f of (d && d.fullHashes) || []) if (mine.has(String(f.fullHash).replace(/-/g, "+").replace(/_/g, "/"))) for (const x of f.fullHashDetails || []) if (BADSITE[x.threatType] && !(x.attributes || []).length) return BADSITE[x.threatType];
+    const root = [], rest = [];
+    new Set(links.slice(0, 1000)).forEach(l => Core.siteNames(l).forEach(n => (n.indexOf("/") === n.length - 1 ? root : rest).push(n)));   // whole sites first, then the pages on them
+    for (const [n, what] of await listed(key, [...new Set(root.concat(rest))].slice(0, 500), true)) return { what, site: n.split("/")[0] };
     return "";
   }
-  // Sends the sender's one-tap request from the sealed frame. true: it was delivered. The sender's answer can't be read.
-  function oneTap(url) {
+  // Which of these names are on the list? Map of name -> kind of danger. one: stop at the first.
+  async function listed(key, names, one) {
+    const b64 = b => btoa(String.fromCharCode(...b)), site = new Map(), out = new Map(); if (!names.length) return out;
+    const full = await Promise.all(names.map(async n => { const b = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(n))); site.set(b64(b), n); return b; })), pre = [...new Set(full.map(b => b64(b.slice(0, 4))))];
+    for (let i = 0; i < pre.length; i += 100) {
+      const q = new URLSearchParams(); pre.slice(i, i + 100).forEach(x => q.append("hashPrefixes", x)); q.set("key", key);
+      let r; try { r = await fetch("https://safebrowsing.googleapis.com/v5/hashes:search?" + q, { cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer-when-downgrade" }); } catch (e) { throw new Error("couldn't be reached"); }
+      if (!r.ok) throw new Error(r.status === 400 || r.status === 401 || r.status === 403 ? "didn't accept the key in Settings" : "didn't answer (error " + r.status + ")");
+      const d = await r.json(); for (const f of (d && d.fullHashes) || []) { const hit = site.get(String(f.fullHash).replace(/-/g, "+").replace(/_/g, "/")); if (hit) for (const x of f.fullHashDetails || []) if (BADSITE[x.threatType] && !(x.attributes || []).length) out.set(hit, BADSITE[x.threatType]); }
+      if (one && out.size) break;
+    }
+    return out;
+  }
+  // The two jobs that need other sites each run in a sealed frame. It says it's ready, is handed one thing, and hands one back.
+  function sealed(page, word, job, ms) {
     return new Promise(done => {
-      const f = document.createElement("iframe"); f.setAttribute("sandbox", "allow-scripts"); f.hidden = true; f.src = "unsubscribe.html";
-      const end = ok => { clearTimeout(t); removeEventListener("message", hear); f.remove(); done(ok); }, t = setTimeout(() => end(false), 30000);
-      const hear = e => { if (e.source !== f.contentWindow || !e.data) return; if (e.data.unsubscribe === "ready") f.contentWindow.postMessage({ url }, "*"); else end(e.data.unsubscribe === true); };
+      const f = document.createElement("iframe"); f.setAttribute("sandbox", "allow-scripts"); f.hidden = true; f.src = page;
+      const end = x => { clearTimeout(t); removeEventListener("message", hear); f.remove(); done(x); }, t = setTimeout(() => end(null), ms);
+      const hear = e => { if (e.source !== f.contentWindow || !e.data || !(word in e.data)) return; if (e.data[word] === "ready") f.contentWindow.postMessage(job, "*"); else end(e.data[word]); };
       addEventListener("message", hear); document.body.append(f);
     });
   }
-  window.GmailLink = { Auth, live, demo, badSite, oneTap };
+  // The sender's one-tap request. true: it was delivered. The sender's answer can't be read.
+  const oneTap = async url => await sealed("unsubscribe.html", "unsubscribe", { url }, 30000) === true;
+  // When a web address was first registered, or 0 if the register doesn't say.
+  const siteAge = async name => { const x = await sealed("webage.html", "age", { name }, 20000); return Number.isFinite(x) && x > 0 && x <= Date.now() + 864e5 ? x : 0; };
+  window.GmailLink = { Auth, live, demo, badSite, listed, oneTap, siteAge };
 })();

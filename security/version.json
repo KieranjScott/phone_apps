@@ -1,5 +1,5 @@
 {
-  "version": "1.4.7",
-  "summary": "Dangerous-site record now mentions the page address sent with the key",
-  "built": "2026-12-25 01:08"
+  "version": "1.4.8",
+  "summary": "Added the record for checking every link and web address ages",
+  "built": "2026-12-25 08:48"
 }
