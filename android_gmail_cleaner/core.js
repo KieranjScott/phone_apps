@@ -142,6 +142,36 @@
     for (const [, u] of String((h && h.value) || "").matchAll(/<([^<>]+)>/g)) { const v = u.replace(/\s+/g, ""); o.web = o.web || Core.webLink(v); o.mail = o.mail || Core.mailLink(v); }
     return o;
   };
+  // ---------- checking an unsubscribe link without opening it ----------
+  // mail.shop.co.nz -> shop.co.nz: the part of an address somebody has to own.
+  Core.owner = function (d) { const p = String(d || "").toLowerCase().replace(/\.$/, "").split("."), n = p.length > 2 && p[p.length - 1].length === 2 && /^(co|com|net|org|gov|govt|ac|edu|school|gen|geek|kiwi|maori|iwi|cri|mil|health|parliament|id|asn|ltd|plc|me|ne|or|go)$/.test(p[p.length - 2]) ? 3 : 2; return p.slice(-n).join("."); };
+  // Google's own check on who really sent it. Only the top line counts, as Google adds its line above any the sender wrote.
+  Core.senderCheck = function (payload, addr) {
+    const top = ((payload && Array.isArray(payload.headers) && payload.headers) || []).find(x => x && String(x.name).toLowerCase() === "authentication-results"), v = top ? String(top.value).replace(/\([^()]*\)/g, " ") : "", o = { sender: "unknown", signed: [] };
+    if (!/^\s*mx\.google\.com\s*;/i.test(v)) return o;
+    const mine = Core.owner(String(addr || "").split("@")[1]), parts = v.split(";").map(x => x.trim());
+    parts.forEach(x => { if (/^dkim=pass\b/i.test(x)) { const m = /\bheader\.(?:i=\S*?@|d=)([a-z0-9.-]+)/i.exec(x); if (m) o.signed.push(Core.owner(m[1])); } });
+    const d = parts.find(x => /^dmarc=/i.test(x)) || "", from = (/\bheader\.from=([a-z0-9.-]+)/i.exec(d) || [])[1];
+    if (/^dmarc=fail\b/i.test(d)) o.sender = "fake"; else if (mine && ((/^dmarc=pass\b/i.test(d) && Core.owner(from) === mine) || o.signed.includes(mine))) o.sender = "real";
+    return o;
+  };
+  const MAILERS = "list-manage.com mailchimp.com mcsv.net mandrillapp.com sendgrid.net rs6.net constantcontact.com createsend.com createsend1.com cmail19.com cmail20.com klclick.com klaviyomail.com exacttarget.com exct.net hubspotemail.net hubspotlinks.com amazonses.com awstrack.me mailgun.org sparkpostmail.com responsys.net substack.com beehiiv.com convertkit-mail.com customeriomail.com mailerlite.com activehosted.com sendinblue.com brevo.com vision6.com.au mktoweb.com".split(" ");
+  const SHORT = "bit.ly tinyurl.com t.co goo.gl ow.ly is.gd buff.ly rebrand.ly cutt.ly rb.gy".split(" ");
+  // One link -> { level: "good" | "unsure" | "bad", why }. It says who the link belongs to, not whether they're honest.
+  Core.checkLink = function (link, addr, chk) {
+    const mail = /^mailto:/i.test(link); let host = ""; try { host = mail ? decodeURIComponent(link.slice(7).split("?")[0]).split("@")[1] : new URL(link).hostname; } catch (e) {}
+    host = host.toLowerCase(); const own = Core.owner(host), from = Core.owner(String(addr || "").split("@")[1]), say = (level, why) => ({ level, why });
+    if (chk.sender === "fake") return say("bad", "Google's check says this email may not really be from " + (from || "the sender shown") + ".");
+    if (!host || /^[\d.]+$/.test(host) || host.startsWith("[")) return say("bad", "The link goes to a bare number address, which real companies don't use.");
+    if (/(^|\.)xn--/.test(host)) return say("bad", "The link's address uses unusual letters that can imitate another site.");
+    if (SHORT.includes(own)) return say("bad", "The link is shortened, which hides where it really goes.");
+    if (chk.sender !== "real") return say("unsure", "Google has no proof of who sent this email.");
+    if (!mail && !/^https:/i.test(link)) return say("unsure", "The sender is confirmed as " + from + ", but the link isn't a secure one.");
+    if (own === from) return say("good", "Google confirms the email is from " + from + ", and the link is theirs.");
+    if (chk.signed.includes(own)) return say("good", "Google confirms the email is from " + from + ", and the link belongs to the service that sent it for them.");
+    if (MAILERS.includes(own)) return say("good", "Google confirms the email is from " + from + ", and the link goes to a well-known mailing service.");
+    return say("unsure", "Google confirms the email is from " + from + ", but the link goes to a different site, " + own + ".");
+  };
   // Easy to read on a phone: no invisible padding, no page-long web addresses, no big gaps.
   Core.tidyBody = t => String(t || "").replace(/[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g, "").replace(/\r\n?/g, "\n").replace(/https?:\/\/([^\s/<>"')\]]+)[^\s<>"')\]]*/gi, (u, h) => u.length > 50 ? "[link to " + h.replace(/^www\./, "") + "]" : u).replace(/[^\S\n]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, 60000);
   Core.fileSize = b => b >= 1e6 ? (b / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1e3)) + " KB";

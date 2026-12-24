@@ -154,7 +154,7 @@
       body.textContent = m ? m.preview : ""; $("bpNote").textContent = "Getting the email…"; $("bPrev").scrollTop = 0; $("bpWeb").href = "https://mail.google.com/mail/#all/" + id;
       try {
         if (!m) { await P.need([id]); if (cur !== id) return; if (!S.meta.has(id) || !fits(id)) { shut(); return rebuild(true); } return read(id); }
-        let t = texts.get(id); if (!t) { const r = await S.mail.full(id); if (!r) { if (cur === id) $("bpNote").textContent = "This email is no longer in Gmail."; return; } const w = bodyLink(r.html, r.text), u = r.unsub || {}; t = { unsub: [w, u.web !== w && u.web, u.mail].filter(Boolean), files: r.files, to: r.to, cc: r.cc, reply: r.reply, text: C.tidyBody(r.text || htmlText(r.html)) }; texts.set(id, t); if (texts.size > 30) texts.delete(texts.keys().next().value); }
+        let t = texts.get(id); if (!t) { const r = await S.mail.full(id, m.addr); if (!r) { if (cur === id) $("bpNote").textContent = "This email is no longer in Gmail."; return; } const w = bodyLink(r.html, r.text), u = r.unsub || {}; const RANK = { good: 0, unsure: 1, bad: 2 }; t = { unsub: [w, u.web !== w && u.web, u.mail].filter(Boolean).map(x => Object.assign({ u: x }, C.checkLink(x, m.addr, r.check || { sender: "unknown", signed: [] }))).sort((a, b) => RANK[a.level] - RANK[b.level]), files: r.files, to: r.to, cc: r.cc, reply: r.reply, text: C.tidyBody(r.text || htmlText(r.html)) }; texts.set(id, t); if (texts.size > 30) texts.delete(texts.keys().next().value); }
         if (cur !== id) return; body.textContent = t.text || m.preview || "(No text in this email.)"; $("bpNote").textContent = t.text ? "" : "This email has no text, only pictures. This is Gmail's own preview.";
         header(id, m, t); leave(t.unsub);
       } catch (e) { if (cur === id && !fail(e)) $("bpNote").textContent = "Couldn't get the whole email. " + e.message; }
@@ -171,8 +171,10 @@
       if (!list.length) { h.append(mk("span", "muted", "No unsubscribe link found in this email.")); return; }
       const link = (u, cls, words) => { const a = mk("a", cls, words); a.href = u; if (!u.startsWith("mailto:")) { a.target = "_blank"; a.rel = "noopener noreferrer"; } return a; };
       const mail = u => u.startsWith("mailto:"), site = u => new URL(u).hostname.replace(/^www\./, "");
-      h.append(link(list[0], "btn", "Unsubscribe"), mk("p", "muted", mail(list[0]) ? "Opens your mail app with the request filled in. Tap Send there." : "Opens " + site(list[0]) + " in a new tab. Only use it for senders you recognise."));
-      list.slice(1).forEach(u => h.append(link(u, "alt", mail(u) ? "Or unsubscribe by email" : "Or try the other link, " + site(u))));
+      const top = list[0], SAY = { good: "✓ Link looks genuine", unsure: "? Can't be sure about this link", bad: "⚠ Be careful with this link" };
+      const v = mk("p", "chk " + top.level); v.append(mk("b", "", SAY[top.level]), " " + top.why); h.append(v);
+      h.append(link(top.u, "btn", top.level === "bad" ? "Unsubscribe anyway" : "Unsubscribe"), mk("p", "muted", (mail(top.u) ? "Opens your mail app with the request filled in. Tap Send there." : "Opens " + site(top.u) + " in a new tab.") + (top.level === "bad" ? " Safer to just bin this sender's emails." : " Only use it for senders you recognise.")));
+      list.slice(1).forEach(x => h.append(link(x.u, "alt", (mail(x.u) ? "Or unsubscribe by email" : "Or try the other link, " + site(x.u)) + { good: "", unsure: " (not sure about it)", bad: " (be careful)" }[x.level])));
     }
     function shut() { cur = ""; el.classList.remove("reading"); paint(); }
     function move(d) { const i = rows.indexOf(cur) + d; if (i < 0 || i >= rows.length) return; const y = i * ROW; if (view.clientHeight && (y < view.scrollTop || y + ROW > view.scrollTop + view.clientHeight)) view.scrollTop = y - view.clientHeight / 2 + ROW / 2; read(rows[i]); }

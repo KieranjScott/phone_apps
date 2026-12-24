@@ -115,7 +115,7 @@
         return { addr: f.addr, name: f.name, subject: Core.decodeWords(h("subject")).slice(0, 200) || "(no subject)", date: +r.internalDate || 0, size: +r.sizeEstimate || 0, preview: Core.cleanPreview(r.snippet).slice(0, 300) };
       },
       // One whole email, only when you open it. It isn't saved, attached files are named but not fetched, and it stays unread.
-      async full(id) { const r = await call("messages/" + id + "?format=full&fields=id,payload", 20, true); return r && Object.assign(Core.readBody(r.payload), { unsub: Core.unsubHeader(r.payload) }); },
+      async full(id, addr) { const r = await call("messages/" + id + "?format=full&fields=id,payload", 20, true); return r && Object.assign(Core.readBody(r.payload), { unsub: Core.unsubHeader(r.payload), check: Core.senderCheck(r.payload, addr) }); },
       async size(id) { const r = await call("messages/" + id + "?format=minimal&fields=sizeEstimate", 20, false); return (r && +r.sizeEstimate) || 0; },
       // The one change this app can make: put emails in the Bin, or take them out again. onDone(ids) after each 1,000.
       async bin(ids, undo, onDone) {
