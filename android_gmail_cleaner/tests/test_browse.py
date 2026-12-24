@@ -11,7 +11,7 @@ box = []; T0 = 1766000000
 def add(name, addr, n, subj, pdf=False):
     for i in range(n): box.append(dict(id=f"m{len(box):04x}", name=name, addr=addr, subject=f"{subj} {i}", unread=i % 2 == 0, trash=False, pdf=pdf, date=T0 - len(box) * 3600))
 add("Trade Me", "noreply@trademe.nz", 640, "Watchlist"); add("Power Co", "bills@power.nz", 30, "Your power bill", True); add("Power Offers", "offers@mail.power.nz", 12, "Offer"); add("My Bank", "alerts@bnz.co.nz", 9, "Statement"); add("Held Co", "x@held.nz", 5, "Held")
-HTML = "<html><head><style>.a{}</style><title>T</title></head><body><div style='display:none'>hidden preheader</div><script>window.HACKED=1</script><img src='https://evil.example/pixel.png' onerror='window.HACKED=1'><p>Kia ora &amp; hello</p><table><tr><td>Total</td><td>$42</td></tr></table></body></html>"
+HTML = "<html><head><style>.a{}</style><title>T</title></head><body><div style='display:none'>hidden preheader</div><script>window.HACKED=1</script><img src='https://evil.example/pixel.png' onerror='window.HACKED=1'><p>Kia ora &amp; hello</p><table><tr><td>Total</td><td>$42</td></tr></table><p>Sick of these? <a href='javascript:window.HACKED=1'>Unsubscribe</a> <a href='https://www.power.nz/leave?id=7'>Unsubscribe</a></p></body></html>"
 queries = []; full = []
 def gmail(route):
     r = route.request; u = U.urlparse(r.url); q = U.parse_qs(u.query); path = u.path.split("/users/me/")[1]; cors = {"access-control-allow-origin": "*", "access-control-allow-headers": "*"}
@@ -39,7 +39,7 @@ def gmail(route):
             if m["id"] in b["ids"]: m["trash"] = "addLabelIds" in b
         return route.fulfill(status=204, headers=cors)
     m = next(x for x in box if x["id"] == path[9:]); assert "bnz" not in m["addr"]
-    if q["format"] == ["full"]: full.append(m["id"]); return out({"id": m["id"], "payload": {"mimeType": "multipart/mixed", "headers": [{"name": "To", "value": "Me <me@gmail.com>"}, {"name": "Cc", "value": "Flatmate <flat@mate.nz>"}], "parts": [{"mimeType": "text/html", "body": {"data": base64.urlsafe_b64encode(HTML.encode()).decode().rstrip("=")}}, {"filename": "bill.pdf", "mimeType": "application/pdf", "body": {"size": 84000}}]}})
+    if q["format"] == ["full"]: full.append(m["id"]); return out({"id": m["id"], "payload": {"mimeType": "multipart/mixed", "headers": [{"name": "To", "value": "Me <me@gmail.com>"}, {"name": "Cc", "value": "Flatmate <flat@mate.nz>"}, {"name": "List-Unsubscribe", "value": "<https://click.mailer.example/u/7>, <mailto:leave@power.nz?subject=off>"}], "parts": [{"mimeType": "text/html", "body": {"data": base64.urlsafe_b64encode(HTML.encode()).decode().rstrip("=")}}, {"filename": "bill.pdf", "mimeType": "application/pdf", "body": {"size": 84000}}]}})
     return out({"id": m["id"], "sizeEstimate": 20000, "snippet": "Preview of " + m["subject"], "internalDate": str(m["date"] * 1000), "payload": {"headers": [{"name": "From", "value": f'"{m["name"]}" <{m["addr"]}>'}, {"name": "Subject", "value": m["subject"]}]}})
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"]); c = b.new_context(viewport={"width": 390, "height": 720}, service_workers="block", timezone_id="Pacific/Auckland")
@@ -77,6 +77,8 @@ with sync_playwright() as p:
     pg.select_option("#bSort", "subject"); first("Power Co", "bill 0"); pg.click("#bDir"); first("Power Co", "bill 29"); assert "📎" in txt("#bRows")
     # read one: plain text only, nothing in it runs or loads
     pg.click(".bRow:has-text('bill 28') .bOpen"); until("document.querySelector('#bpBody').textContent.includes('Kia ora & hello')"); shot("b5_read"); t = txt("#bpBody"); assert "Total $42" in t and "preheader" not in t and "HACKED" not in t, t; h = txt("#bpInfo"); assert all(x in h for x in ["Power Co", "bills@power.nz", "Me <me@gmail.com>", "Flatmate <flat@mate.nz>", "20 Nov 2025", "Your power bill 28", "Unread", "bill.pdf · 84 KB"]) and "Reply to" not in h, h; assert txt("#bpPos") == "2 of 30"
+    links = pg.evaluate("[...document.querySelectorAll('#bpUnsub a')].map(a=>[a.getAttribute('href'),a.target,a.rel])"); assert links == [["https://www.power.nz/leave?id=7", "_blank", "noopener noreferrer"], ["https://click.mailer.example/u/7", "_blank", "noopener noreferrer"], ["mailto:leave@power.nz?subject=off", "", ""]], links
+    assert "Opens power.nz in a new tab" in txt("#bpUnsub") and not outside, outside   # shown, never opened by itself
     pg.click("#bpNext"); until("document.querySelector('#bpInfo').textContent.includes('Your power bill 27')"); pg.check("#bpTick"); pg.keyboard.press("Escape"); assert pg.is_visible("#bView") and pg.evaluate("document.querySelector('#browse').open")   # back closes the email, not the screen
     # tick several, change your mind, then bin and undo
     pg.check(".bRow:has-text('bill 29') input"); assert txt("#bPicked").startswith("2 selected"); pg.click("#bBin"); shot("b6_ask"); assert "Bin 2 emails?" in txt("#bAskText"); pg.click("#bNo"); assert not any(m["trash"] for m in box)

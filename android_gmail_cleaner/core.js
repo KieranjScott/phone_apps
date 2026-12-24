@@ -127,6 +127,21 @@
     o.to = people("to"); o.cc = people("cc"); o.reply = people("reply-to");
     o.html = o.html.slice(0, 2e6); return o;
   };
+  // ---------- unsubscribing ----------
+  // Only ordinary web links, and emails to one plain address, with just a subject and message. Anything else is "".
+  Core.webLink = function (s) { try { const u = new URL(String(s).trim()); return /^https?:$/.test(u.protocol) && u.hostname.includes(".") && !u.username && !u.password && u.href.length < 8000 ? u.href : ""; } catch (e) { return ""; } };
+  Core.mailLink = function (s) {
+    const m = /^mailto:([^?]+)\??(.*)$/i.exec(String(s).trim()); if (!m) return ""; let to; try { to = decodeURIComponent(m[1]).trim(); } catch (e) { return ""; }
+    if (!/^[^\s@<>()"{},:;&?]+@([a-z0-9-]+\.)+[a-z0-9-]{2,}$/i.test(to)) return "";
+    const q = new URLSearchParams(m[2].replace(/\+/g, "%2B")), get = n => { for (const [k, v] of q) if (k.toLowerCase() === n) return v; return ""; };
+    return "mailto:" + encodeURIComponent(to).replace("%40", "@") + "?subject=" + encodeURIComponent((get("subject") || "unsubscribe").slice(0, 1000)) + (get("body") ? "&body=" + encodeURIComponent(get("body").slice(0, 2000)) : "");
+  };
+  // The sender's own List-Unsubscribe line: <https://...>, <mailto:...>
+  Core.unsubHeader = function (payload) {
+    const h = ((payload && Array.isArray(payload.headers) && payload.headers) || []).find(x => x && String(x.name).toLowerCase() === "list-unsubscribe"), o = { web: "", mail: "" };
+    for (const [, u] of String((h && h.value) || "").matchAll(/<([^<>]+)>/g)) { const v = u.replace(/\s+/g, ""); o.web = o.web || Core.webLink(v); o.mail = o.mail || Core.mailLink(v); }
+    return o;
+  };
   // Easy to read on a phone: no invisible padding, no page-long web addresses, no big gaps.
   Core.tidyBody = t => String(t || "").replace(/[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g, "").replace(/\r\n?/g, "\n").replace(/https?:\/\/([^\s/<>"')\]]+)[^\s<>"')\]]*/gi, (u, h) => u.length > 50 ? "[link to " + h.replace(/^www\./, "") + "]" : u).replace(/[^\S\n]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, 60000);
   Core.fileSize = b => b >= 1e6 ? (b / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1e3)) + " KB";

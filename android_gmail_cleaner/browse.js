@@ -20,6 +20,20 @@
     return out;
   }
 
+  // The unsubscribe link written in the email itself, usually in the small print at the end. Nothing is opened here.
+  function bodyLink(html, text) {
+    const WORD = /unsubscribe|opt[\s-]?out|stop (receiving|getting) (these|our|this)/i; let best = "", near = "";
+    if (html) new DOMParser().parseFromString(html, "text/html").querySelectorAll("a[href]").forEach(a => {
+      const u = C.webLink(a.getAttribute("href")); if (!u) return;
+      if (WORD.test(a.textContent)) best = u;
+      else { const t = a.parentNode.textContent; if (t.length < 400 && WORD.test(t) && /^\W*(click |tap )?(here|this link|link)\W*$/i.test(a.textContent.trim())) near = u; }
+    });
+    if (best || near) return best || near;
+    const L = String(text || "").split(/\r?\n/);
+    for (let i = L.length - 1; i >= 0; i--) if (WORD.test(L[i])) { const m = /https?:\/\/[^\s<>"')\]]+/i.exec(L[i].slice(L[i].search(WORD))) || /https?:\/\/[^\s<>"')\]]+/i.exec(L[i]) || /^\s*[<(]?(https?:\/\/[^\s<>"')\]]+)/i.exec(L[i + 1] || ""); if (m) return C.webLink((m[1] || m[0]).replace(/[.,;]+$/, "")); }
+    return "";
+  }
+
   window.GmailBrowse = function (P) {   // P: what the page shares, see index.html
     const { $, mk, num, cfg, S } = P, ROW = 84, el = $("browse"), view = $("bView"), inner = $("bRows");
     const blank = () => ({ senders: [], domains: [], words: "", where: "", match: "", from: "", to: "", att: "", unread: "" });
@@ -136,13 +150,13 @@
     async function read(id) {
       cur = id; el.classList.add("reading"); const i = rows.indexOf(id), m = S.meta.get(id), body = $("bpBody"); paint();
       $("bpPrev").disabled = i <= 0; $("bpNext").disabled = i < 0 || i >= rows.length - 1; $("bpTick").checked = picked.has(id); $("bpTick").disabled = heldId(id); $("bpPos").textContent = i < 0 ? "" : num(i + 1) + " of " + num(rows.length);
-      header(id, m);
+      header(id, m); leave(null);
       body.textContent = m ? m.preview : ""; $("bpNote").textContent = "Getting the email…"; $("bPrev").scrollTop = 0; $("bpWeb").href = "https://mail.google.com/mail/#all/" + id;
       try {
         if (!m) { await P.need([id]); if (cur !== id) return; if (!S.meta.has(id) || !fits(id)) { shut(); return rebuild(true); } return read(id); }
-        let t = texts.get(id); if (!t) { const r = await S.mail.full(id); if (!r) { if (cur === id) $("bpNote").textContent = "This email is no longer in Gmail."; return; } t = { files: r.files, to: r.to, cc: r.cc, reply: r.reply, text: C.tidyBody(r.text || htmlText(r.html)) }; texts.set(id, t); if (texts.size > 30) texts.delete(texts.keys().next().value); }
+        let t = texts.get(id); if (!t) { const r = await S.mail.full(id); if (!r) { if (cur === id) $("bpNote").textContent = "This email is no longer in Gmail."; return; } const w = bodyLink(r.html, r.text), u = r.unsub || {}; t = { unsub: [w, u.web !== w && u.web, u.mail].filter(Boolean), files: r.files, to: r.to, cc: r.cc, reply: r.reply, text: C.tidyBody(r.text || htmlText(r.html)) }; texts.set(id, t); if (texts.size > 30) texts.delete(texts.keys().next().value); }
         if (cur !== id) return; body.textContent = t.text || m.preview || "(No text in this email.)"; $("bpNote").textContent = t.text ? "" : "This email has no text, only pictures. This is Gmail's own preview.";
-        header(id, m, t);
+        header(id, m, t); leave(t.unsub);
       } catch (e) { if (cur === id && !fail(e)) $("bpNote").textContent = "Couldn't get the whole email. " + e.message; }
     }
     function header(id, m, t) {   // who, when and what, one labelled line each. To, Cc and attachments arrive with the whole email
@@ -151,6 +165,14 @@
       line("From", m.name === m.addr ? "" : m.name); line("Email", m.addr || "No address given"); if (t) { line("To", t.to); line("Cc", t.cc); if (t.reply && C.parseFrom(t.reply).addr !== m.addr) line("Reply to", t.reply); }
       line("Date", m.date ? new Date(m.date).toLocaleString("en-NZ", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : ""); line("Subject", mk("b", "", m.subject)); line("Status", S.unread.has(id) ? "Unread" : "Read"); if (P.sizeOf(id)) line("Size", C.fileSize(P.sizeOf(id)));
       if (t && t.files.length) { const g = mk("span"); t.files.forEach(x => g.append(mk("span", "bFile", "📎 " + x.name + (x.size ? " · " + C.fileSize(x.size) : "")))); line("Attached", g); }
+    }
+    function leave(list) {   // Unsubscribe: the first way as a button, any others as links under it. Nothing opens until it's tapped
+      const h = $("bpUnsub"); h.textContent = ""; h.hidden = !list; if (!list) return;
+      if (!list.length) { h.append(mk("span", "muted", "No unsubscribe link found in this email.")); return; }
+      const link = (u, cls, words) => { const a = mk("a", cls, words); a.href = u; if (!u.startsWith("mailto:")) { a.target = "_blank"; a.rel = "noopener noreferrer"; } return a; };
+      const mail = u => u.startsWith("mailto:"), site = u => new URL(u).hostname.replace(/^www\./, "");
+      h.append(link(list[0], "btn", "Unsubscribe"), mk("p", "muted", mail(list[0]) ? "Opens your mail app with the request filled in. Tap Send there." : "Opens " + site(list[0]) + " in a new tab. Only use it for senders you recognise."));
+      list.slice(1).forEach(u => h.append(link(u, "alt", mail(u) ? "Or unsubscribe by email" : "Or try the other link, " + site(u))));
     }
     function shut() { cur = ""; el.classList.remove("reading"); paint(); }
     function move(d) { const i = rows.indexOf(cur) + d; if (i < 0 || i >= rows.length) return; const y = i * ROW; if (view.clientHeight && (y < view.scrollTop || y + ROW > view.scrollTop + view.clientHeight)) view.scrollTop = y - view.clientHeight / 2 + ROW / 2; read(rows[i]); }

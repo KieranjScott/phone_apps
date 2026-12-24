@@ -42,6 +42,9 @@ eq(C.pareto([{ addr: "a", count: 2 }, { addr: "b", count: 7 }, { addr: "c", coun
   const t = (q, subj) => C.matches(q, (k, v) => k === "subject" ? subj.includes(v) : k === "" ? subj.includes(v) : false); eq([t('{subject:"a" subject:"b"} -in:chats', "b"), t('"a" "b"', "b"), t('-"c" (a b)', "a b"), t("", "x")], [true, false, true, true]);
   const b64 = (x, e) => Buffer.from(x, e).toString("base64url"), r = C.readBody({ mimeType: "multipart/mixed", parts: [{ mimeType: "multipart/alternative", parts: [{ mimeType: "text/plain", headers: [{ name: "Content-Type", value: 'text/plain; charset="iso-8859-1"' }], body: { data: b64("Caf\u00e9 and a good long line of ordinary words here", "latin1") } }, { mimeType: "text/html", body: { data: b64("<p>K\u0101k\u014d</p>") } }] }, { filename: "a.pdf", mimeType: "application/pdf", body: { size: 9 } }, { filename: "logo.png", headers: [{ name: "Content-ID", value: "<1>" }, { name: "Content-Disposition", value: "inline" }], body: {} }] });
   eq([r.text.trim().slice(0, 4), r.html.trim(), r.files], ["Caf\u00e9", "<p>K\u0101k\u014d</p>", [{ name: "a.pdf", size: 9 }]]); eq(C.readBody(null), { text: "", html: "", files: [], to: "", cc: "", reply: "" });
+  const un = v => C.unsubHeader({ headers: [{ name: "List-Unsubscribe", value: v }] });
+  eq(un("<mailto:u@x.nz?subject=stop%20me&bcc=evil@x.nz>, <https://x.nz/u?a=1>"), { web: "https://x.nz/u?a=1", mail: "mailto:u@x.nz?subject=stop%20me" });
+  eq(un("<javascript:alert(1)>, <data:text/html,x>, <mailto:a@x.nz,b@x.nz>, <https://bank.nz@evil.nz/>"), { web: "", mail: "" }); eq(C.unsubHeader(null), { web: "", mail: "" });
   eq(C.tidyBody("a\r\n\r\n\r\n\r\nb \u200b https://www.shop.nz/" + "x".repeat(60) + " https://b.nz/1"), "a\n\nb [link to shop.nz] https://b.nz/1"); eq(C.command("Browse"), "browse");
 }
 (async () => {   // pacing: 1,000 reads of 20 units can't beat 6,000 units a minute

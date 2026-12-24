@@ -2,7 +2,7 @@
 // Google's own sign-in page, and Google sends you back with a pass that lasts about an hour.
 // Drive is used only for one file in this app's own hidden folder, to keep devices in step; it can't see any other Drive file.
 // Only four things are ever asked of Gmail: list emails, read one email's sender/subject/date/preview, read one whole
-// email when you open it on the Browse screen (shown as plain text, not kept), and add or remove the Bin label. There is no code here to send, write, or permanently delete an email.
+// email when you open it on the Browse screen (shown as plain text, not kept), and add or remove the Bin label. Unsubscribe links are only shown for you to tap; nothing here opens them. There is no code here to send, write, or permanently delete an email.
 (function () {
   "use strict";
   const Core = window.GmailCore;
@@ -115,7 +115,7 @@
         return { addr: f.addr, name: f.name, subject: Core.decodeWords(h("subject")).slice(0, 200) || "(no subject)", date: +r.internalDate || 0, size: +r.sizeEstimate || 0, preview: Core.cleanPreview(r.snippet).slice(0, 300) };
       },
       // One whole email, only when you open it. It isn't saved, attached files are named but not fetched, and it stays unread.
-      async full(id) { const r = await call("messages/" + id + "?format=full&fields=id,payload", 20, true); return r && Core.readBody(r.payload); },
+      async full(id) { const r = await call("messages/" + id + "?format=full&fields=id,payload", 20, true); return r && Object.assign(Core.readBody(r.payload), { unsub: Core.unsubHeader(r.payload) }); },
       async size(id) { const r = await call("messages/" + id + "?format=minimal&fields=sizeEstimate", 20, false); return (r && +r.sizeEstimate) || 0; },
       // The one change this app can make: put emails in the Bin, or take them out again. onDone(ids) after each 1,000.
       async bin(ids, undo, onDone) {
