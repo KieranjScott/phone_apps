@@ -1,5 +1,5 @@
 {
-  "version": "1.7.0",
-  "summary": "New Browse screen: filter, rank, read and select emails",
-  "built": "2026-12-24 21:59"
+  "version": "1.7.1",
+  "summary": "Current filters are always shown by name, including the sender",
+  "built": "2026-12-24 22:15"
 }

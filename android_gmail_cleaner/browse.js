@@ -61,11 +61,11 @@
     // ---------- drawing ----------
     function chips() {
       const L = [], add = (t, undo) => L.push([t, undo]);
-      f.senders.forEach(s => add(s.includes("@") ? S.names.get(s) || s : "“" + s + "”", () => { f.senders = f.senders.filter(x => x !== s); }));
-      f.domains.forEach(s => add("@" + s, () => { f.domains = f.domains.filter(x => x !== s); }));
-      if (f.words.trim()) add((f.where ? "Subject: " : "") + f.words.trim(), () => { f.words = ""; });
+      f.senders.forEach(s => add("Sender: " + (s.includes("@") ? S.names.get(s) || s : "“" + s + "”"), () => { f.senders = f.senders.filter(x => x !== s); }));
+      f.domains.forEach(s => add("Domain: " + s, () => { f.domains = f.domains.filter(x => x !== s); }));
+      if (f.words.trim()) add((f.where ? "Words in subject: " : "Words: ") + f.words.trim() + (f.match === "any" ? " (any)" : ""), () => { f.words = ""; });
       if (f.from) add("From " + C.shortDay(f.from), () => { f.from = ""; }); if (f.to) add("To " + C.shortDay(f.to), () => { f.to = ""; });
-      if (f.att) add(C.FILES[f.att].name, () => { f.att = ""; }); if (f.unread) add(f.unread === "yes" ? "Unread" : "Read", () => { f.unread = ""; });
+      if (f.att) add((/^(yes|no)$/.test(f.att) ? "" : "Attachment: ") + C.FILES[f.att].name, () => { f.att = ""; }); if (f.unread) add(f.unread === "yes" ? "Unread" : "Read", () => { f.unread = ""; });
       return L;
     }
     function head() {
@@ -75,7 +75,7 @@
       const known = S.ids.reduce((k, id) => k + (S.owner.has(id) ? 1 : 0), 0), part = known < S.ids.length && (f.senders.length || f.domains.length || by() === "sender" || by() === "domain" || by() === "count");
       $("bCount").textContent = bad || loading || (L.length ? num(n) + " of " : "") + C.plural(S.ids.length, "email") + (part ? " · only " + Math.floor(known / S.ids.length * 100) + "% sorted by sender so far" : "");
       $("bCount").classList.toggle("warn", !!bad); $("bShow").textContent = loading || "Show " + C.plural(n, "email");
-      const c = $("bChips"); c.textContent = ""; c.hidden = !L.length || open;
+      const c = $("bChips"); c.textContent = ""; c.hidden = !L.length; if (L.length) c.append(mk("span", "muted", "Filters:"));
       L.forEach(([t, undo]) => { const b = mk("button", "chip", t + "  ✕"); b.setAttribute("aria-label", "Remove filter " + t); b.onclick = () => { undo(); fill(); apply(); }; c.append(b); });
       if (L.length > 1) { const b = mk("button", "link", "Clear all"); b.style.margin = "0"; b.onclick = clear; c.append(b); }
       bar();
@@ -126,7 +126,7 @@
       if (!f[kind].includes(v)) f[kind].push(v); $(kind === "senders" ? "bSender" : "bDomain").value = ""; typing = ""; document.activeElement.blur(); fill(); apply();
     }
     function fill() {   // show the filters as they stand
-      [["senders", "bSenderOn"], ["domains", "bDomainOn"]].forEach(([k, box]) => { $(box).textContent = ""; f[k].forEach(v => { const b = mk("button", "chip", (k === "domains" ? "@" + v : v.includes("@") ? S.names.get(v) || v : "“" + v + "”") + "  ✕"); b.onclick = () => { f[k] = f[k].filter(x => x !== v); fill(); apply(); }; $(box).append(b); }); suggest(k); });
+      suggest("senders"); suggest("domains");
       [["bWords", "words"], ["bWhere", "where"], ["bMatch", "match"], ["bFrom", "from"], ["bTo", "to"], ["bAtt", "att"], ["bUnread", "unread"]].forEach(([i, k]) => { if ($(i).value !== f[k]) $(i).value = f[k]; });
     }
     function clear() { f = blank(); $("bSender").value = $("bDomain").value = ""; fill(); apply(); }

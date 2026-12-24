@@ -62,7 +62,7 @@
   #bMain { flex:1; min-width:0; display:flex; flex-direction:column; position:relative; } #bPrev { display:none; flex:1; min-width:0; overflow:auto; background:var(--card); padding:0 14px 24px; overflow-wrap:anywhere; }
   #browse.reading #bMain { display:none; } #browse.reading #bPrev { display:block; }
   #bTop { background:var(--card); border-bottom:1px solid var(--line); padding:4px 12px 8px; } #bTop .topbar { margin:0; } #bTop .btn, #bTop select { min-height:44px; padding:0 8px; font-size:.9rem; } #bTop select { background:var(--card); font-weight:600; } #bTop .row { flex-wrap:nowrap; }
-  #bCount { font-size:.85rem; color:var(--muted); margin-top:6px; } #bCount.warn { color:var(--warn-text); } #bChips { flex-wrap:nowrap; overflow-x:auto; margin:6px 0 0; } #bChips > * { flex:none; }
+  #bCount { font-size:.85rem; color:var(--muted); margin-top:6px; } #bCount.warn { color:var(--warn-text); } #bChips, #fNow { align-items:center; margin:6px 0 0; max-height:134px; overflow-y:auto; } #bChips .chip, #fNow .chip { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   #bView { flex:1; min-height:0; overflow-y:auto; position:relative; overscroll-behavior:contain; } #bRows { position:relative; } #bEmpty { padding:24px 14px; text-align:center; }
   .bRow { position:absolute; left:0; right:0; height:84px; display:flex; background:var(--card); border-bottom:1px solid var(--line); } .bRow.now { box-shadow:inset 4px 0 0 var(--accent); background:var(--bg); }
   .bTick { flex:none; width:48px; display:flex; align-items:center; justify-content:center; } .bTick input, #bAll, #bpTick { width:24px; height:24px; accent-color:var(--accent); }
@@ -106,6 +106,7 @@
     <button class="btn main" id="browseBtn" style="width:100%;margin-top:8px">Browse and filter emails</button>
     <div class="row" style="margin-top:8px"><button class="btn" id="progBtn">Progress</button><button class="btn" id="markBtn">Marked</button><button class="btn" id="histBtn">History</button></div>
     <div class="row"><label class="f">Rank by<select id="rank"></select></label><label class="f">Filter<button class="btn" id="filterBtn" aria-expanded="false" style="width:100%"></button></label></div>
+    <div class="chips" id="fNow" hidden></div>
     <div id="filters" hidden>
       <label class="sw">Flagged only (grey list)<input type="checkbox" id="fFlag"></label>
       <label class="sw">Unread only<input type="checkbox" id="fUnread"></label>
@@ -143,8 +144,8 @@
       <div class="bFoot" id="bBar"><label><input type="checkbox" id="bAll"><span id="bPicked"></span></label><button class="link" id="bUndo" hidden>Undo</button><button class="link" id="bNone" hidden>Clear</button><button class="btn bad" id="bBin" hidden>Bin</button></div>
       <div class="bFoot" id="bAsk" hidden><b id="bAskText"></b><button class="btn bad" id="bYes">Yes, bin</button><button class="btn" id="bNo">No</button></div>
       <div id="bPanel" style="top:0" hidden>
-        <label class="f">Senders<input type="text" id="bSender" placeholder="Name or address" autocapitalize="none" autocomplete="off" spellcheck="false"></label><div class="chips" id="bSenderOn"></div><div id="bSenderList"></div>
-        <label class="f">Domains<input type="text" id="bDomain" placeholder="trademe.co.nz" autocapitalize="none" autocomplete="off" spellcheck="false" inputmode="url"></label><div class="chips" id="bDomainOn"></div><div id="bDomainList"></div>
+        <label class="f">Senders<input type="text" id="bSender" placeholder="Name or address" autocapitalize="none" autocomplete="off" spellcheck="false"></label><div id="bSenderList"></div>
+        <label class="f">Domains<input type="text" id="bDomain" placeholder="trademe.co.nz" autocapitalize="none" autocomplete="off" spellcheck="false" inputmode="url"></label><div id="bDomainList"></div>
         <label class="f">Keywords<input type="text" id="bWords" placeholder='invoice "power bill" -reminder' autocapitalize="none" autocomplete="off"></label>
         <div class="row"><label class="f">Look in<select id="bWhere"><option value="">Whole email</option><option value="subject">Subject only</option></select></label><label class="f">Must have<select id="bMatch"><option value="">All the words</option><option value="any">Any of them</option></select></label></div>
         <div class="row"><label class="f">From date<input type="date" id="bFrom"></label><label class="f">To date<input type="date" id="bTo"></label></div>
@@ -344,7 +345,7 @@
     $("scanBtn").textContent = scan ? "Pause" : known < ids.length ? "Carry on" : "Refresh";
     $("scanBar").hidden = !scan; $("scanBar").firstChild.style.width = (ids.length ? known / ids.length * 100 : 0) + "%";
     const fl = C.filterLabel(filter); $("filterBtn").textContent = fl ? "On ▾" : "None ▾"; $("filterBtn").title = fl; $("rank").value = cfg.rank;
-    const box = $("list"); box.textContent = ""; $("backBtn").hidden = level === "groups";
+    drawNow(); const box = $("list"); box.textContent = ""; $("backBtn").hidden = level === "groups";
     if (level === "groups") {
       if (!G.length) box.append(mk("p", "muted", scan ? "Finding your biggest senders…" : fset ? "Nothing matches that filter." : "Nothing left to clean. Nice."));
       G.slice(0, shown).forEach(x => {
@@ -363,6 +364,13 @@
       $("more").hidden = true;
     }
     drawPlayer(g); if (Browse) Browse.tick();
+  }
+  function drawNow() {   // the filters that are on, and the sender you've opened, each with a cross to take it off
+    const L = [], b = $("fNow"), F = filter, without = k => () => setFilter(Object.assign({}, F, { [k]: "" })).catch(problem);
+    if (level === "emails" && group !== ALL) L.push(["Sender: " + (names.get(group) || group || "Unknown sender"), () => run("back")]);
+    if (F.flag) L.push(["Flagged", without("flag")]); if (F.unread) L.push(["Unread", without("unread")]); if (C.TYPES[F.type]) L.push(["Type: " + C.TYPES[F.type], without("type")]); if (C.AGES[F.age]) L.push(["Older than " + C.AGES[F.age], without("age")]); if ((F.text || "").trim()) L.push(["Words: " + F.text.trim(), without("text")]);
+    b.textContent = ""; b.hidden = !L.length; if (L.length) b.append(mk("span", "muted", "Filters:"));
+    L.forEach(([t, go]) => { const c = mk("button", "chip", t + "  ✕"); c.setAttribute("aria-label", "Remove filter " + t); c.disabled = busy; c.onclick = go; b.append(c); });
   }
   function drawPlayer(g) {
     const e = level === "emails", m = e && meta.get(emails[pos]);

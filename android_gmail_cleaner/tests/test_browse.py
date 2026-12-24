@@ -66,13 +66,14 @@ with sync_playwright() as p:
     pg.select_option("#bSort", "subject"); until("document.querySelector('#bCount').textContent.includes('about 500')"); assert pg.input_value("#bSort") == "date"
     # sender and domain filters, any of them
     pg.click("#bFilter"); shot("b2_filters"); assert pg.locator(".bSug").count() == 0 and pg.is_visible("#bAtt"); pg.fill("#bSender", "power"); shot("b3_suggest"); pg.click("#bSenderList .bSug:has-text('bills@power.nz')"); until("document.querySelector('#bShow').textContent==='Show 30 emails'")
-    pg.fill("#bDomain", "power.nz"); pg.press("#bDomain", "Enter"); until("document.querySelector('#bShow').textContent==='Show 42 emails'"); n = len(queries)
+    assert "Sender: Power Co" in txt("#bChips"), txt("#bChips"); pg.fill("#bDomain", "power.nz"); pg.press("#bDomain", "Enter"); until("document.querySelector('#bShow').textContent==='Show 42 emails'"); n = len(queries)
     # words, dates and attachments go to Gmail with the never-touch list still in place
     pg.fill("#bWords", "power bill"); until("document.querySelector('#bShow').textContent==='Show 30 emails'"); assert '"power" "bill"' in queries[-1] and "-from:bnz.co.nz" in queries[-1] and len(queries) == n + 1, queries[n:]
     pg.select_option("#bAtt", "pdf"); until("document.querySelector('#bShow').textContent==='Show 30 emails'"); assert "filename:pdf" in queries[-1]
     pg.select_option("#bAtt", "no"); until("document.querySelector('#bShow').textContent==='Show 0 emails'"); pg.select_option("#bAtt", "yes"); until("document.querySelector('#bShow').textContent==='Show 30 emails'")
     day = lambda s: time.strftime("%Y-%m-%d", time.gmtime(s + 13 * 3600)); pg.fill("#bFrom", day(T0 - 645 * 3600)); pg.fill("#bTo", day(T0 - 645 * 3600)); want = sum(m["pdf"] and day(m["date"]) == day(T0 - 645 * 3600) for m in box); assert 0 < want < 30
     until(f"document.querySelector('#bShow').textContent==='Show {want} emails'"); pg.fill("#bFrom", ""); pg.fill("#bTo", ""); until("document.querySelector('#bShow').textContent==='Show 30 emails'"); pg.click("#bShow"); shot("b4_filtered"); count("30 of 687")
+    t = txt("#bChips"); assert all(x in t for x in ["Filters:", "Sender: Power Co", "Domain: power.nz", "Words: power bill", "Has attachment"]), t
     pg.select_option("#bSort", "subject"); first("Power Co", "bill 0"); pg.click("#bDir"); first("Power Co", "bill 29"); assert "📎" in txt("#bRows")
     # read one: plain text only, nothing in it runs or loads
     pg.click(".bRow:has-text('bill 28') .bOpen"); until("document.querySelector('#bpBody').textContent.includes('Kia ora & hello')"); shot("b5_read"); t = txt("#bpBody"); assert "Total $42" in t and "preheader" not in t and "HACKED" not in t, t; assert "bill.pdf · 84 KB" in txt("#bpFiles"); assert txt("#bpPos") == "2 of 30"
@@ -85,6 +86,9 @@ with sync_playwright() as p:
     # select all leaves held senders alone
     pg.click("#bChips .link"); until("document.querySelector('#bCount').textContent.includes('about 500')"); pg.select_option("#bSort", "date"); pg.select_option("#bSort", "size"); count("687 emails"); pg.select_option("#bSort", "date"); pg.check("#bAll"); assert txt("#bPicked").startswith("682 selected") and "Left out 5" in txt("#bCount"), txt("#bPicked"); shot("b7_all"); pg.click("#bNone")
     assert pg.evaluate("document.querySelector('#browse').scrollWidth<=innerWidth"); pg.click("#bTop [data-close]"); assert "Trade Me" in txt("#list")
+    # the main screen names the sender opened and each filter that's on
+    pg.click("#filterBtn"); pg.check("#fUnread"); pg.click("#fApply"); until("document.querySelector('#fNow').innerText.includes('Unread')"); pg.click("#list .item:has-text('Power Co')"); until("document.querySelector('#fNow').innerText.includes('Sender: Power Co')"); assert "Unread" in txt("#fNow"); pg.wait_for_timeout(300); shot("b11_main")
+    pg.click("#fNow .chip:has-text('Sender')"); until("!document.querySelector('#fNow').innerText.includes('Sender')"); pg.click("#fNow .chip:has-text('Unread')"); until("document.querySelector('#fNow').hidden")
     # laptop: list and email side by side; the ranking is remembered
     pg.set_viewport_size({"width": 1280, "height": 800}); pg.click("#browseBtn"); count("687 emails"); assert pg.input_value("#bSort") == "subject" or pg.input_value("#bSort") == "date"; pg.select_option("#bSort", "size"); pg.select_option("#bSort", "date"); first("Trade Me"); shot("b8_empty"); pg.click(".bRow:has-text('Watchlist 2') .bOpen"); until("document.querySelector('#bpBody').textContent.includes('Kia ora')"); assert pg.is_visible("#bView") and pg.is_visible("#bpBody"); pg.keyboard.press("ArrowDown"); until("document.querySelector('#bpSubject').textContent==='Watchlist 3'"); shot("b9_laptop"); pg.click("#bTop [data-close]")
     # practice mode works the same without connecting
