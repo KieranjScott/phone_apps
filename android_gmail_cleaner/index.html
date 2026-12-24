@@ -454,7 +454,8 @@
       if (fresh || !ids.length) {
         const q = base(), got = await box.list(q, false, n => { me.found = n; draw(); return alive(); }); if (!alive()) return;
         const un = await box.list(q + " is:unread", false, () => alive()); if (!alive()) return;
-        const sv = !box.demo && (folder() === "INBOX" || folder() === "ALL") ? await box.list(q + " has:userlabels", false, () => alive()) : []; if (!alive()) return; filed = new Set(sv);
+        const sv = !box.demo && (folder() === "INBOX" || folder() === "ALL") ? await box.list(q + " has:userlabels", false, () => alive()) : []; if (!alive()) return; filed = new Set(sv); const kept1 = m => (m.boxes || []).some(x => /^Label_/.test(x));
+        for (const [id, m] of [...meta]) if (filed.has(id) !== kept1(m) && !box.demo && (filed.has(id) || (m.boxes && (folder() === "INBOX" || folder() === "ALL")))) meta.delete(id);   // its folders have changed since it was looked up
         const left = got.filter(x => !gone.has(x)), keep = new Set(left); ids = left; unread = new Set(un); scanned = Date.now(); sized = 0; note();
         for (const m of [guess, exact]) for (const id of [...m.keys()]) if (!keep.has(id)) m.delete(id);
         for (const id of [...owner.keys()]) if (!keep.has(id)) owner.delete(id);

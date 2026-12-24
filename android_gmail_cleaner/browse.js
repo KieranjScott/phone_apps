@@ -67,7 +67,7 @@
         if (wide && P.hasFolders() && P.folderId() !== "ALL") {   // the same filters, asked of every folder
           loading = "Looking in all folders…"; head(); const L = await S.mail.list(P.base() + " " + C.everywhereQuery(f), true, () => me === step, true); if (me !== step) return; await P.folders().catch(() => {}); if (me !== step) return;
           const mine = new Set(S.ids), one = f.senders.length === 1 && !f.domains.length && f.senders[0].includes("@") ? f.senders[0] : ""; order = L; extra = new Set(L.filter(id => !mine.has(id)));
-          extra.forEach(id => { const m = S.meta.get(id); if (m && !m.boxes) S.meta.delete(id); if (one && !S.owner.has(id)) S.owner.set(id, one); });
+          extra.forEach(id => { const m = S.meta.get(id); if (m && (!m.boxes || m.boxes.includes(P.folderId()))) S.meta.delete(id); if (one && !S.owner.has(id)) S.owner.set(id, one); });
         } else { order = null; extra = new Set(); }
         if (by() === "subject") {   // Gmail can't rank by subject, so each one has to be fetched first
           const need = S.ids.filter(fits).concat([...extra]).filter(id => !S.meta.has(id));
@@ -122,7 +122,7 @@
         r.style.top = (from + i) * ROW + "px"; c.type = "checkbox"; c.checked = picked.has(id); c.disabled = heldId(id) || working; c.dataset.id = id; c.setAttribute("aria-label", "Select " + (m ? m.subject : "email")); c.onchange = () => { c.checked ? picked.add(id) : picked.delete(id); asking = false; if (id === cur) $("bpTick").checked = c.checked; bar(); }; l.append(c);
         const t = mk("span", "bL1"); t.append(mk("b", "", (m && m.name) || (a !== undefined && S.names.get(a)) || a || "…"), mk("span", "s", m ? C.when(m.date) : ""));
         const s = mk("span", "bL2"); if (P.isFlag(id)) s.append(mk("span", "badge flag", "⚑")); if (parked(id)) s.append(mk("span", "badge", C.MARKS[P.markOf(a)].name)); s.append(m ? m.subject : "…");
-        const p = mk("span", "bL3"); if (m && m.boxes && P.hasFolders() && (wide || P.isFiled(id))) p.append(...tagged(m.boxes)); p.append((att && att.has(id) ? "📎 " : "") + (P.sizeOf(id) && by() === "size" ? C.mb(P.sizeOf(id)) + " · " : "") + (m ? m.preview : ""));
+        const p = mk("span", "bL3"); if (m && P.hasFolders() && (wide || P.isFiled(id))) p.append(...tagged(m.boxes || [P.folderId()])); p.append((att && att.has(id) ? "📎 " : "") + (P.sizeOf(id) && by() === "size" ? C.mb(P.sizeOf(id)) + " · " : "") + (m ? m.preview : ""));
         b.append(t, s, p); b.dataset.id = id; b.onclick = () => read(id); r.append(l, b); inner.append(r);
       });
       if (focus && focus[0]) { const x = [...inner.querySelectorAll("[data-id]")].find(e => e.dataset.id === focus[0] && e.className === focus[1]); if (x) x.focus({ preventScroll: true }); }
