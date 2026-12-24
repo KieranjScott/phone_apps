@@ -32,6 +32,18 @@ eq(C.pareto([{ addr: "a", count: 2 }, { addr: "b", count: 7 }, { addr: "c", coun
   eq(m.skip, { "bnz.co.nz": { on: true, t: 5 }, "x.nz": { on: false, t: 2 } }); eq([m.marks["a@b.nz"].mark, m.marks["c@d.nz"].mark], ["", "target"]);
   const v = C.together(Object.values(m.parts)); eq([v.start.total, v.days[0].binned, v.days[0].total, v.days[0].active, v.lots[0].n, v.lots[0].back], [100, 28, 72, 90, 28, 2]); eq(C.cleanDoc({ v: 2 }), null);
 }
+{ // browsing
+  const B = o => Object.assign({ senders: [], domains: [], words: "", where: "", match: "", from: "", to: "", att: "", unread: "" }, o);
+  eq(C.browseQuery(B({ words: 'invoice “power bill” -reminder from:mum OR {x} -' })), '"invoice" "power bill" "from mum" "OR" "x" -"reminder"');
+  eq(C.browseQuery(B({ words: "a1 b2", where: "subject", match: "any", att: "zip" })), '{subject:"a1" subject:"b2"} {filename:zip filename:rar filename:7z}'); eq(C.browseQuery(B({ senders: ["x"], att: "yes" })), "");
+  const day = new Date(2026, 11, 24) / 1000; eq(C.browseQuery(B({ from: "2026-12-24", to: "2026-12-24" })), "after:" + (day - 1) + " before:" + new Date(2026, 11, 25) / 1000);
+  const own = new Map([["1", "z@a.nz"], ["2", "b@b.nz"], ["3", "z@a.nz"]]), X = { owner: own, names: new Map([["z@a.nz", "Zed"], ["b@b.nz", "bee"]]), size: i => ({ 1: 5, 2: 9, 3: 5 })[i] || 0, subject: i => ({ 1: "Re: Beta", 2: "alpha 10", 3: "Alpha 9" })[i] }, I = ["1", "2", "3", "4"], S = (by, r) => C.sortEmails(I, by, r, X).join("");
+  eq([S("date"), S("date", true), S("sender"), S("sender", true), S("domain"), S("size"), S("size", true), S("count"), S("count", true), S("subject"), S("subject", true)], ["1234", "4321", "2134", "1324", "1324", "2134", "1324", "1324", "2134", "3214", "1234"]);
+  const t = (q, subj) => C.matches(q, (k, v) => k === "subject" ? subj.includes(v) : k === "" ? subj.includes(v) : false); eq([t('{subject:"a" subject:"b"} -in:chats', "b"), t('"a" "b"', "b"), t('-"c" (a b)', "a b"), t("", "x")], [true, false, true, true]);
+  const b64 = (x, e) => Buffer.from(x, e).toString("base64url"), r = C.readBody({ mimeType: "multipart/mixed", parts: [{ mimeType: "multipart/alternative", parts: [{ mimeType: "text/plain", headers: [{ name: "Content-Type", value: 'text/plain; charset="iso-8859-1"' }], body: { data: b64("Caf\u00e9 and a good long line of ordinary words here", "latin1") } }, { mimeType: "text/html", body: { data: b64("<p>K\u0101k\u014d</p>") } }] }, { filename: "a.pdf", mimeType: "application/pdf", body: { size: 9 } }, { filename: "logo.png", headers: [{ name: "Content-ID", value: "<1>" }, { name: "Content-Disposition", value: "inline" }], body: {} }] });
+  eq([r.text.trim().slice(0, 4), r.html.trim(), r.files], ["Caf\u00e9", "<p>K\u0101k\u014d</p>", [{ name: "a.pdf", size: 9 }]]); eq(C.readBody(null), { text: "", html: "", files: [] });
+  eq(C.tidyBody("a\r\n\r\n\r\n\r\nb \u200b https://www.shop.nz/" + "x".repeat(60) + " https://b.nz/1"), "a\n\nb [link to shop.nz] https://b.nz/1"); eq(C.command("Browse"), "browse");
+}
 (async () => {   // pacing: 1,000 reads of 20 units can't beat 6,000 units a minute
   let t = 0; const take = C.pacer(90, 900, () => t, async ms => { t += ms; });
   for (let i = 0; i < 1000; i++) await take(20);

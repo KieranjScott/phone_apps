@@ -58,6 +58,21 @@
   table { border-collapse:collapse; width:100%; font-size:.78rem; font-variant-numeric:tabular-nums; } th, td { text-align:right; padding:6px 2px; border-bottom:1px solid var(--line); } th { text-align:left; font-weight:600; } thead td, thead th { color:var(--muted); font-weight:600; }
   #chart svg { display:block; touch-action:pan-y; } #chart text { fill:var(--muted); font:11px system-ui, sans-serif; } #chart .end { fill:var(--text); font-weight:600; } #chart .grid { stroke:var(--line); } #chart .ln { fill:none; stroke:var(--accent); stroke-width:2; stroke-linejoin:round; stroke-linecap:round; } #chart .dot { fill:var(--accent); stroke:var(--card); stroke-width:2; } #chart .cross { stroke:var(--muted); }
   code { background:var(--bg); padding:2px 5px; border-radius:5px; font-size:.85em; word-break:break-all; } ul,ol { margin:0 0 10px; padding-left:20px; } li { margin:4px 0; font-size:.95rem; }
+  #browse { width:100vw; max-width:none; height:100vh; height:100dvh; max-height:none; margin:0; padding:0; border-radius:0; overflow:hidden; background:var(--bg); } #browse[open] { display:flex; }
+  #bMain { flex:1; min-width:0; display:flex; flex-direction:column; position:relative; } #bPrev { display:none; flex:1; min-width:0; overflow:auto; background:var(--card); padding:0 14px 24px; overflow-wrap:anywhere; }
+  #browse.reading #bMain { display:none; } #browse.reading #bPrev { display:block; }
+  #bTop { background:var(--card); border-bottom:1px solid var(--line); padding:4px 12px 8px; } #bTop .topbar { margin:0; } #bTop .btn, #bTop select { min-height:44px; padding:0 8px; font-size:.9rem; } #bTop select { background:var(--card); font-weight:600; } #bTop .row { flex-wrap:nowrap; }
+  #bCount { font-size:.85rem; color:var(--muted); margin-top:6px; } #bCount.warn { color:var(--warn-text); } #bChips { flex-wrap:nowrap; overflow-x:auto; margin:6px 0 0; } #bChips > * { flex:none; }
+  #bView { flex:1; min-height:0; overflow-y:auto; position:relative; overscroll-behavior:contain; } #bRows { position:relative; } #bEmpty { padding:24px 14px; text-align:center; }
+  .bRow { position:absolute; left:0; right:0; height:84px; display:flex; background:var(--card); border-bottom:1px solid var(--line); } .bRow.now { box-shadow:inset 4px 0 0 var(--accent); background:var(--bg); }
+  .bTick { flex:none; width:48px; display:flex; align-items:center; justify-content:center; } .bTick input, #bAll, #bpTick { width:24px; height:24px; accent-color:var(--accent); }
+  .bOpen { flex:1; min-width:0; border:0; background:none; color:var(--text); font:inherit; text-align:left; padding:8px 12px 8px 0; line-height:1.4; } .bOpen > span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .bOpen .bL1 { display:flex; gap:8px; } .bL1 b { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; font-weight:500; } .bL1 .s, .bL3 { color:var(--muted); font-size:.82rem; } .bL2 { font-size:.92rem; } .new .bL1 b, .new .bL2 { font-weight:700; } .bL2 .badge { margin:0 4px 0 0; }
+  .bFoot { background:var(--card); border-top:1px solid var(--line); padding:6px 12px calc(6px + env(safe-area-inset-bottom)); display:flex; align-items:center; gap:8px; min-height:60px; } .bFoot label { flex:1; min-width:0; display:flex; align-items:center; gap:12px; min-height:48px; font-size:.95rem; } .bFoot b { flex:1; } .bFoot .link { margin:0; }
+  #bPanel { position:absolute; left:0; right:0; bottom:0; z-index:3; background:var(--card); overflow:auto; padding:4px 14px 0; } #bPanel .end { position:sticky; bottom:0; background:var(--card); padding:10px 0 calc(10px + env(safe-area-inset-bottom)); margin-top:6px; }
+  .bSug { display:flex; width:100%; align-items:center; gap:10px; min-height:48px; padding:4px 6px; border:0; border-bottom:1px solid var(--line); background:none; color:var(--text); font:inherit; font-size:.92rem; text-align:left; } .bSug .g { flex:1; min-width:0; } .bSug b, .bSug .s { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .bSug .s { color:var(--muted); font-size:.8rem; }
+  #bpHead { position:sticky; top:0; background:var(--card); display:flex; align-items:center; gap:4px; padding:4px 0; border-bottom:1px solid var(--line); margin-bottom:12px; } #bpHead label { display:flex; align-items:center; gap:8px; min-height:44px; padding:0 6px; } #bpHead .btn { min-width:44px; min-height:44px; padding:0 8px; } #bpPos { flex:1; text-align:center; }
+  #bpSubject { font-size:1.15rem; margin:0 0 6px; } #bpBody { white-space:pre-wrap; margin:14px 0; line-height:1.55; } .bFile { display:inline-block; border:1px solid var(--line); border-radius:8px; padding:4px 8px; margin:8px 6px 0 0; font-size:.85rem; } #bpWeb { color:var(--accent); font-weight:600; }
+  @media (min-width:900px) { #bMain, #browse.reading #bMain { display:flex; flex:0 0 44%; border-right:1px solid var(--line); } #bPrev, #browse.reading #bPrev { display:block; padding:0 28px 24px; } #browse:not(.reading) #bPrev > * { display:none; } #browse:not(.reading) #bPrev::before { content:"Pick an email to read it here."; display:block; padding:80px 0; text-align:center; color:var(--muted); } #bpBack { display:none !important; } #bpBody { max-width:70ch; } }
 </style>
 </head>
 <body class="nobar">
@@ -88,6 +103,7 @@
     <div class="row" style="align-items:center"><div style="flex:3"><b id="total"></b><div class="muted" id="scanText"></div></div><button class="btn" id="scanBtn"></button></div>
     <p id="syncLine" class="muted" style="margin:8px 0 0" hidden></p>
     <div class="bar" id="scanBar" hidden><i></i></div>
+    <button class="btn main" id="browseBtn" style="width:100%;margin-top:8px">Browse and filter emails</button>
     <div class="row" style="margin-top:8px"><button class="btn" id="progBtn">Progress</button><button class="btn" id="markBtn">Marked</button><button class="btn" id="histBtn">History</button></div>
     <div class="row"><label class="f">Rank by<select id="rank"></select></label><label class="f">Filter<button class="btn" id="filterBtn" aria-expanded="false" style="width:100%"></button></label></div>
     <div id="filters" hidden>
@@ -113,6 +129,37 @@
     <div class="row"><button class="btn bad" id="binBtn" data-cmd="bin">Bin</button><button class="btn bad" id="allBtn" data-cmd="binAll">Bin all</button><button class="btn" id="holdBtn" data-cmd="mark:ask">Mark</button><button class="btn" data-cmd="undo" id="undoBtn">Undo</button></div>
   </div>
 </div></div>
+
+<dialog id="browse" aria-label="Browse emails">
+  <div id="bMain">
+    <div id="bTop">
+      <div class="topbar"><button type="button" data-close>‹ Back</button><h1>Browse emails</h1><span style="width:52px"></span></div>
+      <div class="row"><button class="btn" id="bFilter" aria-controls="bPanel" style="flex:1.1"></button><select id="bSort" aria-label="Rank by" style="flex:1"></select><button class="btn" id="bDir" style="flex:1.2"></button></div>
+      <div class="chips" id="bChips"></div>
+      <div id="bCount" role="status"></div>
+    </div>
+    <div style="flex:1;min-height:0;display:flex;flex-direction:column;position:relative">
+      <div id="bView"><div id="bRows"></div><p class="muted" id="bEmpty" hidden></p></div>
+      <div class="bFoot" id="bBar"><label><input type="checkbox" id="bAll"><span id="bPicked"></span></label><button class="link" id="bUndo" hidden>Undo</button><button class="link" id="bNone" hidden>Clear</button><button class="btn bad" id="bBin" hidden>Bin</button></div>
+      <div class="bFoot" id="bAsk" hidden><b id="bAskText"></b><button class="btn bad" id="bYes">Yes, bin</button><button class="btn" id="bNo">No</button></div>
+      <div id="bPanel" style="top:0" hidden>
+        <label class="f">Senders<input type="text" id="bSender" placeholder="Name or address" autocapitalize="none" autocomplete="off" spellcheck="false"></label><div class="chips" id="bSenderOn"></div><div id="bSenderList"></div>
+        <label class="f">Domains<input type="text" id="bDomain" placeholder="trademe.co.nz" autocapitalize="none" autocomplete="off" spellcheck="false" inputmode="url"></label><div class="chips" id="bDomainOn"></div><div id="bDomainList"></div>
+        <label class="f">Keywords<input type="text" id="bWords" placeholder='invoice "power bill" -reminder' autocapitalize="none" autocomplete="off"></label>
+        <div class="row"><label class="f">Look in<select id="bWhere"><option value="">Whole email</option><option value="subject">Subject only</option></select></label><label class="f">Must have<select id="bMatch"><option value="">All the words</option><option value="any">Any of them</option></select></label></div>
+        <div class="row"><label class="f">From date<input type="date" id="bFrom"></label><label class="f">To date<input type="date" id="bTo"></label></div>
+        <div class="row"><label class="f">Attachments<select id="bAtt"></select></label><label class="f">Read or not<select id="bUnread"><option value="">Either</option><option value="yes">Unread only</option><option value="no">Read only</option></select></label></div>
+        <div class="row end"><button class="btn" id="bClear">Clear all</button><button class="btn main" id="bShow" style="flex:2"></button></div>
+      </div>
+    </div>
+  </div>
+  <div id="bPrev">
+    <div id="bpHead"><button class="btn" id="bpBack">‹ List</button><label><input type="checkbox" id="bpTick">Select</label><span class="muted" id="bpPos"></span><button class="btn" id="bpPrev" aria-label="Previous email">‹</button><button class="btn" id="bpNext" aria-label="Next email">›</button></div>
+    <h2 id="bpSubject"></h2><div class="muted" id="bpFrom"></div><div class="muted" id="bpDate"></div><div id="bpFiles"></div>
+    <div id="bpBody"></div><p class="muted" id="bpNote" role="status"></p>
+    <a id="bpWeb" target="_blank" rel="noopener noreferrer">Open in Gmail</a>
+  </div>
+</dialog>
 
 <dialog id="settings"><h2>Settings</h2>
   <label class="sw">Listen for spoken commands<input type="checkbox" id="sListen"></label>
@@ -187,6 +234,8 @@
     <li><b>Rank by size</b>, <b>unread</b>, <b>newest</b>, <b>oldest</b>, <b>name</b> or <b>number</b>.</li>
     <li><b>Only unread</b>, <b>only promotions</b>, <b>older than a year</b>, <b>clear filter</b>. With a filter on, the first item is everything that matches, from all senders, so you can bin the lot.</li>
   </ul>
+  <p><b>Browse and filter emails</b>, or say <b>browse</b>: filter by sender, domain, words, dates and attachments, rank them, and tap the arrows button to reverse the order. Tap an email to read it, or tick several and bin them together. In Keywords, put "quote marks" around a phrase, and a minus in front of a word to leave it out.</p>
+  <p>Reading an email there doesn't mark it as read. It's shown as plain text with no pictures, so the sender can't tell you've opened it, and it isn't saved.</p>
   <p>Sizes are estimates: Gmail is asked which emails are over certain sizes, and up to 600 of the largest are then looked up exactly.</p>
   <p><b>Sync</b> keeps your never-touch lists, marks, progress and history the same on your phone and laptop, through a hidden folder in your Google Drive that only this app can open. Each device does its own first scan.</p>
   <p>The <b>Control panel</b> at the bottom has the controls for the sender with the blue outline. Tap its title to fold it away, and again to bring it back.</p>
@@ -196,7 +245,7 @@
   <button class="btn main" data-close style="width:100%">Close</button>
 </dialog>
 
-<script src="../files.js"></script><script src="core.js"></script><script src="gmail.js"></script><script src="voice.js"></script>
+<script src="../files.js"></script><script src="core.js"></script><script src="gmail.js"></script><script src="voice.js"></script><script src="browse.js"></script>
 <script>
 (function () {
   "use strict";
@@ -228,6 +277,7 @@
   function wipe() { clearTimeout(saveT); saveT = 0; ids = []; owner = new Map(); names = new Map(); unread = new Set(); meta = new Map(); undo = []; scanned = 0; guess = new Map(); exact = new Map(); sized = 0; gone.clear(); others = {}; }
 
   // ---------- small helpers ----------
+  let Browse = null;
   const mk = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
   let msgT = 0; function tell(t) { $("msg").textContent = t; $("msg").hidden = false; clearTimeout(msgT); msgT = setTimeout(() => { $("msg").hidden = true; }, 7000); }
   $("msg").onclick = () => { $("msg").hidden = true; };
@@ -312,7 +362,7 @@
       });
       $("more").hidden = true;
     }
-    drawPlayer(g);
+    drawPlayer(g); if (Browse) Browse.tick();
   }
   function drawPlayer(g) {
     const e = level === "emails", m = e && meta.get(emails[pos]);
@@ -433,15 +483,20 @@
     return speak(asking.text + (voiceOn ? " Yes or no?" : ""));
   }
   async function bin(list, all) {
+    const n = await binSome(list, all); if (!n) { await dropSafe(); return go("That's protected, so it wasn't binned."); }
+    if (all) { level = "groups"; return go("Binned " + num(n) + "."); }
+    return go("Binned.");
+  }
+  // Every bin goes through here. all: leave flagged emails. lot: record as one lot in the history, with this filter. Returns how many were binned.
+  async function binSome(list, all, lot, label) {
     const here = new Set(ids), safe = await shielded(); list = list.filter(id => { const o = owner.get(id); return here.has(id) && !isSafe(id, safe) && !(all && isFlag(id)) && !(o !== undefined && (off(o) || held(o))); });   // last check against the never-touch lists and the parked and held marks
-    if (!list.length) { await dropSafe(); return go("That's protected, so it wasn't binned."); }
+    if (!list.length) return 0;
     const done = [], order = new Map(ids.map((x, i) => [x, i]));
     try { await mail.bin(list, false, part => done.push(...part)); }
     finally {
-      if (done.length) { done.forEach(x => gone.add(x)); undo.push({ ids: done, at: done.map(x => order.get(x)), un: done.filter(x => unread.has(x)), day: C.dayKey(Date.now()), a: new Set(done.map(x => owner.get(x))).size === 1 ? owner.get(done[0]) : undefined, lot: addLot(done, all) }); syncSoon(); tally("binned", done.length); undo = undo.filter(u => !u.lot || Date.now() - u.lot < KEEP); if (fset) done.forEach(x => fset.delete(x)); drop(done); note(); save(true); }
+      if (done.length) { done.forEach(x => gone.add(x)); undo.push({ ids: done, at: done.map(x => order.get(x)), un: done.filter(x => unread.has(x)), day: C.dayKey(Date.now()), a: new Set(done.map(x => owner.get(x))).size === 1 ? owner.get(done[0]) : undefined, lot: addLot(done, all || lot, label) }); syncSoon(); tally("binned", done.length); undo = undo.filter(u => !u.lot || Date.now() - u.lot < KEEP); if (fset) done.forEach(x => fset.delete(x)); drop(done); note(); save(true); }
     }
-    if (all) { level = "groups"; return go("Binned " + done.length.toLocaleString("en-NZ") + "."); }
-    return go("Binned.");
+    return done.length;
   }
   const KEEP = 30 * 864e5;   // Gmail empties its Bin after 30 days
   async function bringBack(u, only) {   // take one lot (or just the emails in "only") back out of the Bin; returns the emails brought back
@@ -509,6 +564,7 @@
         else if (v === "ask") askMark(a);
         else { setMark(a, v); if (held(a)) level = "groups"; else if (level === "groups") cur = a; const t = C.sayable(names.get(a) || a, 60) + " " + (v === "none" ? "has no mark now." : C.MARKS[v].said); await (held(a) ? go(t) : speak(t)); }
       }
+      else if (c === "browse") { voiceOff(); Browse.show(); }
       else if (c === "history") { voiceOff(); showHist(); }
       else if (c === "progress") await speak(progressText());
       else if (k === "rank") await setRank(v);
@@ -551,9 +607,9 @@
     return undo.concat(Object.values(others).flatMap(p => p.undo.map(u => ({ far: true, lot: u.lot, day: u.day, a: u.a, at: [], un: [], ids: u.ids.filter(id => !back.has(u.lot + " " + id)) })))).filter(u => u.ids.length);
   }
   function tally(what, n, day) { const d = days(), r = C.dayRow(d.days, day || C.dayKey(Date.now())); r[what] = (r[what] || 0) + n; putDays(d); }
-  function addLot(list, all) {
+  function addLot(list, all, label) {
     const d = days(), who = new Set(list.map(id => owner.get(id))), a = [...who][0];
-    const at = C.addLot(d.lots, Date.now(), who.size === 1 ? names.get(a) || a || "Unknown sender" : C.plural(who.size, "sender"), list.length, !all, C.filterLabel(filter)); putDays(d); return at;
+    const at = C.addLot(d.lots, Date.now(), who.size === 1 ? names.get(a) || a || "Unknown sender" : C.plural(who.size, "sender"), list.length, !all, label == null ? C.filterLabel(filter) : label); putDays(d); return at;
   }
   // Active time: voice is running, or the screen was touched in the last minute, with the app in front.
   let touched = 0, ticked = Date.now();
@@ -857,6 +913,14 @@
   $("sSync").onchange = e => { cfg.sync = e.target.checked; saveCfg(); syncBad = ""; drawSync(); if (cfg.sync) sync(); };
   $("syncDel").onclick = async e => { if (!confirmTwice(e.target, "Tap again to delete it")) return; try { if (!mail || mail.demo || !Auth.canSync()) throw new Error("Sign in first."); await syncing; cfg.sync = false; saveCfg(); $("sSync").checked = false; clearTimeout(syncT); await mail.drive.remove(); others = {}; dbDo(s => s.delete("others")); drawSync(); changed(); $("syncText").textContent = "Deleted from Google Drive, and sync is off on this device. Turn it off on your others too, or they'll put it back."; } catch (x) { $("syncText").textContent = x.message; } };
   $("tryDemo").onclick = () => { reset(); shield = null; flagKey = ""; mail = demo(); email = "practice@example.com"; showMain(); flagged().catch(() => {}); startScan(true); };
+  Browse = GmailBrowse({
+    $, mk, num, cfg, saveCfg, off, held, markOf, isFlag, base, sizeOf, need, problem, sized: () => sized,
+    S: { get mail() { return mail; }, get ids() { return ids; }, get owner() { return owner; }, get names() { return names; }, get unread() { return unread; }, get meta() { return meta; } },
+    async bin(list, label) { const n = await binSome(list, false, list.length > 1, label); if (!n) await dropSafe(); return { n, undo: n && undo.length ? undo[undo.length - 1] : null }; },
+    async undo(u) { return undo.includes(u) ? (await bringBack(u)).length : 0; },
+    closed() { if (level === "emails") { level = "groups"; emails = []; } if (mail) changed(); }
+  });
+  $("browseBtn").onclick = () => run("browse");
   $("histBtn").onclick = showHist; $("hGo").onclick = searchHist; $("hClear").onclick = showHist; $("hText").onkeydown = e => { if (e.key === "Enter") searchHist(); };
   $("hBack").onclick = () => { hLot = null; hShow = 30; drawHist(); }; $("hMore").onclick = () => { hShow += 30; drawHist(); }; $("hRestore").onclick = restoreTicked;
   $("progBtn").onclick = showProgress; $("markBtn").onclick = showMarked;

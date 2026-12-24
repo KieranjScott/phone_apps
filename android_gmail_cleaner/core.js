@@ -65,6 +65,70 @@
     return p.join(", ");
   };
 
+  // ---------- browsing ----------
+  // Each way to rank: [name, the normal way round, reversed]
+  Core.SORTS = { date: ["Date", "Newest first", "Oldest first"], sender: ["Sender", "A to Z", "Z to A"], domain: ["Domain", "A to Z", "Z to A"], subject: ["Subject", "A to Z", "Z to A"], size: ["Size", "Biggest first", "Smallest first"], count: ["Emails from sender", "Most first", "Fewest first"] };
+  Core.FILES = {
+    yes: { name: "Has attachment" }, no: { name: "No attachment" }, pdf: { name: "PDF", ext: ["pdf"] }, image: { name: "Pictures", ext: ["jpg", "jpeg", "png", "gif", "heic", "webp"] },
+    doc: { name: "Documents", ext: ["doc", "docx", "odt", "rtf", "txt"] }, sheet: { name: "Spreadsheets", ext: ["xls", "xlsx", "csv", "ods"] }, zip: { name: "Zip files", ext: ["zip", "rar", "7z"] }
+  };
+  // ids arrive newest first. Ties stay newest first whichever way round, and anything not known yet goes last.
+  Core.sortEmails = function (ids, by, rev, x) {
+    if (by === "date" || !Core.SORTS[by]) return rev ? ids.slice().reverse() : ids.slice();
+    const n = new Map(), name = a => (x.names.get(a) || a).toLowerCase(); if (by === "count") ids.forEach(id => { const a = x.owner.get(id); n.set(a, (n.get(a) || 0) + 1); });
+    const key = id => { const a = x.owner.get(id); if (by === "size") return x.size(id) || null; if (by === "subject") { const s = x.subject(id); return s == null ? null : s.toLowerCase().replace(/^((re|fwd?):\s*)+/, "").replace(/^[^\p{L}\p{N}]+/u, ""); } if (a === undefined) return null; return by === "count" ? n.get(a) : by === "domain" ? a.split("@")[1] || "" : name(a) + " " + a; };
+    const col = new Intl.Collator("en-NZ", { numeric: true }), d = rev ? -1 : 1, down = by === "size" || by === "count";
+    return ids.map((id, i) => ({ id, i, k: key(id), a: x.owner.get(id) || "" })).sort((p, q) => {
+      if (p.k === null || q.k === null) return (p.k === null) - (q.k === null) || p.i - q.i;
+      return d * (down ? q.k - p.k : col.compare(p.k, q.k)) || (by === "count" ? col.compare(p.a, q.a) : 0) || p.i - q.i;
+    }).map(p => p.id);
+  };
+  // Words as typed, made safe for Gmail's search: "quoted phrases" stay together, -word leaves emails out, and nothing typed can act as a search command.
+  Core.words = t => (String(t || "").slice(0, 200).replace(/[“”]/g, '"').match(/-?"[^"]*"|[^\s"]+/g) || []).map(w => { const no = w[0] === "-", p = w.replace(/[^\p{L}\p{N}@.'&-]+/gu, " ").replace(/^[-\s]+|\s+$/g, ""); return /[\p{L}\p{N}]/u.test(p) ? { no, w: p } : null; }).filter(Boolean);
+  const dayAt = (k, add) => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(k || ""); return m ? Math.floor(new Date(+m[1], m[2] - 1, +m[3] + add) / 1000) : 0; };
+  Core.browseQuery = function (f) {   // the part Gmail has to answer. Dates are whole days where the phone is
+    const q = [], W = Core.words(f.words), one = x => (f.where === "subject" ? "subject:" : "") + '"' + x.w + '"', yes = W.filter(x => !x.no).map(one);
+    if (yes.length) q.push(f.match === "any" && yes.length > 1 ? "{" + yes.join(" ") + "}" : yes.join(" ")); W.filter(x => x.no).forEach(x => q.push("-" + one(x)));
+    if (dayAt(f.from, 0)) q.push("after:" + (dayAt(f.from, 0) - 1)); if (dayAt(f.to, 1)) q.push("before:" + dayAt(f.to, 1));
+    const e = (Core.FILES[f.att] || {}).ext; if (e) q.push("{" + e.map(x => "filename:" + x).join(" ") + "}");
+    return q.join(" ");
+  };
+  Core.shortDay = k => { const p = k.split("-"); return +p[2] + "/" + +p[1] + "/" + p[0]; };
+  Core.browseLabel = function (f, names) {   // for the history
+    const p = f.senders.map(s => names.get(s) || s).concat(f.domains.map(d => "@" + d)), o = p.length ? ["from " + p.join(" or ")] : [];
+    if (f.unread) o.push(f.unread === "yes" ? "unread" : "read"); if (f.words.trim()) o.push("containing " + f.words.trim()); if (f.from) o.push("since " + Core.shortDay(f.from)); if (f.to) o.push("up to " + Core.shortDay(f.to)); if (f.att) o.push(Core.FILES[f.att].name.toLowerCase());
+    return o.join(", ").slice(0, 200);
+  };
+  // Answers a Gmail-style search for the practice mailbox. test(command, value) says whether one term fits.
+  Core.matches = function (q, test) {
+    const T = q.match(/-?[({]|[)}]|-?(?:[a-z_]+:)?(?:"[^"]*"|[^\s(){}"]+)/gi) || []; let i = 0;
+    const group = any => {
+      const r = [];
+      while (i < T.length && !/^[)}]$/.test(T[i])) { let t = T[i++], v; const no = t.length > 1 && t[0] === "-"; if (no) t = t.slice(1); if (t === "(" || t === "{") { v = group(t === "{"); i++; } else { const m = /^([a-z_]+):(.*)$/i.exec(t); v = test(m ? m[1] : "", (m ? m[2] : t).replace(/"/g, "")); } r.push(no ? !v : v); }
+      return !r.length || (any ? r.some(Boolean) : r.every(Boolean));
+    };
+    return group(false);
+  };
+
+  // ---------- reading one whole email ----------
+  // Gmail's parts, turned into { text, html, files: [{ name, size }] }. Attached files are only named, never fetched.
+  Core.readBody = function (payload) {
+    const o = { text: "", html: "", files: [] }, head = (p, n) => { const h = (Array.isArray(p.headers) ? p.headers : []).find(x => x && String(x.name).toLowerCase() === n); return h ? String(h.value) : ""; };
+    (function walk(p, deep) {
+      if (!p || typeof p !== "object" || deep > 20) return; const type = String(p.mimeType || "").toLowerCase(), b = p.body || {};
+      if (p.filename) { if (!/^inline/i.test(head(p, "content-disposition")) || !head(p, "content-id")) o.files.push({ name: decodeWords(p.filename).slice(0, 120), size: +b.size || 0 }); return; }
+      if ((type === "text/plain" || type === "text/html") && typeof b.data === "string") {
+        try { const cs = (/charset="?([^";\s]+)/i.exec(head(p, "content-type")) || [, "utf-8"])[1], raw = Uint8Array.from(atob(b.data.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0)); let d; try { d = new TextDecoder(cs); } catch (e) { d = new TextDecoder(); } o[type === "text/html" ? "html" : "text"] += d.decode(raw) + "\n"; } catch (e) {}
+      }
+      (Array.isArray(p.parts) ? p.parts : []).forEach(x => walk(x, deep + 1));
+    })(payload, 0);
+    if (o.html && o.text.trim().length < 40) o.text = "";   // "please view this in a browser" isn't the email
+    o.html = o.html.slice(0, 2e6); return o;
+  };
+  // Easy to read on a phone: no invisible padding, no page-long web addresses, no big gaps.
+  Core.tidyBody = t => String(t || "").replace(/[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g, "").replace(/\r\n?/g, "\n").replace(/https?:\/\/([^\s/<>"')\]]+)[^\s<>"')\]]*/gi, (u, h) => u.length > 50 ? "[link to " + h.replace(/^www\./, "") + "]" : u).replace(/[^\S\n]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, 60000);
+  Core.fileSize = b => b >= 1e6 ? (b / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1e3)) + " KB";
+
   // ---------- ranking ----------
   Core.RANKS = { count: "Most emails", size: "Most megabytes", unread: "Most unread", never: "Least opened", newest: "Newest", oldest: "Longest since last email", name: "Name, A to Z" };
   // groups: [{ name, addr, count, unread, newest }], where newest is the place in the mailbox (0 = latest email).
@@ -195,6 +259,7 @@
     ["mark:part", /^(mark (it |this |them )?(as )?)?(part|partly|partially) (processed|done)$/],
     ["mark:target", /^(mark (it |this |them )?(as )?|make (it |this |them )?(the |my )?)?(current )?target$/],
     ["mark:none", /^(clear|remove|no)( the)? mark$|^unmark( it| this| them)?$/],
+    ["browse", /^(browse|browse emails|browse my emails|open browse)$/],
     ["history", /^(history|show history|my history)$/],
     ["progress", /^(progress|my progress|show progress|how am i doing|how am i going)$/],
     ["rank:unread", /^(rank|sort)( them)? by (most )?unread$/],
