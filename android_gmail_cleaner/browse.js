@@ -258,7 +258,7 @@
     }
     // Unsubscribe, bin, report or block: the checks, a suggestion, then you choose. Nothing happens until it's tapped.
     // The choices stay out of the way behind one button, which keeps its place while the email scrolls.
-    function sheet(on) { $("bpSheet").hidden = !on; $("bpGo").textContent = on ? "✕ Close" : "Process ▴"; $("bpGo").setAttribute("aria-expanded", String(on)); if (on) $("bpSheet").scrollTop = 0; }
+    function sheet(on) { $("bpSheet").hidden = !on; $("bpGo").textContent = on ? "✕ Close" : "Unsubscribe or block"; $("bpGo").setAttribute("aria-expanded", String(on)); if (on) $("bpSheet").scrollTop = 0; }
     $("bpGo").onclick = () => { sure = ""; if (shown) leave(...shown); sheet($("bpSheet").hidden); };
     let shown = null, tellDone = "", tellLink = null, tellPlain = false;   // the email whose choices are ready, and what was just binned
     function lower(id, m) {   // the buttons along the bottom

@@ -48,6 +48,7 @@
   .badge.prot { border-color:var(--ok); color:var(--ok); margin-right:4px; }
   .badge.flag { border-color:var(--warn-text); color:var(--warn-text); background:var(--warn-bg); margin-right:4px; }
   .item .n { flex:none; font-size:1.2rem; font-weight:700; text-align:right; font-variant-numeric:tabular-nums; } .item .n small { display:block; font-size:.72rem; font-weight:400; color:var(--muted); }
+  #goRow { position:relative; margin-top:8px; flex-wrap:nowrap; } #browseBtn { flex:3; } #moreBtn { flex:1; } #moreMenu { position:absolute; right:0; top:calc(100% + 4px); z-index:25; min-width:190px; background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:0 6px 24px rgba(0,0,0,.22); overflow:hidden; } #moreMenu button { display:block; width:100%; min-height:50px; padding:0 16px; border:0; background:none; color:var(--text); font:inherit; text-align:left; } #moreMenu button + button { border-top:1px solid var(--line); }
   .chips { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; } .chip { min-height:40px; border-radius:20px; padding:0 12px; border:1px solid var(--line); background:var(--bg); color:var(--text); font:inherit; font-size:.9rem; }
   .bar { height:6px; border-radius:3px; background:var(--line); overflow:hidden; margin:6px 0; } .bar i { display:block; height:100%; width:0; background:var(--accent); }
   #player { position:fixed; left:0; right:0; bottom:0; z-index:20; background:var(--card); border:2px solid var(--accent); border-bottom:0; border-radius:16px 16px 0 0; max-width:564px; margin:0 auto; box-shadow:0 -4px 18px rgba(0,0,0,.18); padding:8px 12px calc(10px + env(safe-area-inset-bottom)); }
@@ -69,7 +70,7 @@
   #browse { width:100vw; max-width:none; height:100vh; height:100dvh; max-height:none; margin:0; padding:0; border-radius:0; overflow:hidden; background:var(--bg); } #browse[open] { display:flex; }
   #bMain { flex:1; min-width:0; display:flex; flex-direction:column; position:relative; } #bPrev { display:none; flex:1; min-width:0; min-height:0; position:relative; flex-direction:column; overflow:hidden; background:var(--card); overflow-wrap:anywhere; }
   #bpMail { flex:1; min-height:0; overflow:auto; padding:12px 14px 20px; overscroll-behavior:contain; } #bpStay { flex:none; padding:10px 14px 8px; border-bottom:1px solid var(--line); } #bpStay h2 { margin-bottom:4px; } #bpFrom b, #bpFrom span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #bpFrom span { color:var(--muted); font-size:.88rem; }
-  #bpBar { flex:none; display:flex; gap:8px; padding:10px 14px calc(10px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); background:var(--card); z-index:2; } #bpBar { gap:6px; } #bpBar .btn { flex:1 1 0; padding:0 1px; font-size:.82rem; line-height:1.15; } #bpBar #bpProt { flex-grow:1.05; } #bpProt[aria-pressed=true] { background:var(--ok); border-color:var(--ok); color:var(--card); } #bpBar #bpMove { flex-grow:.75; }
+  #bpBar { flex:none; display:flex; gap:8px; padding:10px 14px calc(10px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); background:var(--card); z-index:2; } #bpBar { gap:6px; } #bpBar .btn { flex:1 1 0; padding:0 1px; font-size:.82rem; line-height:1.15; } #bpBar #bpProt { flex-grow:1.05; } #bpBar #bpGo { flex-grow:1.4; } #bpProt[aria-pressed=true] { background:var(--ok); border-color:var(--ok); color:var(--card); } #bpBar #bpMove { flex-grow:.75; }
   .tag { display:inline-block !important; border-radius:8px; padding:0 7px; margin-right:4px; font-size:.74rem; font-weight:600; line-height:1.55; color:#fff !important; max-width:100%; overflow:hidden; text-overflow:ellipsis; vertical-align:bottom; }
   #bWide { display:flex; gap:6px; margin-top:6px; } #bWide .chip[aria-pressed=true] { background:var(--accent); color:var(--accent-text); border-color:var(--accent); }
   #mvList { max-height:44vh; overflow:auto; margin-top:8px; } .mvRow { display:flex; align-items:center; gap:10px; width:100%; min-height:46px; padding:4px 8px; border:0; border-radius:10px; background:none; color:var(--text); font:inherit; text-align:left; overflow-wrap:anywhere; } .mvRow.now { background:var(--accent); color:var(--accent-text); font-weight:600; } .mvRow .dot { flex:none; width:14px; height:14px; border-radius:5px; border:1px solid #fff; } #move h3 { margin:6px 0 2px; } #bpDone { flex:none; padding:4px 14px; background:var(--warn-bg); color:var(--warn-text); font-size:.92rem; } #bpDone .link { margin:0 0 0 8px; }
@@ -119,17 +120,16 @@
   <h2 class="pageName" id="pageName">List by sender</h2>
   <section class="card">
     <div class="row" style="align-items:center"><div style="flex:3"><b id="total"></b><div class="muted" id="scanText"></div></div><button class="btn" id="scanBtn"></button></div>
-    <div class="row" id="quick" style="margin-top:8px"><button class="btn bad" id="allBtn" data-cmd="binAll">Bin all</button><button class="btn" id="holdBtn" data-cmd="mark:ask">Mark</button><button class="btn" id="everyBtn">All folders</button><button class="btn" data-cmd="undo" id="undoBtn">Undo</button></div>
+    <div class="row" id="quick" style="margin-top:8px"><button class="btn bad" id="allBtn" data-cmd="binAll">Bin all</button><button class="btn" id="holdBtn" data-cmd="mark:ask">Set aside</button><button class="btn" id="everyBtn">All folders</button><button class="btn" data-cmd="undo" id="undoBtn">Undo</button></div>
     <p id="safeLine" class="muted" role="status" style="margin:8px 0 0" hidden></p>
     <p id="syncLine" class="muted" style="margin:8px 0 0" hidden></p>
     <div class="bar" id="scanBar" hidden><i></i></div>
-    <button class="btn main" id="browseBtn" style="width:100%;margin-top:8px">Browse and filter emails</button>
-    <div class="row" style="margin-top:8px"><button class="btn" id="progBtn">Progress</button><button class="btn" id="markBtn">Marked</button><button class="btn" id="histBtn">History</button></div>
+    <div class="row" id="goRow"><button class="btn main" id="browseBtn">Browse and filter emails</button><button class="btn" id="moreBtn" aria-haspopup="true" aria-expanded="false" aria-controls="moreMenu">More ▾</button>
+      <div id="moreMenu" hidden><button id="progBtn">Progress</button><button id="markBtn">Set aside</button><button id="histBtn">History</button></div></div>
     <div class="row"><label class="f">Rank by<select id="rank"></select></label><label class="f">Filter<button class="btn" id="filterBtn" aria-expanded="false" style="width:100%"></button></label></div>
     <button id="flagBtn" class="chip" aria-haspopup="dialog" style="margin-top:8px" hidden></button>
     <div class="chips" id="fNow" hidden></div>
     <div id="filters" hidden>
-      <label class="sw">Flagged only (grey list)<input type="checkbox" id="fFlag"></label>
       <label class="sw">Unread only<input type="checkbox" id="fUnread"></label>
       <div class="row"><label class="f">Type<select id="fType"><option value="">Any</option></select></label><label class="f">Older than<select id="fAge"><option value="">Any age</option></select></label></div>
       <label class="f">Containing the words<input type="text" id="fText" autocomplete="off"></label>
@@ -182,9 +182,9 @@
     <dl id="bpInfo"></dl>
     <div id="bpBody"></div><p class="muted" id="bpNote" role="status"></p>
     <a id="bpWeb" target="_blank" rel="noopener noreferrer">Open in Gmail</a></div>
-    <div id="bpSheet" hidden><h2 class="pageName">Process this email</h2><div id="bpUnsub"></div></div>
+    <div id="bpSheet" hidden><h2 class="pageName">Unsubscribe or block</h2><div id="bpUnsub"></div></div>
     <div id="bpDone" role="status" hidden></div>
-    <div id="bpBar"><button class="btn main" id="bpGo" aria-controls="bpSheet" aria-expanded="false">Process ▴</button><button class="btn" id="bpMove">Move</button><button class="btn" id="bpProt" aria-pressed="false">Protect</button><button class="btn bad" id="bpBin1">Bin this one</button><button class="btn bad" id="bpBinAll"></button></div>
+    <div id="bpBar"><button class="btn main" id="bpGo" aria-controls="bpSheet" aria-expanded="false">Unsubscribe or block</button><button class="btn" id="bpMove">Move</button><button class="btn" id="bpProt" aria-pressed="false">Protect</button><button class="btn bad" id="bpBin1">Bin this one</button><button class="btn bad" id="bpBinAll"></button></div>
   </div>
 </dialog>
 
@@ -281,9 +281,9 @@
 
 <dialog id="mailTo"><h2>Where should reports go?</h2><p class="muted">Saved on this phone. You can change it in Settings.</p><input type="text" id="mailIn" inputmode="email" autocapitalize="none" autocomplete="email" spellcheck="false" aria-label="Email address"><p class="muted" id="mailBad" role="alert"></p><div class="row"><button class="btn main" id="mailOk">Save and email</button><button class="btn" data-close>Cancel</button></div></dialog>
 
-<dialog id="mark"><h2>Mark <span id="markWho"></span></h2><div id="markPick"></div><button class="btn" data-close style="width:100%">Cancel</button></dialog>
+<dialog id="mark"><h2>Set aside or label <span id="markWho"></span></h2><div id="markPick"></div><button class="btn" data-close style="width:100%">Cancel</button></dialog>
 
-<dialog id="marked"><h2>Marked senders</h2>
+<dialog id="marked"><h2>Senders set aside or labelled</h2>
   <p class="muted">Nothing changes in Gmail. The file lists these senders, each with a link that opens their emails in Gmail on the laptop.</p>
   <div id="markList"></div>
   <div class="row" style="margin-top:10px"><button class="btn main" id="markMail">Email list</button><button class="btn" id="markSave">Save list</button><button class="btn" id="markShare">Share list</button></div>
@@ -296,9 +296,9 @@
   <ul>
     <li><b>Bin all</b>: bins everything from that sender, after you say yes.</li>
     <li><b>Open</b>: goes through that sender's emails one at a time. Then <b>bin</b>, <b>next</b>, <b>previous</b>, <b>back</b>.</li>
-    <li><b>Undo</b>: brings back the last thing binned, and again for the one before. To bring back any lot from the last 30 days, use <b>History</b>: search by sender, subject, word or date, then tick whole lots or single emails. <b>Repeat</b>: says it again. <b>Stop</b>: turns voice off.</li>
-    <li><b>Mark</b> a sender, or say it: <b>park</b> (for the laptop) and <b>hold</b> (no processing needed) take it off the list and protect it from being binned. <b>Partly processed</b> labels it, and <b>current target</b> puts it at the top. <b>Clear mark</b> undoes any of them. <b>Marked</b> shows them all and saves the list as a file.</li>
-    <li><b>Progress</b>: how many emails and senders you have left, and what you've cleared each day. <b>Email report</b> fills in an email to your saved address, and you tap Send.</li>
+    <li><b>Undo</b>: brings back the last thing binned, and again for the one before. To bring back any lot from the last 30 days, use <b>History</b>, under <b>More</b>: search by sender, subject, word or date, then tick whole lots or single emails. <b>Repeat</b>: says it again. <b>Stop</b>: turns voice off.</li>
+    <li><b>Set aside</b> a sender, from their page, or say it: <b>park</b> (for the laptop) and <b>hold</b> (no processing needed) take it off the list and protect it from being binned. <b>Partly processed</b> labels it, and <b>current target</b> puts it at the top. <b>Clear mark</b> undoes any of them. <b>More</b>, then <b>Set aside</b>, shows them all and saves the list as a file.</li>
+    <li><b>Progress</b>, under <b>More</b>: how many emails and senders you have left, and what you've cleared each day. <b>Email report</b> fills in an email to your saved address, and you tap Send.</li>
     <li><b>Protected subjects</b>: in Settings, add words or phrases. Emails with one in the subject are left out and can't be binned.</li>
     <li><b>Grey list</b>: in Settings, add phrases to flag. <b>Bin all</b> leaves flagged emails for you to check one by one. Say <b>only flagged</b> to see just those.</li>
     <li><b>Never touch</b>: adds the sender to your never-touch list.</li>
@@ -310,12 +310,12 @@
   <p>Reading an email there doesn't mark it as read. It's shown as plain text with no pictures, so the sender can't tell you've opened it, and it isn't saved.</p>
   <p><b>Flagged</b> emails have a phrase from your grey list in the subject. Open one to see which, highlighted, with a line for each if there are several. Tap the flagged button, on the main page, a sender's page or Browse, to show all, only flagged, or hide flagged. It also lists each of your flags with a tick box, so you can choose which ones count. Emails with a dangerous link are on that list too. Hidden emails aren't listed or binned. <b>Bin all</b> always leaves emails with a phrase from your grey list, ticked or not, and you can bin them one at a time.</p>
   <p><b>Protect</b>, on an open email, keeps that one email from being binned or reported as spam, here or on your other devices. It then shows as <b>Protected</b>. To undo it, tap Protected, then Unprotect. It works by putting a label called Protected on the email in Gmail. You can still move it, and Gmail itself can still delete it.</p>
-  <p>With an email open, tap <b>Process</b> in the bottom-left corner. The app checks its unsubscribe link and suggests what to do. You choose:</p>
+  <p>With an email open, tap <b>Unsubscribe or block</b> in the bottom-left corner. The app checks its unsubscribe link and suggests what to do. You choose:</p>
   <ul>
     <li><b>Unsubscribe</b>: one tap where the sender supports it, otherwise their page or an email to send. It tells them your address is in use, so only for senders you know. Never type a password on an unsubscribe page.</li>
     <li><b>Bin this one</b>, along the bottom, bins the open email straight away and moves to the next, with an Undo. <b>Bin all</b> asks first, then bins everything from that sender. The sender isn't told.</li>
     <li><b>Report spam</b>: moves their emails to Gmail's Spam. The sender isn't told.</li>
-    <li><b>Block</b>: bins their emails now, and adds a filter to your Gmail so new ones go straight to the Bin, even with this app closed. Protected and grey-listed subjects are left alone. Gmail's filters can occasionally catch a very similar address. To unblock, open <b>Marked</b> and tap Clear, which removes the filter too.</li>
+    <li><b>Block</b>: bins their emails now, and adds a filter to your Gmail so new ones go straight to the Bin, even with this app closed. Protected and grey-listed subjects are left alone. Gmail's filters can occasionally catch a very similar address. To unblock, tap <b>More</b>, then <b>Set aside</b>, then Clear, which removes the filter too.</li>
   </ul>
   <p>With a Google key in Settings, the app also checks every email in the background after the scan, and marks any with a dangerous link. The scan doesn't wait for it. It looks at each email's sites; opening an email checks the exact pages too.</p>
   <p>The checks show who is behind a link, not whether they're honest. A tick means no problem was found, not that it's certainly safe. The dangerous-site check covers every link in the email and the sender's own site. It uses Google Safe Browsing, which can miss sites or be wrong. You can also switch on a check of how old the sender's web address is, in Settings: scams often use one that's only weeks old.</p>
@@ -515,7 +515,7 @@
     $("ask").hidden = !asking; $("ctl").hidden = !!asking;
     $("voiceBtn").textContent = voiceOn ? "■ Stop voice" : "▶ Start voice"; $("voiceBtn").disabled = !voiceOn && !g;
     $("openBtn").textContent = e ? "Back" : "Open"; $("openBtn").dataset.cmd = e ? "back" : "open";
-    $("binRow").hidden = !e; $("allBtn").hidden = $("holdBtn").hidden = !e; $("everyBtn").hidden = !e || group === ALL || mail.demo || folder() === "ALL"; $("undoBtn").hidden = !undo.length; $("quick").hidden = !e && !undo.length; $("markBtn").textContent = "Marked" + (cfg.marks.length ? " (" + cfg.marks.length + ")" : ""); $("allBtn").textContent = e ? "Bin all " + emails.length.toLocaleString("en-NZ") : "Bin all"; $("undoBtn").disabled = !undo.length;
+    $("binRow").hidden = !e; $("allBtn").hidden = $("holdBtn").hidden = !e; $("everyBtn").hidden = !e || group === ALL || mail.demo || folder() === "ALL"; $("undoBtn").hidden = !undo.length; $("quick").hidden = !e && !undo.length; $("markBtn").textContent = "Set aside" + (cfg.marks.length ? " (" + cfg.marks.length + ")" : ""); $("allBtn").textContent = e ? "Bin all " + emails.length.toLocaleString("en-NZ") : "Bin all"; $("undoBtn").disabled = !undo.length;
     document.querySelectorAll("#player [data-cmd], #quick [data-cmd]").forEach(b => { if (b.id !== "undoBtn") b.disabled = busy; });
   }
   V.onstate = s => { $("pState").textContent = !voiceOn ? "" : { speaking: "Speaking", listening: "Listening", idle: "" }[s]; $("player").classList.toggle("listening", s === "listening"); };
@@ -755,7 +755,7 @@
     const q = C.filterQuery(f, cfg.grey), box = mail;
     const s = q ? new Set(await box.list(base() + " " + q, true)) : null; if (mail !== box) return;
     filter = f; fset = s; level = "groups"; cur = ""; seen = new Set(); past = []; shown = 60; cache = null;
-    $("fFlag").checked = !!f.flag; $("fUnread").checked = !!f.unread; $("fType").value = f.type || ""; $("fAge").value = f.age || ""; $("fText").value = f.text || "";
+    $("fUnread").checked = !!f.unread; $("fType").value = f.type || ""; $("fAge").value = f.age || ""; $("fText").value = f.text || "";
     return go(q ? "Filter on." : "Filter off.");
   }
   function setRank(r) { cfg.rank = r; saveCfg(); level = "groups"; cur = ""; seen = new Set(); past = []; cache = null; return go("Ranked by " + C.RANKS[r].toLowerCase() + "."); }
@@ -993,7 +993,7 @@
     const o = Object.keys(C.MARKS); return [...m.values()].sort((a, b) => o.indexOf(a.mark) - o.indexOf(b.mark) || b.count - a.count);
   }
   function showMarked() {
-    const P = markedNow(), box = $("markList"); box.textContent = ""; if (!P.length) box.append(mk("p", "muted", "Nobody marked yet. Tap Mark on a sender, or say park, hold, partly processed or current target."));
+    const P = markedNow(), box = $("markList"); box.textContent = ""; if (!P.length) box.append(mk("p", "muted", "Nobody set aside yet. Open a sender and tap Set aside, or say park, hold, partly processed or current target."));
     let last = ""; P.forEach(p => { if (p.mark !== last) box.append(mk("h3", "", C.MARKS[last = p.mark].name)); const d = mk("div", "item"), t = mk("span", "g"), b = mk("button", "btn", "Clear"); b.setAttribute("aria-label", "Clear the mark on " + p.name); t.append(mk("b", "", p.name), mk("span", "s", p.addr), mk("span", "s", C.plural(p.count, "email") + (sized ? (", about " + C.mb(p.size)).replace("about under", "under") : ""))); b.onclick = () => { setMark(p.addr, "none"); showMarked(); }; d.append(t, b); box.append(d); });
     $("markMail").disabled = $("markSave").disabled = $("markShare").disabled = !P.length; $("markShare").hidden = !PhoneFiles.canShare("x.csv"); if (!$("marked").open) $("marked").showModal();
   }
@@ -1139,7 +1139,7 @@
   Object.entries(C.RANKS).forEach(([k, v]) => $("rank").add(new Option(v, k))); $("rank").onchange = e => run("rank:" + e.target.value);
   Object.entries(C.TYPES).forEach(([k, v]) => $("fType").add(new Option(v, k))); Object.entries(C.AGES).forEach(([k, v]) => $("fAge").add(new Option(v[0].toUpperCase() + v.slice(1), k)));
   $("filterBtn").onclick = () => { const h = $("filters").hidden = !$("filters").hidden; $("filterBtn").setAttribute("aria-expanded", String(!h)); };
-  $("fApply").onclick = () => { $("filters").hidden = true; setFilter({ flag: $("fFlag").checked, unread: $("fUnread").checked, type: $("fType").value, age: $("fAge").value, text: $("fText").value }).catch(problem); };
+  $("fApply").onclick = () => { $("filters").hidden = true; setFilter({ flag: filter.flag, unread: $("fUnread").checked, type: $("fType").value, age: $("fAge").value, text: $("fText").value }).catch(problem); };
   $("fClear").onclick = () => { $("filters").hidden = true; setFilter({}).catch(problem); };
   document.querySelectorAll(".skipAdd").forEach(b => { const i = b.parentNode.querySelector(".skipIn"); b.onclick = () => { if (addSkip(i.value)) i.value = ""; }; i.onkeydown = e => { if (e.key === "Enter") b.click(); }; });
   [[".phrAdd", ".phrIn", addPhrase], [".greyAdd", ".greyIn", addGrey]].forEach(([add, inp, fn]) => document.querySelectorAll(add).forEach(b => { const i = b.parentNode.querySelector(inp); b.onclick = () => { if (fn(i.value)) i.value = ""; }; i.onkeydown = e => { if (e.key === "Enter") b.click(); }; }));
@@ -1162,6 +1162,9 @@
   $("browseBtn").onclick = () => run("browse");
   $("histBtn").onclick = showHist; $("hGo").onclick = searchHist; $("hClear").onclick = showHist; $("hText").onkeydown = e => { if (e.key === "Enter") searchHist(); };
   $("hBack").onclick = () => { hLot = null; hShow = 30; drawHist(); }; $("hMore").onclick = () => { hShow += 30; drawHist(); }; $("hRestore").onclick = restoreTicked;
+  const more = on => { $("moreMenu").hidden = !on; $("moreBtn").setAttribute("aria-expanded", String(on)); };   // Progress, Set aside and History
+  $("moreBtn").onclick = () => more($("moreMenu").hidden); $("moreMenu").addEventListener("click", () => more(false), true);
+  document.addEventListener("click", e => { if (!$("moreMenu").hidden && !$("goRow").contains(e.target)) more(false); }); document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("moreMenu").hidden) { more(false); $("moreBtn").focus(); } });
   $("progBtn").onclick = showProgress; $("markBtn").onclick = showMarked;
   $("markSave").onclick = () => PhoneFiles.save(MARKFILE, markCsv(), "text/csv").then(t => { $("markMsg").textContent = t; }, e => { $("markMsg").textContent = "Couldn't save: " + e.message; });
   $("markShare").onclick = () => PhoneFiles.share(MARKFILE, markCsv(), "text/csv").catch(e => { if (e.name !== "AbortError") $("markMsg").textContent = "Couldn't share: " + e.message; });
@@ -1169,7 +1172,7 @@
   [["By sender", [["pareto", ["Running total, biggest senders first"]]]], ["By day", Object.entries(PLOTS)]].forEach(([t, list]) => { const g = document.createElement("optgroup"); g.label = t; list.forEach(([k, v]) => g.append(new Option(v[0], k))); $("plotPick").add(g); }); $("plotPick").onchange = e => { cfg.plot = e.target.value; saveCfg(); plot(); };
   $("progMail").onclick = () => email1("Gmail clean-up progress " + new Date().toLocaleDateString("en-NZ"), progressLines);
   $("progSave").onclick = () => PhoneFiles.save("gmail_progress.csv", C.csv([["Day", "Emails", "Read", "Unread", "Senders", "Processed", "Binned", "Active minutes", "Emails per hour", "Size MB (estimate)"]].concat(view().start ? [["Start " + view().start.day, view().start.total, view().start.total - view().start.unread, view().start.unread, view().start.senders, "", "", "", "", view().start.size ? Math.round(view().start.size / 1e6) : ""]] : [], view().days.map(x => [x.day, x.total, x.total == null ? "" : x.total - x.unread, x.unread, x.senders, x.binned + x.kept, x.binned, Math.round((x.active || 0) / 60), rate(x.binned + x.kept, x.active), x.size ? Math.round(x.size / 1e6) : ""]), [[], ["Lot binned", "Time", "Sender", "Emails still binned", "Restored", "Filter"]], view().lots.map(l => [C.dayKey(l.at), new Date(l.at).toTimeString().slice(0, 5), l.who, l.n, l.back || 0, l.filter || ""]))), "text/csv").then(t => { $("progMsg").textContent = t; }, e => { $("progMsg").textContent = "Couldn't save: " + e.message; });
-  $("markMail").onclick = () => email1("Marked Gmail senders " + new Date().toLocaleDateString("en-NZ"), markLines);
+  $("markMail").onclick = () => email1("Gmail senders set aside " + new Date().toLocaleDateString("en-NZ"), markLines);
   $("mailOk").onclick = () => { const v = $("mailIn").value.trim(); if (!C.parseFrom(v).addr) { $("mailBad").textContent = "That doesn't look like an email address."; return; } cfg.report = v; cfg.reportT = Date.now(); saveCfg(); syncSoon(); $("mailTo").close(); if (afterMail) afterMail(); };
   $("helpBtn").onclick = () => $("help").showModal();
   $("setBtn").onclick = () => { $("sListen").checked = cfg.listen; $("sRate").value = String(cfg.rate); $("sId").value = cfg.clientId; $("sSite").value = cfg.siteKey || ""; $("sAge").checked = !!cfg.ageOn; $("sGuard").checked = cfg.guardOn !== false; $("sReport").value = cfg.report; $("sSync").checked = cfg.sync; drawRules(); drawSync(); $("redir").textContent = Auth.redirect(); drawSkip(); $("settings").showModal(); };
