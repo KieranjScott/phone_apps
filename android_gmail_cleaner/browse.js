@@ -91,7 +91,7 @@
       return L;
     }
     function head() {
-      $("bName").textContent = f.senders.length === 1 && f.senders[0].includes("@") ? "Emails from " + (S.names.get(f.senders[0]) || f.senders[0]) : "Browse emails";
+      const only = f.senders.length === 1 && f.senders[0].includes("@") ? f.senders[0] : ""; $("bName").textContent = only ? "" : "Browse emails"; if (only) $("bName").append(mk("span", "pre", "Emails from "), S.names.get(only) || only);
       const can = P.hasFolders() && P.folderId() !== "ALL"; $("bWide").hidden = !can; $("bEvery").setAttribute("aria-pressed", String(wide)); $("bFirst").hidden = !wide; $("bFirst").textContent = P.folderName() + " first"; $("bFirst").setAttribute("aria-pressed", String(cfg.hereFirst !== false));
       const L = chips(), n = rows.length, open = !$("bPanel").hidden;
       $("bFilter").textContent = "Filters" + (L.length ? " (" + L.length + ")" : "") + (open ? " ▴" : " ▾"); $("bFilter").setAttribute("aria-expanded", String(open));

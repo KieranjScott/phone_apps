@@ -185,13 +185,13 @@
     };
   }
   // Google Safe Browsing. The link isn't sent: its site and folder names are scrambled into codes, and only the first 4 bytes
-  // of each go to Google, which answers with any full codes that start that way. Returns the kind of danger, or "".
+  // of each go to Google, which answers with any full codes that start that way. This page's own address goes too, so a key locked to this website is accepted. Returns the kind of danger, or "".
   const BADSITE = { MALWARE: "harmful software", SOCIAL_ENGINEERING: "scams or fake pages", UNWANTED_SOFTWARE: "unwanted software", POTENTIALLY_HARMFUL_APPLICATION: "harmful apps" };
   async function badSite(key, links) {
     const b64 = b => btoa(String.fromCharCode(...b)), names = [...new Set(links.flatMap(Core.siteNames))].slice(0, 60); if (!names.length) return "";
     const full = await Promise.all(names.map(async n => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(n))))), mine = new Set(full.map(b64));
     const q = new URLSearchParams(); new Set(full.map(b => b64(b.slice(0, 4)))).forEach(x => q.append("hashPrefixes", x)); q.set("key", key);
-    let r; try { r = await fetch("https://safebrowsing.googleapis.com/v5/hashes:search?" + q, { cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" }); } catch (e) { throw new Error("couldn't be reached"); }
+    let r; try { r = await fetch("https://safebrowsing.googleapis.com/v5/hashes:search?" + q, { cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer-when-downgrade" }); } catch (e) { throw new Error("couldn't be reached"); }
     if (!r.ok) throw new Error(r.status === 400 || r.status === 401 || r.status === 403 ? "didn't accept the key in Settings" : "didn't answer (error " + r.status + ")");
     const d = await r.json(); for (const f of (d && d.fullHashes) || []) if (mine.has(String(f.fullHash).replace(/-/g, "+").replace(/_/g, "/"))) for (const x of f.fullHashDetails || []) if (BADSITE[x.threatType] && !(x.attributes || []).length) return BADSITE[x.threatType];
     return "";

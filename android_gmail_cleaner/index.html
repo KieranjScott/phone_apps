@@ -22,6 +22,7 @@
   .topbar a, .topbar button { flex:none; min-height:44px; padding:0 4px; border:0; background:none; color:var(--accent); font:inherit; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; }
   .topbar .gear[aria-pressed=true] { background:var(--accent); color:var(--accent-text); border-radius:10px; }
   .topbar .gear { min-width:40px; justify-content:center; font-size:1.4rem; line-height:1; }
+  .pre { font-weight:400; }   /* "Emails from", so the sender's name stands out */
   h2 { font-size:1rem; margin:0 0 8px; } .pageName { font-size:1.2rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } h3 { font-size:.95rem; margin:16px 0 4px; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; }
   .muted { color:var(--muted); font-size:.9rem; } p { margin:0 0 10px; }
@@ -420,7 +421,7 @@
     }
     drawPlayer(g); if (Browse) Browse.tick();
   }
-  function drawName() { $("upLink").textContent = level === "groups" ? "‹ Home" : "‹ Back"; $("pageName").textContent = level === "groups" ? "List by sender" : group === ALL ? "Emails that match" : "Emails from " + (names.get(group) || group || "unknown sender"); }
+  function drawName() { $("upLink").textContent = level === "groups" ? "‹ Home" : "‹ Back"; const from = level !== "groups" && group !== ALL; $("pageName").textContent = level === "groups" ? "List by sender" : from ? "" : "Emails that match"; if (from) $("pageName").append(mk("span", "pre", "Emails from "), names.get(group) || group || "unknown sender"); }
   function drawNow() {   // the filters that are on, and the sender you've opened, each with a cross to take it off
     const L = [], b = $("fNow"), F = filter, without = k => () => setFilter(Object.assign({}, F, { [k]: "" })).catch(problem);
     if (level === "emails" && group !== ALL) L.push(["Sender: " + (names.get(group) || group || "Unknown sender"), () => run("back")]);
