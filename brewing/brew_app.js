@@ -114,6 +114,39 @@
   }
   function applyInterpretation(b, keep) { const r = C.reinterpret(b, cfg, keep); b.acts = r.acts; b.report = r.report; return r; }
 
+  // ---------- Moving brew day ----------
+  // Moves everything from the recipe, default and adjusted, by the same number of days. Personal and work events stay put.
+  const apart = (n) => { const d = Math.abs(n), w = d % 7 === 0 ? d / 7 : 0; return `${w ? `${w} week${w === 1 ? "" : "s"}` : `${d} day${d === 1 ? "" : "s"}`} ${n < 0 ? "earlier" : "later"}`; };
+  function shiftBrew(b, days) {
+    const cur = plan.brews.find(x => x.id === b.id); if (!cur || !days) return;
+    change(() => { C.shiftBrew(cur, days); anchor = selected = C.brewDayDate(cur); });
+    toast(`Whole brew moved ${apart(days)}. Brew day is now ${nice(C.brewDayDate(cur), true)}.`);
+  }
+  async function moveBrewDay(b, act) {
+    const from = C.brewDayDate(b), a = act || C.brewDayAct(b), n = b.acts.filter(x => x.adj).length;
+    const date = h("input", { type: "date", value: from, "aria-label": "New brew day" }), info = h("div", { "aria-live": "polite" });
+    const days = () => C.isDate(date.value) ? C.daysBetween(from, date.value) : null;
+    let go;
+    const what = await popup("Move brew day", (close) => {
+      go = btn("Move whole brew", () => close("move"), "primary");
+      const show = () => {
+        const d = days(); go.disabled = !d;
+        if (d === null) { info.replaceChildren(h("p", { class: "flag" }, "Choose a date.")); return; }
+        const there = { ...b, brewdate: C.addDays(b.brewdate, d) }, hits = b.acts.filter(x => C.clashes(there, x, plan.events).length).map(x => `${x.adj.title}, ${nice(C.addDays(there.brewdate, x.adj.day))}`);
+        info.replaceChildren(h("p", {}, d ? `${nice(from, true)} → ${nice(date.value, true)} (${apart(d)})` : `Now ${nice(from, true)}`),
+          ...(hits.length ? [h("p", { class: "flag" }, `⚠ On this date, ${hits.length} clash${hits.length === 1 ? "es" : ""} with personal or work: ${hits.join("; ")}`)] : []));
+      };
+      const step = (k) => () => { date.value = C.addDays(C.isDate(date.value) ? date.value : from, k); show(); };
+      date.addEventListener("input", show); show();
+      return [h("p", { class: "muted" }, `${b.name}: all ${n} activities move together. Personal and work events stay where they are.`),
+        h("label", { class: "f" }, "New brew day", date),
+        h("div", { class: "bar" }, btn("− Week", step(-7)), btn("− Day", step(-1)), btn("+ Day", step(1)), btn("+ Week", step(7))), info,
+        h("div", { class: "bar" }, go, a && btn("Edit details…", () => close("edit")), btn("Cancel", () => close(null)))];
+    });
+    if (what === "move") shiftBrew(b, days());
+    if (what === "edit") editAct(b, a);
+  }
+
   // ---------- Review ----------
   function renderReview() {
     const box = $("review"), b = brewNow(), tops = [...box.querySelectorAll(".pane")].map(p => p.scrollTop);
@@ -130,7 +163,7 @@
         h("select", { "aria-label": "Brew", onchange: (e) => { plan.current = e.target.value; linked = null; Store.save("plan", plan); renderReview(); } }, plan.brews.map(x => h("option", { value: x.id, selected: x === b }, x.name))), open,
         btn("Remove brew", async () => { if (await ask("Remove brew", `Remove "${b.name}" and its activities from the plan? The Brewfather file isn't touched.`, [["Remove", true, "danger"]])) change(() => { plan.brews = plan.brews.filter(x => x !== b); plan.current = null; }); }, "danger")),
       h("div", { class: "bar" },
-        h("label", {}, "Brew day", h("input", { type: "date", value: b.brewdate, onchange: (e) => { const v = e.target.value; if (C.isDate(v)) change(() => { b.brewdate = v; anchor = selected = v; }); else e.target.value = b.brewdate; } })), h("span", { class: "muted" }, nice(b.brewdate, true)),
+        h("label", {}, "Brew day", h("input", { type: "date", value: C.brewDayDate(b), onchange: (e) => { const v = e.target.value; if (C.isDate(v)) shiftBrew(b, C.daysBetween(C.brewDayDate(b), v)); else e.target.value = C.brewDayDate(b); } })), h("span", { class: "muted" }, nice(C.brewDayDate(b), true)),
         btn("Reinterpret…", () => reinterpretBox(b)), btn("+ Activity", () => editAct(b, null, {})),
         btn("Reset all to default", async () => { if (await ask("Reset to default", `Undo all ${changed} change${changed === 1 ? "" : "s"} to this brew's activities, and remove any you added?`, [["Reset", true, "danger"]])) change(() => { b.acts = b.acts.filter(a => a.def); b.acts.forEach(a => { a.adj = C.copy(a.def); }); }); }, "", { disabled: !changed }),
         h("span", { class: "muted" }, changed ? `${changed} changed from default` : "No changes from default")),
@@ -161,7 +194,8 @@
     if (dry.length) out.push(h("h3", {}, "Dry hops"), item("hops", rows(dry.map(x => `${x.name} ${C.tidy(x.amount || 0)} g${x.day != null ? `, day ${x.day}` : ""}${x.time != null ? `, for ${x.time} days` : ""}${off(x)}`))));
     if (misc.length) out.push(h("h3", {}, "Other additions to the fermenter"), item("miscs", rows(misc.map(m => `${m.name} ${C.tidy(m.amount || 0, 2)} ${m.unit || ""}, ${m.use || "no stage given"}${m.day != null ? `, day ${m.day}` : ""}${m.time != null ? `, ${m.time} ${m.timeIsDays ? "days" : "min"}` : ""}${off(m)}`))));
     if (r.yeasts.length) out.push(h("h3", {}, "Yeast"), item("yeast", rows(r.yeasts.map(y => `${y.name}${y.laboratory ? `, ${y.laboratory}` : ""}: ${y.amount ?? "?"} ${y.unit || ""}${y.minTemp != null && y.maxTemp != null ? `, ${y.minTemp}–${y.maxTemp} °C` : ""}`))));
-    out.push(h("h3", {}, "Brew day"));
+    out.push(h("h3", {}, "Brew day"), h("div", { class: "item move" }, h("div", { class: "top" }, h("b", {}, `🍺 ${nice(C.brewDayDate(b), true)}`), btn("Move brew day…", (e) => { e.stopPropagation(); moveBrewDay(b); }, "small"))));
+    out[out.length - 1].addEventListener("click", () => moveBrewDay(b));
     C.brewStages(r, cfg).forEach(s => out.push(item(`brew:${s.id}`, h("div", { class: "top" }, h("b", {}, s.name), h("span", { class: "meta" }, `${s.mins} min`)), s.info.length ? rows(s.info) : null)));
     out.push(h("p", { class: "muted" }, "Mash, boil and hop stand times are from the file. The other brew day times are from Settings."));
     if (r.fermentables.length) out.push(h("h3", {}, "Grain"), item("brew:prep", rows(r.fermentables.map(f => `${f.name} ${C.tidy(f.amount || 0, 2)} kg${off(f)}`))));
@@ -171,15 +205,16 @@
 
   const when = (b, x) => `${nice(C.addDays(b.brewdate, x.day))}, ${niceTime(x.time)}`;
   function actCard(b, a, showDate) {
-    const x = a.adj, step = (n) => (e) => { e.stopPropagation(); change(() => C.move(b, a, n, get(S.CAL, "move_mode"))); };
+    const x = a.adj, whole = C.isBrewDay(a), step = (n) => (e) => { e.stopPropagation(); if (whole) shiftBrew(b, n); else change(() => C.move(b, a, n, get(S.CAL, "move_mode"))); };
     const movedFrom = a.def && (a.def.day !== x.day || a.def.time !== x.time) ? `Default: ${dayName(a.def.day)}, ${when(b, a.def)}` : (a.def ? "" : "Added by you");
     const clash = C.clashes(b, a, plan.events).map(ev => `Clashes with ${ev.title} (${ev.allday ? "all day" : `${niceTime(ev.start)}–${niceTime(ev.end)}`})`);
-    return h("div", { class: `item act${a.done ? " done" : ""}`, style: colour(b), "data-act": a.id, "data-src": [a.src, a.src2].filter(Boolean).join(" "), onclick: () => { linked = [a.src, a.src2].filter(Boolean); markLinks("src", a.id); } },
+    return h("div", { class: `item act${a.done ? " done" : ""}`, style: colour(b), "data-act": a.id, "data-src": [a.src, a.src2].filter(Boolean).join(" "), onclick: () => { if (whole) { moveBrewDay(b, a); return; } linked = [a.src, a.src2].filter(Boolean); markLinks("src", a.id); } },
       h("div", { class: "top" },
         h("input", { type: "checkbox", checked: a.done, "aria-label": `Done: ${x.title}`, onclick: (e) => e.stopPropagation(), onchange: (e) => change(() => { a.done = e.target.checked; }) }),
         h("span", { class: "title" }, `${C.KINDS[x.kind].icon} ${x.title}`),
-        h("span", { class: "btns" }, btn("◀", step(-1), "", { "aria-label": "One day earlier", title: "One day earlier" }), btn("▶", step(1), "", { "aria-label": "One day later", title: "One day later" }), btn("✎", (e) => { e.stopPropagation(); editAct(b, a); }, "", { "aria-label": "Edit", title: "Edit" }))),
+        h("span", { class: "btns" }, btn("◀", step(-1), "", { "aria-label": whole ? "Whole brew one day earlier" : "One day earlier", title: whole ? "Whole brew one day earlier" : "One day earlier" }), btn("▶", step(1), "", { "aria-label": whole ? "Whole brew one day later" : "One day later", title: whole ? "Whole brew one day later" : "One day later" }), btn("✎", (e) => { e.stopPropagation(); editAct(b, a); }, "", { "aria-label": "Edit", title: "Edit" }))),
       h("div", { class: "meta" }, `${showDate ? `${b.name} · ${dayName(x.day)} · ` : ""}${niceTime(x.time)}${x.mins ? ` · ${length(x.mins)}` : ""}`),
+      whole && h("div", { class: "moved" }, "Tap to move the whole brew"),
       movedFrom && h("div", { class: "moved" }, movedFrom),
       a.flags.concat(C.outOfOrder(b, a), clash).map(t => h("div", { class: "flag" }, `⚠ ${t}`)),
       x.notes.length ? h("details", { onclick: (e) => e.stopPropagation() }, h("summary", {}, "Details"), h("p", { class: "pre muted" }, x.notes.join("\n"))) : null);
@@ -244,7 +279,7 @@
     const mode = h("select", {}, Object.entries(S.TABLE[S.CAL].move_mode.options).map(([k, v]) => h("option", { value: k, selected: k === get(S.CAL, "move_mode") }, v)));
     const field = (label, el) => h("label", { class: "f" }, label, el);
     const what = await popup(a ? "Edit activity" : "Add activity", (close) => [
-      field("What", title), field("Type", kind), h("div", { class: "two" }, field("Date", date), field("Time", time), field("Minutes", len), a && field("If the date changes, move", mode)), field("Details", notes),
+      field("What", title), field("Type", kind), h("div", { class: "two" }, field("Date", date), field("Time", time), field("Minutes", len), a && !C.isBrewDay(a) && field("If the date changes, move", mode)), a && C.isBrewDay(a) && h("p", { class: "muted" }, "Changing the date moves the whole brew."), field("Details", notes),
       a && a.def && h("p", { class: "muted" }, `Default: ${a.def.title}, ${dayName(a.def.day)}, ${when(b, a.def)}`), err,
       h("div", { class: "bar" }, btn("Save", () => {
         const m = Number(len.value), bad = !title.value.trim() ? "Type what the activity is." : !C.isDate(date.value) ? "Choose a date." : Math.abs(C.daysBetween(b.brewdate, date.value)) > 3650 ? "Choose a date within ten years of brew day." : !time.value ? "Choose a time." : len.value === "" || !Number.isInteger(m) || m < 0 || m > 1440 ? "Minutes must be a whole number from 0 to 1440." : "";
@@ -256,7 +291,7 @@
       if (what === "reset") { a.adj = C.copy(a.def); return; }
       if (what === "copy") { const id = C.uid(); b.acts.push({ id, key: "own:" + id, src: a.src, flags: [], done: false, def: null, adj: C.copy(a.adj) }); return; }
       const v = { kind: kind.value, title: title.value.trim(), time: time.value.slice(0, 5), mins: Number(len.value), notes: notes.value.split("\n").map(n => n.trimEnd().slice(0, 2000)).filter(Boolean) }, day = C.daysBetween(b.brewdate, date.value);
-      if (a) { C.move(b, a, day - a.adj.day, mode.value); Object.assign(a.adj, v); }
+      if (a) { if (C.isBrewDay(a)) { C.shiftBrew(b, day - a.adj.day); anchor = selected = date.value; } else C.move(b, a, day - a.adj.day, mode.value); Object.assign(a.adj, v); }
       else { const id = C.uid(); b.acts.push({ id, key: "own:" + id, src: x.src || "own", flags: [], done: false, def: null, adj: { ...v, day } }); }
     });
   }
@@ -303,7 +338,7 @@
     const text = (long ? `${per && i.ev.allday ? "All day" : niceTime(i.time)} ` : "") + name + (long && !per && plan.brews.length > 1 ? ` · ${i.b.name}` : "");
     const can = i.layer === "adj" || (per && i.ev.repeat === "none");
     return h("button", { type: "button", class: `chip ${i.layer}${i.a && i.a.done ? " done" : ""}`, style: i.b ? colour(i.b) : "", draggable: can, title: `${text}${i.layer === "def" ? " (default)" : ""}${clash ? " (clashes with personal or work)" : ""}`,
-      onclick: (e) => { e.stopPropagation(); if (i.layer === "adj") editAct(i.b, i.a); else if (per) editEvent(i.ev); else toast(`Default: ${i.x.title}, ${when(i.b, i.x)}. Edit the adjusted version instead.`); },
+      onclick: (e) => { e.stopPropagation(); if (i.a && C.isBrewDay(i.a)) moveBrewDay(i.b, i.a.adj ? i.a : null); else if (i.layer === "adj") editAct(i.b, i.a); else if (per) editEvent(i.ev); else toast(`Default: ${i.x.title}, ${when(i.b, i.x)}. Edit the adjusted version instead.`); },
       ondragstart: (e) => { dragging = i; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", name); }, ondragend: () => { dragging = null; } }, text);
   }
   function cell(iso, label, long, dim) {
@@ -313,6 +348,7 @@
     c.addEventListener("dragleave", () => c.classList.remove("over"));
     c.addEventListener("drop", (e) => {
       e.preventDefault(); c.classList.remove("over"); const i = dragging; dragging = null; if (!i) return;
+      if (i.a && C.isBrewDay(i.a)) { shiftBrew(i.b, C.daysBetween(i.b.brewdate, iso) - i.a.adj.day); return; }
       selected = iso; change(() => { if (i.ev) i.ev.date = iso; else C.move(i.b, i.a, C.daysBetween(i.b.brewdate, iso) - i.a.adj.day, get(S.CAL, "move_mode")); });
     });
     return c;
@@ -377,6 +413,7 @@
       card("Where it's saved", "Settings go in brew_planner_config.json and your plan in brew_planner_plan.json, both in the folder you choose. A copy also stays in this browser.",
         h("p", {}, Store.status.text), F.canFolder ? h("div", { class: "bar" }, btn(Store.folderName ? "Change folder…" : "Choose save folder…", chooseSave, "primary"), Store.folderName && btn("Stop using the folder", async () => { await Store.forget(); renderSettings(); })) : h("p", { class: "flag" }, "This browser can't save straight into a folder. Use Export and Import below, or open the app in Chrome or Edge."),
         h("div", { class: "bar" }, btn("Export settings", () => outFile("config")), btn("Export plan", () => outFile("plan")), F.canShare("x.json") && btn("Share plan…", () => outFile("plan", true)), btn("Import…", inFile))),
+      card("Brew day dates", "Moving brew day moves everything from that recipe. Personal and work events stay put.", plan.brews.length ? plan.brews.map(b => h("div", { class: "set" }, h("span", {}, b.name, h("div", { class: "muted" }, nice(C.brewDayDate(b), true))), btn("Move brew day…", () => moveBrewDay(b)))) : h("p", {}, "No brews yet. Open a Brewfather file on the Review screen.")),
       card("Calendar", "", rows(S.CAL), h("div", { class: "set" }, h("span", {}, "Import a personal or work calendar (.ics)"), btn("Not yet coded", null, "", { disabled: true })), h("div", { class: "set" }, h("span", {}, "Suggest moves around my calendar"), btn("Not yet coded", null, "", { disabled: true }))),
       card("Reading the recipe", "These apply when you open a file or use Reinterpret. Existing activities don't change until then.", rows(S.INT)),
       card("Brew day and timing", "The Brewfather file doesn't include these.", rows(S.DAY)),

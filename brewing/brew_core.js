@@ -360,6 +360,11 @@
     hit.forEach(a => { a.adj.day += days; });
     return hit.length;
   }
+  // Brew day itself, whether it's one entry or one for each stage. Moving it moves the whole brew.
+  const isBrewDay = (a) => a.key.startsWith("brew:");
+  function brewDayAct(brew) { return brew.acts.find(a => isBrewDay(a) && a.adj) || null; }
+  function brewDayDate(brew) { const a = brewDayAct(brew); return addDays(brew.brewdate, a ? a.adj.day : 0); }
+  function shiftBrew(brew, days) { brew.brewdate = addDays(brew.brewdate, days); }   // activities are stored as days from this date
   // Activities whose adjusted day has swapped order with something that came earlier or later by default
   function outOfOrder(brew, act) {
     if (!act.def || !act.adj || act.adj.day === act.def.day) return [];
@@ -404,5 +409,5 @@
   }
 
   window.BrewCore = { KINDS, addDays, daysBetween, weekday, isDate, localIso, weekStart, nextSaturday, mins, clock, readFile, fermentSteps, writtenDays, kindOf, jobsIn,
-    brewStages, interpret, toSaved, reinterpret, move, edited, outOfOrder, occurs, clashes, checkPlan, tempUnit, pressUnit, tidy, copy, uid };
+    brewStages, interpret, toSaved, reinterpret, move, isBrewDay, brewDayAct, brewDayDate, shiftBrew, edited, outOfOrder, occurs, clashes, checkPlan, tempUnit, pressUnit, tidy, copy, uid };
 })();

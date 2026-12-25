@@ -20,7 +20,15 @@ Phone address once pushed: `https://kieranjscott.github.io/phone_apps/brewing/`.
 | Adjusted | Your version. Starts the same, then holds every move and edit |
 | Personal and work | One combined layer of your own events, added by hand |
 
-Each has a show/hide button on the calendar. Changing the brew day moves both brew plans.
+Each has a show/hide button on the calendar.
+
+## Moving brew day
+
+Moving brew day moves everything from that recipe by the same number of days: both plans, your edits and any activities you added. Personal and work events and other brews stay put. Any of these does it:
+
+- tap **Brew day** on the calendar or on either side of Review, which also warns of clashes on the new date
+- **Settings > Brew day dates > Move brew day…**
+- drag Brew day on the calendar, use its ◀ ▶ buttons, or change the date at the top of Review
 
 ## How a recipe is read
 

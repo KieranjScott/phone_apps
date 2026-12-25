@@ -43,7 +43,7 @@ input[type=checkbox] { width:22px; height:22px; min-height:0; accent-color:var(-
   .divider { cursor:row-resize; } .divider::before { width:48px; height:4px; }
 }
 .item { border:1px solid var(--line); border-radius:10px; padding:7px 9px; margin:5px 0; font-size:.92rem; overflow-wrap:anywhere; }
-.item[data-src] { cursor:pointer; }
+.item[data-src], .item.move { cursor:pointer; }
 .item .top { display:flex; justify-content:space-between; gap:8px; align-items:center; }
 .item .meta { color:var(--muted); font-size:.82rem; }
 .item.on { background:var(--link); border-color:var(--accent); }
