@@ -265,7 +265,13 @@
       const n = m ? P.theirs(m.addr).length : 0, no = !m || working || heldId(id); $("bpBin1").disabled = no; $("bpMove").hidden = !P.hasFolders(); $("bpMove").disabled = !m || working || !shown || extra.has(id); $("bpBinAll").disabled = !m || working || !shown || !m.addr || !n || extra.has(id) || parked(id); { const on = !!m && P.isProt(id), b = $("bpProt"); b.textContent = on ? "Protected" : "Protect"; b.setAttribute("aria-pressed", String(on)); b.disabled = !m || working; } $("bpBinAll").textContent = "Bin all" + (n ? " " + num(n) : "");
       const d = $("bpDone"); d.hidden = !tellDone; d.textContent = tellDone; if (tellDone && tellLink) { const b = mk("button", "link", tellLink[0]); b.id = "bpLink"; b.onclick = tellLink[1]; d.append(b); } else if (tellDone && lastUndo && !tellPlain) { const b = mk("button", "link", "Undo"); b.id = "bpUndo"; b.onclick = undoOne; d.append(b); }
     }
-    $("bpBinAll").onclick = () => { if (!shown || working) return; sure = "bin"; all1 = true; leave(...shown); sheet(true); };
+    // Flagged emails get their own pop-up, which is also the "are you sure". Returns true if that dealt with it.
+    async function flagCheck(one) {
+      const [id, m, t] = shown; working = true; lower(id, m); let r, e = null; try { r = await P.binAsk(one ? [id] : null, m.addr); } catch (x) { e = x; } working = false; if (cur !== id) return true;
+      if (e) { if (!fail(e)) { tellDone = e.message; lastUndo = null; lower(id, m); } return true; }
+      lower(id, m); if (r === undefined) return false; if (r) { sheet(false); await act("bin", id, m, t, one, r); } return true;
+    }
+    $("bpBinAll").onclick = async () => { if (!shown || working || await flagCheck(false)) return; sure = "bin"; all1 = true; leave(...shown); sheet(true); };
     async function guardOne(on) {
       const id = cur, m = S.meta.get(id); if (!id || !m || working) return; working = true; tellLink = null; tellPlain = true; tellDone = on ? "Protecting…" : "Unprotecting…"; lower(id, m); let e = null;
       try { await P.protect(id, on); } catch (x) { e = x; } working = false; if (e && fail(e)) return;
@@ -277,7 +283,7 @@
     };
     $("bpBin1").onclick = async () => {   // straight away, then on to the next one. Undo is right there
       const id = cur, i = rows.indexOf(id), m = S.meta.get(id); if (!id || !m || working) return; working = true; lower(id, m); let r = null, e = null;
-      try { r = await P.act("bin", m.addr, id, true); } catch (x) { e = x; } working = false;
+      try { if (await P.binAsk([id]) === null) { working = false; lower(id, m); return; } r = await P.act("bin", m.addr, id, true); } catch (x) { e = x; } working = false;
       if (e) { if (!fail(e)) { tellDone = e.message; lastUndo = null; lower(id, m); } return; }
       lastUndo = r.undo; back1 = id; picked.delete(id); rebuild(true); tellDone = "Binned: " + m.subject.slice(0, 40) + "."; const next = rows[Math.min(Math.max(i, 0), rows.length - 1)];
       if (cur !== id) { bar(); return; } if (next) read(next, true); else { direct = false; shut(); tell("Binned 1."); }
@@ -325,7 +331,7 @@
       if (extra.has(id)) note("This one is kept in " + (t.where || "another folder") + ", so it can't be binned from here. To work on that folder, change folder in Settings.");
       else if (P.held(a)) note("This sender is parked or on hold, so their emails can't be binned.");
       else {
-        const r = mk("div", "row"), b = (k, w) => { const e = mk("button", main(k), w); e.dataset.act = k; e.onclick = () => { sure = k; all1 = false; t.said = ""; leave(id, m, t); }; r.append(e); };
+        const r = mk("div", "row"), b = (k, w) => { const e = mk("button", main(k), w); e.dataset.act = k; e.onclick = async () => { if (k === "bin" && !working && await flagCheck(adv.only)) return; sure = k; all1 = false; t.said = ""; leave(id, m, t); }; r.append(e); };
         if (P.isProt(id)) note("This email is protected, so it stays."); if (!(P.isProt(id) && adv.only)) { b("bin", adv.only ? "Bin this one" : all.length < 2 ? "Bin" : "Bin all " + num(all.length)); b("spam", "Report spam"); if (!adv.only && P.markOf(a) !== "blocked") b("block", "Block"); h.append(r); }
       }
       h.append(ul); if (top) { if (top.one && !risky) h.append(link(top.u, "alt", "Or open their page, " + site(top.u))); L.slice(1).forEach(y => h.append(link(y.u, "alt", (mail(y.u) ? "Or unsubscribe by email" : "Or try the other link, " + site(y.u)) + { good: "", unsure: " (not sure about it)", bad: " (be careful)" }[y.level]))); }
@@ -335,9 +341,9 @@
       const ok = await P.oneTap(x.u); t.sending = false; t.sent = ok; if (ok) mark();
       t.said = ok ? "Sent. Senders don't confirm it to the app, so watch whether their emails stop over the next few days. You can bin the ones you have now." : "Couldn't reach them. Try the link to their page below."; show();
     }
-    async function act(k, id, m, t, only) {
+    async function act(k, id, m, t, only, pick) {
       if (working) return; working = true; t.said = "Working…"; leave(id, m, t); let r = null, e = null;
-      try { r = await P.act(k, m.addr, id, only); } catch (x) { e = x; }
+      try { r = await P.act(k, m.addr, id, only, pick); } catch (x) { e = x; }
       working = false; sure = ""; t.said = ""; if (e) { if (fail(e)) return; leave(id, m, t); $("bpNote").textContent = e.message; return; }
       lastUndo = r.undo; picked = new Set(); bad = ""; loading = ""; direct = false; shut(); rebuild(true);
       tell((k === "spam" ? "Reported " + num(r.n) + " as spam. " : k === "block" ? "Blocked" + (r.rule ? " in Gmail too" : "") + ", and binned " + num(r.n) + ". " + (r.note ? r.note + " " : "") : "Binned " + num(r.n) + ". ").trim());
@@ -353,7 +359,9 @@
     function move(d) { const i = rows.indexOf(cur) + d; if (i < 0 || i >= rows.length) return; const y = i * ROW; if (view.clientHeight && (y < view.scrollTop || y + ROW > view.scrollTop + view.clientHeight)) view.scrollTop = y - view.clientHeight / 2 + ROW / 2; read(rows[i]); }
 
     // ---------- binning what's ticked ----------
-    function ask() {
+    async function ask() {
+      if (working || !picked.size) return; let r, e = null; working = true; bar(); try { r = await P.binAsk([...picked]); } catch (x) { e = x; } working = false; if (e) { fail(e); bar(); return; }
+      if (r === null) { bar(); return; } if (r) { picked = new Set(r.list); bin(); return; }   // the pop-up was the "are you sure"
       const L = [...picked], who = new Set(L.map(id => S.owner.get(id))); asking = true;
       $("bAskText").textContent = "Bin " + C.plural(L.length, "email") + (who.size > 1 ? " from " + C.plural(who.size, "sender") : "") + "?"; bar();
     }

@@ -22,7 +22,7 @@
   .topbar a, .topbar button { flex:none; min-height:44px; padding:0 4px; border:0; background:none; color:var(--accent); font:inherit; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; }
   .topbar .gear[aria-pressed=true] { background:var(--accent); color:var(--accent-text); border-radius:10px; }
   .topbar .gear { min-width:40px; justify-content:center; font-size:1.4rem; line-height:1; }
-  #flagBtn.on, #bFlags.on { border-color:var(--accent); color:var(--accent); font-weight:600; } #fpList { max-height:38vh; overflow:auto; border:1px solid var(--line); border-radius:12px; } #fpView .auRow input { width:22px; height:22px; }
+  #flagBtn.on, #bFlags.on { border-color:var(--accent); color:var(--accent); font-weight:600; } #fpList, #faList:not(:empty) { max-height:38vh; overflow:auto; border:1px solid var(--line); border-radius:12px; } #fpView .auRow input { width:22px; height:22px; }
   mark { background:#ffd84d; color:#1b1b1b; border-radius:4px; padding:0 3px; } #bpWhy { background:var(--warn-bg); color:var(--warn-text); border-radius:10px; padding:10px 12px; margin-bottom:12px; font-size:.95rem; } #bpWhy p { margin:0; } #bpWhy p + p { margin-top:6px; } #bpWhy ol { margin:6px 0 0; padding-left:22px; } #bpWhy li + li { margin-top:6px; } #bWide { flex-wrap:wrap; }
   .colBtn { display:flex; align-items:center; gap:10px; width:100%; min-height:50px; padding:4px 2px; border:0; border-bottom:1px solid var(--line); background:none; color:var(--text); font:inherit; text-align:left; } .colBtn b { flex:none; width:7.2em; } .colBtn span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--muted); } .colBtn.on span { color:var(--accent); font-weight:600; } .colBtn i { flex:none; font-style:normal; color:var(--accent); }
   .auTop { display:flex; flex-wrap:wrap; gap:18px; margin:4px 0; } .auTop .link { margin:0; min-height:44px; } #auSort { margin-left:auto !important; } #auList { height:46vh; overflow:auto; overscroll-behavior:contain; border:1px solid var(--line); border-radius:10px; } #auList.short { height:auto; max-height:46vh; }
@@ -111,7 +111,7 @@
   <div class="row" style="flex-wrap:nowrap"><input type="text" class="phrIn" placeholder="tax return" autocapitalize="none" autocomplete="off" aria-label="Subject phrase" style="flex:3"><button class="btn phrAdd">Add</button></div>
   <div class="phrList"></div>
   <h3>Grey list: check one by one</h3>
-  <p class="muted">Emails with one of these in the subject are flagged. "Bin all" leaves them behind, and you decide on each one.</p>
+  <p class="muted">Emails with one of these in the subject are flagged. You're asked before any of them are binned, and they're kept unless you say so.</p>
   <div class="row" style="flex-wrap:nowrap"><input type="text" class="greyIn" placeholder="invoice" autocapitalize="none" autocomplete="off" aria-label="Grey list phrase" style="flex:3"><button class="btn greyAdd">Add</button></div>
   <div class="greyList"></div>
 </section>
@@ -201,7 +201,7 @@
   <div class="row" style="flex-wrap:nowrap"><input type="text" class="phrIn" placeholder="tax return" autocapitalize="none" autocomplete="off" aria-label="Subject phrase" style="flex:3"><button class="btn phrAdd">Add</button></div>
   <div class="phrList"></div>
   <h3>Grey list: check one by one</h3>
-  <p class="muted">Emails with one of these in the subject are flagged. "Bin all" leaves them behind, and you decide on each one.</p>
+  <p class="muted">Emails with one of these in the subject are flagged. You're asked before any of them are binned, and they're kept unless you say so.</p>
   <div class="row" style="flex-wrap:nowrap"><input type="text" class="greyIn" placeholder="invoice" autocapitalize="none" autocomplete="off" aria-label="Grey list phrase" style="flex:3"><button class="btn greyAdd">Add</button></div>
   <div class="greyList"></div>
   <label class="f">Email reports to<input type="text" id="sReport" inputmode="email" autocapitalize="none" autocomplete="email" spellcheck="false"></label>
@@ -233,6 +233,13 @@
   <div id="auList"></div>
   <p class="muted" id="auMsg" role="status" style="margin:8px 0"></p>
   <div class="row"><button class="btn" data-close>Cancel</button><button class="btn main" id="auOk">OK</button></div>
+</dialog>
+
+<dialog id="flagAsk"><h2 id="faTitle" tabindex="-1" autofocus style="outline:none"></h2>
+  <p id="faText" style="margin:0 0 10px"></p>
+  <div id="faList"></div>
+  <p class="muted" id="faNote" style="margin:8px 0"></p>
+  <div class="row"><button class="btn" id="faNo"></button><button class="btn bad" id="faYes"></button></div>
 </dialog>
 
 <dialog id="flagPick"><h2 tabindex="-1" autofocus style="outline:none">Flagged emails</h2>
@@ -300,7 +307,7 @@
     <li><b>Set aside</b> a sender, from their page, or say it: <b>park</b> (for the laptop) and <b>hold</b> (no processing needed) take it off the list and protect it from being binned. <b>Partly processed</b> labels it, and <b>current target</b> puts it at the top. <b>Clear mark</b> undoes any of them. <b>More</b>, then <b>Set aside</b>, shows them all and saves the list as a file.</li>
     <li><b>Progress</b>, under <b>More</b>: how many emails and senders you have left, and what you've cleared each day. <b>Email report</b> fills in an email to your saved address, and you tap Send.</li>
     <li><b>Protected subjects</b>: in Settings, add words or phrases. Emails with one in the subject are left out and can't be binned.</li>
-    <li><b>Grey list</b>: in Settings, add phrases to flag. <b>Bin all</b> leaves flagged emails for you to check one by one. Say <b>only flagged</b> to see just those.</li>
+    <li><b>Grey list</b>: in Settings, add phrases to flag. When you bin flagged emails, a pop-up lists their flags: they're kept unless you tick them. In audio mode, <b>bin all</b> leaves flagged emails, and <b>bin</b> on a flagged one asks first. Say <b>only flagged</b> to see just those.</li>
     <li><b>Never touch</b>: adds the sender to your never-touch list.</li>
     <li><b>Rank by size</b>, <b>unread</b>, <b>newest</b>, <b>oldest</b>, <b>name</b> or <b>number</b>.</li>
     <li><b>Only unread</b>, <b>only promotions</b>, <b>older than a year</b>, <b>clear filter</b>. With a filter on, the first item is everything that matches, from all senders, so you can bin the lot.</li>
@@ -308,12 +315,12 @@
   <p><b>Browse and filter emails</b>, or say <b>browse</b>: filter by sender, domain, subject, date, attachments and read or not, rank them, and tap the arrows button to reverse the order. Tap an email there, or in a sender's list, to read it, or tick several and bin them together. In Keywords, put "quote marks" around a phrase, and a minus in front of a word to leave it out.</p>
   <p>The filters there work like a spreadsheet's. Tap one to get a list with tick boxes. <b>Deselect all</b> then tick just the ones you want, or type part of a name to pick everything that matches. Blanks are at the end of the list. Each filter only lists what the others leave. <b>Matches only</b> hides everything else; turn it off to see all your emails with the matches marked.</p>
   <p>Reading an email there doesn't mark it as read. It's shown as plain text with no pictures, so the sender can't tell you've opened it, and it isn't saved.</p>
-  <p><b>Flagged</b> emails have a phrase from your grey list in the subject. Open one to see which, highlighted, with a line for each if there are several. Tap the flagged button, on the main page, a sender's page or Browse, to show all, only flagged, or hide flagged. It also lists each of your flags with a tick box, so you can choose which ones count. Emails with a dangerous link are on that list too. Hidden emails aren't listed or binned. <b>Bin all</b> always leaves emails with a phrase from your grey list, ticked or not, and you can bin them one at a time.</p>
+  <p><b>Flagged</b> emails have a phrase from your grey list in the subject. Open one to see which, highlighted, with a line for each if there are several. Tap the flagged button, on the main page, a sender's page or Browse, to show all, only flagged, or hide flagged. It also lists each of your flags with a tick box, so you can choose which ones count. Emails with a dangerous link are on that list too. Hidden emails aren't listed or binned. Whatever you pick there, binning an email with a phrase from your grey list always asks first.</p>
   <p><b>Protect</b>, on an open email, keeps that one email from being binned or reported as spam, here or on your other devices. It then shows as <b>Protected</b>. To undo it, tap Protected, then Unprotect. It works by putting a label called Protected on the email in Gmail. You can still move it, and Gmail itself can still delete it.</p>
   <p>With an email open, tap <b>Unsubscribe or block</b> in the bottom-left corner. The app checks its unsubscribe link and suggests what to do. You choose:</p>
   <ul>
     <li><b>Unsubscribe</b>: one tap where the sender supports it, otherwise their page or an email to send. It tells them your address is in use, so only for senders you know. Never type a password on an unsubscribe page.</li>
-    <li><b>Bin this one</b>, along the bottom, bins the open email straight away and moves to the next, with an Undo. <b>Bin all</b> asks first, then bins everything from that sender. The sender isn't told.</li>
+    <li><b>Bin this one</b>, along the bottom, bins the open email straight away and moves to the next, with an Undo. If it's flagged, it asks first. <b>Bin all</b> asks first, then bins everything from that sender. The sender isn't told.</li>
     <li><b>Report spam</b>: moves their emails to Gmail's Spam. The sender isn't told.</li>
     <li><b>Block</b>: bins their emails now, and adds a filter to your Gmail so new ones go straight to the Bin, even with this app closed. Protected and grey-listed subjects are left alone. Gmail's filters can occasionally catch a very similar address. To unblock, tap <b>More</b>, then <b>Set aside</b>, then Clear, which removes the filter too.</li>
   </ul>
@@ -512,7 +519,7 @@
     if (info) $("pText").append(mk("span", "one", "From: " + (m.name === m.addr ? "" : m.name + " · ") + (m.addr || "no address given")), mk("span", "one", "Date: " + (m.date ? new Date(m.date).toLocaleString("en-NZ", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : "")), mk("span", "", m.preview));
     const open = audio || !!asking; $("player").hidden = !open; document.body.classList.toggle("nobar", !open);   // out of the way until the ear is tapped; a yes-or-no question always shows
     $("pLabel").textContent = audio ? "Audio mode" : "Please confirm"; $("earBtn").setAttribute("aria-pressed", String(audio)); $("earBtn").disabled = !audio && !g;
-    $("ask").hidden = !asking; $("ctl").hidden = !!asking;
+    $("ask").hidden = !asking; $("ask").firstElementChild.textContent = asking && asking.one ? "Yes, bin it" : "Yes, bin them"; $("ctl").hidden = !!asking;
     $("voiceBtn").textContent = voiceOn ? "■ Stop voice" : "▶ Start voice"; $("voiceBtn").disabled = !voiceOn && !g;
     $("openBtn").textContent = e ? "Back" : "Open"; $("openBtn").dataset.cmd = e ? "back" : "open";
     $("binRow").hidden = !e; $("allBtn").hidden = $("holdBtn").hidden = !e; $("everyBtn").hidden = !e || group === ALL || mail.demo || folder() === "ALL"; $("undoBtn").hidden = !undo.length; $("quick").hidden = !e && !undo.length; $("markBtn").textContent = "Set aside" + (cfg.marks.length ? " (" + cfg.marks.length + ")" : ""); $("allBtn").textContent = e ? "Bin all " + emails.length.toLocaleString("en-NZ") : "Bin all"; $("undoBtn").disabled = !undo.length;
@@ -678,12 +685,38 @@
   }
   const rulesSoon = freed => { rules(freed).catch(e => tell("Couldn't update the filter in Gmail. " + e.message)); };
   // From an opened email: bin, report or block. only: just this one email.
-  async function actOn(k, a, id, only) {
+  // Binning flagged emails: one pop-up says how many are flagged and by which phrases. Tick a phrase to bin its emails too.
+  // Nothing is ticked to start with. An email with two flags goes only if both are ticked. Resolves to { list, over }: what to bin,
+  // and which of those are flagged but were ticked. null: changed your mind.
+  const greyOf = id => { const L = flagsOf(id).filter(k => k !== RISK); return L.length ? L : ["another grey list phrase"]; };
+  function askFlags(list, extra) {
+    const F = list.filter(isFlag), of = new Map(F.map(id => [id, greyOf(id)])), N = new Map(), one = list.length === 1, on = new Set(), d = $("flagAsk"); let out = null;
+    of.forEach(L => L.forEach(k => N.set(k, (N.get(k) || 0) + 1))); const K = [...N.keys()].sort((a, b) => N.get(b) - N.get(a) || a.localeCompare(b)), two = [...of.values()].some(L => L.length > 1);
+    const going = () => list.filter(id => !of.has(id) || of.get(id).every(k => on.has(k)));
+    function show() {
+      const box = $("faList"), top = box.scrollTop, n = going().length; box.textContent = $("faText").textContent = "";
+      if (one) {
+        const m = meta.get(list[0]); $("faTitle").textContent = "This email is flagged"; if (m) $("faText").append(marked(m.subject)); $("faNote").textContent = "On your grey list: " + K.join(", ") + "."; $("faNo").textContent = "Keep it"; $("faYes").textContent = "Bin it anyway"; return;
+      }
+      $("faTitle").textContent = F.length === list.length ? "All " + num(F.length) + " emails are flagged" : num(F.length) + " of these " + num(list.length) + " emails " + (F.length === 1 ? "is" : "are") + " flagged"; $("faText").textContent = "Flagged emails are kept. To bin them too, tick their flag.";
+      const row = (name, k, count) => { const l = mk("label", "auRow"), c = mk("input"), g = mk("span", "g"), yes = k.every(x => on.has(x)); c.type = "checkbox"; c.checked = yes; c.indeterminate = !yes && k.some(x => on.has(x)); c.onchange = () => { k.forEach(x => c.checked ? on.add(x) : on.delete(x)); show(); }; g.append(name); l.append(c, g, mk("span", "n", C.plural(count, "email"))); box.append(l); };
+      if (K.length > 1) row(mk("b", "", "All flags"), K, F.length); K.forEach(k => row(mk("mark", "", k), [k], N.get(k))); box.scrollTop = top;
+      $("faNote").textContent = [two ? "An email with more than one flag is binned only if all its flags are ticked." : "", extra || ""].filter(Boolean).join(" "); $("faNo").textContent = "Cancel"; $("faYes").disabled = !n; $("faYes").textContent = !n ? "Nothing to bin" : "Bin " + num(n) + (n < list.length ? ", keep " + num(list.length - n) : "");
+    }
+    $("faYes").disabled = false; show(); $("faNo").onclick = () => d.close(); $("faYes").onclick = () => { const L = one ? list : going(); out = { list: L, over: new Set(L.filter(id => of.has(id))) }; d.close(); };
+    return new Promise(ok => { d.onclose = () => ok(out); d.showModal(); });
+  }
+  // The same check for Browse. undefined: nothing's flagged, so carry on as usual.
+  async function binAsk(list, a) {   // list: these emails. No list: everything from sender a
+    if (!cfg.grey.length) return; const all = !list; await flagged(); if (all) { const c = await checked(theirs(a), a); if (c.bad) throw new Error(MIXED); await freshProt(mail); list = c.list.filter(id => !isProt(id) && !isFiled(id)); }
+    return list.some(isFlag) ? askFlags(list) : undefined;
+  }
+  async function actOn(k, a, id, only, pick) {
     let n = 0, rule = false, note = ""; const before = undo[undo.length - 1];
     if (k === "block") { if (held(a) || off(a)) throw new Error("That sender is protected."); setMark(a, "blocked"); try { rule = await rules(); } catch (e) { if (e.signIn) throw e; note = "The filter in Gmail wasn't made: " + e.message; } n = await sweep(a); }
     else {
-      const c = only ? { list: [id] } : await checked(theirs(a), a); if (c.bad) throw new Error(MIXED); if (cfg.grey.length && !only) await flagged();
-      n = await binSome(c.list, !only && c.list.length > 1, true, k === "spam" ? SPAMLOT : "", k === "spam"); if (!n) throw new Error("Those emails are protected, flagged or saved in a folder, so they were left alone.");
+      const c = pick ? { list: pick.list } : only ? { list: [id] } : await checked(theirs(a), a); if (c.bad) throw new Error(MIXED); if (cfg.grey.length && !only) await flagged();
+      n = await binSome(c.list, !only && c.list.length > 1, true, k === "spam" ? SPAMLOT : "", k === "spam", pick && pick.over); if (!n) throw new Error("Those emails are protected, flagged or saved in a folder, so they were left alone.");
     }
     const u = undo[undo.length - 1]; return { n, rule, note, undo: n && u !== before ? u : null };
   }
@@ -695,25 +728,33 @@
       if (c.bad) { inside ? emails = list : 0; return speak("Gmail keeps mixing another sender in with this one, so I won't bin them all at once. Open it and go one by one."); }
     }
     if (cfg.phrases.length) { const s = await shielded(), safe = list.filter(id => isSafe(id, s)); if (safe.length) { drop(safe); list = list.filter(id => !safe.includes(id)); } }
-    const had = list.length; if (cfg.grey.length) { await flagged(); list = list.filter(id => !isFlag(id)); }
-    const left = had - list.length, pr = list.length; list = list.filter(id => !isProt(id)); const pn = pr - list.length, was = list.length;
+    if (cfg.grey.length) await flagged(); const pr = list.length; list = list.filter(id => !isProt(id)); const pn = pr - list.length, was = list.length;
     if (pn && !list.length) return speak("These emails are protected, so they weren't binned.");
     list = list.filter(id => !isFiled(id)); const saved = was - list.length;
     if (saved && !list.length) return speak("These emails are also saved in a folder, so they weren't binned. Open one to bin it by itself.");
+    if (!voiceOn && list.some(isFlag)) {   // by touch: pick which flags to bin too, in the same pop-up as the yes
+      const r = await askFlags(list, [saved ? C.plural(saved, "email") + " also saved in a folder will stay." : "", pn ? C.plural(pn, "protected email") + " will stay." : ""].filter(Boolean).join(" ")); return r ? bin(r.list, true, r.over) : go("Left alone.");
+    }
+    const had = list.length; list = list.filter(id => !isFlag(id)); const left = had - list.length;
     if (left && !list.length) return speak((left === 1 ? "The only email here is flagged" : "All " + num(left) + " emails here are flagged") + ", so go through them one at a time.");
     if (!list.length) return go();
     const who = a === ALL ? "matching your filter" : "from " + C.sayable(names.get(a) || a, 60);
     asking = { list, text: "Bin " + (list.length === 1 ? "1 email " : "all " + list.length.toLocaleString("en-NZ") + " emails ") + who + "?" + (left ? " " + C.plural(left, "flagged email") + " will stay for you to check." : "") + (saved ? " " + C.plural(saved, "email") + " also saved in a folder will stay." : "") + (pn ? " " + C.plural(pn, "protected email") + " will stay." : "") };
     return speak(asking.text + (voiceOn ? " Yes or no?" : ""));
   }
-  async function bin(list, all) {
-    const n = await binSome(list, all); if (!n) { await dropSafe(); return go("That's protected, so it wasn't binned."); }
+  async function binOne(id) {   // a flagged one is checked first
+    if (!id) return bin([]); if (cfg.grey.length) await flagged(); if (!isFlag(id) || isProt(id)) return bin([id]);
+    if (!voiceOn) { const r = await askFlags([id]); return r ? bin(r.list) : go("Left alone."); }
+    asking = { list: [id], one: true, text: "This email is flagged for " + greyOf(id).join(" and ") + ". Bin it anyway?" }; return speak(asking.text + " Yes or no?");
+  }
+  async function bin(list, all, over) {
+    const n = await binSome(list, all, false, "", false, over); if (!n) { await dropSafe(); return go("That's protected, so it wasn't binned."); }
     if (all) { level = "groups"; return go("Binned " + num(n) + "."); }
     return go("Binned.");
   }
-  // Every bin goes through here. all: leave flagged emails. lot: record as one lot in the history, with this filter. Returns how many were binned.
-  async function binSome(list, all, lot, label, spam) {
-    await freshProt(mail); const here = new Set(ids), safe = await shielded(); list = list.filter(id => { const o = owner.get(id); return here.has(id) && !isProt(id) && !isSafe(id, safe) && !(all && (isFlag(id) || isFiled(id))) && !(o !== undefined && (off(o) || held(o))); });   // last check against the never-touch lists and the parked and held marks
+  // Every bin goes through here. all: leave flagged emails, apart from those in over. lot: record as one lot in the history, with this filter. Returns how many were binned.
+  async function binSome(list, all, lot, label, spam, over) {
+    await freshProt(mail); const here = new Set(ids), safe = await shielded(); list = list.filter(id => { const o = owner.get(id); return here.has(id) && !isProt(id) && !isSafe(id, safe) && !(all && ((isFlag(id) && !(over && over.has(id))) || isFiled(id))) && !(o !== undefined && (off(o) || held(o))); });   // last check against the never-touch lists and the parked and held marks
     if (!list.length) return 0;
     const done = [], order = new Map(ids.map((x, i) => [x, i]));
     try { await mail.bin(list, false, part => done.push(...part), spam); }
@@ -767,11 +808,11 @@
   async function run(c) {
     if (busy || !mail) return; busy = true; const me = ++turn; V.hush(); step++; draw();
     try {
-      if (asking) { const a = asking; if (c === "yes") { asking = null; draw(); return void await bin(a.list, true); } if (c !== "stop") { asking = null; return void await go(c === "no" ? "Left alone." : ""); } asking = null; }
+      if (asking) { const a = asking; if (c === "yes") { asking = null; draw(); return void await bin(a.list, !a.one); } if (c !== "stop") { asking = null; return void await go(c === "no" ? "Left alone." : ""); } asking = null; }
       const [k, v] = c.split(":");
       if (k === "stop") voiceOff();
       else if (k === "binAll" || (c === "bin" && level === "groups")) await askAll();
-      else if (c === "bin") await bin([emails[pos]].filter(Boolean));
+      else if (c === "bin") await binOne(emails[pos]);
       else if (c === "undo") await unbin();
       else if (c === "open") { const g = now(); if (level === "groups" && g) { group = cur = g.addr; emails = idsOf(group); pos = 0; level = "emails"; scrollTo(0, 0); } await go(); }
       else if (c === "back") { level = "groups"; await go(); }
@@ -1152,7 +1193,7 @@
     $, mk, num, cfg, saveCfg, off, held, markOf, isFlag, hidden, marked, drawFlagBtn, openFlags, flagView, flagTotal: () => flagTotal, base, sizeOf, need, problem, sized: () => sized,
     S: { get mail() { return mail; }, get ids() { return ids; }, get owner() { return owner; }, get names() { return names; }, get unread() { return unread; }, get meta() { return meta; } },
     async bin(list, label) { const n = await binSome(list, false, list.length > 1, label); if (!n) await dropSafe(); return { n, undo: n && undo.length ? undo[undo.length - 1] : null }; },
-    theirs: canBin, isProt, protect, canFilter, whereIs, folderName: () => mail && !mail.demo ? cfg.folder.name : "", act: actOn, oneTap, badSite, setRisk, riskOf: id => risky.get(id), ageOn: () => !!mail && !mail.demo && !!cfg.ageOn, siteAge: ageOf, siteKey: () => mail && !mail.demo ? cfg.siteKey || "" : "", counts() { const m = new Map(); ids.forEach(id => { const a = owner.get(id); if (a) m.set(a, (m.get(a) || 0) + 1); }); return m; },
+    theirs: canBin, binAsk, isProt, protect, canFilter, whereIs, folderName: () => mail && !mail.demo ? cfg.folder.name : "", act: actOn, oneTap, badSite, setRisk, riskOf: id => risky.get(id), ageOn: () => !!mail && !mail.demo && !!cfg.ageOn, siteAge: ageOf, siteKey: () => mail && !mail.demo ? cfg.siteKey || "" : "", counts() { const m = new Map(); ids.forEach(id => { const a = owner.get(id); if (a) m.set(a, (m.get(a) || 0) + 1); }); return m; },
     async history(a) { const L = everyOf(a), last = L[L.length - 1]; if (last) await need([last]); const m = meta.get(last); return { n: L.length, first: m ? m.date : 0 }; },
     isFiled, folderId: folder, hasFolders: () => !!mail && !mail.demo, tags, folders, pickFolder, moveOne,
     async undo(u) { if (u.move) return u.move(); return undo.includes(u) ? (await bringBack(u)).length : 0; },
