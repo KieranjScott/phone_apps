@@ -8,6 +8,12 @@ This repo is public. Only phone web apps and harmless sample data belong here. N
 calendar or other personal data, or company information. If a task needs any of these, or isn't a phone web app,
 stop and tell me before writing anything.
 
+## Standards
+
+Before any coding, GUI or documentation work, read `docs/standards/standards_progress.md` in the
+`repo_shared` repo (`C:\GitHub\repo_shared` on the laptop) and follow it.
+If you can't open it, stop and tell me. Don't guess or work from memory.
+
 ## Before every commit
 
 Run `python3 tools/bump_version.py patch|minor|major "summary"` — patch = small fix, minor = new feature,
