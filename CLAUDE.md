@@ -2,6 +2,12 @@
 
 Small web apps for Kieran's Android phone, served by GitHub Pages from the `main` branch (single branch, no extra branches).
 
+## What belongs here
+
+This repo is public. Only phone web apps and harmless sample data belong here. Never add passwords, API keys,
+calendar or other personal data, or company information. If a task needs any of these, or isn't a phone web app,
+stop and tell me before writing anything.
+
 ## Before every commit
 
 Run `python3 tools/bump_version.py patch|minor|major "summary"` — patch = small fix, minor = new feature,
@@ -12,7 +18,7 @@ so the number must go up with each change that is pushed.
 
 ## Every app has its own version number
 
-Each app folder (android_gmail_cleaner, captis_pulse_lite_led_reader, ebike_charge_timer, security, sensus_hri,
+Each app folder (android_gmail_cleaner, brewing, captis_pulse_lite_led_reader, ebike_charge_timer, security, sensus_hri,
 sensus_hri_register, serial_checker, template_maker) has its own version, separate from the site's: its own
 `version.json` and `app_version.js`, loaded just before `../version.js`. When a commit changes an app, bump that app with
 `python3 tools/bump_version.py --app FOLDER patch|minor|major "summary"` and commit its `version.json` and `app_version.js`.
