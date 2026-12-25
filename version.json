@@ -1,5 +1,5 @@
 {
-  "version": "1.78.0",
-  "built": "2026-12-25 22:12",
-  "summary": "Added Brew Planner to the home page"
+  "version": "1.78.1",
+  "built": "2026-12-26 12:53",
+  "summary": "Point Claude to the shared coding and design standards"
 }
