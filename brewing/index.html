@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Security: the browser blocks this page from loading or connecting to anything outside this site. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Brew Planner</title>
+<meta name="theme-color" content="#1d4ed8">
+<link rel="manifest" href="../manifest.json">
+<link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="brew.css">
+</head>
+<body>
+<header class="topbar"><a href="../" class="back" aria-label="Back to Phone Apps">‹ Apps</a><h1>Brew Planner</h1><button type="button" id="undo" class="plain" disabled>↶ Undo</button></header>
+<nav class="tabs" role="tablist">
+  <button type="button" role="tab" data-tab="review">Review</button><button type="button" role="tab" data-tab="calendar">Calendar</button><button type="button" role="tab" data-tab="settings">Settings</button>
+</nav>
+<div id="alert" class="alert hidden" role="alert"></div>
+<main>
+  <section id="review"></section>
+  <section id="calendar" class="hidden"></section>
+  <section id="settings" class="hidden"></section>
+</main>
+<button type="button" id="saveState" class="savestate"></button>
+<div id="toast" class="toast hidden" role="status"></div>
+<script src="app_version.js"></script>
+<script src="../version.js"></script>
+<script src="../files.js"></script>
+<script src="brew_settings.js"></script>
+<script src="brew_core.js"></script>
+<script src="brew_store.js"></script>
+<script src="brew_app.js"></script>
+</body>
+</html>

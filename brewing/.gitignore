@@ -1,0 +1,5 @@
+# This repo is public. Keep recipes, plans and personal calendars out of it.
+brew_planner_config.json
+brew_planner_plan.json
+Brewfather_*.json
+*.ics
