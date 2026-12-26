@@ -18,6 +18,7 @@
 
   const people = j => app.people().filter(p => j.who.includes(p.id));   // none left = everyone
   const colour = j => people(j).length ? people(j)[0].colour : on() ? everyone() : "";
+  const KINDS = { must: "Must be done", nice: "Nice to get done", low: "Low priority", hold: "On hold" };
   const word = j => j.start ? "event" : "task";   // what it's called follows from the same rule
   const todo = jobs => jobs.filter(j => !j.start);   // the one rule: a date puts it on the calendar, no date puts it in To do
   const wanted = j => !on() || !only || !people(j).length || j.who.includes(only);
@@ -146,7 +147,7 @@
     j = app.jobs().find(x => x.id === j.id); if (!j) return; const s = j.start.slice(0, 10), d0 = day || s, d = el("dialog", { className: "fam page" }), close = () => d.close(); d.onclose = () => d.remove();
     const full = x => long(x, { weekday: "long", day: "numeric", month: "short" }), last = j.start && C.plus(d0, C.runsOn(j)), z = j.start ? ends(j) % 1440 : 0;
     const now = new Date(), when = !j.start ? [j.slot ? C.slotName(j.slot, now) : "No date yet"] : j.whole ? [full(d0) + (last > d0 ? " to " + full(last) : ""), "All day"] : [full(d0), clock(C.minutes(j.start)) + (j.mins ? " - " + clock(z) + (last > d0 ? ", " + full(last) : "") : "")];
-    const KIND = { must: "Must be done", nice: "Nice to get done", low: "Low priority", hold: "On hold" };
+    const KIND = KINDS;
     const which = (what, one, all) => j.rep ? ask(`${what} just this one, or all of them?`, [["Cancel"], ["Just this one", one], ["All of them", all]]) : all();
     d.append(bar(back(close), "View " + word(j), tool("edit", "Edit", () => which("Change", () => { close(); edit(j, d0, true); }, () => { close(); edit(j); })), tool("bin", "Delete", () => which("Delete", () => { close(); app.change(() => app.edit(j, { skip: [...j.skip, d0] }), "Deleted that one"); }, () => { close(); app.change(() => app.remove(j.id), "Deleted"); }))),
       el("p", { className: "name" }, j.text), line("clock", ...when.map(t => el("p", {}, t))), ...(j.rep ? [line("repeat", el("p", {}, C.repName(j.rep, s)))] : []), line("who", el("p", {}, ...names(j))), ...(j.where ? [line("place", el("p", {}, j.where))] : []),
@@ -179,7 +180,8 @@
     const row = (ic, fn, ...kids) => el("button", { type: "button", className: "line", onclick: fn }, icon(ic), el("span", {}, ...kids));
     const write = (ic, key, name) => { const t = el("textarea", { rows: 1, placeholder: name, value: x[key], maxLength: 1000, oninput: () => { x[key] = t.value; grow(t); } }); t.setAttribute("aria-label", name); return el("div", { className: "line" }, icon(ic), t); };
     const place = write("place", "where", "Add location"), note = write("note", "note", "Add note");
-    let more = !!(x.kind || x.by || x.slot);
+    let more = false;   // always starts closed; anything set in there is named under it
+    const set = () => [KINDS[x.kind], x.by ? "due by " + C.byName(x.by, now) : "", !w.d && x.slot ? C.slotName(x.slot, now) : ""].filter(Boolean).join(", ");
     const option = (name, value, list, fn) => { const s = el("select", { onchange: () => fn(s.value) }, ...list.map(([v, t]) => el("option", { value: v, selected: v === value }, t))); return el("label", { className: "opt" }, el("span", {}, name), s); };
     const title = () => { d.querySelector(".bar h2").textContent = (isNew ? "New " : "Edit ") + (w.d ? "event" : "task"); };
     function fill() {
@@ -196,7 +198,7 @@
           const t = Object.assign({}, x, { start: "", mins: w.d && !x.whole ? Math.max(0, g) : x.mins }), s = C.autoSchedule([...app.jobs().filter(o => o.id !== t.id), t], new Date(), [t.id]).starts.get(t.id); if (!s) { warn("No gap found that fits."); return; } Object.assign(x, { start: s, mins: t.mins, whole: false, until: "", rep: null, slot: null }); load(); fill(); } }, "Auto schedule")),
         isNew ? null : el("div", { className: "opt" }, el("span", {}, ""), el("button", { type: "button", onclick: () => { d.close(); app.change(() => app.edit(was, { done: Date.now(), gone: true }), "One less thing"); } }, "Let it go"))].filter(Boolean) : [];
       body.replaceChildren(...date, row("who", () => whoBox(x.who.filter(id => app.people().some(p => p.id === id)), v => { x.who = v; fill(); }), ...names(x)), place, ...(w.d ? [row("bell", () => alertBox(x.alerts, v => { x.alerts = v; fill(); }), x.alerts.length ? x.alerts.map(ahead).join(", ") + " before" : "Reminders off", x.alerts.length ? el("small", { className: "quiet" }, "Not switched on yet") : null)] : []), note,
-        row("more", () => { more = !more; fill(); }, more ? "Fewer options" : "Priority, deadline and more"), ...extra);
+        row("more", () => { more = !more; fill(); }, more ? "Fewer options" : "Priority, deadline and more", !more && set() ? el("small", { className: "quiet" }, set()) : null), ...extra);
       for (const t of body.querySelectorAll("textarea")) grow(t);
       if (at) { const f = [...body.querySelectorAll("[aria-label]")].find(n => n.getAttribute("aria-label") === at); if (f) f.focus({ preventScroll: true }); }
     }
