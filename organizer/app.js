@@ -183,7 +183,7 @@
 
     const loose = C.plan(jobs, now).flatMap(s => s.jobs).filter(j => !j.start && C.live(j)), pick = open.find(j => j.id === placing);
     if (!pick) placing = "";
-    $("trayName").textContent = `Jobs without a start time (${loose.length})`;
+    $("trayName").textContent = `${F.on() ? "Events" : "Jobs"} without a start time (${loose.length})`;
     $("tray").replaceChildren(...loose.map(j => el("button", { type: "button", onclick: () => { placing = j.id; tray(false); hideToast(); draw(); } }, j.text + (j.mins ? " · " + C.lengthName(j.mins) : ""))));
     $("placing").hidden = !pick; if (pick) $("placingText").textContent = `Tap a ${span === "month" ? "day" : "time"} for: ` + pick.text;
 
