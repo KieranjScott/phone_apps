@@ -10,7 +10,7 @@ stop and tell me before writing anything.
 
 ## Standards
 
-Before any coding, GUI or documentation work, read `docs/standards/standards_progress.md` in the
+Before any coding, GUI or documentation work, read `docs/standards/std21.11_standards_progress.md` in the
 `repo_shared` repo (`C:\GitHub\repo_shared` on the laptop) and follow it.
 If you can't open it, stop and tell me. Don't guess or work from memory.
 
