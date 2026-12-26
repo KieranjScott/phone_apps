@@ -72,4 +72,13 @@ A.deepEqual(ends(T, "3"), [T, "2026-12-28", 3]); A.deepEqual(ends("2026-12-23", 
 A.deepEqual(ends(T, "month"), ["2026-11-30", "2027-01-03", 35]); A.deepEqual(ends("2027-02-10", "month"), ["2027-02-01", "2027-02-28", 28]); A.deepEqual(ends("2027-08-31", "month"), ["2027-07-26", "2027-09-05", 42]);
 A.equal(C.turned("2027-01-31", "month", 1), "2027-02-01"); A.equal(C.turned(T, "month", -1), "2026-11-01"); A.equal(C.turned(T, "5", 1), "2027-01-02"); A.equal(C.turned(T, "3", -1), "2026-12-23");
 A.equal(C.at(T, -20), T + "T00:00"); A.equal(C.at(T, 2000), T + "T23:45");
+// Auto schedule, from Saturday 3:30 pm: first gap, musts first, inside the rough time, before the deadline, around what's there
+const auto = (list, ids, d) => { const r = C.autoSchedule(list, d || sat, ids); return [Object.fromEntries(list.filter(x => r.starts.has(x.id)).map(x => [x.text, r.starts.get(x.id)])), r.missed.map(x => x.text)]; };
+A.deepEqual(auto([J("nice", { kind: "nice", slot: { d: T, p: "eve" }, mins: 60 }), J("must", { kind: "must", slot: { d: T, p: "eve" }, mins: 90 }), J("asap", { slot: { d: "", p: "now" }, mins: 60 }), J("fixed", { start: T + "T16:00", mins: 60 }),
+  J("later", { slot: { d: "", p: "later" } }), J("unsorted"), J("done", { kind: "must", done: 1 })]), [{ nice: T + "T19:30", must: T + "T17:00", asap: T + "T18:30" }, []]);
+A.deepEqual(auto([J("a", { slot: { d: "", p: "now" }, mins: 20 }), J("b", { slot: { d: "", p: "now" } })]), [{ a: T + "T15:30", b: T + "T16:00" }, []]);
+A.deepEqual(auto([J("long", { slot: { d: M, p: "am" }, mins: 300 }), J("due", { kind: "must", by: T + "T16:00", mins: 60 }), J("ok", { by: T + "T16:00", mins: 30 })]), [{ ok: T + "T15:30" }, ["due", "long"]]);
+A.deepEqual(auto([J("wk", { slot: { d: "2027-01-03", p: "week" } }), J("slipped", { slot: { d: T, p: "am" } })]), [{ wk: "2026-12-28T08:00", slipped: T + "T15:30" }, []]);
+A.deepEqual(auto([J("asap", { slot: { d: "", p: "now" } })], null, new Date(2026, 11, 26, 21, 10)), [{ asap: M + "T08:00" }, []]);
+const one = J("one"); A.deepEqual(auto([one, J("x", { slot: { d: "", p: "now" } })], [one.id]), [{ one: T + "T15:30" }, []]);
 console.log("core: all passed");

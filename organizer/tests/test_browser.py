@@ -106,6 +106,21 @@ with sync_playwright() as p:
     pg.click("#trayBtn"); pg.locator("#tray button", has_text="Sort the shed").click(); assert "Tap a day for" in pg.inner_text("#placing"); pg.get_by_label("Tue 5 Jan, 0 jobs").click(); assert pg.inner_text("#calName") == "Tue 5 Jan"
     pg.locator(".calday").click(position={"x": 150, "y": 4 * 52 + 10}); assert "10:00 am" in pg.locator(".block", has_text="Sort the shed").inner_text(); pg.click("#undo")
     pg.set_viewport_size({"width": 1280, "height": 900}); pg.select_option("#calRange", "month"); pg.click("#calToday"); shot("28_month_wide"); pg.set_viewport_size({"width": 390, "height": 844}); pg.click("[data-sched=list]"); push("Wash the car", "This morning")
+    # Auto schedule: all sorted jobs at once, undone in one go; then just one, from inside it
+    pg.click("[data-sched=calendar]"); pg.select_option("#calRange", "1"); pg.click("#calToday"); assert pg.locator(".block").count() == 0
+    pg.click("#autoAll"); assert "Placed" in pg.inner_text("#toastText") and "1 didn't fit" in pg.inner_text("#toastText"); assert "8:30 am" in pg.locator(".block", has_text="Water the plants").inner_text() and "9:00 am, 1½ hours" in pg.locator(".block", has_text="Wash the car").inner_text() and pg.locator(".block", has_text="Sort the shed").count() == 0
+    pg.evaluate("scrollTo(0, 0)"); shot("29_auto"); pg.click("#undo"); assert pg.locator(".block").count() == 0
+    pg.click("[data-sched=list]"); pg.locator("#planList .words", has_text="Sort the shed").click(); pg.click("#jAuto"); assert pg.input_value("#jStart") == "2026-12-27T08:30" and "today, 8:30 am" in pg.inner_text("#jAutoNote"); shot("30_auto_job"); pg.click("#jStartClear"); pg.click("#jCloseTop")
+    # Adding with priority, duration and time: goes on every line, then back to blank
+    pg.click("nav [data-view=dump]"); assert pg.locator("#aMore").is_hidden(); pg.click("#aMoreBtn"); pg.fill("#box", "Mow the lawn\nTrim the hedge"); pg.select_option("#aKind", "must"); pg.select_option("#aMins", "60"); pg.fill("#aStart", "2026-12-28T10:00"); pg.locator("#aStart").blur()
+    pg.select_option("#aSlot", label="Tomorrow morning"); assert pg.input_value("#aStart") == "" and "Must be done, 1 hour, Tomorrow morning" in pg.inner_text("#aMoreText"); pg.evaluate("scrollTo(0, 0)"); shot("31_add_options"); assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    pg.click("#add"); assert pg.inner_text("#toastText") == "Added to Schedule" and pg.inner_text("#aMoreText") == "Priority, duration and time…" and pg.input_value("#aKind") == ""
+    new = [j for j in pg.evaluate("JSON.parse(localStorage['organizer.jobs.v1'])") if j["text"] in ("Mow the lawn", "Trim the hedge")]; assert len(new) == 2 and all(j["kind"] == "must" and j["mins"] == 60 and j["slot"] == {"d": "2026-12-28", "p": "am"} and j["start"] == "" for j in new)
+    pg.fill("#box", "Ring the vet"); pg.select_option("#aSlot", label="Tomorrow morning"); pg.fill("#aStart", "2026-12-28T10:00"); pg.locator("#aStart").blur(); assert pg.input_value("#aSlot") == ""; pg.fill("#aBy", "2026-12-28T12:00"); pg.click("#add")
+    vet = [j for j in pg.evaluate("JSON.parse(localStorage['organizer.jobs.v1'])") if j["text"] == "Ring the vet"][0]; assert vet["start"] == "2026-12-28T10:00" and vet["by"] == "2026-12-28T12:00" and vet["slot"] is None
+    pg.reload(); assert pg.locator("#aMore").is_visible(); pg.click("#aMoreBtn"); assert pg.locator("#aMore").is_hidden()
+    pg.click("nav [data-view=plan]")
+    for t in ("Mow the lawn", "Trim the hedge", "Ring the vet"): pg.locator("#planList .words", has_text=t).click(); pg.click("#jDelete")
     # Settings and help open, and their Close stays in reach at the bottom of a scroll
     pg.set_viewport_size({"width": 360, "height": 560}); shot("16_narrow"); assert pg.evaluate("new Set([...document.querySelectorAll('nav button')].map(b => b.offsetTop)).size") == 1 and pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
     pg.click("#helpBtn"); shot("17_help"); pg.evaluate("helpBox.scrollTop = 9999"); pg.click("#hClose"); pg.click("#setBtn"); shot("18_settings"); pg.evaluate("syncBox.scrollTop = 9999"); pg.click("#sClose"); assert not pg.locator("dialog[open]").count(); pg.set_viewport_size({"width": 390, "height": 844})

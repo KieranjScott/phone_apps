@@ -200,6 +200,29 @@
   }
   const monthName = d => day(d).toLocaleDateString("en-NZ", { month: "long", year: "numeric" });
 
-  const api = { dayBlocks, minutes, at, daysShown, turned, monthName, RANGES, plus, ymd, dayName, clock, LENGTHS, lengthName, total, byPos, endPos, cleanDels, cleanDoc, merge, sameDoc, split, job, clean, slots, slotName, byName, past, place, sorted, warning, plan, hint, same, isBy };
+  // Auto schedule: the first gap each job fits in, between 8 am and 9 pm, kept to its rough time and before its deadline.
+  // It never moves a job that already has a start. ids: just these jobs; otherwise every job you've sorted, except Later.
+  // Returns { starts: Map of id to start, missed: [jobs that didn't fit] }.
+  const DAY = [8 * 60, 21 * 60], HOURS = { am: [8 * 60, 12 * 60], pm: [12 * 60, 17 * 60], eve: [17 * 60, 21 * 60] }, AHEAD = 28, STEP = 15;
+  const wantsAuto = j => !j.done && !j.start && sorted(j) && !(j.slot && j.slot.p === "later");
+  function autoSchedule(jobs, now, ids) {
+    const chosen = jobs.filter(j => ids ? ids.includes(j.id) : wantsAuto(j)), today = ymd(now), soonest = Math.ceil((now.getHours() * 60 + now.getMinutes()) / STEP) * STEP;
+    const busy = new Map(), starts = new Map(), missed = [];
+    const taken = d => { if (!busy.has(d)) busy.set(d, dayBlocks(jobs.filter(j => !chosen.includes(j)), d).map(b => [b.from, b.to])); return busy.get(d); };
+    const first = j => j.kind === "must" ? 0 : j.slot && j.slot.p === "now" ? 1 : j.kind === "nice" ? 3 : 2;
+    for (const j of chosen.slice().sort((a, b) => first(a) - first(b) || (a.by || "~").localeCompare(b.by || "~") || byPos(a, b))) {
+      const need = Math.max(j.mins, LINE), s = j.slot && HOURS[j.slot.p] && !past(j.slot, now) ? j.slot : null, week = j.slot && j.slot.p === "week" && !past(j.slot, now) ? j.slot : null;
+      let d = s ? s.d : week && plus(week.d, -6) > today ? plus(week.d, -6) : today;
+      const last = s ? s.d : week ? week.d : plus(today, AHEAD); let found = "";
+      for (; !found && d <= last && !(j.by && d > j.by.slice(0, 10)); d = plus(d, 1)) {
+        const [open, shut] = s ? HOURS[s.p] : DAY, end = j.by && j.by.slice(0, 10) === d ? Math.min(shut, minutes(j.by)) : shut;
+        for (let m = Math.max(open, d === today ? soonest : 0); !found && m + need <= end; m += STEP) if (!taken(d).some(([a, b]) => m < b && m + need > a)) { found = at(d, m); taken(d).push([m, m + need]); }
+      }
+      if (found) starts.set(j.id, found); else missed.push(j);
+    }
+    return { starts, missed };
+  }
+
+  const api = { autoSchedule, dayBlocks, minutes, at, daysShown, turned, monthName, RANGES, plus, ymd, dayName, clock, LENGTHS, lengthName, total, byPos, endPos, cleanDels, cleanDoc, merge, sameDoc, split, job, clean, slots, slotName, byName, past, place, sorted, warning, plan, hint, same, isBy };
   if (typeof module !== "undefined") module.exports = api; else root.OrganizerCore = api;
 })(typeof window !== "undefined" ? window : globalThis);

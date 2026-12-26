@@ -18,6 +18,20 @@
   <section id="dump">
     <label for="box">What's on your mind? One job per line.</label>
     <textarea id="box" rows="3" enterkeyhint="enter"></textarea>
+    <button type="button" class="chev" id="aMoreBtn" aria-expanded="false" aria-controls="aMore"><span class="mark"></span><span id="aMoreText"></span></button>
+    <div id="aMore" class="chevbody" hidden>
+      <p class="quiet">Optional. Goes on every line in the box.</p>
+      <label for="aKind">Priority</label>
+      <select id="aKind"><option value="">Not decided</option><option value="must">Must be done</option><option value="nice">Nice to get done</option></select>
+      <label for="aMins">How long will it take?</label>
+      <select id="aMins"></select>
+      <label for="aSlot">Roughly when</label>
+      <select id="aSlot"></select>
+      <label for="aStart">Or start at</label>
+      <div class="row when"><input type="datetime-local" id="aStart"><button type="button" id="aStartClear">Clear</button></div>
+      <label for="aBy">Finish by (a deadline)</label>
+      <div class="row when"><input type="datetime-local" id="aBy"><button type="button" id="aByClear">Clear</button></div>
+    </div>
     <div class="row"><button type="button" id="add">Add to list</button><button type="button" id="speak" hidden>Speak</button></div>
     <p id="hearing" role="status" hidden></p>
     <div id="dumpList"></div>
@@ -28,6 +42,7 @@
     <div id="cal" hidden>
       <div class="row calnav"><button type="button" id="calBack" aria-label="Earlier">‹</button><button type="button" id="calToday">Today</button><button type="button" id="calNext" aria-label="Later">›</button><select id="calRange" aria-label="How much to show"><option value="1">1 day</option><option value="3">3 days</option><option value="5">5-day week</option><option value="7">7-day week</option><option value="month">Month</option></select></div>
       <p id="calName"></p>
+      <button type="button" id="autoAll">Auto schedule</button>
       <button type="button" class="chev" id="trayBtn" aria-expanded="false" aria-controls="tray"><span class="mark"></span><span id="trayName"></span></button>
       <div id="tray" class="chevbody" hidden></div>
       <p id="placing" role="status" hidden><span id="placingText"></span> <button type="button" id="placeCancel">Cancel</button></p>
@@ -57,6 +72,7 @@
   <div class="dhead"><h2 id="helpTitle">Help</h2><button type="button" id="hClose">Close</button></div>
   <h3>Add</h3>
   <p>Get everything out of your head, one job per line, then tap <b>Add to list</b>. Nothing else is needed.</p>
+  <p>If you already know them, open <b>Priority, duration and time</b> first. What you choose goes on every line you add.</p>
   <p><b>Speak</b> lets you say them: say a job, pause, then say the next. Drag ≡ to change the order.</p>
   <h3>Schedule</h3>
   <p>Sort jobs when you feel like it. Tap one to choose any of these, or none:</p>
@@ -71,6 +87,7 @@
   <p>Jobs whose rough time has gone by wait under <b>From earlier</b>. Done or let-go jobs can be put back from <b>Show finished</b>.</p>
   <h3>Calendar</h3>
   <p>In Schedule, tap <b>Calendar</b> to see jobs by time of day: choose 1 day, 3 days, a 5 or 7-day week, or a month. In a month, tap a day to open it. Open <b>Jobs without a start time</b>, tap a job, then tap a time to place it. Drag ≡ on a job to move it, or tap it to change it (where the columns are too narrow for ≡, tap it). A dashed line is a deadline.</p>
+  <p><b>Auto schedule</b> puts each sorted job in the first gap it fits, between 8 am and 9 pm, keeping to its rough time and deadline. Musts go first. It leaves Later and unsorted jobs alone, and never moves one that has a start time. Inside a job, it places just that one.</p>
   <h3>Settings</h3>
   <p>⚙&#xFE0E; has the <b>Standard</b> and <b>Compact</b> views, and syncing between your devices.</p>
   <h3>Security and privacy</h3>
@@ -90,6 +107,7 @@
   <select id="jMins"></select>
   <label for="jStart">Start at (shows in the calendar)</label>
   <div class="row when"><input type="datetime-local" id="jStart"><button type="button" id="jStartClear">Clear</button></div>
+  <div class="row"><button type="button" id="jAuto">Auto schedule</button><span id="jAutoNote" role="status"></span></div>
   <label for="jBy">Finish by (a deadline)</label>
   <div class="row when"><input type="datetime-local" id="jBy"><button type="button" id="jByClear">Clear</button></div>
   <button type="button" class="chev" id="jPush" aria-expanded="false" aria-controls="jSlots"><span class="mark"></span><span id="jPushText"></span></button>

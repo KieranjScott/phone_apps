@@ -2,7 +2,7 @@
 // them: your voice while Speak is on (see speak.js), and the list itself if you turn on Google Drive sync (see sync.js).
 (function () {
   "use strict";
-  const C = window.OrganizerCore, KEY = "organizer.jobs.v1", DELS = "organizer.dels.v1", DRAFT = "organizer.draft", VIEW = "organizer.view", SIZE = "organizer.size", SCHED = "organizer.schedule", RANGE = "organizer.range";
+  const C = window.OrganizerCore, KEY = "organizer.jobs.v1", DELS = "organizer.dels.v1", DRAFT = "organizer.draft", VIEW = "organizer.view", SIZE = "organizer.size", SCHED = "organizer.schedule", RANGE = "organizer.range", MORE = "organizer.more";
   const $ = id => document.getElementById(id);
   const read = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const write = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } };
@@ -34,7 +34,7 @@
     }
   }
   const edit = (j, values) => { const x = jobs.find(o => o.id === j.id); if (x) Object.assign(x, values, { mod: Math.max(Date.now(), x.mod + 1) }); };
-  function toast(text, old) { before = old; $("toastText").textContent = text; $("toast").hidden = false; clearTimeout(timer); timer = setTimeout(hideToast, 6000); }
+  function toast(text, old) { before = old; $("toastText").textContent = text; $("toast").hidden = false; $("undo").hidden = !old; clearTimeout(timer); timer = setTimeout(hideToast, 6000); }
   function hideToast() { before = null; $("toast").hidden = true; }
   $("undo").onclick = () => { const b = before; if (b) change(() => undo(b)); hideToast(); };
 
@@ -121,7 +121,7 @@
     box.scrollTop += Math.max(0, Math.min(hidden, room));   // but never so far that the chevron itself goes under the job's name
   }
   $("jPush").onclick = () => push($("jSlots").hidden);
-  function show(j) { openId = j.id; hideToast(); push(false); editing(false); fill(); $("job").showModal(); $("job").scrollTop = 0; $("jClose").focus(); }
+  function show(j) { openId = j.id; hideToast(); push(false); editing(false); $("jAutoNote").textContent = ""; fill(); $("job").showModal(); $("job").scrollTop = 0; $("jClose").focus(); }
   function fill() {
     const j = current(), now = new Date(); if (!j) { $("job").close(); return; }
     $("jobTitle").textContent = $("jText").value = j.text; $("jBy").value = j.by; $("jStart").value = j.start;
@@ -145,6 +145,11 @@
   // A start time replaces a rough time, and the other way round.
   const startAt = (j, v) => edit(j, v ? { start: v, slot: null } : { start: "" });
   $("jStart").onchange = e => { const v = e.target.value; if (!v || C.isBy(v)) { change(() => startAt(current(), v)); if (v) $("jPushText").textContent = "Push it to roughly…"; } };
+  $("jAuto").onclick = () => { const j = current(), start = C.autoSchedule(jobs, new Date(), [j.id]).starts.get(j.id);
+    if (start) { change(() => startAt(j, start)); fill(); } $("jAutoNote").textContent = start ? C.byName(start, new Date()) : "No gap found that fits."; };
+  $("autoAll").onclick = () => { const { starts, missed } = C.autoSchedule(jobs, new Date()), n = missed.length, fit = n ? `${n} didn't fit` : "";
+    if (!starts.size) { toast(fit || "No sorted jobs to place", null); return; }
+    placing = ""; change(() => { for (const [id, s] of starts) startAt({ id }, s); }, `Placed ${starts.size}${fit ? ", " + fit : ""}`); };
   $("jStartClear").onclick = () => { change(() => startAt(current(), "")); fill(); };
   $("jMins").onchange = e => { change(() => edit(current(), { mins: +e.target.value })); };
   $("jByClear").onclick = () => { change(() => edit(current(), { by: "" })); fill(); };
@@ -240,8 +245,30 @@
   // The Add box. What's typed is kept until it's added, even if Chrome closes the page.
   $("box").value = read(DRAFT) || "";
   $("box").oninput = () => write(DRAFT, $("box").value);
-  $("add").onclick = () => { S.stop(); const list = C.split($("box").value), now = Date.now(); if (list.length) { change(() => { const p = C.endPos(jobs); jobs.push(...list.map((t, i) => C.job(t, now, p + i))); }); if (!$("alert").hidden) return; $("box").value = ""; write(DRAFT, ""); } $("box").focus(); };
+  $("add").onclick = () => { S.stop(); const list = C.split($("box").value), now = Date.now(); if (list.length) { change(() => { const p = C.endPos(jobs); jobs.push(...list.map((t, i) => Object.assign(C.job(t, now, p + i), extras()))); }, C.sorted(extras()) ? "Added to Schedule" : ""); if (!$("alert").hidden) return; $("box").value = ""; write(DRAFT, ""); clearExtras(); } $("box").focus(); };
   $("box").onkeydown = e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $("add").click(); } };
+  // Priority, duration and times to put on what's being added. They go back to blank after each Add.
+  const time = id => C.isBy($(id).value) ? $(id).value : "";
+  const extras = () => ({ kind: $("aKind").value, mins: +$("aMins").value, start: time("aStart"), by: time("aBy"), slot: time("aStart") || !$("aSlot").value ? null : JSON.parse($("aSlot").value) });
+  function showExtras() {
+    const now = new Date(), x = extras(), said = [x.kind && $("aKind").selectedOptions[0].text, x.mins && C.lengthName(x.mins), x.slot && C.slotName(x.slot, now), x.start && "start " + C.byName(x.start, now), x.by && "finish by " + C.byName(x.by, now)].filter(Boolean);
+    $("aMoreText").textContent = "Priority, duration and time" + (said.length ? ": " + said.join(", ") : "…");
+  }
+  // The rough times move on with the clock. Only rebuilt when they differ, so an open list isn't closed.
+  function roughTimes() {
+    const now = new Date(), box = $("aSlot"), was = box.value, list = C.slots(now).map(s => [JSON.stringify(s), C.slotName(s, now)]);
+    if (was && !list.some(([v]) => v === was)) list.unshift([was, C.slotName(JSON.parse(was), now)]);
+    const next = [["", "Not decided"], ...list];
+    if (JSON.stringify(next) !== JSON.stringify([...box.options].map(o => [o.value, o.text]))) { box.replaceChildren(...next.map(([v, t]) => el("option", { value: v }, t))); box.value = was; }
+    showExtras();
+  }
+  function clearExtras() { for (const id of ["aKind", "aSlot", "aStart", "aBy"]) $(id).value = ""; $("aMins").value = "0"; showExtras(); }
+  function more(open) { $("aMore").hidden = !open; $("aMoreBtn").setAttribute("aria-expanded", String(open)); }
+  $("aMins").replaceChildren(...C.LENGTHS.map(m => el("option", { value: m }, m ? C.lengthName(m) : "No duration")));
+  for (const id of ["aKind", "aMins", "aSlot", "aStart", "aBy"]) $(id).onchange = () => { if (id === "aStart" && time(id)) $("aSlot").value = ""; if (id === "aSlot" && $(id).value) $("aStart").value = ""; showExtras(); };
+  for (const id of ["aStart", "aBy"]) $(id + "Clear").onclick = () => { $(id).value = ""; showExtras(); };
+  $("aMoreBtn").onclick = () => { const open = $("aMore").hidden; more(open); write(MORE, open ? "open" : ""); };
+  more(read(MORE) === "open"); roughTimes(); setInterval(roughTimes, 60e3); document.addEventListener("visibilitychange", roughTimes);
   // Speaking: each stretch of talk lands in the box as its own line, to fix or delete before tapping Add to list.
   const S = window.OrganizerSpeak, say = t => { $("hearing").textContent = t; $("hearing").hidden = !t; };
   const LISTENING = "Listening. Say one job, pause, then the next. Chrome sends the sound to Google to turn it into words.";

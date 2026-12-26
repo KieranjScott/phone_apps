@@ -124,3 +124,11 @@ body.week .block .grip { flex-basis: 22px; }
 .monthday .more { font-size: 0.7rem; }
 body.week .monthday { min-height: 110px; }
 body.week .monthday .item, body.week .monthday .more { font-size: 0.82rem; text-overflow: ellipsis; }
+#autoAll { margin-top: 10px; }
+#jAutoNote { align-self: center; }
+#jAuto { margin-bottom: 12px; }
+#aMore { grid-template-columns: minmax(0, 1fr); gap: 4px; margin-bottom: 12px; }
+#aMore p { margin: 4px 0; }
+#aMore select { justify-self: start; max-width: 100%; margin: 0 0 8px; }
+#aMore button { min-height: 44px; }
+#aMoreBtn { margin: 0 0 8px; }
