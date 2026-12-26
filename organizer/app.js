@@ -149,9 +149,6 @@
   $("jAuto").onclick = () => { if (current().kind === "hold") { $("jAutoNote").textContent = "It's on hold. Change that first."; return; }
     const j = current(), start = C.autoSchedule(jobs, new Date(), [j.id]).starts.get(j.id);
     if (start) { change(() => startAt(j, start)); fill(); } $("jAutoNote").textContent = start ? C.byName(start, new Date()) : "No gap found that fits."; };
-  $("autoAll").onclick = () => { const { starts, missed } = C.autoSchedule(jobs, new Date()), n = missed.length, fit = n ? `${n} didn't fit` : "";
-    if (!starts.size) { toast(fit || "No sorted jobs to place", null); return; }
-    placing = ""; change(() => { for (const [id, s] of starts) startAt({ id }, s); }, `Placed ${starts.size}${fit ? ", " + fit : ""}`); };
   $("jStartClear").onclick = () => { change(() => startAt(current(), "")); fill(); };
   $("jMins").onchange = e => { change(() => edit(current(), { mins: +e.target.value })); };
   $("jByClear").onclick = () => { change(() => edit(current(), { by: "" })); fill(); };
@@ -260,13 +257,22 @@
   // The Add button at the top adds what's typed, once there is something; otherwise it just opens this page.
   const adding = () => !$("dump").hidden && !!$("box").value.trim();
   function addName() { $("addBtn").textContent = adding() ? "Add to list" : "Add"; }
-  function addJobs() { S.stop(); const list = C.split($("box").value), now = Date.now(); if (list.length) { change(() => { const p = C.endPos(jobs); jobs.push(...list.map((t, i) => Object.assign(C.job(t, now, p + i), extras()))); }, C.sorted(extras()) ? "Added to List" : ""); if (!$("alert").hidden) return; $("box").value = ""; write(DRAFT, ""); clearExtras(); addName(); } $("box").focus(); }
+  function addJobs() { S.stop(); const list = C.split($("box").value), now = Date.now(); if (list.length) {
+      const p = C.endPos(jobs), x = extras(), fresh = list.map((t, i) => Object.assign(C.job(t, now, p + i), x)); let said = C.sorted(x) ? "Added to List" : "";
+      if (auto() && x.kind !== "hold") {   // each new job gets its own gap
+        const { starts, missed } = C.autoSchedule([...jobs, ...fresh], new Date(), fresh.map(j => j.id));
+        for (const j of fresh) if (starts.has(j.id)) Object.assign(j, { start: starts.get(j.id), slot: null });
+        said = [starts.size === 1 ? "Scheduled " + C.byName([...starts.values()][0], new Date()) : starts.size ? `Scheduled ${starts.size}` : "", missed.length ? (fresh.length === 1 ? "No gap found that fits" : `${missed.length} didn't fit`) : ""].filter(Boolean).join(", ");
+      }
+      change(() => { jobs.push(...fresh); }, said); if (!$("alert").hidden) return; $("box").value = ""; write(DRAFT, ""); clearExtras(); addName(); } $("box").focus(); }
   $("box").onkeydown = e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); addJobs(); } };
   // Priority, duration and times to put on what's being added. They go back to blank after each Add.
   const time = id => C.isBy($(id).value) ? $(id).value : "";
   const extras = () => ({ kind: $("aKind").value, mins: +$("aMins").value, start: time("aStart"), by: time("aBy"), slot: time("aStart") || !$("aSlot").value ? null : JSON.parse($("aSlot").value) });
+  const auto = () => $("aAuto").getAttribute("aria-pressed") === "true", setAuto = on => $("aAuto").setAttribute("aria-pressed", String(on));
+  $("aAuto").onclick = () => { setAuto(!auto()); if (auto()) $("aStart").value = ""; showExtras(); };   // it chooses the start
   function showExtras() {
-    const now = new Date(), x = extras(), said = [x.kind && $("aKind").selectedOptions[0].text, x.mins && C.lengthName(x.mins), x.slot && C.slotName(x.slot, now), x.start && "start " + C.byName(x.start, now), x.by && "finish by " + C.byName(x.by, now)].filter(Boolean);
+    const now = new Date(), x = extras(), said = [x.kind && $("aKind").selectedOptions[0].text, x.mins && C.lengthName(x.mins), x.slot && C.slotName(x.slot, now), auto() && "auto schedule", x.start && "start " + C.byName(x.start, now), x.by && "finish by " + C.byName(x.by, now)].filter(Boolean);
     $("aMoreText").textContent = "Priority, duration and time" + (said.length ? ": " + said.join(", ") : "…");
   }
   // The rough times move on with the clock. Only rebuilt when they differ, so an open list isn't closed.
@@ -277,13 +283,13 @@
     if (JSON.stringify(next) !== JSON.stringify([...box.options].map(o => [o.value, o.text]))) { box.replaceChildren(...next.map(([v, t]) => el("option", { value: v }, t))); box.value = was; }
     showExtras();
   }
-  function clearExtras() { for (const id of ["aKind", "aSlot", "aStart", "aBy"]) $(id).value = ""; $("aMins").value = usual(); showExtras(); }
+  function clearExtras() { for (const id of ["aKind", "aSlot", "aStart", "aBy"]) $(id).value = ""; $("aMins").value = usual(); setAuto(false); showExtras(); }
   function more(open) { $("aMore").hidden = !open; $("aMoreBtn").setAttribute("aria-expanded", String(open)); }
   // How long a new job takes unless you say otherwise: half an hour until it's changed in Settings.
   const usual = () => C.LENGTHS.map(String).includes(read(MINS)) ? read(MINS) : "30";
   for (const id of ["aMins", "setMins"]) { $(id).replaceChildren(...C.LENGTHS.map(m => el("option", { value: m }, m ? C.lengthName(m) : "No duration"))); $(id).value = usual(); }
   $("setMins").onchange = e => { const was = usual(); write(MINS, e.target.value); if ($("aMins").value === was) $("aMins").value = usual(); showExtras(); };
-  for (const id of ["aKind", "aMins", "aSlot", "aStart", "aBy"]) $(id).onchange = () => { if (id === "aStart" && time(id)) $("aSlot").value = ""; if (id === "aSlot" && $(id).value) $("aStart").value = ""; showExtras(); };
+  for (const id of ["aKind", "aMins", "aSlot", "aStart", "aBy"]) $(id).onchange = () => { if (id === "aStart" && time(id)) { $("aSlot").value = ""; setAuto(false); } if (id === "aSlot" && $(id).value) $("aStart").value = ""; showExtras(); };
   for (const id of ["aStart", "aBy"]) $(id + "Clear").onclick = () => { $(id).value = ""; showExtras(); };
   // Tapping an empty Start at fills in the next half hour, ready to change. Not before, or every job added would get a start.
   for (const id of ["aStart", "jStart"]) $(id).onclick = e => { const b = e.target; if (b.value || b.validity.badInput) return; b.value = C.nextHalf(new Date()); b.onchange({ target: b }); };

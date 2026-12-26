@@ -127,10 +127,13 @@ with sync_playwright() as p:
     pg.locator(".calday").click(position={"x": 150, "y": 4 * 52 + 10}); assert "10:00 am" in pg.locator(".block", has_text="Sort the shed").inner_text(); pg.click("#undo")
     pg.evaluate("scrollTo(0, 0)"); shot("32_month_day"); assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"); pg.click("#calUp"); assert pg.inner_text("#calName") == "January 2027" and pg.locator("#calUp").is_hidden(); pg.click("#setBtn"); assert pg.input_value("#calRange") == "month"; shot("33_settings"); pg.click("#sClose")
     pg.set_viewport_size({"width": 1280, "height": 900}); days("month"); pg.click("nav [data-sched=calendar]"); shot("28_month_wide"); pg.set_viewport_size({"width": 390, "height": 844}); pg.click("[data-sched=list]"); push("Wash the car", "This morning")
-    # Auto schedule: all sorted jobs at once, undone in one go; then just one, from inside it
-    pg.click("[data-sched=calendar]"); days("1"); pg.click("nav [data-sched=calendar]"); assert pg.locator(".block").count() == 0
-    pg.click("#autoAll"); assert "Placed" in pg.inner_text("#toastText") and "1 didn't fit" in pg.inner_text("#toastText"); assert "8:30 am" in pg.locator(".block", has_text="Water the plants").inner_text() and "9:00 am, 1½ hours" in pg.locator(".block", has_text="Wash the car").inner_text() and pg.locator(".block", has_text="Sort the shed").count() == 0
-    pg.evaluate("scrollTo(0, 0)"); shot("29_auto"); pg.click("#undo"); assert pg.locator(".block").count() == 0
+    # Auto schedule beside Roughly when: each line gets its own gap in that rough time, undone in one go; a start time turns it off
+    pg.click("[data-sched=calendar]"); days("1"); assert pg.locator(".block").count() == 0 and pg.locator("#autoAll").count() == 0
+    pg.click("nav [data-view=dump]"); pg.click("#aMoreBtn"); pg.fill("#box", "Job one\nJob two"); pg.select_option("#aMins", "60"); pg.select_option("#aSlot", label="This afternoon"); pg.click("#aAuto"); assert "This afternoon, auto schedule" in pg.inner_text("#aMoreText")
+    pg.evaluate("scrollTo(0, 0)"); shot("29_auto"); assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"); pg.click("#addBtn"); assert pg.inner_text("#toastText") == "Scheduled 2" and pg.get_attribute("#aAuto", "aria-pressed") == "false"
+    at = [j["start"] for j in pg.evaluate("JSON.parse(localStorage['organizer.jobs.v1'])") if j["text"] in ("Job one", "Job two")]; assert at == ["2026-12-27T12:00", "2026-12-27T13:00"], at
+    pg.click("#undo"); pg.click("#aAuto"); pg.fill("#aStart", "2026-12-28T10:00"); pg.locator("#aStart").blur(); assert pg.get_attribute("#aAuto", "aria-pressed") == "false"; pg.click("#aAuto"); assert pg.input_value("#aStart") == ""
+    pg.fill("#box", "Job three"); pg.click("#addBtn"); assert "Scheduled today, " in pg.inner_text("#toastText"); pg.click("#undo"); pg.click("#aMoreBtn")
     pg.click("[data-sched=list]"); pg.locator("#planList .words", has_text="Sort the shed").click(); pg.click("#jAuto"); assert pg.input_value("#jStart") == "2026-12-27T08:30" and "today, 8:30 am" in pg.inner_text("#jAutoNote"); shot("30_auto_job"); pg.click("#jStartClear"); pg.click("#jCloseTop")
     # Adding with priority, duration and time: goes on every line, then back to blank
     pg.click("nav [data-view=dump]"); assert pg.locator("#aMore").is_hidden(); pg.click("#aMoreBtn"); pg.fill("#box", "Mow the lawn\nTrim the hedge"); pg.select_option("#aKind", "must"); pg.select_option("#aMins", "60"); pg.fill("#aStart", "2026-12-28T10:00"); pg.locator("#aStart").blur()
