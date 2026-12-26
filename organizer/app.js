@@ -2,7 +2,7 @@
 // them: your voice while the microphone is on (see speak.js), and the list itself if you turn on Google Drive sync (see sync.js).
 (function () {
   "use strict";
-  const C = window.OrganizerCore, KEY = "organizer.jobs.v1", DELS = "organizer.dels.v1", DRAFT = "organizer.draft", VIEW = "organizer.view", SIZE = "organizer.size", SCHED = "organizer.schedule", RANGE = "organizer.range", MORE = "organizer.more", MINS = "organizer.mins", PEOPLE = "organizer.people";
+  const C = window.OrganizerCore, KEY = "organizer.jobs.v1", DELS = "organizer.dels.v1", DRAFT = "organizer.draft", VIEW = "organizer.view", SIZE = "organizer.size", SCHED = "organizer.schedule", RANGE = "organizer.range", MORE = "organizer.more", MINS = "organizer.mins", PEOPLE = "organizer.people", HOLS = "organizer.holidays";
   const $ = id => document.getElementById(id);
   const read = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const write = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } };
@@ -171,6 +171,8 @@
   const wide = matchMedia("(min-width: 900px)");
   // chosen: what Settings says. peek: one day opened from the month, until ‹ Month.
   let peek = false;
+  const hols = () => ["no", "nz"].includes(read(HOLS)) ? read(HOLS) : "canterbury";   // public holidays to show
+  const holiday = d => { const h = hols() === "no" ? [] : C.holidays(d, hols() === "canterbury"); return h.length ? el("span", { className: "hol" }, h.join(", ")) : null; };
   const chosen = () => C.RANGES.includes(read(RANGE)) ? read(RANGE) : wide.matches ? "7" : "1", range = () => peek ? "1" : F.on() ? F.range() : chosen();
   function calendar(now, showing) {
     const on = read(SCHED) === "calendar", today = C.ymd(now), span = range();
@@ -192,7 +194,7 @@
     const blocks = days.map(d => C.dayBlocks(open, d)), wholes = days.map(d => C.eventsOn(open, d).filter(e => e.job.whole)), dues = days.map(d => open.filter(j => !j.start && j.by.slice(0, 10) === d));
     const marks = [...blocks.flat().flatMap(b => [b.from, b.to]), ...dues.flat().map(j => C.minutes(j.by))];
     first = Math.min(6, ...marks.map(m => Math.floor(m / 60))); const end = Math.max(23, ...marks.map(m => Math.ceil(m / 60)));
-    const y = m => (m / 60 - first) * HOUR + "px", tall = (end - first) * HOUR + "px", grid = $("calGrid");
+    const free = days.map(holiday); const y = m => (m / 60 - first) * HOUR + "px", tall = (end - first) * HOUR + "px", grid = $("calGrid");
     const tight = (grid.clientWidth - 46) / days.length < 95; grid.className = (pick ? "placing" : "") + (tight ? " tight" : ""); grid.style.gridTemplateColumns = `var(--times) repeat(${days.length}, minmax(0, 1fr))`;
     const times = el("div", { className: "times" }); times.style.height = tall;
     for (let h = first + 1; h < end; h++) { const t = el("span", {}, `${h % 12 || 12} ${h < 12 ? "am" : "pm"}`); t.style.top = y(h * 60); times.append(t); }
@@ -207,7 +209,7 @@
       return col;
     });
     grid.replaceChildren(...(many ? [el("span"), ...days.map(d => el("div", { className: "calhead" + (d === today ? " today" : "") }, tight ? C.dayName(d).replace(/ \w+$/, "") : C.dayName(d)))] : []),
-      ...(wholes.some(w => w.length) ? [el("span"), ...wholes.map(w => el("div", { className: "allday" }, ...w.map(e => { const b = el("button", { type: "button", onclick: () => show(e.job, e.day) }, e.job.text); b.style.borderLeftColor = F.colour(e.job); b.style.setProperty("--who", F.colour(e.job) || "transparent"); return b; })))] : []), times, ...cols);
+      ...(wholes.some(w => w.length) || free.some(Boolean) ? [el("span"), ...wholes.map((w, i) => el("div", { className: "allday" }, ...(free[i] ? [free[i]] : []), ...w.map(e => { const b = el("button", { type: "button", onclick: () => show(e.job, e.day) }, e.job.text); b.style.borderLeftColor = F.colour(e.job); b.style.setProperty("--who", F.colour(e.job) || "transparent"); return b; })))] : []), times, ...cols);
   }
   // A month: each day lists its first few jobs. Tapping a day opens it, still holding any job you're placing.
   function month(days, today, open) {
@@ -217,9 +219,9 @@
     grid.replaceChildren(...days.slice(0, 7).map(d => el("div", { className: "calhead" }, C.dayName(d).slice(0, 3))), ...days.map(d => {
       const time = j => j.start || j.by, list = [...C.eventsOn(open, d).map(e => e.job), ...open.filter(j => !j.start && j.by.slice(0, 10) === d)].map((j, i) => [j, i]).sort(([a, x], [b, y]) => (a.start && b.start ? 0 : time(a).slice(11).localeCompare(time(b).slice(11))) || x - y).map(x => x[0]);
       const cell = el("button", { type: "button", className: "monthday" + (d === today ? " today" : "") + (d.slice(0, 7) === shown ? "" : " other"), onclick: () => { calDay = d; peek = true; draw(); scrollTo(0, 0); } },
-        el("span", { className: "num" }, String(+d.slice(8))), ...list.slice(0, list.length > MOST ? MOST - 1 : MOST).map(j => { const x = el("span", { className: "item" + (j.start ? "" : " deadline") + (j.kind === "must" ? " must" : "") }, j.text); if (j.start) x.style.borderLeftColor = F.colour(j); return x; }),
+        el("span", { className: "num" }, String(+d.slice(8))), ...[holiday(d)].filter(Boolean), ...list.slice(0, list.length > MOST ? MOST - 1 : MOST).map(j => { const x = el("span", { className: "item" + (j.start ? "" : " deadline") + (j.kind === "must" ? " must" : "") }, j.text); if (j.start) x.style.borderLeftColor = F.colour(j); return x; }),
         list.length > MOST ? el("span", { className: "more" }, `+${list.length - MOST + 1} more`) : null);
-      cell.setAttribute("aria-label", `${C.dayName(d)}, ${list.length} ${list.length === 1 ? "job" : "jobs"}`); return cell;
+      cell.setAttribute("aria-label", `${C.dayName(d)}, ${list.length} ${list.length === 1 ? "job" : "jobs"}${holiday(d) ? ", " + holiday(d).textContent : ""}`); return cell;
     }));
   }
   // The time at a height in a day's column, to the nearest step at or above it.
@@ -320,6 +322,7 @@
   for (const b of document.querySelectorAll("nav button")) b.onclick = () => { if (b.id === "addBtn" && adding()) { addJobs(); return; } S.stop(); write(VIEW, b.dataset.view); if (b.dataset.sched) write(SCHED, b.dataset.sched); placing = ""; peek = false; calDay = ""; draw(); scrollTo(0, 0); };
   $("showDone").onchange = draw;
   for (const r of document.getElementsByName("size")) { r.checked = r.value === (read(SIZE) === "compact" ? "compact" : "standard"); r.onchange = () => { write(SIZE, r.value); draw(); }; }
+  $("setHols").value = hols(); $("setHols").onchange = e => { write(HOLS, e.target.value); draw(); };
   $("setStyle").value = window.OrganizerStyle.get(); $("setStyle").onchange = e => { window.OrganizerStyle.set(e.target.value); draw(); };   // applied at once (style.js)
   // The same list open in another tab: take its changes. Coming back later: redraw, as "tonight" may have moved on.
   addEventListener("storage", e => { if (e.key === PEOPLE) { people = loadPeople(); draw(); } if (e.key === KEY) { jobs = load(); dels = loadDels(); hideToast(); draw(); if (openId) fill(); } });
@@ -354,7 +357,7 @@
   setInterval(() => { if (!document.hidden && state === "ok") Sync.run(); }, 60e3);
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});   // ask Chrome not to clear the list when space is short
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("../sw.js", { scope: "../" }).catch(() => {});   // the site's own, so updates load fresh
-  F.start({ jobs: () => jobs, people: () => people.list, family: () => people, setPeople, change, edit, draw, hint: hideToast,
+  F.start({ jobs: () => jobs, people: () => people.list, family: () => people, setPeople, change, edit, draw, holiday, hint: hideToast,
     add: j => { j.pos = C.endPos(jobs); jobs.push(j); }, remove: id => { jobs = jobs.filter(j => j.id !== id); }, usual: () => +usual(), extras: showExtras, day: () => calDay || C.ymd(new Date()), go: d => { calDay = d; peek = false; draw(); } });
   draw();
   const back = Sync.finish();

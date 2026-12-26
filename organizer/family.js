@@ -31,7 +31,7 @@
 
   /* Home and the agenda */
   function drawHome(jobs) {
-    const today = C.ymd(new Date()), day = (d, name) => { const list = C.eventsOn(jobs, d).filter(e => wanted(e.job)); return [el("h3", {}, name), ...(list.length ? list.map(e => el("button", { type: "button", className: "up", onclick: () => view(e.job, e.day) },
+    const today = C.ymd(new Date()), day = (d, name) => { const list = C.eventsOn(jobs, d).filter(e => wanted(e.job)); return [el("h3", {}, name), app.holiday(d), ...(list.length ? list.map(e => el("button", { type: "button", className: "up", onclick: () => view(e.job, e.day) },
       el("span", { className: "t" }, times(e)[0] || times(e)[1]), el("span", { className: "dots" }, ...(people(e.job).length ? people(e.job).map(p => dot(p.colour)) : [dot(everyone())])), el("span", { className: "n" }, e.job.text))) : [el("p", { className: "quiet" }, "Nothing on")])]; };
     const list = C.plan(todo(jobs), new Date()).flatMap(s => s.key === "~~hold" ? [] : s.jobs), MOST = 6;
     const card = (ic, name, go, ...kids) => el("section", { className: "card" }, el("button", { type: "button", className: "cardhead", onclick: go }, el("span", { className: "round" }, icon(ic)), name), ...kids);
@@ -45,7 +45,7 @@
     for (let i = 0; i < away; i++) {
       const d = C.plus(from, i), list = onDay(shown, d), year = d.slice(0, 4) !== today.slice(0, 4);
       const b = el("button", { type: "button", className: "dayhead", onclick: () => edit(null, d) }, el("span", { className: "t" }, long(d, { weekday: "short" }).toUpperCase()), el("span", {}, long(d, { day: "numeric", month: "long", ...(year ? { year: "numeric" } : {}) }), d === today ? el("b", {}, " (Today)") : d === C.plus(today, 1) ? " (Tomorrow)" : "")); b.setAttribute("aria-label", "New event on " + C.dayName(d));
-      out.push(el("section", { className: "day" + (d === today ? " today" : "") }, b, ...list.map(evRow)));
+      out.push(el("section", { className: "day" + (d === today ? " today" : "") }, b, app.holiday(d), ...list.map(evRow)));
     }
     out.push(el("button", { type: "button", className: "older", onclick: () => { away += 30; app.draw(); } }, "Show more days")); $("famAgenda").replaceChildren(...out);
   }
@@ -54,15 +54,15 @@
   function month(grid, days, today, jobs, shown) {
     const MOST = 4, mini = j => { const p = people(j); return p.length ? [...p.slice(0, 2).map(x => dot(x.colour)), p.length > 2 ? "+" : null] : [dot(everyone())]; };
     grid.replaceChildren(...days.slice(0, 7).map(d => el("div", { className: "calhead" }, long(d, { weekday: "short" }))), ...days.map(d => {
-      const list = onDay(jobs, d), b = el("button", { type: "button", className: "monthday" + (d === today ? " today" : "") + (d.slice(0, 7) === shown ? "" : " other"), onclick: () => daySheet(d) }, el("span", { className: "num" }, String(+d.slice(8))),
+      const list = onDay(jobs, d), b = el("button", { type: "button", className: "monthday" + (d === today ? " today" : "") + (d.slice(0, 7) === shown ? "" : " other"), onclick: () => daySheet(d) }, el("span", { className: "num" }, String(+d.slice(8))), app.holiday(d),
         ...list.slice(0, MOST).map(e => el("span", { className: "item" + (e.day ? "" : " deadline") }, ...mini(e.job), " " + e.job.text)), list.length > MOST ? el("span", { className: "more" }, el("i"), el("i"), el("i")) : null);
-      b.setAttribute("aria-label", `${C.dayName(d)}, ${list.length} ${list.length === 1 ? "event" : "events"}`); return b;
+      b.setAttribute("aria-label", `${C.dayName(d)}, ${list.length} ${list.length === 1 ? "event" : "events"}${app.holiday(d) ? ", " + app.holiday(d).textContent : ""}`); return b;
     }));
   }
   let sheet = null;   // the open day list, filled again after each change
   function daySheet(d) {
     const box = popup("sheet"), fill = () => { const list = onDay(app.jobs().filter(wanted), d);
-      box.replaceChildren(el("div", { className: "sheethead" }, el("h2", {}, long(d, { weekday: "long", day: "numeric", month: "long" })), tool("shut", "Close", () => box.close())), el("div", { className: "body" }, ...(list.length ? list.map(e => evRow(e)) : [el("p", { className: "quiet" }, "Nothing on")])),
+      box.replaceChildren(el("div", { className: "sheethead" }, el("h2", {}, long(d, { weekday: "long", day: "numeric", month: "long" })), tool("shut", "Close", () => box.close())), el("div", { className: "body" }, app.holiday(d), ...(list.length ? list.map(e => evRow(e)) : [el("p", { className: "quiet" }, "Nothing on")])),
         el("button", { type: "button", className: "addto", onclick: () => edit(null, d) }, icon("add"), "Add event")); };
     fill(); sheet = fill; box.onclose = () => { sheet = null; box.remove(); }; box.onclick = e => { if (e.target === box && e.clientY < box.getBoundingClientRect().top) box.close(); };
   }

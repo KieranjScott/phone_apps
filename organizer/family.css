@@ -148,3 +148,5 @@ dialog.clock { width: min(330px, calc(100% - 32px)); padding: 0 0 6px; overflow-
 /* A long name is cut short with dots, never allowed to widen the page: that would push the buttons at the right and bottom off the screen */
 html, body { overflow-x: clip; } dialog.page, #syncBox { overflow-x: hidden; } .card, .day, .up, .ev { min-width: 0; max-width: 100%; } .month .monthday { overflow: hidden; } .who { max-width: 100%; }
 .words { overflow-wrap: anywhere; }
+
+.day > .hol, .sheet .hol { padding: 8px 12px 4px 98px; font-size: 1rem; } .sheet .hol { padding-left: 16px; } .card .hol { padding: 4px 0 4px 49px; font-size: 1rem; }

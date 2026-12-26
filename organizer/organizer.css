@@ -141,3 +141,8 @@ body.week .monthday .item, body.week .monthday .more { font-size: 0.82rem; text-
 .allday button { display: block; width: 100%; min-height: 28px; margin: 0 0 2px; padding: 1px 5px; border: 1px solid ButtonBorder; border-left: 5px solid Highlight; background: Canvas; color: inherit; font-size: 0.85rem; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #famHelp, .famhelp #stdHelp { display: none; }
 .famhelp #famHelp { display: block; }
+
+/* A public holiday's name */
+.hol { display: block; min-width: 0; padding: 1px 5px; color: var(--muted); font-size: 0.85rem; font-style: italic; overflow-wrap: anywhere; }
+.monthday .hol { padding: 0 2px; font-size: 0.7rem; line-height: 1.35; overflow: hidden; white-space: nowrap; }
+.tight .hol { padding: 1px 2px; font-size: 0.7rem; }

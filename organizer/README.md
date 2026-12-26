@@ -37,6 +37,8 @@ installed, Chrome treats this page as part of it and says it's already installed
   - Set a start and an end; the duration is worked out from them. Moving the start moves the end too. A new event or job takes as long as Settings says, half an hour to begin with.
   - The date is the only difference between an event and a task. With one, it's an event on the calendar; without one, it's a task in **To do**, to be ticked off. Removing the date (which also ends any repeat) turns an event into a task. In the other styles, events made in the family calendar stay out of List while they have a date.
   - **Reminders are saved but don't go off yet.** That needs the Google Calendar connection.
+- **Public holidays** show by name on the calendar in every page style. ⚙ **Settings** has: don't show, New Zealand, or New Zealand and Canterbury (Christchurch's Show Day); each device remembers its own. They're worked out in `core.js`, not fetched, and aren't events, so they never sync. Matariki's dates come from the 2022 Act and run to 2052. One at a weekend also shows on the weekday it moves to, marked "observed".
+- **Times** are plain clock times with no time zone, so a 4 pm event stays at 4 pm when daylight saving starts or ends. Today and now come from the device's own clock.
 - **?** opens the help. Keep it in step with this file when something changes.
 - **Let it go** is for a job you've decided not to do. It leaves the list, and can be put back from **Show finished**.
 - **On hold** jobs sit in their own group at the end of List and stay off the calendar, keeping any times they had.

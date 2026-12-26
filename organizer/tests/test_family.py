@@ -110,6 +110,11 @@ with sync_playwright() as p:
         for n in ("Agenda", "Day", "3-day", "5-day", "7-day", "Month"): pg.get_by_role("button", name=n, exact=True).click(); shot("long_" + n)
         pg.locator(".monthday[aria-label^='Sun 27']").click(); pg.wait_for_timeout(300); shot("long_sheet"); act("Close")
         pg.evaluate("k => { localStorage['organizer.jobs.v1'] = k; }", keep); pg.reload()
+        # Public holidays: in every view, and changed or hidden in Settings. Boxing Day 2026 moves to Monday the 28th
+        pg.locator("nav [data-sched=calendar]").click(); see = lambda: pg.locator("#cal .hol:visible").all_inner_texts()
+        for n in ("Agenda", "3-day", "5-day", "7-day", "Month"): pg.get_by_role("button", name=n, exact=True).click(); pg.evaluate("scrollTo(0, 0)"); pg.wait_for_timeout(80); shot("hol_" + n); assert any("Day" in x for x in see()), (n, see())
+        assert "Boxing Day (observed)" in see() and "Boxing Day (observed)" in pg.locator(".monthday[aria-label^='Mon 28']").get_attribute("aria-label"); pg.locator(".monthday[aria-label^='Mon 28']").click(); assert "Boxing Day (observed)" in top().inner_text(); pg.wait_for_timeout(300); shot("hol_sheet"); act("Close"); pg.click("#famHomeBtn"); assert "Boxing Day (observed)" in pg.inner_text("#famHome"); shot("hol_home")
+        pg.click("#famMenu"); act("Settings"); pg.locator("#setHols").scroll_into_view_if_needed(); shot("hol_settings"); pg.select_option("#setHols", "no"); pg.click("#sClose"); assert not pg.locator(".hol").count(); pg.reload(); assert not pg.locator(".hol").count(); pg.evaluate("localStorage['organizer.holidays'] = 'canterbury'"); pg.reload()
         # Back to Original: nothing lost, and everything opens there
         pg.evaluate("OrganizerStyle.set('family')"); pg.reload(); pg.click("#famMenu"); act("Settings"); pg.select_option("#setStyle", "original"); pg.click("#sClose"); assert pg.locator("h1").is_visible() and len(jobs()) == 5 and not pg.locator("#famMenu").is_visible(); pg.click("nav [data-sched=calendar]"); assert pg.locator("#calGrid").is_visible()
         assert not errors, errors; cx.close()

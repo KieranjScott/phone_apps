@@ -68,6 +68,26 @@
     const at = e => e.job.whole ? -1 : e.k ? 0 : minutes(e.job.start); return out.sort((a, b) => at(a) - at(b) || byPos(a.job, b.job));
   }
   function nextStart(j, from) { for (let i = 0; i < 4000; i++) { const d = plus(from, i); if (j.rep && j.rep.to && d > j.rep.to) return ""; if (startsOn(j, d)) return d; } return ""; }
+  // New Zealand's public holidays on a day, by name; canty adds Christchurch's Show Day. Matariki's dates are set by law up to 2052
+  // (Te Kāhui o Matariki Public Holiday Act 2022, Schedule 1). A fixed date at a weekend also shows on the weekday it moves to, for people who don't work weekends.
+  const MATARIKI = "0714 0628 0620 0710 0625 0714 0706 0621 0711 0702 0624 0707 0629 0718 0710 0625 0715 0706 0719 0711 0703 0624 0707 0629 0719 0703 0625 0715 0630 0621".split(" ");   // from 2023
+  function easter(y) {   // Easter Sunday
+    const a = y % 19, b = Math.floor(y / 100), c = y % 100, h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30, l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - c % 4) % 7, n = h + l - 7 * Math.floor((a + 11 * h + 22 * l) / 451) + 114;
+    return `${y}-${two(Math.floor(n / 31))}-${two(n % 31 + 1)}`;
+  }
+  const holidayYears = new Map();
+  function holidaysIn(y) {
+    const out = [], add = (d, name) => out.push([d, name]), first = (m, w) => { const d = `${y}-${m}-01`; return plus(d, (w - weekday(d) + 7) % 7); };   // first: the month's first such weekday
+    const fixed = (md, name, pair) => { const d = `${y}-${md}`, w = weekday(d); add(d, name); if (w === 0 || w === 6) add(plus(d, pair || w === 6 ? 2 : 1), name + " (observed)"); };   // Christmas and New Year come in pairs, so a Sunday moves to Tuesday
+    fixed("01-01", "New Year's Day", true); fixed("01-02", "Day after New Year's Day", true); fixed("02-06", "Waitangi Day"); fixed("04-25", "Anzac Day"); fixed("12-25", "Christmas Day", true); fixed("12-26", "Boxing Day", true);
+    add(plus(easter(y), -2), "Good Friday"); add(plus(easter(y), 1), "Easter Monday"); add(first("06", 1), "King's Birthday"); add(plus(first("10", 1), 21), "Labour Day");
+    const m = MATARIKI[y - 2023]; if (m) add(`${y}-${m.slice(0, 2)}-${m.slice(2)}`, "Matariki");
+    const t = first("11", 2); add(plus(t, (5 - weekday(t) + 7) % 7 + 7), "Canterbury Anniversary Day"); return out;   // the second Friday after November's first Tuesday
+  }
+  function holidays(d, canty) {
+    const y = +d.slice(0, 4); if (y < 2023) return []; if (!holidayYears.has(y)) holidayYears.set(y, holidaysIn(y));
+    return holidayYears.get(y).filter(h => h[0] === d && (canty || !h[1].startsWith("Canterbury"))).map(h => h[1]);
+  }
   const th = n => n + (n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
   const every = r => r.n === 1 ? "Every" : r.n === 2 ? "Every other" : "Every " + th(r.n);
   const LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -296,6 +316,6 @@
     return { starts, missed };
   }
 
-  const api = { UNITS, ALERTS, cleanPeople, isEmail, startsOn, eventsOn, nextStart, runsOn, every, unitName, repParts, repNow, repStart, LONG, repName, startName, th, day, isDay, newId, nextHalf, live, autoSchedule, dayBlocks, minutes, at, daysShown, turned, monthName, RANGES, plus, ymd, dayName, clock, LENGTHS, lengthName, total, byPos, endPos, cleanDels, cleanDoc, merge, sameDoc, split, job, clean, slots, slotName, byName, past, place, sorted, warning, plan, hint, same, isBy };
+  const api = { holidays, UNITS, ALERTS, cleanPeople, isEmail, startsOn, eventsOn, nextStart, runsOn, every, unitName, repParts, repNow, repStart, LONG, repName, startName, th, day, isDay, newId, nextHalf, live, autoSchedule, dayBlocks, minutes, at, daysShown, turned, monthName, RANGES, plus, ymd, dayName, clock, LENGTHS, lengthName, total, byPos, endPos, cleanDels, cleanDoc, merge, sameDoc, split, job, clean, slots, slotName, byName, past, place, sorted, warning, plan, hint, same, isBy };
   if (typeof module !== "undefined") module.exports = api; else root.OrganizerCore = api;
 })(typeof window !== "undefined" ? window : globalThis);
