@@ -27,8 +27,8 @@ with sync_playwright() as p:
         assert pg.locator("#jSlots").is_hidden() and pg.inner_text("#jPushText") == "Push it to roughly: " + slot; pg.click("#jClose")
     # What's typed survives the page being closed; then one job per line
     pg.fill("#box", "half typed"); pg.reload(); assert pg.input_value("#box") == "half typed"
-    pg.fill("#box", "Water the plants\nWash the car\n\nReturn library books at 7 tonight\n<img src=x onerror=alert(1)>\nFix the gate\nSort the shed"); pg.click("#add")
-    assert words("#dumpList") == ["Water the plants", "Wash the car", "Return library books at 7 tonight", "<img src=x onerror=alert(1)>", "Fix the gate", "Sort the shed"] and pg.input_value("#box") == ""
+    pg.fill("#box", "Water the plants\nWash the car\n\nReturn library books by 7 tonight\n<img src=x onerror=alert(1)>\nFix the gate\nSort the shed"); pg.click("#add")
+    assert words("#dumpList") == ["Water the plants", "Wash the car", "Return library books by 7 tonight", "<img src=x onerror=alert(1)>", "Fix the gate", "Sort the shed"] and pg.input_value("#box") == ""
     # Drag the first job below the second, and it's remembered
     g = pg.locator("#dumpList .grip"); a = g.nth(0).bounding_box(); c = g.nth(1).bounding_box()
     pg.mouse.move(a["x"] + 20, a["y"] + 20); pg.mouse.down(); pg.mouse.move(c["x"] + 20, c["y"] + 44, steps=8); pg.mouse.up()
@@ -41,10 +41,10 @@ with sync_playwright() as p:
     # Plan: the time that was said is offered; must goes above nice
     pg.click("nav [data-view=plan]")
     push("Wash the car", "Tonight", "Nice to get done"); push("Water the plants", "Tomorrow morning")
-    pg.locator("#planList .words", has_text="library").click(); assert "today, 7:00 pm" in pg.inner_text("#jHint")
+    pg.locator("#planList .words", has_text="library").click(); assert "finish by today, 7:00 pm" in pg.inner_text("#jHint")
     pg.click("#jHint"); assert pg.input_value("#jBy") == "2026-12-26T19:00"; pg.get_by_label("Must be done").check(); shot("2_job"); pg.click("#jClose")
     assert pg.locator("#planList h2").all_inner_texts() == ["Tonight", "Tomorrow morning", "Not sorted yet"]
-    assert words("#planList")[:2] == ["Return library books at 7 tonight", "Wash the car"]; pg.locator("#undo").wait_for(state="hidden"); shot("3_plan")
+    assert words("#planList")[:2] == ["Return library books by 7 tonight", "Wash the car"]; pg.locator("#undo").wait_for(state="hidden"); shot("3_plan")
     pg.emulate_media(color_scheme="dark"); shot("4_plan_dark"); pg.emulate_media(color_scheme="light")
     # Rewording is kept when a rough time is tapped straight after
     pg.locator("#planList .words", has_text="Fix the gate").click(); pg.click("#jEdit"); pg.fill("#jText", "Fix the front gate"); pg.click("#jPush"); pg.locator("#jSlots").get_by_text("Later", exact=True).click(); assert pg.inner_text("#jobTitle") == "Fix the front gate"; pg.click("#jClose")
@@ -78,6 +78,24 @@ with sync_playwright() as p:
     pg.locator("#planList .words", has_text="library").click(); pg.select_option("#jMins", "15"); shot("19_job_duration"); pg.click("#jCloseTop")
     t = pg.inner_text("#planList"); assert "This morning · 1½ hours" in t and "From earlier · 15 min" in t and "Nice to get done · 1½ hours" in t and "Later\n" in t; shot("20_durations")
     size("Compact"); assert set(pg.evaluate("[...document.querySelectorAll('#planList li')].map(x => x.offsetHeight <= 36)")) == {True} and pg.evaluate("document.documentElement.scrollWidth <= innerWidth"); shot("21_durations_compact"); size("Standard")
+    # Calendar on a phone: place a job by tapping it, then a time; a drag moves it 15 minutes at a time; overlaps sit side by side
+    pg.click("[data-sched=calendar]"); assert "Sun 27 Dec (today)" in pg.inner_text("#calName") and pg.locator(".calday").count() == 1 and pg.locator("#planList").is_hidden()
+    def place(text, hour): pg.click("#trayBtn"); pg.locator("#tray button", has_text=text).click(); assert text in pg.inner_text("#placing"); pg.locator(".calday").click(position={"x": 150, "y": (hour - 6) * 52 + 10}, force=True)
+    place("Wash the car", 9); assert "9:00 am, 1½ hours" in pg.locator(".block", has_text="Wash the car").inner_text() and pg.locator("#placing").is_hidden()
+    place("Sort the shed", 14); box = lambda t: pg.locator(".block", has_text=t).bounding_box(); assert abs(box("Wash the car")["height"] - 76) < 2 and abs(box("Sort the shed")["height"] - 24) < 2
+    pg.locator(".block", has_text="Sort the shed").scroll_into_view_if_needed(); gr = pg.locator(".block", has_text="Sort the shed").locator(".grip").bounding_box(); x, y = gr["x"] + 10, gr["y"] + 10
+    pg.mouse.move(x, y); pg.mouse.down(); pg.mouse.move(x, y - 52 * 3, steps=6); pg.mouse.move(x, y - 52 * 4.25, steps=4); pg.mouse.up(); assert "9:45 am" in pg.locator(".block", has_text="Sort the shed").inner_text()
+    assert box("Wash the car")["width"] < 170 and box("Sort the shed")["x"] > box("Wash the car")["x"] + 100
+    pg.locator(".block", has_text="Sort the shed").locator(".grip").press("ArrowDown"); assert "10:00 am" in pg.locator(".block", has_text="Sort the shed").inner_text(); pg.evaluate("scrollTo(0, 0)"); shot("22_calendar_day"); assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    # Tapping one opens it; a rough time takes it off the calendar; yesterday shows the deadline
+    pg.locator(".block .words", has_text="Sort the shed").click(); assert pg.input_value("#jStart") == "2026-12-27T10:00"; shot("23_job_start"); pg.click("#jPush"); pg.locator("#jSlots").get_by_text("Later", exact=True).click(); assert pg.input_value("#jStart") == ""; pg.click("#jCloseTop"); assert pg.locator(".block").count() == 1
+    pg.click("#calBack"); assert "finish by 7:00 pm" in pg.inner_text(".due"); pg.click("#calToday")
+    # A wide screen shows the week, and a job can be dragged to another day
+    pg.set_viewport_size({"width": 1280, "height": 900}); pg.locator(".calday").nth(6).wait_for(); assert pg.locator(".calday").count() == 7 and "Mon 21 Dec to Sun 27 Dec" in pg.inner_text("#calName")
+    pg.click("#calNext"); pg.click("#calBack"); gr = pg.locator(".block .grip").bounding_box(); to = pg.locator(".calday").nth(4).bounding_box(); pg.mouse.move(gr["x"] + 5, gr["y"] + 10); pg.mouse.down(); pg.mouse.move(to["x"] + 60, gr["y"] + 10, steps=8); pg.mouse.up()
+    assert pg.locator(".calday").nth(4).locator(".block").count() == 1 and "9:00 am" in pg.inner_text(".block"); pg.evaluate("scrollTo(0, 0)"); shot("24_calendar_week"); pg.click("#undo"); assert pg.locator(".calday").nth(6).locator(".block").count() == 1
+    pg.set_viewport_size({"width": 390, "height": 844}); pg.reload(); assert pg.locator("#cal").is_visible(); pg.click("[data-sched=list]"); assert "Start today, 9:00 am" in pg.inner_text("#planList")
+    push("Wash the car", "This morning"); assert "Start" not in pg.inner_text("#planList")
     # Settings and help open, and their Close stays in reach at the bottom of a scroll
     pg.set_viewport_size({"width": 360, "height": 560}); shot("16_narrow"); assert pg.evaluate("new Set([...document.querySelectorAll('nav button')].map(b => b.offsetTop)).size") == 1 and pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
     pg.click("#helpBtn"); shot("17_help"); pg.evaluate("helpBox.scrollTop = 9999"); pg.click("#hClose"); pg.click("#setBtn"); shot("18_settings"); pg.evaluate("syncBox.scrollTop = 9999"); pg.click("#sClose"); assert not pg.locator("dialog[open]").count(); pg.set_viewport_size({"width": 390, "height": 844})

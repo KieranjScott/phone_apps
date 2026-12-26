@@ -1,7 +1,9 @@
 // Organizer: the jobs and the rules for sorting them. No screen code, so it can be tested on its own.
 // A job: { id, text, kind: "" | "must" | "nice", by: "" | "2026-12-26T19:00", slot: null | {d, p}, done, gone, made, mod, pos }
-// mins: how long it takes; 0 = none given, just a placeholder. It sits straight after kind so that, when two copies tie,
-// the one from a device still on a version without durations loses (see merge).
+// start: when you'll do it, as a date and time; this is what the calendar shows. A job has a start or a slot, never both.
+// by: when it has to be finished. mins: how long it takes; 0 = none given, just a placeholder.
+// mins and start sit straight after kind so that, when two copies tie,
+// the one from a device still on a version without them loses (see merge).
 // mod: when it was last changed, so the newest version wins when devices sync. pos: its place in the list.
 // done: when it was finished or let go (0 = still to do). gone: true if it was let go rather than done.
 // A slot is a rough time: a day (d) and a part of it (p). It's never a deadline; only "by" is.
@@ -25,14 +27,14 @@
   const split = t => String(t).split(/\r?\n/).map(s => s.replace(/^\s*[-*•]\s+/, "").trim().slice(0, 500)).filter(Boolean);
   let last = 0;
   const newId = () => Date.now().toString(36) + (last++).toString(36) + Math.random().toString(36).slice(2, 8);
-  const job = (text, now, pos) => ({ id: newId(), text, kind: "", mins: 0, by: "", slot: null, done: 0, gone: false, made: +now, mod: +now, pos: pos || 0 });
+  const job = (text, now, pos) => ({ id: newId(), text, kind: "", mins: 0, start: "", by: "", slot: null, done: 0, gone: false, made: +now, mod: +now, pos: pos || 0 });
 
   // Saved data is checked on the way in: anything that isn't a proper job is dropped.
   function clean(list) {
     const seen = new Set(), num = v => typeof v === "number" && isFinite(v) && v > 0 ? v : 0;
     return (Array.isArray(list) ? list : []).filter(j => j && typeof j.id === "string" && typeof j.text === "string" && j.text.trim() && !seen.has(j.id) && seen.add(j.id)).map((j, i) => ({
-      id: j.id, text: j.text.slice(0, 500), kind: ["must", "nice"].includes(j.kind) ? j.kind : "", mins: Number.isInteger(j.mins) && j.mins > 0 && j.mins <= 10080 ? j.mins : 0, by: isBy(j.by) ? j.by : "",
-      slot: j.slot && NODAY.includes(j.slot.p) ? { d: "", p: j.slot.p } : j.slot && PARTS.includes(j.slot.p) && isDay(j.slot.d) ? { d: j.slot.d, p: j.slot.p } : null,
+      id: j.id, text: j.text.slice(0, 500), kind: ["must", "nice"].includes(j.kind) ? j.kind : "", mins: Number.isInteger(j.mins) && j.mins > 0 && j.mins <= 10080 ? j.mins : 0, start: isBy(j.start) ? j.start : "", by: isBy(j.by) ? j.by : "",
+      slot: isBy(j.start) ? null : j.slot && NODAY.includes(j.slot.p) ? { d: "", p: j.slot.p } : j.slot && PARTS.includes(j.slot.p) && isDay(j.slot.d) ? { d: j.slot.d, p: j.slot.p } : null,
       done: num(j.done), gone: !!num(j.done) && j.gone === true, made: num(j.made), mod: num(j.mod), pos: typeof j.pos === "number" && isFinite(j.pos) ? j.pos : i })).sort(byPos);
   }
   const byPos = (a, b) => a.pos - b.pos || (a.id < b.id ? -1 : 1);
@@ -100,15 +102,17 @@
   const past = (s, now) => !!s && !NODAY.includes(s.p) && slotEnd(s) <= now;
   const slotOfBy = by => { const h = +by.slice(11, 13); return { d: by.slice(0, 10), p: h < 12 ? "am" : h < 17 ? "pm" : "eve" }; };
   // Where a job sits in the plan: where you pushed it, or else the part of the day its set time falls in.
-  const place = j => j.slot || (j.by ? slotOfBy(j.by) : null);
-  const sorted = j => !!(j.kind || j.by || j.slot);
+  const place = j => j.start ? slotOfBy(j.start) : j.slot || (j.by ? slotOfBy(j.by) : null);
+  const sorted = j => !!(j.kind || j.by || j.slot || j.start);
 
   // Only "must" jobs ever warn.
   function warning(j, now) {
-    if (j.kind !== "must" || !j.by || j.done) return "";
-    const left = new Date(j.by) - now;
-    if (left <= 0) return "Time has passed";
-    if (left <= SOON) return "Coming up soon";
+    if (j.kind !== "must" || !(j.by || j.start) || j.done) return "";
+    const from = j.start && new Date(j.start), end = from && +from + j.mins * 60e3, due = j.by ? +new Date(j.by) : end;
+    if (due <= now) return "Time has passed";
+    if (from && j.by && end > due) return "Planned for later than its time";
+    if ((j.by ? due : +from) - now <= SOON) return "Coming up soon";
+    if (from) return "";
     const s = j.slot; if (!s || s.p === "now") return "";
     if (s.p === "later") return "Planned for later than its time";
     const start = day(s.d); start.setHours({ am: 0, pm: 12, eve: 17, week: 0 }[s.p]); if (s.p === "week") return "";
@@ -128,12 +132,13 @@
     }
     const rank = { must: 0, "": 1, nice: 2 };
     const out = [...secs.values()].sort((a, b) => a.key < b.key ? -1 : 1);
-    for (const s of out) if (s.key !== "~new") s.jobs = s.jobs.map((j, i) => [j, i]).sort(([a, x], [b, y]) => rank[a.kind] - rank[b.kind] || (a.by || "~").localeCompare(b.by || "~") || x - y).map(x => x[0]);
+    for (const s of out) if (s.key !== "~new") s.jobs = s.jobs.map((j, i) => [j, i]).sort(([a, x], [b, y]) => rank[a.kind] - rank[b.kind] || (a.start || a.by || "~").localeCompare(b.start || b.by || "~") || x - y).map(x => x[0]);
     return out;
   }
 
   // A day or time said while dumping ("drop the gear off at 7 tonight"). It's only ever offered, never applied by itself.
-  // Counted from when it was said, so "tomorrow" still means the right day later on. Returns {by}, {slot} or null.
+  // Counted from when it was said, so "tomorrow" still means the right day later on. Returns {start}, {by}, {slot} or null:
+  // "by 7" and "before 7" are a deadline, any other time is when it starts.
   function hint(j) {
     const said = new Date(j.made), t = ymd(said), s = " " + j.text.toLowerCase().replace(/[’']/g, "'") + " ";
     let d = "", part = "";
@@ -154,11 +159,31 @@
         if (!part && h < 12 && (!d || d === t) && new Date(`${t}T${two(h)}:${min}`) <= said) h += 12;
       }
       if (!d) d = new Date(`${t}T${two(h)}:${min}`) <= said ? plus(t, 1) : t;
-      return { by: `${d}T${two(h)}:${min}` };
+      return { [/\b(by|before)\b/.test(s) ? "by" : "start"]: `${d}T${two(h)}:${min}` };
     }
     return d ? { slot: { d, p: part || (d === t ? "eve" : "am") } } : null;
   }
 
-  const api = { LENGTHS, lengthName, total, byPos, endPos, cleanDels, cleanDoc, merge, sameDoc, split, job, clean, slots, slotName, byName, past, place, sorted, warning, plan, hint, same, isBy };
+  // One day of the calendar: jobs with a start on that day, in minutes from midnight, side by side where they overlap.
+  // A job with no duration is a thin placeholder; it's given room for one line of words.
+  const LINE = 30;
+  function dayBlocks(jobs, d) {
+    const out = jobs.filter(j => !j.done && j.start.slice(0, 10) === d).map(j => { const from = minutes(j.start); return { job: j, from, to: Math.min(1440, from + Math.max(j.mins, LINE)), lane: 0, lanes: 1 }; })
+      .sort((a, b) => a.from - b.from || b.to - a.to || byPos(a.job, b.job));
+    let group = [], ends = [], until = -1;
+    const close = () => { for (const b of group) b.lanes = ends.length; group = []; ends = []; };
+    for (const b of out) {
+      if (b.from >= until) close();
+      let lane = ends.findIndex(e => e <= b.from); if (lane < 0) lane = ends.length;
+      ends[lane] = b.to; b.lane = lane; group.push(b); until = Math.max(...ends);
+    }
+    close(); return out;
+  }
+  const minutes = t => +t.slice(11, 13) * 60 + +t.slice(14);
+  const at = (d, m) => { m = Math.max(0, Math.min(1425, m)); return `${d}T${two(Math.floor(m / 60))}:${two(m % 60)}`; };
+  // The days on show: just that one, or its whole week from Monday.
+  const daysShown = (d, week) => week ? [0, 1, 2, 3, 4, 5, 6].map(i => plus(d, i - (day(d).getDay() + 6) % 7)) : [d];
+
+  const api = { dayBlocks, minutes, at, daysShown, plus, ymd, dayName, clock, LENGTHS, lengthName, total, byPos, endPos, cleanDels, cleanDoc, merge, sameDoc, split, job, clean, slots, slotName, byName, past, place, sorted, warning, plan, hint, same, isBy };
   if (typeof module !== "undefined") module.exports = api; else root.OrganizerCore = api;
 })(typeof window !== "undefined" ? window : globalThis);

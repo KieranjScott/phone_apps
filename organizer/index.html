@@ -22,7 +22,17 @@
     <p id="hearing" role="status" hidden></p>
     <div id="dumpList"></div>
   </section>
-  <section id="plan" hidden><div id="planList"></div></section>
+  <section id="plan" hidden>
+    <div class="row switch" role="group" aria-label="Schedule view"><button type="button" data-sched="list">List</button><button type="button" data-sched="calendar">Calendar</button></div>
+    <div id="planList"></div>
+    <div id="cal" hidden>
+      <div class="row calnav"><button type="button" id="calBack" aria-label="Earlier">‹</button><button type="button" id="calToday">Today</button><button type="button" id="calNext" aria-label="Later">›</button><b id="calName"></b></div>
+      <button type="button" class="chev" id="trayBtn" aria-expanded="false" aria-controls="tray"><span class="mark"></span><span id="trayName"></span></button>
+      <div id="tray" class="chevbody" hidden></div>
+      <p id="placing" role="status" hidden><span id="placingText"></span> <button type="button" id="placeCancel">Cancel</button></p>
+      <div id="calGrid"></div>
+    </div>
+  </section>
   <section id="doneArea"><label class="tap"><input type="checkbox" id="showDone"> <span id="doneLabel"></span></label><div id="doneList"></div></section>
   <section id="syncArea"><p id="syncText" role="status"></p><div class="row"><button type="button" id="syncGo"></button><button type="button" id="syncOther" hidden></button></div></section>
 </main>
@@ -53,10 +63,13 @@
     <li><b>Must be done</b> goes first. With a set time, it warns you 2 hours before.</li>
     <li><b>Nice to get done</b> goes last, and never warns.</li>
     <li><b>How long will it take?</b> adds up beside each heading. Jobs without one count as zero.</li>
+    <li><b>Start at</b> is when you'll do it. <b>Finish by</b> is a deadline.</li>
     <li><b>Push it to roughly</b> is a rough time, not a deadline. <b>ASAP</b> stays at the top until it's done or moved.</li>
     <li><b>Let it go</b> is for deciding not to do it. One less thing.</li>
   </ul>
   <p>Jobs whose rough time has gone by wait under <b>From earlier</b>. Done or let-go jobs can be put back from <b>Show finished</b>.</p>
+  <h3>Calendar</h3>
+  <p>In Schedule, tap <b>Calendar</b> to see jobs by time of day: one day on a phone, a week on a wide screen. Open <b>Jobs without a start time</b>, tap a job, then tap a time to place it. Drag ≡ on a job to move it, or tap it to change it. A dashed line is a deadline.</p>
   <h3>Settings</h3>
   <p>⚙&#xFE0E; has the <b>Standard</b> and <b>Compact</b> views, and syncing between your devices.</p>
   <h3>Security and privacy</h3>
@@ -74,8 +87,10 @@
   </fieldset>
   <label for="jMins">How long will it take?</label>
   <select id="jMins"></select>
-  <label for="jBy">By a set time (optional)</label>
-  <div class="row"><input type="datetime-local" id="jBy"><button type="button" id="jByClear">Clear</button></div>
+  <label for="jStart">Start at (shows in the calendar)</label>
+  <div class="row when"><input type="datetime-local" id="jStart"><button type="button" id="jStartClear">Clear</button></div>
+  <label for="jBy">Finish by (a deadline)</label>
+  <div class="row when"><input type="datetime-local" id="jBy"><button type="button" id="jByClear">Clear</button></div>
   <button type="button" class="chev" id="jPush" aria-expanded="false" aria-controls="jSlots"><span class="mark"></span><span id="jPushText"></span></button>
   <div id="jSlots" class="chevbody" hidden></div>
   <div class="row foot"><button type="button" id="jGo">Let it go</button><button type="button" id="jDelete">Delete</button><button type="button" id="jClose">Close</button></div>

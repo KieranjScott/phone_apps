@@ -2,7 +2,7 @@
 // them: your voice while Speak is on (see speak.js), and the list itself if you turn on Google Drive sync (see sync.js).
 (function () {
   "use strict";
-  const C = window.OrganizerCore, KEY = "organizer.jobs.v1", DELS = "organizer.dels.v1", DRAFT = "organizer.draft", VIEW = "organizer.view", SIZE = "organizer.size";
+  const C = window.OrganizerCore, KEY = "organizer.jobs.v1", DELS = "organizer.dels.v1", DRAFT = "organizer.draft", VIEW = "organizer.view", SIZE = "organizer.size", SCHED = "organizer.schedule";
   const $ = id => document.getElementById(id);
   const read = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const write = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } };
@@ -41,7 +41,8 @@
   function row(j, grip) {
     const now = new Date(), w = C.warning(j, now), bits = [];
     if (!j.done) {
-      if (j.kind || j.by) bits.push(({ must: "Must be done", nice: "Nice to get done", "": "Set time" })[j.kind] + (j.by ? (j.kind ? " by " : ": ") + C.byName(j.by, now) : ""));
+      if (j.kind || j.by) bits.push(({ must: "Must be done", nice: "Nice to get done", "": "Finish" })[j.kind] + (j.by ? " by " + C.byName(j.by, now) : ""));
+      if (j.start) bits.unshift("Start " + C.byName(j.start, now));
       if (j.mins) bits.push(C.lengthName(j.mins));
     }
     const tick = el("input", { type: "checkbox", checked: !!j.done, onchange: () => change(() => edit(j, { done: j.done ? 0 : Date.now(), gone: false }), j.done ? "Put back" : "Done") });
@@ -92,11 +93,13 @@
     $("planList").replaceChildren(...secs.flatMap(s => {
       const out = [el("h2", {}, s.name, C.total(s.jobs) ? el("span", { className: "quiet" }, " · " + C.lengthName(C.total(s.jobs))) : null)], slipped = s.key === "!" ? s.jobs.filter(j => j.kind !== "must") : [];
       out.push(el("ul", {}, ...s.jobs.map(j => row(j))));
-      if (slipped.length) out.push(el("p", {}, el("button", { type: "button", onclick: () => change(() => slipped.forEach(j => edit(j, { slot: next })), "Moved to " + C.slotName(next, now)) },
+      if (slipped.length) out.push(el("p", {}, el("button", { type: "button", onclick: () => change(() => slipped.forEach(j => edit(j, { slot: next, start: "" })), "Moved to " + C.slotName(next, now)) },
         `Move ${slipped.length === s.jobs.length ? "these" : "the ones that aren't a must"} to ${C.slotName(next, now)}`)));
       return out;
     }));
     if (!secs.length) $("planList").append(el("p", { className: "quiet" }, "Nothing to schedule yet. Put some jobs on the Add page."));
+
+    calendar(now, view === "plan");
 
     const done = jobs.filter(j => j.done).sort((a, b) => b.done - a.done);
     $("doneArea").hidden = !done.length; $("doneLabel").textContent = `Show finished (${done.length})`;
@@ -121,14 +124,14 @@
   function show(j) { openId = j.id; hideToast(); push(false); editing(false); fill(); $("job").showModal(); $("job").scrollTop = 0; $("jClose").focus(); }
   function fill() {
     const j = current(), now = new Date(); if (!j) { $("job").close(); return; }
-    $("jobTitle").textContent = $("jText").value = j.text; $("jBy").value = j.by;
+    $("jobTitle").textContent = $("jText").value = j.text; $("jBy").value = j.by; $("jStart").value = j.start;
     for (const r of document.getElementsByName("kind")) r.checked = r.value === j.kind;
     $("jMins").replaceChildren(...[...new Set([...C.LENGTHS, j.mins])].sort((a, b) => a - b).map(m => el("option", { value: m, selected: m === j.mins }, m ? C.lengthName(m) : "No duration")));
-    const h = j.by || j.slot ? null : C.hint(j);
+    const h = j.by || j.slot || j.start ? null : C.hint(j);
     $("jHint").hidden = !h;
-    if (h) { $("jHint").textContent = "You said: " + (h.by ? C.byName(h.by, now) : C.slotName(h.slot, now)) + ". Use it"; $("jHint").onclick = () => { change(() => edit(current(), h)); fill(); }; }
+    if (h) { $("jHint").textContent = "You said: " + (h.by || h.start ? (h.by ? "finish by " : "start ") + C.byName(h.by || h.start, now) : C.slotName(h.slot, now)) + ". Use it"; $("jHint").onclick = () => { change(() => edit(current(), h)); fill(); }; }
     const list = C.slots(now); if (j.slot && !list.some(s => C.same(s, j.slot))) list.unshift(j.slot);
-    const b = (s, name) => { const x = el("button", { type: "button", className: "slot", onclick: () => { commitText(); change(() => edit(current(), { slot: s })); push(false); fill(); $("jPush").focus({ preventScroll: true }); } }, name); x.setAttribute("aria-pressed", String(!!s && C.same(s, j.slot))); return x; };
+    const b = (s, name) => { const x = el("button", { type: "button", className: "slot", onclick: () => { commitText(); change(() => edit(current(), { slot: s, start: "" })); push(false); fill(); $("jPush").focus({ preventScroll: true }); } }, name); x.setAttribute("aria-pressed", String(!!s && C.same(s, j.slot))); return x; };
     $("jPushText").textContent = "Push it to roughly" + (j.slot ? ": " + C.slotName(j.slot, now) : "…");
     $("jSlots").replaceChildren(...list.map(s => b(s, C.slotName(s, now))), ...(j.slot ? [b(null, "No time")] : []));
   }
@@ -139,6 +142,10 @@
   $("jEdit").onclick = () => { editing(true); $("jText").focus(); };
   for (const r of document.getElementsByName("kind")) r.onchange = () => { change(() => edit(current(), { kind: r.value })); };
   $("jBy").onchange = e => { const v = e.target.value; if (!v || C.isBy(v)) change(() => edit(current(), { by: v })); };
+  // A start time replaces a rough time, and the other way round.
+  const startAt = (j, v) => edit(j, v ? { start: v, slot: null } : { start: "" });
+  $("jStart").onchange = e => { const v = e.target.value; if (!v || C.isBy(v)) { change(() => startAt(current(), v)); if (v) $("jPushText").textContent = "Push it to roughly…"; } };
+  $("jStartClear").onclick = () => { change(() => startAt(current(), "")); fill(); };
   $("jMins").onchange = e => { change(() => edit(current(), { mins: +e.target.value })); };
   $("jByClear").onclick = () => { change(() => edit(current(), { by: "" })); fill(); };
   // Deciding not to do something counts as dealing with it. It stays under "Show finished", so it can be put back.
@@ -146,6 +153,73 @@
   $("jDelete").onclick = () => { const id = openId; change(() => { jobs = jobs.filter(j => j.id !== id); }, "Deleted"); openId = ""; $("job").close(); };
   $("jCloseTop").onclick = $("jClose").onclick = () => $("job").close();
   $("job").onclose = () => { commitText(); openId = ""; };
+
+  // The calendar: Schedule's other view. One day on a narrow screen; the whole week, from Monday, on a wide one.
+  const HOUR = 52, SNAP = 15;   // pixels an hour (the same as --hour in organizer.css); minutes a dragged job jumps by
+  let calDay = "", placing = "", first = 6;
+  const wide = matchMedia("(min-width: 900px)");
+  function calendar(now, showing) {
+    const on = read(SCHED) === "calendar", today = C.ymd(now), week = wide.matches;
+    for (const b of document.querySelectorAll("[data-sched]")) b.setAttribute("aria-pressed", String((b.dataset.sched === "calendar") === on));
+    $("planList").hidden = on; $("cal").hidden = !on; document.body.classList.toggle("week", on && showing && week);
+    if (!on || !showing) { $("calGrid").replaceChildren(); return; }
+    const days = C.daysShown(calDay || today, week), open = jobs.filter(j => !j.done);
+    $("calName").textContent = week ? C.dayName(days[0]) + " to " + C.dayName(days[6]) : C.dayName(days[0]) + (days[0] === today ? " (today)" : "");
+
+    const loose = C.plan(jobs, now).flatMap(s => s.jobs).filter(j => !j.start), pick = open.find(j => j.id === placing);
+    if (!pick) placing = "";
+    $("trayName").textContent = `Jobs without a start time (${loose.length})`;
+    $("tray").replaceChildren(...loose.map(j => el("button", { type: "button", onclick: () => { placing = j.id; tray(false); hideToast(); draw(); } }, j.text + (j.mins ? " · " + C.lengthName(j.mins) : ""))));
+    $("placing").hidden = !pick; if (pick) $("placingText").textContent = "Tap a time for: " + pick.text;
+
+    // 6 am to 11 pm, stretched if anything falls outside that.
+    const blocks = days.map(d => C.dayBlocks(jobs, d)), dues = days.map(d => open.filter(j => !j.start && j.by.slice(0, 10) === d));
+    const marks = [...blocks.flat().flatMap(b => [b.from, b.to]), ...dues.flat().map(j => C.minutes(j.by))];
+    first = Math.min(6, ...marks.map(m => Math.floor(m / 60))); const end = Math.max(23, ...marks.map(m => Math.ceil(m / 60)));
+    const y = m => (m / 60 - first) * HOUR + "px", tall = (end - first) * HOUR + "px", grid = $("calGrid");
+    grid.className = pick ? "placing" : ""; grid.style.gridTemplateColumns = `var(--times) repeat(${days.length}, minmax(0, 1fr))`;
+    const times = el("div", { className: "times" }); times.style.height = tall;
+    for (let h = first + 1; h < end; h++) { const t = el("span", {}, `${h % 12 || 12} ${h < 12 ? "am" : "pm"}`); t.style.top = y(h * 60); times.append(t); }
+    const cols = days.map((d, i) => {
+      const col = el("div", { className: "calday", onclick: e => { if (placing && e.target === col) { const j = { id: placing }; placing = ""; change(() => startAt(j, when(col, e.clientY, 30)), "Placed"); } } });
+      col.dataset.day = d; col.style.height = tall;
+      for (const j of dues[i]) { const b = el("button", { type: "button", className: "due", onclick: () => show(j) }, `${j.text}: finish by ${C.clock(+j.by.slice(11, 13), +j.by.slice(14))}`); b.style.top = y(C.minutes(j.by)); col.append(b); }
+      for (const b of blocks[i]) col.append(block(b, y));
+      if (d === today) { const n = el("div", { className: "nowline" }); n.style.top = y(now.getHours() * 60 + now.getMinutes()); col.append(n); }
+      return col;
+    });
+    grid.replaceChildren(...(week ? [el("span"), ...days.map(d => el("div", { className: "calhead" + (d === today ? " today" : "") }, C.dayName(d)))] : []), times, ...cols);
+  }
+  // The time at a height in a day's column, to the nearest step at or above it.
+  const when = (col, y, step) => C.at(col.dataset.day, Math.floor(((y - col.getBoundingClientRect().top) / HOUR + first) * 60 / step + 1e-6) * step);
+  function block(b, y) {
+    const j = b.job, w = C.warning(j, new Date()), time = C.clock(+j.start.slice(11, 13), +j.start.slice(14));
+    const words = el("button", { type: "button", className: "words", onclick: () => { if (placing) return; show(j); } }, j.text, el("span", { className: "quiet" }, ` ${time}${j.mins ? ", " + C.lengthName(j.mins) : ""}`), w ? el("span", { className: "warn" }, " " + w) : null);
+    const grip = el("button", { type: "button", className: "grip" }, "≡"); grip.setAttribute("aria-label", "Move: " + j.text);
+    const box = el("div", { className: "block" + (j.kind === "must" ? " must" : "") }, words, grip); box.dataset.id = j.id;
+    box.style.top = y(b.from); box.style.height = (b.to - b.from) / 60 * HOUR - 2 + "px"; box.style.left = b.lane / b.lanes * 100 + "%"; box.style.width = 100 / b.lanes + "%";
+    // Drag ≡ up, down or to another day; or press the arrow keys on it.
+    let from = 0, to = "";
+    grip.onpointerdown = e => { e.preventDefault(); grip.setPointerCapture(e.pointerId); dragging = true; to = ""; from = e.clientY - box.getBoundingClientRect().top; box.classList.add("moving"); };
+    grip.onpointermove = e => { if (!dragging) return;
+      const cols = [...document.querySelectorAll(".calday")], col = cols.find(c => { const r = c.getBoundingClientRect(); return e.clientX >= r.left && e.clientX < r.right; }) || box.parentNode;
+      to = when(col, e.clientY - from + SNAP / 120 * HOUR, SNAP);
+      if (C.minutes(to) < first * 60) to = C.at(col.dataset.day, first * 60);
+      if (col !== box.parentNode) { col.append(box); if (!grip.hasPointerCapture(e.pointerId)) grip.setPointerCapture(e.pointerId); }
+      box.style.top = y(C.minutes(to)); words.querySelector(".quiet").textContent = " " + C.clock(+to.slice(11, 13), +to.slice(14)); };
+    grip.onpointerup = () => { if (!dragging) return; dragging = false; if (to && to !== j.start) change(() => startAt(j, to), "Moved"); else draw(); };
+    grip.onpointercancel = () => { dragging = false; draw(); };
+    grip.onkeydown = e => { const m = { ArrowUp: -SNAP, ArrowDown: SNAP }[e.key]; if (!m) return; e.preventDefault();
+      change(() => startAt(j, C.at(j.start.slice(0, 10), C.minutes(j.start) + m)), "Moved"); const g = document.querySelector(`.block[data-id="${j.id}"] .grip`); if (g) g.focus(); };
+    return box;
+  }
+  function tray(open) { $("tray").hidden = !open; $("trayBtn").setAttribute("aria-expanded", String(open)); }
+  $("trayBtn").onclick = () => tray($("tray").hidden);
+  $("placeCancel").onclick = () => { placing = ""; draw(); };
+  const turn = n => { calDay = C.plus(calDay || C.ymd(new Date()), n * (wide.matches ? 7 : 1)); draw(); };
+  $("calBack").onclick = () => turn(-1); $("calNext").onclick = () => turn(1); $("calToday").onclick = () => { calDay = ""; draw(); };
+  for (const b of document.querySelectorAll("[data-sched]")) b.onclick = () => { write(SCHED, b.dataset.sched); placing = ""; draw(); };
+  wide.addEventListener("change", () => draw());
 
   // The Add box. What's typed is kept until it's added, even if Chrome closes the page.
   $("box").value = read(DRAFT) || "";

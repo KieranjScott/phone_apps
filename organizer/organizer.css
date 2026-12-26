@@ -78,3 +78,30 @@ dialog p { margin: 6px 0; }
 .compact h2 { margin-top: 12px; font-size: 1rem; }
 select { font: inherit; min-height: 44px; padding: 0 8px; display: block; margin: 4px 0 12px; }
 h2 .quiet { font-weight: 400; font-size: 0.9rem; }
+.when { flex-wrap: nowrap; margin: 4px 0 12px; }
+.when input { flex: 1 1 0; min-width: 0; max-width: 300px; padding: 0 6px; }
+/* Calendar: one column a day, --hour high for each hour. Positions are set in app.js from the same number. */
+:root { --hour: 52px; --times: 46px; }
+body.week { max-width: 1240px; }
+.switch { margin-bottom: 12px; }
+.switch [aria-pressed=true] { font-weight: 700; outline: 2px solid Highlight; outline-offset: 1px; }
+.calnav { align-items: center; }
+#tray { grid-template-columns: 1fr; gap: 6px; }
+#tray button { min-height: 44px; text-align: left; overflow-wrap: anywhere; }
+body.week #tray { grid-template-columns: repeat(3, 1fr); }
+#placing { position: sticky; top: 0; z-index: 4; margin: 8px 0; padding: 6px 10px; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: Canvas; border: 2px solid Highlight; }
+#calGrid { display: grid; margin-top: 10px; }
+.calhead { text-align: center; padding: 4px 0; font-size: 0.9rem; }
+.calhead.today { font-weight: 700; }
+.times { position: relative; font-size: 0.78rem; color: var(--muted); }
+.times span { position: absolute; right: 6px; transform: translateY(-50%); white-space: nowrap; }
+.calday { position: relative; min-width: 0; border-left: 1px solid ButtonBorder; border-bottom: 1px solid var(--muted); background: repeating-linear-gradient(to bottom, color-mix(in srgb, CanvasText 25%, Canvas) 0 1px, transparent 1px var(--hour)); }
+.placing .calday { cursor: copy; }
+.block { position: absolute; display: flex; overflow: hidden; background: Canvas; border: 1px solid ButtonBorder; border-left: 5px solid Highlight; }
+.block.moving { z-index: 3; outline: 2px solid Highlight; }
+.block .words { min-height: 0; padding: 1px 5px; font-size: 0.85rem; line-height: 1.25; display: block; overflow: hidden; align-self: stretch; }
+.block.must .words { font-weight: 700; }
+.block .grip { flex: 0 0 36px; min-height: 0; }
+body.week .block .grip { flex-basis: 22px; }
+.due { position: absolute; left: 0; right: 0; border: 0; border-top: 2px dashed var(--warn); padding: 0 4px; min-height: 0; background: none; color: inherit; font-size: 0.78rem; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nowline { position: absolute; left: 0; right: 0; border-top: 2px solid Highlight; pointer-events: none; z-index: 2; }

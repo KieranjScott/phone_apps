@@ -13,12 +13,12 @@ A.equal(C.past({ d: T, p: "am" }, sat), true); A.equal(C.past({ d: T, p: "pm" },
 A.equal(C.past({ d: T, p: "eve" }, new Date(2026, 11, 27, 0, 0)), true); A.equal(C.past({ d: "", p: "later" }, sat), false);
 // Hints
 const h = t => C.hint(J(t));
-A.deepEqual(h("drop the gear off at 7 o'clock tonight"), { by: T + "T19:00" });
+A.deepEqual(h("drop the gear off at 7 o'clock tonight"), { start: T + "T19:00" });
 A.deepEqual(h("be there by 8 tonight"), { by: T + "T20:00" });
 A.deepEqual(h("be packed before 11 tomorrow"), { by: M + "T11:00" });
-A.deepEqual(h("Ring at 7:30pm"), { by: T + "T19:30" });
-A.deepEqual(h("ring Bob at 9am"), { by: M + "T09:00" });          // 9 am has gone, so tomorrow
-A.deepEqual(h("ring Bob at 4"), { by: T + "T16:00" });
+A.deepEqual(h("Ring at 7:30pm"), { start: T + "T19:30" });
+A.deepEqual(h("ring Bob at 9am"), { start: M + "T09:00" });          // 9 am has gone, so tomorrow
+A.deepEqual(h("ring Bob at 4"), { start: T + "T16:00" });
 A.deepEqual(h("pack tonight"), { slot: { d: T, p: "eve" } });
 A.deepEqual(h("tidy up tomorrow afternoon"), { slot: { d: M, p: "pm" } });
 A.deepEqual(h("finish by Friday"), { slot: { d: "2027-01-01", p: "am" } });
@@ -58,4 +58,14 @@ A.equal(C.job("x", sat).mins, 0); A.deepEqual([30, -5, 1.5, "60", 99999, undefin
 A.deepEqual([5, 45, 60, 90, 105, 120, 480].map(C.lengthName), ["5 min", "45 min", "1 hour", "1½ hours", "1 h 45 min", "2 hours", "8 hours"]);
 A.equal(C.total([J("a", { mins: 30 }), J("b"), J("c", { mins: 15 })]), 45);
 const timed = j("t", now, { mins: 30 }), older = Object.assign({}, timed); delete older.mins; A.equal(both(D([timed]), D([older])).jobs[0].mins, 30);
+// Start times: place the job, replace a rough time, and warn only for a must
+A.deepEqual(C.clean([J("x", { start: T + "T10:00", slot: { d: "", p: "later" } })])[0].slot, null); A.deepEqual(C.place(J("x", { start: T + "T18:00" })), { d: T, p: "eve" });
+A.equal(w({ kind: "must", start: T + "T17:00", mins: 60 }), "Coming up soon"); A.equal(w({ kind: "must", start: T + "T15:00", mins: 60 }), "Coming up soon"); A.equal(w({ kind: "must", start: T + "T14:00", mins: 60 }), "Time has passed");
+A.equal(w({ kind: "must", start: T + "T18:30", mins: 60, by: T + "T19:00" }), "Planned for later than its time"); A.equal(w({ kind: "nice", start: T + "T14:00" }), "");
+const st = j("s", now, { start: T + "T18:00" }), was = Object.assign({}, st); delete was.start; A.equal(both(D([st]), D([was])).jobs[0].start, T + "T18:00");
+// The calendar: overlapping jobs side by side, others full width, no duration = a one-line placeholder, nothing past midnight
+const cal = [J("a", { start: T + "T09:00", mins: 120 }), J("b", { start: T + "T10:00", mins: 60 }), J("c", { start: T + "T11:00" }), J("d", { start: T + "T23:45", mins: 90 }), J("done", { start: T + "T09:00", done: 1 }), J("other", { start: M + "T09:00" }), J("none")];
+A.deepEqual(C.dayBlocks(cal, T).map(b => [b.job.text, b.from, b.to, b.lane, b.lanes]), [["a", 540, 660, 0, 2], ["b", 600, 660, 1, 2], ["c", 660, 690, 0, 1], ["d", 1425, 1440, 0, 1]]);
+A.deepEqual(C.daysShown(T, true), ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", T, M]); A.equal(C.daysShown(M, true)[6], M); A.deepEqual(C.daysShown(T), [T]);
+A.equal(C.at(T, -20), T + "T00:00"); A.equal(C.at(T, 2000), T + "T23:45");
 console.log("core: all passed");

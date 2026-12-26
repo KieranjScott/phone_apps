@@ -12,13 +12,15 @@ Address once it's on `main`: `https://kieranjscott.github.io/phone_apps/organize
 
 | Choice | What it means |
 |---|---|
-| Must be done | Goes first in its section. With a set time, it's flagged 2 hours before, when the time has passed, and if it's planned for later than its time |
+| Must be done | Goes first in its section. With a start or finish-by time, it's flagged 2 hours before, when the time has passed, and if it's planned for later than its time |
 | Nice to get done | Goes last in its section. Never warns |
 | How long will it take? | Optional, from 5 minutes to 8 hours. Each Schedule heading shows its total. Without one, a job counts as zero |
 | Push it to roughly… | Tap the chevron to open the choices. A rough time, such as Tonight or Tomorrow morning. Not a deadline |
 | ASAP | Goes to the top of Schedule and stays there until it's done or moved |
-| By a set time | A real date and time. Also places the job if you haven't pushed it anywhere |
+| Start at | When you'll do it. Shows in the calendar. Replaces a rough time, and the other way round |
+| Finish by | A deadline. Also places the job if you haven't pushed it anywhere |
 
+- **Calendar**, inside Schedule, shows jobs with a start time as blocks as tall as their duration, side by side if they overlap: one day on a narrow screen, Monday to Sunday on a wide one. To place a job, open **Jobs without a start time**, tap it, then tap a time. Drag ≡ to move it in steps of 15 minutes. Dashed lines are deadlines.
 - An open job's name and a **Close** button stay at the top while you scroll. **Edit wording** changes it.
 - ⚙ **Settings** has a **Compact view**, with one line per job: long ones are cut short, and a must shows only Must, Soon, Passed or Too late (planned after its time). Each device remembers its own.
 - **?** opens the help. Keep it in step with this file when something changes.
