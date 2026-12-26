@@ -22,7 +22,7 @@
     <div id="aMore" class="chevbody" hidden>
       <p class="quiet">Optional. Goes on every line in the box.</p>
       <label for="aKind">Priority</label>
-      <select id="aKind"><option value="">Not decided</option><option value="must">Must be done</option><option value="nice">Nice to get done</option></select>
+      <select id="aKind"><option value="">Not decided</option><option value="must">Must be done</option><option value="nice">Nice to get done</option><option value="low">Low priority</option><option value="hold">On hold</option></select>
       <label for="aMins">How long will it take?</label>
       <select id="aMins"></select>
       <label for="aSlot">Roughly when</label>
@@ -77,7 +77,8 @@
   <p>Sort jobs when you feel like it. Tap one to choose any of these, or none:</p>
   <ul>
     <li><b>Must be done</b> goes first. With a set time, it warns you 2 hours before.</li>
-    <li><b>Nice to get done</b> goes last, and never warns.</li>
+    <li><b>Nice to get done</b> goes after those, and <b>Low priority</b> after that. Neither warns.</li>
+    <li><b>On hold</b> keeps a job at the bottom of the list and off the calendar until you change it.</li>
     <li><b>How long will it take?</b> adds up beside each heading. Jobs without one count as zero.</li>
     <li><b>Start at</b> is when you'll do it. <b>Finish by</b> is a deadline.</li>
     <li><b>Push it to roughly</b> is a rough time, not a deadline. <b>ASAP</b> stays at the top until it's done or moved.</li>
@@ -86,7 +87,7 @@
   <p>Jobs whose rough time has gone by wait under <b>From earlier</b>. Done or let-go jobs can be put back from <b>Show finished</b>.</p>
   <h3>Calendar</h3>
   <p>Shows jobs by time of day. In ⚙ Settings, choose 1 day, 3 days, a 5 or 7-day week, or a month. Swipe left or right to change the day, week or month (or use the ← → keys), and tap <b>Calendar</b> to come back to today. In a month, tap a day to open it. Open <b>Jobs without a start time</b>, tap a job, then tap a time to place it. Drag ≡ on a job to move it, or tap it to change it (where the columns are too narrow for ≡, tap it). A dashed line is a deadline.</p>
-  <p><b>Auto schedule</b> puts each sorted job in the first gap it fits, between 8 am and 9 pm, keeping to its rough time and deadline. Musts go first. It leaves Later and unsorted jobs alone, and never moves one that has a start time. Inside a job, it places just that one.</p>
+  <p><b>Auto schedule</b> puts each sorted job in the first gap it fits, between 8 am and 9 pm, keeping to its rough time and deadline. Musts go first. It leaves Later, on hold and unsorted jobs alone, and never moves one that has a start time. Inside a job, it places just that one.</p>
   <h3>Settings</h3>
   <p>⚙&#xFE0E; has the <b>Standard</b> and <b>Compact</b> views, and syncing between your devices.</p>
   <h3>Security and privacy</h3>
@@ -101,6 +102,8 @@
     <label class="tap"><input type="radio" name="kind" value=""> Not decided</label>
     <label class="tap"><input type="radio" name="kind" value="must"> Must be done</label>
     <label class="tap"><input type="radio" name="kind" value="nice"> Nice to get done</label>
+    <label class="tap"><input type="radio" name="kind" value="low"> Low priority</label>
+    <label class="tap"><input type="radio" name="kind" value="hold"> On hold</label>
   </fieldset>
   <label for="jMins">How long will it take?</label>
   <select id="jMins"></select>

@@ -41,7 +41,7 @@
   function row(j, grip) {
     const now = new Date(), w = C.warning(j, now), bits = [];
     if (!j.done) {
-      if (j.kind || j.by) bits.push(({ must: "Must be done", nice: "Nice to get done", "": "Finish" })[j.kind] + (j.by ? " by " + C.byName(j.by, now) : ""));
+      if (j.kind || j.by) bits.push(({ must: "Must be done", nice: "Nice to get done", low: "Low priority", hold: "On hold", "": "Finish" })[j.kind] + (j.by ? (["low", "hold"].includes(j.kind) ? ", finish by " : " by ") + C.byName(j.by, now) : ""));
       if (j.start) bits.unshift("Start " + C.byName(j.start, now));
       if (j.mins) bits.push(C.lengthName(j.mins));
     }
@@ -146,7 +146,8 @@
   // A start time replaces a rough time, and the other way round.
   const startAt = (j, v) => edit(j, v ? { start: v, slot: null } : { start: "" });
   $("jStart").onchange = e => { const v = e.target.value; if (!v || C.isBy(v)) { change(() => startAt(current(), v)); if (v) $("jPushText").textContent = "Push it to roughly…"; } };
-  $("jAuto").onclick = () => { const j = current(), start = C.autoSchedule(jobs, new Date(), [j.id]).starts.get(j.id);
+  $("jAuto").onclick = () => { if (current().kind === "hold") { $("jAutoNote").textContent = "It's on hold. Change that first."; return; }
+    const j = current(), start = C.autoSchedule(jobs, new Date(), [j.id]).starts.get(j.id);
     if (start) { change(() => startAt(j, start)); fill(); } $("jAutoNote").textContent = start ? C.byName(start, new Date()) : "No gap found that fits."; };
   $("autoAll").onclick = () => { const { starts, missed } = C.autoSchedule(jobs, new Date()), n = missed.length, fit = n ? `${n} didn't fit` : "";
     if (!starts.size) { toast(fit || "No sorted jobs to place", null); return; }
@@ -172,10 +173,10 @@
     $("calRange").value = chosen(); $("calUp").hidden = !peek;
     $("planList").hidden = on; $("cal").hidden = !on; document.body.classList.toggle("week", on && showing && wide.matches && span !== "1");
     if (!on || !showing) { $("calGrid").replaceChildren(); return; }
-    const days = C.daysShown(calDay || today, span), many = days.length > 1, open = jobs.filter(j => !j.done);
+    const days = C.daysShown(calDay || today, span), many = days.length > 1, open = jobs.filter(C.live);
     $("calName").textContent = span === "month" ? C.monthName(calDay || today) : many ? C.dayName(days[0]) + " to " + C.dayName(days[days.length - 1]) : C.dayName(days[0]) + (days[0] === today ? " (today)" : "");
 
-    const loose = C.plan(jobs, now).flatMap(s => s.jobs).filter(j => !j.start), pick = open.find(j => j.id === placing);
+    const loose = C.plan(jobs, now).flatMap(s => s.jobs).filter(j => !j.start && C.live(j)), pick = open.find(j => j.id === placing);
     if (!pick) placing = "";
     $("trayName").textContent = `Jobs without a start time (${loose.length})`;
     $("tray").replaceChildren(...loose.map(j => el("button", { type: "button", onclick: () => { placing = j.id; tray(false); hideToast(); draw(); } }, j.text + (j.mins ? " · " + C.lengthName(j.mins) : ""))));

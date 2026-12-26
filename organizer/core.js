@@ -1,5 +1,5 @@
 // Organizer: the jobs and the rules for sorting them. No screen code, so it can be tested on its own.
-// A job: { id, text, kind: "" | "must" | "nice", by: "" | "2026-12-26T19:00", slot: null | {d, p}, done, gone, made, mod, pos }
+// A job: { id, text, kind: "" | "must" | "nice" | "low" | "hold", by: "" | "2026-12-26T19:00", slot: null | {d, p}, done, gone, made, mod, pos }
 // start: when you'll do it, as a date and time; this is what the calendar shows. A job has a start or a slot, never both.
 // by: when it has to be finished. mins: how long it takes; 0 = none given, just a placeholder.
 // mins and start sit straight after kind so that, when two copies tie,
@@ -33,7 +33,7 @@
   function clean(list) {
     const seen = new Set(), num = v => typeof v === "number" && isFinite(v) && v > 0 ? v : 0;
     return (Array.isArray(list) ? list : []).filter(j => j && typeof j.id === "string" && typeof j.text === "string" && j.text.trim() && !seen.has(j.id) && seen.add(j.id)).map((j, i) => ({
-      id: j.id, text: j.text.slice(0, 500), kind: ["must", "nice"].includes(j.kind) ? j.kind : "", mins: Number.isInteger(j.mins) && j.mins > 0 && j.mins <= 10080 ? j.mins : 0, start: isBy(j.start) ? j.start : "", by: isBy(j.by) ? j.by : "",
+      id: j.id, text: j.text.slice(0, 500), kind: ["must", "nice", "low", "hold"].includes(j.kind) ? j.kind : "", mins: Number.isInteger(j.mins) && j.mins > 0 && j.mins <= 10080 ? j.mins : 0, start: isBy(j.start) ? j.start : "", by: isBy(j.by) ? j.by : "",
       slot: isBy(j.start) ? null : j.slot && NODAY.includes(j.slot.p) ? { d: "", p: j.slot.p } : j.slot && PARTS.includes(j.slot.p) && isDay(j.slot.d) ? { d: j.slot.d, p: j.slot.p } : null,
       done: num(j.done), gone: !!num(j.done) && j.gone === true, made: num(j.made), mod: num(j.mod), pos: typeof j.pos === "number" && isFinite(j.pos) ? j.pos : i })).sort(byPos);
   }
@@ -119,18 +119,20 @@
     return start > new Date(j.by) ? "Planned for later than its time" : "";
   }
 
-  // The Plan page: [{ key, name, jobs }]. Inside a section: must, then undecided, then nice; then by set time; then as dumped.
+  // The Plan page: [{ key, name, jobs }]. Inside a section: must, undecided, nice, low; then by set time; then as dumped.
+  // Jobs on hold have their own section at the end, whatever their time, and stay off the calendar.
   function plan(jobs, now) {
     const open = jobs.filter(j => !j.done), secs = new Map(), key = s => s.p === "now" ? " " : s.p === "later" ? "9" : s.d + PARTS.indexOf(s.p);
     const put = (k, name, slot, j) => { if (!secs.has(k)) secs.set(k, { key: k, name, slot, jobs: [] }); secs.get(k).jobs.push(j); };
     for (const j of open) {
       const s = place(j);
-      if (!sorted(j)) put("~new", "Not sorted yet", null, j);
+      if (j.kind === "hold") put("~~hold", "On hold", null, j);
+      else if (!sorted(j)) put("~new", "Not sorted yet", null, j);
       else if (!s) put("~none", "No time yet", null, j);
       else if (past(s, now)) put("!", "From earlier", null, j);
       else put(key(s), slotName(s, now), s, j);
     }
-    const rank = { must: 0, "": 1, nice: 2 };
+    const rank = { must: 0, "": 1, nice: 2, low: 3, hold: 4 };
     const out = [...secs.values()].sort((a, b) => a.key < b.key ? -1 : 1);
     for (const s of out) if (s.key !== "~new") s.jobs = s.jobs.map((j, i) => [j, i]).sort(([a, x], [b, y]) => rank[a.kind] - rank[b.kind] || (a.start || a.by || "~").localeCompare(b.start || b.by || "~") || x - y).map(x => x[0]);
     return out;
@@ -166,9 +168,9 @@
 
   // One day of the calendar: jobs with a start on that day, in minutes from midnight, side by side where they overlap.
   // A job with no duration is a thin placeholder; it's given room for one line of words.
-  const LINE = 30;
+  const LINE = 30, live = j => !j.done && j.kind !== "hold";
   function dayBlocks(jobs, d) {
-    const out = jobs.filter(j => !j.done && j.start.slice(0, 10) === d).map(j => { const from = minutes(j.start); return { job: j, from, to: Math.min(1440, from + Math.max(j.mins, LINE)), lane: 0, lanes: 1 }; })
+    const out = jobs.filter(j => live(j) && j.start.slice(0, 10) === d).map(j => { const from = minutes(j.start); return { job: j, from, to: Math.min(1440, from + Math.max(j.mins, LINE)), lane: 0, lanes: 1 }; })
       .sort((a, b) => a.from - b.from || b.to - a.to || byPos(a.job, b.job));
     let group = [], ends = [], until = -1;
     const close = () => { for (const b of group) b.lanes = ends.length; group = []; ends = []; };
@@ -201,15 +203,15 @@
   const monthName = d => day(d).toLocaleDateString("en-NZ", { month: "long", year: "numeric" });
 
   // Auto schedule: the first gap each job fits in, between 8 am and 9 pm, kept to its rough time and before its deadline.
-  // It never moves a job that already has a start. ids: just these jobs; otherwise every job you've sorted, except Later.
+  // It never moves a job that already has a start. ids: just these jobs; otherwise every job you've sorted, except Later and on hold.
   // Returns { starts: Map of id to start, missed: [jobs that didn't fit] }.
   const DAY = [8 * 60, 21 * 60], HOURS = { am: [8 * 60, 12 * 60], pm: [12 * 60, 17 * 60], eve: [17 * 60, 21 * 60] }, AHEAD = 28, STEP = 15;
-  const wantsAuto = j => !j.done && !j.start && sorted(j) && !(j.slot && j.slot.p === "later");
+  const wantsAuto = j => live(j) && !j.start && sorted(j) && !(j.slot && j.slot.p === "later");
   function autoSchedule(jobs, now, ids) {
     const chosen = jobs.filter(j => ids ? ids.includes(j.id) : wantsAuto(j)), today = ymd(now), soonest = Math.ceil((now.getHours() * 60 + now.getMinutes()) / STEP) * STEP;
     const busy = new Map(), starts = new Map(), missed = [];
     const taken = d => { if (!busy.has(d)) busy.set(d, dayBlocks(jobs.filter(j => !chosen.includes(j)), d).map(b => [b.from, b.to])); return busy.get(d); };
-    const first = j => j.kind === "must" ? 0 : j.slot && j.slot.p === "now" ? 1 : j.kind === "nice" ? 3 : 2;
+    const first = j => j.kind === "must" ? 0 : j.slot && j.slot.p === "now" ? 1 : ({ nice: 3, low: 4 })[j.kind] || 2;
     for (const j of chosen.slice().sort((a, b) => first(a) - first(b) || (a.by || "~").localeCompare(b.by || "~") || byPos(a, b))) {
       const need = Math.max(j.mins, LINE), s = j.slot && HOURS[j.slot.p] && !past(j.slot, now) ? j.slot : null, week = j.slot && j.slot.p === "week" && !past(j.slot, now) ? j.slot : null;
       let d = s ? s.d : week && plus(week.d, -6) > today ? plus(week.d, -6) : today;
@@ -223,6 +225,6 @@
     return { starts, missed };
   }
 
-  const api = { autoSchedule, dayBlocks, minutes, at, daysShown, turned, monthName, RANGES, plus, ymd, dayName, clock, LENGTHS, lengthName, total, byPos, endPos, cleanDels, cleanDoc, merge, sameDoc, split, job, clean, slots, slotName, byName, past, place, sorted, warning, plan, hint, same, isBy };
+  const api = { live, autoSchedule, dayBlocks, minutes, at, daysShown, turned, monthName, RANGES, plus, ymd, dayName, clock, LENGTHS, lengthName, total, byPos, endPos, cleanDels, cleanDoc, merge, sameDoc, split, job, clean, slots, slotName, byName, past, place, sorted, warning, plan, hint, same, isBy };
   if (typeof module !== "undefined") module.exports = api; else root.OrganizerCore = api;
 })(typeof window !== "undefined" ? window : globalThis);

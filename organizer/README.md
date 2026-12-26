@@ -21,11 +21,12 @@ Address once it's on `main`: `https://kieranjscott.github.io/phone_apps/organize
 | Finish by | A deadline. Also places the job if you haven't pushed it anywhere |
 
 - **Calendar** shows jobs with a start time as blocks as tall as their duration, side by side if they overlap. ⚙ **Settings** chooses 1 day, 3 days, a 5-day or 7-day week from Monday, or a month; each device remembers its own. At the weekend the 5-day week is the coming one. Swipe sideways to change the day, week or month (on a computer: drag, a trackpad swipe or the ← → keys); tapping **Calendar** comes back to today. Tapping a day in the month opens it; **‹ Month** returns. To place a job, open **Jobs without a start time**, tap it, then tap a time. Drag ≡ to move it in steps of 15 minutes. Dashed lines are deadlines.
-- **Auto schedule** in the calendar gives each sorted job the first gap it fits, between 8 am and 9 pm, within its rough time and before its deadline: musts first, then ASAP, then undecided, then nice. No duration takes a 30-minute gap. It skips Later and unsorted jobs, never moves a job that has a start time, says how many didn't fit, and can be undone. The same button inside a job places just that one.
+- **Auto schedule** in the calendar gives each sorted job the first gap it fits, between 8 am and 9 pm, within its rough time and before its deadline: musts first, then ASAP, then undecided, nice and low. No duration takes a 30-minute gap. It skips Later, on hold and unsorted jobs, never moves a job that has a start time, says how many didn't fit, and can be undone. The same button inside a job places just that one.
 - An open job's name and a **Close** button stay at the top while you scroll. **Edit wording** changes it.
 - ⚙ **Settings** has a **Compact view**, with one line per job: long ones are cut short, and a must shows only Must, Soon, Passed or Too late (planned after its time). Each device remembers its own.
 - **?** opens the help. Keep it in step with this file when something changes.
 - **Let it go** is for a job you've decided not to do. It leaves the list, and can be put back from **Show finished**.
+- **On hold** jobs sit in their own group at the end of List and stay off the calendar, keeping any times they had.
 - When a rough time goes by, its jobs move to **From earlier**. One button moves all but the "must" jobs to the next rough time.
 - If the wording has a day or time in it ("drop the gear off at 7 tonight"), opening the job offers to use it.
 - Mornings end at 12 noon, afternoons at 5 pm and weeks on Sunday.
