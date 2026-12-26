@@ -1,5 +1,5 @@
 {
-  "version": "1.1.1",
-  "summary": "Now has its own version number, separate from other apps",
-  "built": "2026-12-20 17:56"
+  "version": "1.2.0",
+  "summary": "Optional Compact page style, chosen in Settings; Original stays the default",
+  "built": "2026-12-26 21:18"
 }

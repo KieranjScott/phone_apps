@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#1d4ed8">
 <link rel="manifest" href="../manifest.json">
 <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
-<style>
+<style id="originalStyle">
   :root { --vh: 0.9vh; }  /* Plan for only 90% of the screen height: Chrome's address bar and the phone's bars take the rest. */
   @supports (height: 1svh) { :root { --vh: 0.9svh; } }  /* svh = height with Chrome's address bar showing */
   :root {
@@ -160,6 +160,26 @@
   a.home { display: inline-block; color: var(--accent); text-decoration: none; font-weight: 600; padding: 6px 0; }
   .dirty { color: var(--warn-text); background: var(--warn-bg); border-radius: 8px; padding: 6px 10px; margin-top: 10px; font-size: 0.9rem; }
 </style>
+<script src="../settings.js"></script>
+<script>
+  // Page style, from Settings: Original (the styles above) or Compact (Bootstrap's stylesheet plus compact.css).
+  // Original loads nothing extra. Bootstrap's class names in the page do nothing until its stylesheet is loaded.
+  (function () {
+    if (!window.PhoneSettings || PhoneSettings.get("serialChecker").pageStyle !== "compact") return;
+    const add = (href, integrity) => {
+      const l = document.createElement("link"); l.rel = "stylesheet"; l.setAttribute("blocking", "render");   // no flash of unstyled page
+      if (integrity) l.integrity = integrity;   // Chrome refuses the file if it differs from Bootstrap's published fingerprint
+      l.onerror = () => { document.querySelectorAll("link[data-compact]").forEach(x => x.remove()); document.getElementById("originalStyle").media = ""; };   // couldn't load: go back to Original
+      l.dataset.compact = "1"; l.href = href; document.head.append(l);
+    };
+    document.getElementById("originalStyle").media = "not all";
+    add("../vendor/bootstrap/bootstrap.min.css", "sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX");
+    add("compact.css");
+    const dark = matchMedia("(prefers-color-scheme: dark)");
+    const theme = () => { document.documentElement.dataset.bsTheme = dark.matches ? "dark" : "light"; };
+    theme(); dark.addEventListener("change", theme);
+  })();
+</script>
 </head>
 <body>
 
@@ -179,11 +199,11 @@
       <div class="stat"><b id="statChecked">0</b><span class="muted">checked</span></div>
       <div class="stat"><b id="statAdded">0</b><span class="muted">added</span></div>
     </div>
-    <label class="field"><span>Serial number column</span><select id="serialCol"></select></label>
-    <label class="field"><span>Write results to column</span><select id="statusCol"></select></label>
+    <label class="field"><span>Serial number column</span><select class="form-select" id="serialCol"></select></label>
+    <label class="field"><span>Write results to column</span><select class="form-select" id="statusCol"></select></label>
   </div>
   <div class="row" style="margin-top:12px">
-    <button id="openBtn">Open CSV</button>
+    <button class="btn btn-outline-secondary" id="openBtn">Open CSV</button>
   </div>
 </section>
 
@@ -192,8 +212,8 @@
   <h2>2. Scan a device</h2>
   <p class="muted hidden" id="noDetector">This browser can't read QR codes or barcodes. Use Chrome on your Android phone, or type the number below.</p>
   <div class="row">
-    <button class="primary" id="scanBtn">Scan with camera</button>
-    <label class="btn file-label" id="photoBtn">Take photo<input type="file" id="photoInput" accept="image/*" capture="environment"></label>
+    <button class="btn btn-primary primary" id="scanBtn">Scan with camera</button>
+    <label class="btn btn-outline-secondary file-label" id="photoBtn">Take photo<input type="file" id="photoInput" accept="image/*" capture="environment"></label>
   </div>
   <div id="videoWrap" class="hidden">
     <video id="video" playsinline muted></video>
@@ -201,13 +221,13 @@
     <div class="tip">Point at the QR code or barcode. Tap to focus.</div>
   </div>
   <div class="row hidden" id="camControls" style="margin-top:8px">
-    <button id="torchBtn" class="hidden">Light on</button>
-    <button id="stopBtn">Stop camera</button>
+    <button id="torchBtn" class="btn btn-outline-secondary hidden">Light on</button>
+    <button class="btn btn-outline-secondary" id="stopBtn">Stop camera</button>
   </div>
   <label class="field"><span>Or type the serial number</span>
     <div class="row">
-      <input type="text" id="manual" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" style="flex:3">
-      <button id="checkBtn" style="flex:1">Check</button>
+      <input type="text" class="form-control" id="manual" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" style="flex:3">
+      <button class="btn btn-outline-secondary" id="checkBtn" style="flex:1">Check</button>
     </div>
   </label>
   <div id="result"></div>
@@ -217,10 +237,10 @@
 <section class="card" id="saveCard">
   <h2>3. Save</h2>
   <p class="muted">Saves an updated copy into your save folder (the one chosen on the Home page), or sends it with the share menu.</p>
-  <label class="switch"><span>Add "checked" to the file name<span class="hint" id="suffixHint"></span></span><input type="checkbox" id="suffixSw"></label>
+  <label class="switch form-switch p-0"><span>Add "checked" to the file name<span class="hint" id="suffixHint"></span></span><input type="checkbox" class="form-check-input" id="suffixSw"></label>
   <div class="row">
-    <button class="primary" id="saveBtn" disabled>Save CSV</button>
-    <button id="shareBtn" class="hidden" disabled>Share</button>
+    <button class="btn btn-primary primary" id="saveBtn" disabled>Save CSV</button>
+    <button id="shareBtn" class="btn btn-outline-secondary hidden" disabled>Share</button>
   </div>
   <p class="muted hidden" id="saveMsg" style="margin:8px 0 0"></p>
   <div class="dirty hidden" id="dirtyNote">You have changes that haven't been saved to a file yet.</div>
@@ -239,14 +259,13 @@
     <div id="nfTitle" class="nf-title">Not on the list</div>
     <div id="nfNumber" class="nf-number"></div>
     <div class="nf-actions">
-      <button class="primary" id="nfAdd">Add to list</button>
-      <button id="nfNext">Scan next</button>
-      <button id="nfClose">Close</button>
+      <button class="btn btn-primary primary" id="nfAdd">Add to list</button>
+      <button class="btn btn-outline-secondary" id="nfNext">Scan next</button>
+      <button class="btn btn-outline-secondary" id="nfClose">Close</button>
     </div>
   </div>
 </div>
 
-<script src="../settings.js"></script>
 <script src="../files.js"></script>
 <script src="../camera.js"></script>
 <script>
@@ -411,10 +430,10 @@
     if (extra) { const e = document.createElement("div"); e.style.marginTop = "6px"; e.textContent = extra; div.append(e); }
     const actions = document.createElement("div"); actions.className = "row";
     if (offerAdd) {
-      const add = document.createElement("button"); add.className = "primary"; add.textContent = "Add to list";
+      const add = document.createElement("button"); add.className = "btn btn-primary primary"; add.textContent = "Add to list";
       add.onclick = addToList; actions.append(add);
     }
-    const again = document.createElement("button"); again.textContent = "Scan next";
+    const again = document.createElement("button"); again.className = "btn btn-outline-secondary"; again.textContent = "Scan next";
     again.onclick = () => { box.innerHTML = ""; startCamera(); };
     actions.append(again);
     div.append(actions);

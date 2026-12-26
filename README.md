@@ -16,4 +16,6 @@ Settings (`settings.js`) are kept in Chrome on the phone. The home page can expo
 
 Text recognition files in `vendor/tesseract/`: `tesseract-core-simd-lstm.wasm.js` and `tesseract-core-lstm.wasm.js` from tesseract.js-core 5.1.1 (Apache 2.0, licence included), `eng.traineddata.gz` (4.0.0_best_int, the English data Tesseract.js 5 uses by default), and `ocr-worker.js`, a small script that runs them the same way Tesseract.js 5.1.1 does. Reading happens on the phone; the photo is never sent anywhere.
 
+Page style: Check Against List has an optional Compact style (Settings > Check Against List > Page style), on trial. It uses `vendor/bootstrap/bootstrap.min.css`, the stylesheet only from Bootstrap 5.3.9 (MIT, licence included), plus `serial_checker/compact.css`. Original stays the default. Test: `python3 serial_checker/tests/test_style.py`.
+
 Rules: no passwords, tokens or personal data in this repo, since it's public. App data stays on the phone.

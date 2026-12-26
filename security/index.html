@@ -71,7 +71,7 @@
   <h2>1. Summary</h2>
   <ul>
     <li>A small set of <b>web pages</b> that run in <b>Google Chrome</b> on the phone. They are not an installed Android app (APK) and have no access beyond what Chrome gives any website.</li>
-    <li>The code is <b>HTML, CSS and JavaScript</b>, plus one third-party text-recognition engine (Tesseract, open source, Apache 2.0) compiled to <b>WebAssembly</b>.</li>
+    <li>The code is <b>HTML, CSS and JavaScript</b>, plus one third-party text-recognition engine (Tesseract, open source, Apache 2.0) compiled to <b>WebAssembly</b>, and one third-party stylesheet (Bootstrap, open source, MIT) used by one page for its optional Compact style.</li>
     <li>Everything is hosted in <b>one public GitHub repository</b> and served by <b>GitHub Pages</b> over HTTPS. There is <b>no server-side code, no database, no accounts and no login</b>.</li>
     <li>The pages <b>load nothing from any other website</b>: no CDNs, analytics, ads, trackers or web fonts. A <b>Content Security Policy</b> on every page makes Chrome block any attempt to connect elsewhere.</li>
     <li><b>Photos and readings stay on the phone.</b> Text and barcode reading happen on the phone itself. Data leaves the phone only when the user explicitly saves a file to a folder they choose, or taps Share.</li>
@@ -123,6 +123,8 @@
     <tr><td><code>vendor/tesseract/ocr-worker.js</code></td><td>Small script that starts the text-recognition engine</td><td>App's own code</td></tr>
     <tr><td><code>vendor/tesseract/tesseract-core-*.wasm.js</code></td><td>Tesseract text-recognition engine (WebAssembly)</td><td>Third party, see section 5</td></tr>
     <tr><td><code>vendor/tesseract/eng.traineddata.gz</code></td><td>English language data for Tesseract (data, not code)</td><td>Third party, see section 5</td></tr>
+    <tr><td><code>vendor/bootstrap/bootstrap.min.css</code></td><td>Bootstrap stylesheet (CSS only, no scripts)</td><td>Third party, see section 5</td></tr>
+    <tr><td><code>serial_checker/compact.css</code></td><td>Spacing for the Compact style of Check Against List</td><td>App's own code</td></tr>
   </table></div>
   <a class="top" href="#">Back to top</a>
 </section>
@@ -132,10 +134,11 @@
   <h3>The app's own code</h3>
   <p>Written for this project by an AI coding assistant (Anthropic's Claude) at the owner's direction, and tested by the owner. It is plain, readable JavaScript with comments, kept in the public repository. Repository history shows each change.</p>
   <p>Features are built from standard techniques written from scratch in this code, not copied from outside sources. For example, Align (lining a photo up with a template) is about 160 lines of the app's own image-comparison code; no image-processing library was added for it.</p>
-  <h3>Third-party code (one item)</h3>
+  <h3>Third-party code (two items)</h3>
   <ul>
     <li><b>Tesseract text recognition</b>: <code>tesseract.js-core</code> version 5.1.1 (open source, Apache License 2.0, licence file included in <code>vendor/tesseract/</code>), plus the standard English data file (<code>4.0.0_best_int</code>).</li>
     <li>These files are <b>copied into this repository</b> and served from the same site, rather than loaded from a CDN, so they can't change without a visible change to the repository. Their SHA-256 hashes are listed in section 11 for comparison with the official package on npm.</li>
+    <li><b>Bootstrap stylesheet</b>: <code>bootstrap.min.css</code> version 5.3.9 (open source, MIT licence, licence text included in <code>vendor/bootstrap/</code>). Only this one CSS file was taken; none of Bootstrap's scripts are in this repository. See the approval record below.</li>
   </ul>
   <h3>Chrome's built-in features (not downloaded code)</h3>
   <ul>
@@ -144,6 +147,15 @@
   </ul>
   <h3>Rule for outside code</h3>
   <p>No outside library may be added without the owner's explicit two-step manual approval.</p>
+  <h3>Approval record: Bootstrap stylesheet (Compact style, Check Against List)</h3>
+  <ul>
+    <li><b>Approved by:</b> Kieran Scott (owner), 26 December 2026, by voice, in two separate steps: first after being told the source, the risks and that nothing is completely safe; then again after being given the exact file, where it comes from and the checks.</li>
+    <li><b>Purpose:</b> a trial of a more compact page style, using a widely used, ready-made design. The original style stays the default.</li>
+    <li><b>What was taken:</b> one file, <code>bootstrap.min.css</code> 5.3.9, from the zip on Bootstrap's own GitHub releases page. The zip, including its scripts, was deleted without running anything.</li>
+    <li><b>Checks done:</b> its SHA-384 fingerprint matches the one Bootstrap publishes; a search found no <code>@import</code>, no web fonts and no outside addresses that it loads (its small icons are built into the file).</li>
+    <li><b>Conditions:</b> the copy is kept in this repository and never loaded from another site. The page also gives Chrome the fingerprint, so Chrome refuses the file if it is ever altered, and the page goes back to the original style.</li>
+    <li><b>Scope:</b> the Check Against List page only, and only when Compact is chosen in Settings. Using it on another page, adding any Bootstrap script or changing the version needs a new approval.</li>
+  </ul>
   <a class="top" href="#">Back to top</a>
 </section>
 
@@ -381,7 +393,7 @@
     <li><b>Read the code</b> at <code>github.com/KieranjScott/phone_apps</code>. Pages are single files with their script inside.</li>
     <li><b>Check the policy</b>: view any page's source and find the <code>Content-Security-Policy</code> line near the top.</li>
     <li><b>Watch the network</b>: open a page in desktop Chrome with DevTools, Network tab; every request goes to the same <code>github.io</code> site.</li>
-    <li><b>Search for outside addresses</b>: in the repository, search for <code>http</code>; as of version 1.21 there are no outside web addresses in any code file, the app's own or the third-party engine (only the licence text mentions the Apache website). The only exceptions since then are the Open-Meteo and Weather Underground weather addresses in <code>ebike_charge_timer/index.html</code>, described in section 6, and the Google addresses in <code>android_gmail_cleaner/</code>, also in section 6.</li>
+    <li><b>Search for outside addresses</b>: in the repository, search for <code>http</code>; as of version 1.21 there are no outside web addresses in any code file, the app's own or the third-party engine (only the licence text mentions the Apache website). The only exceptions since then are the Open-Meteo and Weather Underground weather addresses in <code>ebike_charge_timer/index.html</code>, described in section 6, and the Google addresses in <code>android_gmail_cleaner/</code>, also in section 6. <code>vendor/bootstrap/bootstrap.min.css</code> also contains web addresses, but only as text: its credits, and a standard label inside its built-in icons.</li>
     <li><b>Compare third-party files</b> with the official <code>tesseract.js-core@5.1.1</code> package on npm using these SHA-256 hashes (as of version 1.21):</li>
   </ol>
   <div class="tbl"><table>
@@ -390,6 +402,7 @@
     <tr><td><code>tesseract-core-lstm.wasm.js</code></td><td><code>8f04aa0cc81e7bde33f80e92fa01a7a665f0b4884d098acf5de9c7104a11dfaa</code></td></tr>
     <tr><td><code>eng.traineddata.gz</code></td><td><code>45b4cb346724ac1774f1c36f42f182b887bcdb28ebe63e6fff90ac41f3fcff91</code></td></tr>
     <tr><td><code>LICENSE-tesseract.txt</code></td><td><code>c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08</code></td></tr>
+    <tr><td><code>bootstrap.min.css</code> (compare with the official Bootstrap 5.3.9 release zip)</td><td><code>9caac977a0af0c2229abd397eee3345899c4020da2a1a0b711c1cc543fe3719d</code></td></tr>
   </table></div>
   <p class="muted">Owner and contact: Kieran (the person who showed you this page).</p>
   <a class="top" href="#">Back to top</a>

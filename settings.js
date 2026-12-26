@@ -15,7 +15,8 @@
     serialChecker: {
       serialColumn: { type: "string", def: "Serial Number", label: "Check Against List: serial number column" },
       statusColumn: { type: "string", def: "Status", label: "Check Against List: results column" },
-      addSuffix: { type: "boolean", def: true, label: "Check Against List: add \" checked\" to the saved file's name" }
+      addSuffix: { type: "boolean", def: true, label: "Check Against List: add \" checked\" to the saved file's name" },
+      pageStyle: { type: "string", def: "original", label: "Check Against List: page style" }
     },
     sensusHri: {
       numbersOnly: { type: "boolean", def: true, label: "Sensus HRI: digits only (letters switch off)" },
