@@ -27,6 +27,7 @@ installed, Chrome treats this page as part of it and says it's already installed
 - **Auto schedule**, beside **Roughly when** as you add jobs and also inside each job, gives a job the first gap it fits, between 8 am and 9 pm, within its rough time and before its deadline. No duration takes a 30-minute gap. It never moves or overlaps other jobs. While adding, tap it on or off; it takes effect at **Add to list**, and several lines each get their own gap.
 - An open job's name and a **Close** button stay at the top while you scroll. **Edit wording** changes it.
 - ⚙ **Settings** has a **Compact view**, with one line per job: long ones are cut short, and a must shows only Must, Soon, Passed or Too late (planned after its time). Each device remembers its own.
+- ⚙ **Settings** also has a **Page style**: Original, or Compact (on trial), which puts labels beside their boxes and closes the gaps, so more fits on the screen. Text size and button height stay the same. Each device remembers its own.
 - **?** opens the help. Keep it in step with this file when something changes.
 - **Let it go** is for a job you've decided not to do. It leaves the list, and can be put back from **Show finished**.
 - **On hold** jobs sit in their own group at the end of List and stay off the calendar, keeping any times they had.
@@ -61,4 +62,5 @@ Google Calendar, notes, trips and checklists, repeating jobs.
 | `sync.js` | Google sign-in and the Drive file |
 | `speak.js` | Listening through Chrome's speech recognition |
 | `app.js`, `organizer.css`, `index.html` | The screens |
-| `tests/` | `node organizer/tests/test_core.js` and `python3 organizer/tests/test_browser.py [screenshot folder]`, and the same for `test_sync.py` (a pretend Google) |
+| `style.js`, `compact.css` | The Compact page style. It uses the copy of Bootstrap's stylesheet in `../vendor/bootstrap/`; Original loads nothing extra |
+| `tests/` | `node organizer/tests/test_core.js` and `python3 organizer/tests/test_browser.py [screenshot folder]`, and the same for `test_style.py` (both page styles) and `test_sync.py` (a pretend Google) |

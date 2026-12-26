@@ -9,6 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="organizer.css">
+<script src="style.js"></script>
 </head>
 <body>
 <header class="topbar"><a href="../" aria-label="Back to Phone Apps">‹ Apps</a><h1>Organizer</h1><div class="tools"><button type="button" id="setBtn" class="icon" aria-label="Settings" title="Settings">⚙&#xFE0E;</button><button type="button" id="helpBtn" class="icon" aria-label="Help" title="Help">?</button></div></header>
@@ -55,6 +56,8 @@
   <select id="setMins"></select>
   <label for="calRange">Calendar shows (on this device)</label>
   <select id="calRange"><option value="1">1 day</option><option value="3">3 days</option><option value="5">5-day week</option><option value="7">7-day week</option><option value="month">Month</option></select>
+  <label for="setStyle">Page style (on this device)</label>
+  <select id="setStyle"><option value="original">Original</option><option value="compact">Compact (trial)</option></select>
   <fieldset><legend>How lists look on this device</legend>
     <label class="tap"><input type="radio" name="size" value="standard"> Standard view: all the details</label>
     <label class="tap"><input type="radio" name="size" value="compact"> Compact view: one line per job</label>
@@ -91,7 +94,7 @@
   <p>Shows jobs by time of day. In ⚙ Settings, choose 1 day, 3 days, a 5 or 7-day week, or a month. Swipe left or right to change the day, week or month (or use the ← → keys), and tap <b>Calendar</b> to come back to today. In a month, tap a day to open it. Open <b>Jobs without a start time</b>, tap a job, then tap a time to place it. Drag ≡ on a job to move it, or tap it to change it (where the columns are too narrow for ≡, tap it). A dashed line is a deadline.</p>
   <p><b>Auto schedule</b> puts a job in the first gap it fits, between 8 am and 9 pm, keeping to its rough time and deadline. It never moves or overlaps other jobs. It's beside <b>Roughly when</b> as you add jobs, and inside each job.</p>
   <h3>Settings</h3>
-  <p>⚙&#xFE0E; has the <b>Standard</b> and <b>Compact</b> views, and syncing between your devices.</p>
+  <p>⚙&#xFE0E; has the <b>Standard</b> and <b>Compact</b> views, and syncing between your devices. <b>Page style</b> can be <b>Original</b> or <b>Compact</b>, which fits more on the screen.</p>
   <h3>Security and privacy</h3>
   <p>Your list is kept in Chrome on this device. If you turn on sync, it's also kept in a hidden folder in your own Google Drive. While the microphone is on, Chrome normally sends the sound to Google to turn it into words. Nothing else is sent anywhere.</p>
 </dialog>

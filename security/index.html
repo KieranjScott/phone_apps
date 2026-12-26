@@ -71,7 +71,7 @@
   <h2>1. Summary</h2>
   <ul>
     <li>A small set of <b>web pages</b> that run in <b>Google Chrome</b> on the phone. They are not an installed Android app (APK) and have no access beyond what Chrome gives any website.</li>
-    <li>The code is <b>HTML, CSS and JavaScript</b>, plus one third-party text-recognition engine (Tesseract, open source, Apache 2.0) compiled to <b>WebAssembly</b>, and one third-party stylesheet (Bootstrap, open source, MIT) used by one page for its optional Compact style.</li>
+    <li>The code is <b>HTML, CSS and JavaScript</b>, plus one third-party text-recognition engine (Tesseract, open source, Apache 2.0) compiled to <b>WebAssembly</b>, and one third-party stylesheet (Bootstrap, open source, MIT) used by two pages for their optional Compact style.</li>
     <li>Everything is hosted in <b>one public GitHub repository</b> and served by <b>GitHub Pages</b> over HTTPS. There is <b>no server-side code, no database, no accounts and no login</b>.</li>
     <li>The pages <b>load nothing from any other website</b>: no CDNs, analytics, ads, trackers or web fonts. A <b>Content Security Policy</b> on every page makes Chrome block any attempt to connect elsewhere.</li>
     <li><b>Photos and readings stay on the phone.</b> Text and barcode reading happen on the phone itself. Data leaves the phone only when the user explicitly saves a file to a folder they choose, or taps Share.</li>
@@ -125,6 +125,7 @@
     <tr><td><code>vendor/tesseract/eng.traineddata.gz</code></td><td>English language data for Tesseract (data, not code)</td><td>Third party, see section 5</td></tr>
     <tr><td><code>vendor/bootstrap/bootstrap.min.css</code></td><td>Bootstrap stylesheet (CSS only, no scripts)</td><td>Third party, see section 5</td></tr>
     <tr><td><code>serial_checker/compact.css</code></td><td>Spacing for the Compact style of Check Against List</td><td>App's own code</td></tr>
+    <tr><td><code>organizer/style.js, organizer/compact.css</code></td><td>The Organizer's page style choice, and spacing for its Compact style</td><td>App's own code</td></tr>
   </table></div>
   <a class="top" href="#">Back to top</a>
 </section>
@@ -147,14 +148,17 @@
   </ul>
   <h3>Rule for outside code</h3>
   <p>No outside library may be added without the owner's explicit two-step manual approval.</p>
-  <h3>Approval record: Bootstrap stylesheet (Compact style, Check Against List)</h3>
+  <h3>Approval record: Bootstrap stylesheet (Compact style, Check Against List and Organizer)</h3>
   <ul>
     <li><b>Approved by:</b> Kieran Scott (owner), 26 December 2026, by voice, in two separate steps: first after being told the source, the risks and that nothing is completely safe; then again after being given the exact file, where it comes from and the checks.</li>
     <li><b>Purpose:</b> a trial of a more compact page style, using a widely used, ready-made design. The original style stays the default.</li>
     <li><b>What was taken:</b> one file, <code>bootstrap.min.css</code> 5.3.9, from the zip on Bootstrap's own GitHub releases page. The zip, including its scripts, was deleted without running anything.</li>
     <li><b>Checks done:</b> its SHA-384 fingerprint matches the one Bootstrap publishes; a search found no <code>@import</code>, no web fonts and no outside addresses that it loads (its small icons are built into the file).</li>
+    <li><b>Second, stricter check</b> of the saved copy, 26 December 2026, at the owner's request before allowing it on another page: no hidden instructions (its only two comments are its credits and a standard developer note), no invisible characters, no scrambled or encoded text, and no scripts, links or outside pictures inside its 23 built-in icons. No rule reads what is typed into a box. All 2,030 of its style names were loaded in a browser with no security policy, and it made no network requests. This was done by the Claude AI that wrote the code; no check can promise 100%.</li>
+    <li><b>Once checked, kept:</b> the saved copy is reused and never downloaded again. It needs checking again only if the version changes.</li>
     <li><b>Conditions:</b> the copy is kept in this repository and never loaded from another site. The page also gives Chrome the fingerprint, so Chrome refuses the file if it is ever altered, and the page goes back to the original style.</li>
-    <li><b>Scope:</b> the Check Against List page only, and only when Compact is chosen in Settings. Using it on another page, adding any Bootstrap script or changing the version needs a new approval.</li>
+    <li><b>Added to the Organizer:</b> approved by Kieran Scott, 26 December 2026, in writing, in two separate steps, after being told that the Organizer holds his personal list and can sync through his Google Drive. Its security policy wasn't changed, and already stops a stylesheet loading anything from another site.</li>
+    <li><b>Scope:</b> the Check Against List and Organizer pages only, and only when Compact is chosen in that page's settings. Using it on another page, adding any Bootstrap script or changing the version needs a new approval.</li>
   </ul>
   <a class="top" href="#">Back to top</a>
 </section>

@@ -1,5 +1,5 @@
 {
-  "version": "1.22.0",
-  "summary": "Organizer now installs as its own app with its own icon",
-  "built": "2026-12-26 17:54"
+  "version": "1.23.0",
+  "summary": "Optional Compact page style, chosen in Settings; Original stays the default",
+  "built": "2026-12-26 22:34"
 }

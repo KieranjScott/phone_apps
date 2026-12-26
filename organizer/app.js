@@ -309,6 +309,7 @@
   for (const b of document.querySelectorAll("nav button")) b.onclick = () => { if (b.id === "addBtn" && adding()) { addJobs(); return; } S.stop(); write(VIEW, b.dataset.view); if (b.dataset.sched) write(SCHED, b.dataset.sched); placing = ""; peek = false; calDay = ""; draw(); scrollTo(0, 0); };
   $("showDone").onchange = draw;
   for (const r of document.getElementsByName("size")) { r.checked = r.value === (read(SIZE) === "compact" ? "compact" : "standard"); r.onchange = () => { write(SIZE, r.value); draw(); }; }
+  $("setStyle").value = window.OrganizerStyle.get(); $("setStyle").onchange = e => window.OrganizerStyle.set(e.target.value);   // applied at once (style.js)
   // The same list open in another tab: take its changes. Coming back later: redraw, as "tonight" may have moved on.
   addEventListener("storage", e => { if (e.key === KEY) { jobs = load(); dels = loadDels(); hideToast(); draw(); if (openId) fill(); } });
   document.addEventListener("visibilitychange", () => { if (document.hidden) S.stop("Stopped listening when you left the page."); else draw(); });
