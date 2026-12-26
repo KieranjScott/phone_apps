@@ -32,6 +32,7 @@ with sync_playwright() as p:
         pg.reload(); pg.wait_for_timeout(200); assert pg.inner_text("#famTitle") == "Home"; pg.click("#famMenu"); assert "The Testers" in top().inner_text(); shot("menu"); act("Help"); pg.click("#hClose")
         # A new event: next half hour, one hour long; the end moves with the start
         pg.click("nav [data-sched=calendar]"); assert "December" in pg.inner_text("#famTitle"); pg.click("#famAdd"); shot("new")
+        for tall in (420, 760): pg.set_viewport_size({"width": width, "height": tall}); pg.wait_for_timeout(100); assert pg.evaluate("(r => r.top <= 0 && r.bottom >= innerHeight)(document.querySelector('dialog.page').getBoundingClientRect())"), tall   # fills the screen, also after the keyboard comes and goes
         def clock(label, h, m, half):   # typed; the face itself is tried further down
             top().get_by_label(label).click(); act("Type the time"); top().get_by_label("Hour", exact=True).fill(h); top().get_by_label("Minutes", exact=True).fill(m); act(half); act("OK")
         at = lambda label: top().get_by_label(label).inner_text()
@@ -44,7 +45,11 @@ with sync_playwright() as p:
         pg.mouse.move(cx0, cy0 + rad); pg.mouse.down(); pg.mouse.move(cx0 + rad, cy0 + 20, steps=6); pg.mouse.up(); assert not top().get_by_label("Minutes 30").count(); act("Cancel"); assert at("End time") == "5:00 p"
         pg.add_style_tag(content="html { font-size: 26px !important }"); top().get_by_label("End time").click(); shot("clock_big"); assert pg.evaluate("[...document.querySelectorAll('.clock button')].every(b => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })"); act("Cancel"); pg.evaluate("document.head.lastElementChild.remove()")
         act("Never repeats"); top().locator(".switch").check(); assert top().locator(".sentence").inner_text() == "Every week on Mon"; shot("repeat"); act("month (on the 4th Monday)"); top().locator(".part").first.click(); act("Every other")
-        assert top().locator(".sentence").inner_text() == "Every other month on the 4th Monday"; top().locator(".part").nth(1).click(); act("week (on Monday)"); top().locator(".part").first.click(); act("Every"); act("Done")
+        assert top().locator(".sentence").inner_text() == "Every other month on the 4th Monday"; 
+        part = lambda n: top().locator(".part").get_by_text(n, exact=True).click(); said = lambda: top().locator(".sentence").inner_text()
+        assert top().locator(".part").all_inner_texts() == ["Every other", "month", "4th", "Monday"]; part("4th"); act("last"); part("Monday"); act("Friday"); assert said() == "Every other month on the last Friday" and "Fri, 29 Jan 2027" in top().inner_text(), top().inner_text(); shot("repeat_month")
+        part("month"); act("year (on the last Friday in January)"); part("January"); act("March"); assert said() == "Every other year on the last Friday in March"; shot("repeat_year"); act("Done"); assert top().get_by_label("Start date").input_value() == "2027-03-26" and top().get_by_label("End date").input_value() == "2027-03-26"
+        top().get_by_label("Start date").fill("2026-12-28"); act("Every other year on the last Monday in December"); top().locator(".part").nth(1).click(); act("week (on Monday)"); top().locator(".part").first.click(); act("Every"); act("Done")
         act("All"); top().get_by_label("Alex").check(); top().get_by_label("Rob").check(); shot("who"); act("Done")
         act("Reminders off"); top().get_by_label("1 hour", exact=True).check(); shot("reminders"); act("Done"); top().get_by_label("Add location").fill("Pool"); top().get_by_label("Add note").fill("Bring towels"); shot("filled"); act("Save")
         j = job("Swimming")[0]; assert (j["start"], j["mins"], j["rep"]["u"], len(j["who"]), j["alerts"], j["where"], j["note"], j["event"]) == ("2026-12-28T16:00", 60, "week", 2, [60], "Pool", "Bring towels", True), j

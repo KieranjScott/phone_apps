@@ -32,7 +32,7 @@ installed, Chrome treats this page as part of it and says it's already installed
   - **Home** shows today's and tomorrow's events, then the jobs to do. The ☰ menu has Settings and Help.
   - **Calendar** has an agenda, a day, 3 days, a 5-day and 7-day week, and a month. Swipe sideways to move on or back. **+** or a day's heading makes an event; tap one to look at it, then **Edit** to change it.
   - The month shows up to four events a day, with dots for who they're for; three small dots mean there are more. Tapping a day slides up its list. **Copy** starts a new event with the same details.
-  - An event can be all day, run over several days, repeat, and have people, a place and a note. Changing or deleting a repeating one asks: just this one, or all of them.
+  - An event can be all day, run over several days, repeat, and have people, a place and a note. Each part of a repeat, such as **4th** and **Sunday**, is changed by tapping it; the first date moves to fit. Changing or deleting a repeating one asks: just this one, or all of them.
   - The family name, the people and their colours, and the colour for All are in Settings. The list syncs with everything else.
   - Set a start and an end; the duration is worked out from them. Moving the start moves the end too. A new event or job takes as long as Settings says, half an hour to begin with.
   - Events stay out of List, and aren't ticked off. A repeating job, once ticked, moves on to its next day.

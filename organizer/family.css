@@ -58,7 +58,7 @@ nav button:not(#addBtn) { font-size: 0; } nav button:not(#addBtn)::after { conte
 
 /* An event: a whole page, one row a setting */
 dialog.fam { color: var(--ink); background: var(--page); border: 0; }
-dialog.page { position: fixed; inset: 0; width: 100%; max-width: 640px; height: 100dvh; max-height: none; margin: 0 auto; padding: 0 0 30px; }
+dialog.page { position: fixed; inset: 0; width: 100%; max-width: 640px; height: auto; max-height: none; margin: 0 auto; padding: 0 0 30px; }
 .bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; padding: 6px 6px; background: var(--bar); color: var(--bar-text); }
 .bar h2 { flex: 1; margin: 0 0 0 14px; font-size: 1.2rem; } .bar .save { font-weight: 700; text-transform: uppercase; }
 dialog.page textarea { resize: none; overflow: hidden; margin: 0; border: 0; background: none; color: inherit; font-weight: 600; min-height: 44px; }
@@ -89,13 +89,13 @@ dialog.pop { width: min(420px, calc(100% - 40px)); padding: 14px 18px 8px; borde
 .sentence { font-size: 1.15rem; font-weight: 600; } .part { min-height: 40px; padding: 0 2px; border: 0; background: none; color: var(--link) !important; font-weight: 600; text-decoration: underline; text-align: left; } .part[aria-pressed=true] { font-weight: 800; }
 .picks button { display: block; width: 100%; min-height: 46px; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; font-size: 1.1rem; } .picks button[aria-pressed=true] { font-weight: 800; }
 .until { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 50px; } .until input { min-height: 44px; }
-.menu.pop { position: fixed; inset: 0 auto 0 0; width: 78%; max-width: 340px; height: 100dvh; max-height: none; margin: 0; padding: 0; border-radius: 0; background: var(--today); } .mtop { padding: 26px 16px 18px; background: var(--page); border-bottom: 1px solid var(--line); }
+.menu.pop { position: fixed; inset: 0 auto 0 0; width: 78%; max-width: 340px; height: auto; max-height: none; margin: 0; padding: 0; border-radius: 0; background: var(--today); } .mtop { padding: 26px 16px 18px; background: var(--page); border-bottom: 1px solid var(--line); }
 .mtop h2 { margin: 0; font-size: 1.4rem; color: var(--link); } .mtop p { display: flex; gap: 8px; min-height: 22px; margin: 10px 0; } .mtop .dot { width: 22px; height: 22px; }
 .outline { border: 1.5px solid var(--link); border-radius: 6px; background: none; color: var(--link) !important; font-weight: 700; } .menu .line { border: 0; color: inherit; text-decoration: none; }
 .title { margin: 6px 0 8px; font-size: 1.25rem; } .ticks label > input[type=radio] { order: -1; }
 
 /* Settings, and one family member */
-#syncBox { inset: 0; width: 100%; max-width: 640px; height: 100dvh; max-height: none; margin: 0 auto; padding: 0 16px 30px; border: 0; background: var(--page); color: var(--ink); }
+#syncBox { inset: 0; width: 100%; max-width: 640px; height: auto; max-height: none; margin: 0 auto; padding: 0 16px 30px; border: 0; background: var(--page); color: var(--ink); }
 #syncBox[open] { display: flex; flex-direction: column; align-items: flex-start; } #syncBox > * { order: 3; flex: none; max-width: 100%; } #syncBox > .dhead { order: 1; } #syncBox > #famPeople { order: 2; }
 #syncBox .dhead { align-self: stretch; max-width: none; margin: 0 -16px; padding: 6px; background: var(--bar); color: var(--bar-text); border: 0; } #syncBox .dhead h2 { margin-left: 14px; font-size: 1.2rem; } #syncBox .dhead button { border: 0; background: none; font-weight: 700; text-transform: uppercase; }
 #famPeople { align-self: stretch; margin-bottom: 12px; } #syncBox h3 { align-self: stretch; margin: 18px -16px 10px; padding: 9px 18px; background: var(--head); font-size: 1.1rem; font-weight: 500; }

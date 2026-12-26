@@ -38,14 +38,15 @@
     return { name: p && typeof p.name === "string" ? p.name.trim().slice(0, 40) : "", all: p && /^#[0-9a-f]{6}$/.test(p.all) ? p.all : "", mod: p && typeof p.mod === "number" && isFinite(p.mod) && p.mod > 0 ? p.mod : 0, list: list.filter(x => x && typeof x.id === "string" && x.id.length < 40 && typeof x.name === "string" && x.name.trim() && /^#[0-9a-f]{6}$/.test(x.colour) && !seen.has(x.id) && seen.add(x.id)).slice(0, 20).map(x => ({ id: x.id, name: x.name.trim().slice(0, 30), colour: x.colour })) };
   }
 
-  // Repeats. rep: { n, u, days, to }: every nth u, until the date in to ("" = no end). u is one of:
+  // Repeats. rep: { n, u, days, to, last (the last such weekday of the month, not the nth) }: every nth u, until the date in to ("" = no end). u is one of:
   //   day; weekday; week (on days, 0 = Sunday); month (same date); monthn (same week and day, such as the 4th Sunday); year; yearn.
   // A month without that date or 5th Sunday is missed out.
   const UNITS = ["day", "weekday", "week", "month", "monthn", "year", "yearn"], ALERTS = [0, 5, 10, 15, 30, 60, 120, 180, 360, 720, 1080, 1440, 2880];
   function cleanRep(r) {
     if (!r || !UNITS.includes(r.u) || !Number.isInteger(r.n) || r.n < 1 || r.n > 30) return null;
-    return { n: r.n, u: r.u, days: r.u === "week" && Array.isArray(r.days) ? [0, 1, 2, 3, 4, 5, 6].filter(d => r.days.includes(d)) : [], to: isDay(r.to) ? r.to : "" };
+    return { n: r.n, u: r.u, days: r.u === "week" && Array.isArray(r.days) ? [0, 1, 2, 3, 4, 5, 6].filter(d => r.days.includes(d)) : [], to: isDay(r.to) ? r.to : "", last: r.u.endsWith("n") && r.last === true };
   }
+  const isLast = d => plus(d, 7).slice(5, 7) !== d.slice(5, 7);   // the last Sunday (or whichever) of its month
   const num = s => { const [y, m, d] = s.split("-").map(Number); return Date.UTC(y, m - 1, d) / 864e5; };   // days, free of daylight saving
   const nth = d => Math.ceil(+d.slice(8) / 7), weekday = s => day(s).getDay(), workdays = n => Math.floor((n + 3) / 7) * 5 + Math.min(5, ((n + 3) % 7));   // Mondays to Fridays before day n
   function startsOn(j, d) {   // does it, or one of its repeats, start on this day?
@@ -56,7 +57,7 @@
     if (r.u === "weekday") return w > 0 && w < 6 && (workdays(b) - workdays(a)) % r.n === 0;
     if (r.u === "week") return (r.days.length ? r.days : [weekday(s)]).includes(w) && (Math.floor((b + 3) / 7) - Math.floor((a + 3) / 7)) % r.n === 0;
     const yearly = r.u[0] === "y"; if (months % (yearly ? 12 * r.n : r.n)) return false;
-    return r.u.endsWith("n") ? w === weekday(s) && nth(d) === nth(s) : d.slice(8) === s.slice(8);
+    return r.u.endsWith("n") ? w === weekday(s) && (r.last ? isLast(d) : nth(d) === nth(s)) : d.slice(8) === s.slice(8);
   }
   // How many days it runs on past the one it starts on.
   const runsOn = j => j.whole ? (j.until ? num(j.until) - num(j.start.slice(0, 10)) : 0) : Math.floor(Math.max(0, minutes(j.start) + j.mins - 1) / 1440);
@@ -69,12 +70,25 @@
   const th = n => n + (n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
   const every = r => r.n === 1 ? "Every" : r.n === 2 ? "Every other" : "Every " + th(r.n);
   const LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-  function unitName(u, s) {   // "month (on the 4th Sunday)", for something starting on day s
+  const nthName = (s, last) => last || nth(s) > 4 ? "last" : th(nth(s));
+  function unitName(u, s, last) {   // "month (on the 4th Sunday)", for something starting on day s
     const w = DAYS[weekday(s)], m = LONG[+s.slice(5, 7) - 1];
-    return { day: "day", weekday: "weekday", week: `week (on ${w})`, month: `month (on the ${th(+s.slice(8))})`, monthn: `month (on the ${th(nth(s))} ${w})`, year: `year (on ${m} ${th(+s.slice(8))})`, yearn: `year (on the ${th(nth(s))} ${w} in ${m})` }[u];
+    return { day: "day", weekday: "weekday", week: `week (on ${w})`, month: `month (on the ${th(+s.slice(8))})`, monthn: `month (on the ${nthName(s, last)} ${w})`, year: `year (on ${m} ${th(+s.slice(8))})`, yearn: `year (on the ${nthName(s, last)} ${w} in ${m})` }[u];
   }
   const daysName = (r, s) => (r.days.length ? r.days : [weekday(s)]).map(d => DAYS[d].slice(0, 3)).join(", ");
-  const repName = (r, s) => !r ? "Never repeats" : every(r) + " " + (r.u === "week" ? "week on " + daysName(r, s) : unitName(r.u, s).replace(/[()]/g, "")) + (r.to ? ", until " + dayName(r.to) : "");
+  // The repeat as a sentence, in pieces: plain words, or [what it is, its words] for each part that can be changed on its own.
+  function repParts(r, s) {
+    const w = ["wd", DAYS[weekday(s)]], m = ["mon", LONG[+s.slice(5, 7) - 1]], date = ["date", th(+s.slice(8))], n = ["nth", nthName(s, r.last)], unit = ["u", r.u.replace(/(month|year)n/, "$1")];
+    return [["n", every(r)], " ", unit, ...({ week: [" on ", ["days", daysName(r, s)]], month: [" on the ", date], monthn: [" on the ", n, " ", w], year: [" on ", m, " ", date], yearn: [" on the ", n, " ", w, " in ", m] }[r.u] || [])];
+  }
+  const repName = (r, s) => !r ? "Never repeats" : repParts(r, s).map(p => typeof p === "string" ? p : p[1]).join("") + (r.to ? ", until " + dayName(r.to) : "");
+  // What each part is now, and the first day from base on that fits once some of them are changed.
+  const repNow = (r, s) => ({ nth: r.last || nth(s) > 4 ? "last" : nth(s), wd: weekday(s), date: +s.slice(8), mon: +s.slice(5, 7) });
+  function repStart(base, r, s, change) {
+    const x = Object.assign(repNow(r, s), change), fits = d => (r.u[0] !== "y" || +d.slice(5, 7) === x.mon) && (r.u.endsWith("n") ? weekday(d) === x.wd && (x.nth === "last" ? isLast(d) : nth(d) === x.nth) : +d.slice(8) === x.date);
+    for (let i = 0, d = base; i < 1500; i++, d = plus(d, 1)) if (fits(d)) return d;
+    x.date = 28; for (let d = base; ; d = plus(d, 1)) if (fits(d)) return d;   // no such date, such as 31 June
+  }
   let last = 0;
   const newId = () => Date.now().toString(36) + (last++).toString(36) + Math.random().toString(36).slice(2, 8);
   const job = (text, now, pos) => ({ id: newId(), text, kind: "", mins: 0, start: "", ...PLAIN(), by: "", slot: null, done: 0, gone: false, made: +now, mod: +now, pos: pos || 0 });
@@ -281,6 +295,6 @@
     return { starts, missed };
   }
 
-  const api = { UNITS, ALERTS, cleanPeople, startsOn, eventsOn, nextStart, runsOn, every, unitName, daysName, repName, startName, th, day, isDay, newId, nextHalf, live, autoSchedule, dayBlocks, minutes, at, daysShown, turned, monthName, RANGES, plus, ymd, dayName, clock, LENGTHS, lengthName, total, byPos, endPos, cleanDels, cleanDoc, merge, sameDoc, split, job, clean, slots, slotName, byName, past, place, sorted, warning, plan, hint, same, isBy };
+  const api = { UNITS, ALERTS, cleanPeople, startsOn, eventsOn, nextStart, runsOn, every, unitName, repParts, repNow, repStart, LONG, repName, startName, th, day, isDay, newId, nextHalf, live, autoSchedule, dayBlocks, minutes, at, daysShown, turned, monthName, RANGES, plus, ymd, dayName, clock, LENGTHS, lengthName, total, byPos, endPos, cleanDels, cleanDoc, merge, sameDoc, split, job, clean, slots, slotName, byName, past, place, sorted, warning, plan, hint, same, isBy };
   if (typeof module !== "undefined") module.exports = api; else root.OrganizerCore = api;
 })(typeof window !== "undefined" ? window : globalThis);

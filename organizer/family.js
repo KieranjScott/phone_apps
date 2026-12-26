@@ -87,18 +87,20 @@
     const d = popup(), fill = () => { const list = app.people(); d.replaceChildren(...[ticks([["", "All", everyone()], ...list.map(p => [p.id, p.name, p.colour])], v => v ? chosen.includes(v) : !chosen.length, (v, yes) => { chosen = !v ? [] : one ? (yes ? [v] : []) : yes ? [...chosen, v] : chosen.filter(x => x !== v); fill(); }),
       list.length ? null : el("p", { className: "quiet" }, "Add your family in Settings, from the ☰ menu."), el("div", { className: "acts" }, el("button", { type: "button", className: "act", onclick: () => { d.close(); done(chosen); } }, "Done"))].filter(Boolean)); }; fill();
   }
-  function repeatBox(rep, s, done) {
-    let r = rep && Object.assign({}, rep), part = "u"; const d = popup("tall"), set = v => { Object.assign(r, v); fill(); };
-    const pick = (list, now, fn) => el("div", { className: "picks" }, ...list.map(([v, name, more]) => { const b = el("button", { type: "button", className: more || "", onclick: () => fn(v) }, name); b.setAttribute("aria-pressed", String(v === now)); return b; }));
-    const link = (p, name) => { const b = el("button", { type: "button", className: "part", onclick: () => { part = p; fill(); } }, name); b.setAttribute("aria-pressed", String(p === part)); return b; };
+  // The parts of the sentence each open their own list. Changing the 4th, the Sunday, the date or the month moves the first day to fit.
+  function repeatBox(rep, base, done) {
+    let r = rep && Object.assign({}, rep), s = base, part = "u"; const d = popup("tall"), week = [1, 2, 3, 4, 5, 6, 0].map(x => [x, long(C.plus("2026-12-27", x), { weekday: "long" })]), upto = (n, f) => Array.from({ length: n }, (_, i) => [i + 1, f(i + 1)]);
+    const LISTS = { n: () => upto(30, n => C.every({ n })), u: () => C.UNITS.map(u => [u, C.unitName(u, s, r.last)]), nth: () => [...upto(4, C.th), ["last", "last"]], wd: () => week, date: () => upto(31, C.th), mon: () => upto(12, n => C.LONG[n - 1]) };
+    const choose = v => { if (part === "n") r.n = v; else if (part === "u") Object.assign(r, { u: v, days: [], last: v.endsWith("n") && C.repNow(r, s).nth === "last" }); else { s = C.repStart(base, r, s, { [part]: v }); if (part === "nth") r.last = v === "last"; } fill(); };
     function fill() {
-      const sw = el("input", { type: "checkbox", className: "switch", checked: !!r, onchange: () => { r = r ? null : { n: 1, u: "week", days: [], to: "" }; part = "u"; fill(); } });
-      const to = r && el("input", { type: "date", value: r.to, min: s, onchange: () => { r.to = C.isDay(to.value) ? to.value : ""; } }); if (to) to.setAttribute("aria-label", "Last day");
-      d.replaceChildren(el("label", { className: "swrow" }, el("b", {}, "Repeats"), sw), ...(r ? [el("p", { className: "sentence" }, link("n", C.every(r)), " ", link("u", r.u === "week" ? "week" : C.unitName(r.u, s).replace(/[()]/g, "")), ...(r.u === "week" ? [" on ", link("days", C.daysName(r, s))] : [])),
-        el("div", { className: "body" }, part === "n" ? pick([[1, "Every"], [2, "Every other"], ...Array.from({ length: 28 }, (_, i) => [i + 3, "Every " + C.th(i + 3)])], r.n, n => set({ n }))
-          : part === "u" ? pick(C.UNITS.map(u => [u, C.unitName(u, s)]), r.u, u => { r.days = []; set({ u }); })
-          : ticks([1, 2, 3, 4, 5, 6, 0].map(x => [x, long(C.plus("2026-12-27", x), { weekday: "long" })]), x => (r.days.length ? r.days : [C.day(s).getDay()]).includes(x), (x, yes) => { const now = r.days.length ? r.days : [C.day(s).getDay()], next = yes ? [...now, x] : now.filter(y => y !== x); set({ days: next.length ? next.sort() : now }); })),
-        el("label", { className: "until" }, "Until (if it ends)", to)] : []), el("div", { className: "acts" }, el("button", { type: "button", className: "act", onclick: () => { d.close(); done(r); } }, "Done")));
+      const sw = el("input", { type: "checkbox", className: "switch", checked: !!r, onchange: () => { r = r ? null : { n: 1, u: "week", days: [], to: "", last: false }; s = base; part = "u"; fill(); } }), acts = el("div", { className: "acts" }, el("button", { type: "button", className: "act", onclick: () => { d.close(); done(r, r ? s : base); } }, "Done"));
+      const top = el("label", { className: "swrow" }, el("b", {}, "Repeats"), sw); if (!r) { d.replaceChildren(top, acts); return; }
+      const link = ([p, name]) => { const b = el("button", { type: "button", className: "part", onclick: () => { part = p; fill(); } }, name); b.setAttribute("aria-pressed", String(p === part)); return b; };
+      const now = part === "n" ? r.n : part === "u" ? r.u : C.repNow(r, s)[part], on = r.days.length ? r.days : [C.day(s).getDay()];
+      const list = part === "days" ? ticks(week, x => on.includes(x), (x, yes) => { const next = yes ? [...on, x] : on.filter(y => y !== x); r.days = next.length ? next.sort() : on; fill(); })
+        : el("div", { className: "picks" }, ...LISTS[part]().map(([v, name]) => { const b = el("button", { type: "button", onclick: () => choose(v) }, name); b.setAttribute("aria-pressed", String(v === now)); return b; }));
+      const to = el("input", { type: "date", value: r.to, min: s, onchange: () => { r.to = C.isDay(to.value) ? to.value : ""; } }); to.setAttribute("aria-label", "Last day");
+      d.replaceChildren(top, el("p", { className: "sentence" }, ...C.repParts(r, s).map(p => typeof p === "string" ? p : link(p))), el("div", { className: "body" }, list), s !== base ? el("p", { className: "quiet" }, "First one: " + long(s, { weekday: "short", day: "numeric", month: "short", year: "numeric" })) : "", el("label", { className: "until" }, "Until (if it ends)", to), acts);
       const at = d.querySelector(".picks [aria-pressed=true]"); if (at) at.scrollIntoView({ block: "nearest" });
     } fill();
   }
@@ -180,7 +182,7 @@
       const at = body.contains(document.activeElement) && document.activeElement.getAttribute("aria-label"), sw = el("input", { type: "checkbox", className: "switch", checked: x.whole, onchange: () => { x.whole = sw.checked; fill(); } }), g = w.d ? gap() : 0;
       const date = w.d ? [el("label", { className: "line" }, icon("clock"), el("span", {}, "All day"), sw), el("div", { className: "when" }, field("date", "d", "Start date"), x.whole ? null : field("time", "t", "Start time")), el("div", { className: "when" }, field("date", "d2", "End date"), x.whole ? null : field("time", "t2", "End time")),
           el("p", { className: "long" }, x.event ? null : el("button", { type: "button", className: "act", onclick: () => { Object.assign(w, { d: "", t: "", d2: "", t2: "" }); x.whole = false; x.rep = null; x.alerts = []; fill(); } }, "Clear date"), el("span", {}, x.whole ? "" : g > 0 ? g < 1440 ? C.lengthName(g) : C.lengthName(g).replace(/^.*$/, () => Math.floor(g / 1440) + " d" + (g % 1440 ? " " + C.lengthName(g % 1440) : "")) : g ? "Ends before it starts" : "No duration")),
-          row("repeat", () => repeatBox(x.rep, w.d, r => { x.rep = r; fill(); }), C.repName(x.rep, w.d))]
+          row("repeat", () => repeatBox(x.rep, w.d, (r, s) => { x.rep = r; if (s !== w.d) put("d", s); fill(); }), C.repName(x.rep, w.d))]
         : [row("clock", () => { const s = C.nextHalf(new Date()); x.start = s; if (!x.mins) x.mins = app.usual(); x.slot = null; load(); fill(); }, el("span", { className: "quiet" }, "Add a date"))];
       const slots = C.slots(now); if (x.slot && !slots.some(s => C.same(s, x.slot))) slots.unshift(x.slot);
       const by = el("input", { type: "datetime-local", value: x.by, onchange: () => { if (!by.value || C.isBy(by.value)) x.by = by.value; } });
