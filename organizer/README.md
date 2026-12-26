@@ -9,9 +9,9 @@ installed, Chrome treats this page as part of it and says it's already installed
 
 ## Using it
 
-- **Add**: type jobs, one per line. The **Add** button at the top becomes **Add to list** once there's something to add; tap it. Nothing else is asked for, but you can open **Priority, duration and time** first to put those on every line you're adding. They go back to blank after each Add. Drag ≡ to reorder, tick to finish, tap the words to open the job.
+- **New activity**: type jobs, one per line. The **New activity** button at the top becomes **Add to list** once there's something to add; tap it. Nothing else is asked for, but you can open **Priority, duration and time** first to put those on every line you're adding. They go back to blank after each Add. Drag ≡ to reorder, tick to finish, tap the words to open the job.
 - **Microphone**, in the box's top right corner: tap it, say a job, pause, then say the next. Each one becomes a line you can fix before tapping **Add to list**. It listens until you tap the square, leave the page, or go quiet for a while.
-- **List**: tap a job to say how much it matters and roughly when you'll do it. Either can be left out.
+- **List activities**: tap a job to say how much it matters and roughly when you'll do it. Either can be left out.
 
 | Choice | What it means |
 |---|---|

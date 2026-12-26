@@ -34,8 +34,8 @@ with sync_playwright() as p:
     cdp = cx.new_cdp_session(pg); m = cdp.send("Page.getAppManifest"); bad = cdp.send("Page.getInstallabilityErrors")["installabilityErrors"]
     assert m["url"].endswith("/organizer/manifest.json") and not m["errors"] and not [e for e in bad if e["errorId"] != "in-incognito"], (m, bad)
     # What's typed survives the page being closed; then one job per line
-    pg.fill("#box", "half typed"); pg.reload(); assert pg.input_value("#box") == "half typed"; assert pg.inner_text("#addBtn") == "Add to list"; pg.fill("#box", " "); assert pg.inner_text("#addBtn") == "Add"; pg.click("#addBtn"); assert pg.locator("#dumpList li").count() == 0
-    pg.fill("#box", "half typed"); pg.click("nav [data-sched=list]"); assert pg.inner_text("#addBtn") == "Add"; pg.click("#addBtn"); assert pg.inner_text("#addBtn") == "Add to list" and pg.locator("#dumpList li").count() == 0
+    pg.fill("#box", "half typed"); pg.reload(); assert pg.input_value("#box") == "half typed"; assert pg.inner_text("#addBtn") == "Add to list"; pg.fill("#box", " "); assert pg.inner_text("#addBtn") == "New activity"; pg.click("#addBtn"); assert pg.locator("#dumpList li").count() == 0
+    pg.fill("#box", "half typed"); pg.click("nav [data-sched=list]"); assert pg.inner_text("#addBtn") == "New activity"; pg.click("#addBtn"); assert pg.inner_text("#addBtn") == "Add to list" and pg.locator("#dumpList li").count() == 0
     pg.fill("#box", "Water the plants\nWash the car\n\nReturn library books by 7 tonight\n<img src=x onerror=alert(1)>\nFix the gate\nSort the shed"); pg.click("#addBtn")
     assert words("#dumpList") == ["Water the plants", "Wash the car", "Return library books by 7 tonight", "<img src=x onerror=alert(1)>", "Fix the gate", "Sort the shed"] and pg.input_value("#box") == ""
     # Drag the first job below the second, and it's remembered
@@ -141,7 +141,7 @@ with sync_playwright() as p:
     # Adding with priority, duration and time: goes on every line, then back to blank
     pg.click("nav [data-view=dump]"); assert pg.locator("#aMore").is_hidden(); pg.click("#aMoreBtn"); pg.fill("#box", "Mow the lawn\nTrim the hedge"); pg.select_option("#aKind", "must"); pg.select_option("#aMins", "60"); pg.fill("#aStart", "2026-12-28T10:00"); pg.locator("#aStart").blur()
     pg.select_option("#aSlot", label="Tomorrow morning"); assert pg.input_value("#aStart") == "" and "Must be done, 1 hour, Tomorrow morning" in pg.inner_text("#aMoreText"); pg.evaluate("scrollTo(0, 0)"); shot("31_add_options"); assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    pg.click("#addBtn"); assert pg.inner_text("#toastText") == "Added to List" and pg.inner_text("#aMoreText") == "Priority, duration and time…" and pg.input_value("#aKind") == ""
+    pg.click("#addBtn"); assert pg.inner_text("#toastText") == "Added to list" and pg.inner_text("#aMoreText") == "Priority, duration and time…" and pg.input_value("#aKind") == ""
     new = [j for j in pg.evaluate("JSON.parse(localStorage['organizer.jobs.v1'])") if j["text"] in ("Mow the lawn", "Trim the hedge")]; assert len(new) == 2 and all(j["kind"] == "must" and j["mins"] == 60 and j["slot"] == {"d": "2026-12-28", "p": "am"} and j["start"] == "" for j in new)
     pg.fill("#box", "Ring the vet"); pg.select_option("#aSlot", label="Tomorrow morning"); pg.fill("#aStart", "2026-12-28T10:00"); pg.locator("#aStart").blur(); assert pg.input_value("#aSlot") == ""; pg.fill("#aBy", "2026-12-28T12:00"); pg.click("#addBtn")
     vet = [j for j in pg.evaluate("JSON.parse(localStorage['organizer.jobs.v1'])") if j["text"] == "Ring the vet"][0]; assert vet["start"] == "2026-12-28T10:00" and vet["by"] == "2026-12-28T12:00" and vet["slot"] is None

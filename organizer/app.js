@@ -258,9 +258,9 @@
   $("box").oninput = () => { write(DRAFT, $("box").value); addName(); };
   // The Add button at the top adds what's typed, once there is something; otherwise it just opens this page.
   const adding = () => !$("dump").hidden && !!$("box").value.trim();
-  function addName() { $("addBtn").textContent = adding() ? "Add to list" : "Add"; }
+  function addName() { $("addBtn").textContent = adding() ? "Add to list" : "New activity"; }
   function addJobs() { S.stop(); const list = C.split($("box").value), now = Date.now(); if (list.length) {
-      const p = C.endPos(jobs), x = extras(), fresh = list.map((t, i) => Object.assign(C.job(t, now, p + i), x)); let said = C.sorted(x) ? "Added to List" : "";
+      const p = C.endPos(jobs), x = extras(), fresh = list.map((t, i) => Object.assign(C.job(t, now, p + i), x)); let said = C.sorted(x) ? "Added to list" : "";
       if (auto() && x.kind !== "hold") {   // each new job gets its own gap
         const { starts, missed } = C.autoSchedule([...jobs, ...fresh], new Date(), fresh.map(j => j.id));
         for (const j of fresh) if (starts.has(j.id)) Object.assign(j, { start: starts.get(j.id), slot: null });
