@@ -31,7 +31,7 @@ nav button:not(#addBtn) { font-size: 0; } nav button:not(#addBtn)::after { conte
 
 /* Calendar tabs, agenda and the round + */
 #famTabs { display: flex; position: sticky; top: 56px; z-index: 5; background: var(--bar); color: var(--bar-text); }
-#famTabs button { flex: 1; border: 0; background: none; color: inherit; font-weight: 600; text-transform: uppercase; }
+#famTabs button { flex: 1 1 auto; min-width: 0; padding: 0 2px; border: 0; background: none; color: inherit; font-size: 0.8rem; font-weight: 600; text-transform: uppercase; white-space: nowrap; }
 #famTabs button[aria-pressed=true] { box-shadow: inset 0 -4px var(--bar-text); }
 #famAdd { position: fixed; right: max(18px, calc(50% - 302px)); bottom: 82px; z-index: 4; width: 60px; height: 60px; padding: 0; border: 0; border-radius: 50%; background: var(--bar); color: var(--bar-text); box-shadow: 0 3px 8px rgb(0 0 0 / .4); display: flex; align-items: center; justify-content: center; }
 .fam-cal #plan { padding: 0; } .fam-cal #cal { padding: 0; } .fam-cal #cal > .chev, .fam-cal .calnav { margin: 0; padding: 0 10px; } .fam-cal .calnav #calName { display: none; }
@@ -69,7 +69,7 @@ dialog.page > .warn { padding: 6px 16px; margin: 0; }
 .line > :nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; } .line textarea { padding: 10px 0; } .line small { display: block; font-weight: 400; }
 button.line, div.line { border-top: 1px solid var(--line); } .name + .line { border-top: 0; }
 .line p { white-space: pre-wrap; margin: 4px 0; } .line .ico { color: var(--muted); }
-.when { display: flex; justify-content: space-between; margin: 0; padding: 0 16px 0 63px; font-size: 1.1rem; font-weight: 600; }
+dialog.page .when { display: flex; justify-content: space-between; margin: 0; padding: 0 16px 0 63px; font-size: 1.1rem; font-weight: 600; }
 /* The phone's own date and time pickers, under words in the app's style: the box itself is there but can't be seen */
 .over { position: relative; display: flex; align-items: center; min-height: 44px; } .over input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; max-width: none; padding: 0; margin: 0; border: 0; opacity: 0; }
 .over input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; }
@@ -117,3 +117,24 @@ dialog.sheet[open] { display: flex; flex-direction: column; position: fixed; ins
 .addto { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 6px 16px 0; border: 0; border-radius: 6px; background: var(--bar); color: var(--bar-text) !important; font-weight: 700; }
 #famFilter { position: fixed; left: 0; right: 0; bottom: 61px; z-index: 3; display: flex; align-items: center; gap: 10px; max-width: 640px; margin: 0 auto; padding: 0 6px 0 16px; background: var(--head); font-weight: 600; } #famFilter span:not(.dot) { flex: 1; } #famFilter .tool { border: 0; background: none; } body:has(#famFilter:not([hidden])) #famAdd { bottom: 118px; }
 .bar .edit { padding: 0 9px; }
+
+/* Day, 3, 5 and 7 days: events in their person's colour, softer lines */
+.fam-day .calnav #calName { display: block; padding-top: 10px; text-align: center; }
+.fam-cal .calday, .fam-cal .allday { border-color: var(--line); } .fam-cal .calday { background: repeating-linear-gradient(to bottom, var(--line) 0 1px, transparent 1px var(--hour)); }
+.fam-cal .calhead { color: var(--muted); } .fam-cal .calhead.today { color: var(--link); }
+.fam-cal .block, .fam-cal .allday button { border: 0; border-left: 4px solid; border-radius: 4px; background: color-mix(in srgb, var(--who) 28%, var(--page)); color: var(--ink); }
+.fam-cal .block .words { font-weight: 600; color: var(--ink); } .fam-cal .block .quiet { font-weight: 400; } .fam-cal .nowline { border-color: var(--link); }
+.fam-cal .tight { --times: 38px; } .fam-cal #calGrid.tight { margin: 0 2px 0 0; } .fam-cal .tight .block, .fam-cal .tight .allday button { border-left-width: 3px; } .fam-cal .tight .allday button { padding: 1px 2px; font-size: 0.7rem; text-overflow: clip; } .fam-cal .tight .block .words { font-weight: 500; }
+.fam-cal .tight .times { font-size: 0.7rem; } .fam-cal .tight .times span { right: 4px; }
+/* Adding jobs: the length comes from the start and end, as it does for an event */
+[data-look] #aMore label[for=aMins], [data-look] #aMins { display: none; } #aLong { margin: -6px 0 8px !important; }
+
+/* The clock */
+button.over { border: 0; background: none; font-weight: 600; padding: 0; }
+dialog.clock { width: min(330px, calc(100% - 32px)); padding: 0 0 6px; overflow-x: hidden; touch-action: none; user-select: none; }
+.clocktop { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 12px 8px; background: #00796b; color: #fff; } .clocktop button { border: 0; background: none; color: inherit; opacity: .65; } .clocktop button[aria-pressed=true] { opacity: 1; }
+.digits { display: flex; align-items: center; font-size: 52px; line-height: 1; } .digits button { padding: 0 4px; font-size: 52px; line-height: 1.1; font-weight: 600; } .halves { display: grid; } .halves button { min-height: 44px; padding: 0 8px; font-size: 18px; font-weight: 700; }
+.face { position: relative; width: min(250px, 80%); aspect-ratio: 1; margin: 16px auto 8px; border-radius: 50%; background: light-dark(#ececec, #2b2b2b); touch-action: none; } .face button { position: absolute; width: 44px; min-height: 44px; margin: -22px 0 0 -22px; padding: 0; border: 0; border-radius: 50%; background: none; font-size: 19px; pointer-events: none; } .face .now { background: var(--act); color: light-dark(#fff, #10201d) !important; }
+.hand { position: absolute; left: calc(50% - 1px); top: 10%; width: 2px; height: 40%; background: var(--act); transform-origin: 50% 100%; } .hand::before { content: ""; position: absolute; left: -11px; top: -12px; width: 24px; height: 24px; border-radius: 50%; background: var(--act); }
+.typed { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 34px 0; font-size: 34px; } .typed input { width: 84px; min-height: 64px; text-align: center; font-size: 34px; }
+.clock .acts { flex-wrap: wrap; justify-content: flex-end; padding: 0 8px; } .clock .acts .tool { margin-right: auto; border: 0; background: none; }

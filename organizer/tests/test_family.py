@@ -32,9 +32,17 @@ with sync_playwright() as p:
         pg.reload(); pg.wait_for_timeout(200); assert pg.inner_text("#famTitle") == "Home"; pg.click("#famMenu"); assert "The Testers" in top().inner_text(); shot("menu"); act("Help"); pg.click("#hClose")
         # A new event: next half hour, one hour long; the end moves with the start
         pg.click("nav [data-sched=calendar]"); assert "December" in pg.inner_text("#famTitle"); pg.click("#famAdd"); shot("new")
+        def clock(label, h, m, half):   # typed; the face itself is tried further down
+            top().get_by_label(label).click(); act("Type the time"); top().get_by_label("Hour", exact=True).fill(h); top().get_by_label("Minutes", exact=True).fill(m); act(half); act("OK")
+        at = lambda label: top().get_by_label(label).inner_text()
         act("Save"); assert "description" in top().get_by_role("alert").inner_text()
-        top().get_by_label("Description").fill("Swimming"); assert top().get_by_label("Start time").input_value() == "08:30"; top().get_by_label("Start time").fill("16:00"); assert top().get_by_label("End time").input_value() == "17:00"
+        top().get_by_label("Description").fill("Swimming"); assert at("Start time") == "8:30 a"; clock("Start time", "4", "00", "PM"); assert at("End time") == "4:30 p" and "30 min" in top().locator(".long").inner_text(); clock("End time", "5", "00", "PM"); assert "1 hour" in top().locator(".long").inner_text()
         top().get_by_label("Start date").fill("2026-12-28"); assert top().get_by_label("End date").input_value() == "2026-12-28"
+        top().get_by_label("End time").click(); f = top().locator(".face").bounding_box(); cx0, cy0, rad = f["x"] + f["width"] / 2, f["y"] + f["height"] / 2, f["width"] * .4; shot("clock")
+        assert pg.evaluate("[...document.querySelectorAll('.clock .acts button')].every(b => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })")
+        pg.mouse.click(cx0 + rad, cy0); assert top().get_by_label("Hour 3").is_visible(); pg.mouse.click(cx0, cy0 + rad); assert top().get_by_label("Minutes 30").is_visible(); shot("clock_minutes")   # 3, then 30
+        pg.mouse.move(cx0, cy0 + rad); pg.mouse.down(); pg.mouse.move(cx0 + rad, cy0 + 20, steps=6); pg.mouse.up(); assert not top().get_by_label("Minutes 30").count(); act("Cancel"); assert at("End time") == "5:00 p"
+        pg.add_style_tag(content="html { font-size: 26px !important }"); top().get_by_label("End time").click(); shot("clock_big"); assert pg.evaluate("[...document.querySelectorAll('.clock button')].every(b => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })"); act("Cancel"); pg.evaluate("document.head.lastElementChild.remove()")
         act("Never repeats"); top().locator(".switch").check(); assert top().locator(".sentence").inner_text() == "Every week on Mon"; shot("repeat"); act("month (on the 4th Monday)"); top().locator(".part").first.click(); act("Every other")
         assert top().locator(".sentence").inner_text() == "Every other month on the 4th Monday"; top().locator(".part").nth(1).click(); act("week (on Monday)"); top().locator(".part").first.click(); act("Every"); act("Done")
         act("All"); top().get_by_label("Alex").check(); top().get_by_label("Rob").check(); shot("who"); act("Done")
@@ -54,6 +62,11 @@ with sync_playwright() as p:
         # One person's events; 3 days and a month
         pg.click("#famWho"); top().get_by_label("Sam").check(); act("Done"); assert not pg.locator(".ev", has_text="Swimming").count() and pg.locator(".ev", has_text="Lake").count() == 3; pg.click("#famWho"); top().get_by_label("All").check(); act("Done")
         pg.get_by_role("button", name="3-day").click(); assert pg.locator(".allday button", has_text="Lake trip").count() == 1 and pg.locator(".block", has_text="Swimming").count() == 1; shot("3day")
+        tab = lambda n: pg.get_by_role("button", name=n, exact=True).click()
+        for n, days, first in (("Day", 1, None), ("5-day", 5, "Mon 28"), ("7-day", 7, "Mon 21")):   # on a Sunday the 5-day week is the coming one
+            tab(n); assert pg.locator(".calday").count() == days, n; assert first is None or pg.locator(".calhead").first.inner_text().startswith(first), n; shot(n)
+        assert pg.evaluate("[...document.querySelectorAll('#famTabs button')].every(b => b.scrollWidth <= b.clientWidth)")
+        tab("5-day"); assert pg.locator(".block", has_text="Swimming").count() == 1 and pg.locator(".allday button").count() == 3; pg.evaluate("scrollTo(0, 420)"); shot("5-day_event"); assert pg.evaluate("[...document.querySelectorAll('.times span')].every(s => s.getBoundingClientRect().left >= 0)"); pg.locator(".block", has_text="Swimming").click(); assert "Swimming" in top().inner_text(); act("Back"); pg.reload(); assert pg.locator(".calday").count() == 5
         pg.get_by_role("button", name="Month", exact=True).click(); assert pg.locator(".monthday .item", has_text="Lake").count() == 3
         # The day list slides up: look, copy, edit and delete from it, and it keeps up
         for n in ("Dentist", "Bins", "Library", "Piano"): pg.locator(".monthday", has_text="Swimming").first.click(); act("Add event"); assert top().get_by_label("Start date").input_value() == "2026-12-28"; top().get_by_label("Description").fill(n); act("Save"); act("Close")
@@ -64,7 +77,9 @@ with sync_playwright() as p:
         pg.click("#famWho"); top().get_by_label("Sam").check(); act("Done"); assert not cell.locator(".item").count(); shot("filter"); pg.get_by_role("button", name="Show everyone").click(); assert cell.locator(".item").count() == 1
         pg.get_by_role("button", name="Agenda").click()
         # Jobs still work: added as before, opened in the new page, out of a rough time and into a date
-        pg.click("nav #addBtn"); pg.fill("#box", "Fix the gate\nPay the plumber"); shot("add"); pg.click("#addBtn"); pg.locator("#dumpList .words", has_text="gate").click(); shot("viewjob"); act("Edit"); top().get_by_label("Priority").select_option("must"); act("Add a date"); shot("job"); act("Save")
+        pg.click("nav #addBtn"); pg.fill("#box", "Fix the gate\nPay the plumber"); shot("add"); pg.click("#aMoreBtn"); assert not pg.locator("#aMins").is_visible() and not pg.locator("#aEnd").is_visible() and pg.locator("#aAuto").is_visible()
+        pg.fill("#aStart", "2026-12-27T09:00"); assert pg.input_value("#aEnd") == "2026-12-27T09:30"; pg.fill("#aEnd", "2026-12-27T10:15"); assert pg.inner_text("#aLong") == "1 h 15 min"; pg.fill("#aStart", "2026-12-27T11:00"); assert pg.input_value("#aEnd") == "2026-12-27T12:15"; shot("add_times")
+        assert "1 h 15 min" in pg.inner_text("#aMoreText"); pg.click("#aStartClear"); assert not pg.locator("#aEnd").is_visible(); pg.click("#aMoreBtn"); pg.click("#addBtn"); pg.locator("#dumpList .words", has_text="gate").click(); shot("viewjob"); act("Edit"); top().get_by_label("Priority").select_option("must"); act("Add a date"); shot("job"); assert all(w in top().inner_text() for w in ("Due by", "Auto schedule", "Let it go")); act("Save")
         j = job("Fix the gate")[0]; assert (j["kind"], j["start"], j["event"]) == ("must", "2026-12-27T08:30", False), j
         pg.click("nav [data-sched=list]"); assert "Swimming" not in pg.inner_text("#planList"); shot("todo"); pg.click("#famHomeBtn"); assert pg.locator("#famHome .up", has_text="Swimming").is_visible() and pg.locator("#famHome .up", has_text="Fix the gate").count() == 2; shot("home")
         # A repeating job, once ticked, moves on to its next day

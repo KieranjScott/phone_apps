@@ -207,7 +207,7 @@
       return col;
     });
     grid.replaceChildren(...(many ? [el("span"), ...days.map(d => el("div", { className: "calhead" + (d === today ? " today" : "") }, tight ? C.dayName(d).replace(/ \w+$/, "") : C.dayName(d)))] : []),
-      ...(wholes.some(w => w.length) ? [el("span"), ...wholes.map(w => el("div", { className: "allday" }, ...w.map(e => { const b = el("button", { type: "button", onclick: () => show(e.job, e.day) }, e.job.text); b.style.borderLeftColor = F.colour(e.job); return b; })))] : []), times, ...cols);
+      ...(wholes.some(w => w.length) ? [el("span"), ...wholes.map(w => el("div", { className: "allday" }, ...w.map(e => { const b = el("button", { type: "button", onclick: () => show(e.job, e.day) }, e.job.text); b.style.borderLeftColor = F.colour(e.job); b.style.setProperty("--who", F.colour(e.job) || "transparent"); return b; })))] : []), times, ...cols);
   }
   // A month: each day lists its first few jobs. Tapping a day opens it, still holding any job you're placing.
   function month(days, today, open) {
@@ -228,7 +228,7 @@
     const j = b.job, w = C.warning(j, new Date()), time = C.clock(+j.start.slice(11, 13), +j.start.slice(14));
     const words = el("button", { type: "button", className: "words", onclick: () => show(j, b.day) }, j.text, el("span", { className: "quiet" }, ` ${time}${j.mins ? ", " + C.lengthName(j.mins) : ""}`), w ? el("span", { className: "warn" }, " " + w) : null);
     const grip = el("button", { type: "button", className: "grip" }, "≡"); grip.setAttribute("aria-label", "Move: " + j.text);
-    const box = el("div", { className: "block" + (j.kind === "must" ? " must" : "") }, words, j.rep || b.k ? null : grip); box.dataset.id = j.id; box.style.borderLeftColor = F.colour(j);   // a repeating one is moved by opening it
+    const box = el("div", { className: "block" + (j.kind === "must" ? " must" : "") }, words, j.rep || b.k ? null : grip); box.dataset.id = j.id; box.style.borderLeftColor = F.colour(j); box.style.setProperty("--who", F.colour(j) || "transparent");   // a repeating one is moved by opening it
     box.style.top = y(b.from); box.style.height = (b.to - b.from) / 60 * HOUR - 2 + "px"; box.style.left = b.lane / b.lanes * 100 + "%"; box.style.width = 100 / b.lanes + "%";
     // Drag ≡ up, down or to another day; or press the arrow keys on it.
     let from = 0, to = "";
@@ -280,10 +280,11 @@
   $("box").onkeydown = e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); addJobs(); } };
   // Priority, duration and times to put on what's being added. They go back to blank after each Add.
   const time = id => C.isBy($(id).value) ? $(id).value : "";
-  const extras = () => ({ kind: $("aKind").value, mins: +$("aMins").value, start: time("aStart"), by: time("aBy"), slot: time("aStart") || !$("aSlot").value ? null : JSON.parse($("aSlot").value) });
+  const extras = () => ({ kind: $("aKind").value, mins: F.addMins() ?? +$("aMins").value, start: time("aStart"), by: time("aBy"), slot: time("aStart") || !$("aSlot").value ? null : JSON.parse($("aSlot").value) });
   const auto = () => $("aAuto").getAttribute("aria-pressed") === "true", setAuto = on => $("aAuto").setAttribute("aria-pressed", String(on));
   $("aAuto").onclick = () => { setAuto(!auto()); if (auto()) $("aStart").value = ""; showExtras(); };   // it chooses the start
   function showExtras() {
+    F.addTimes();
     const now = new Date(), x = extras(), said = [x.kind && $("aKind").selectedOptions[0].text, x.mins && C.lengthName(x.mins), x.slot && C.slotName(x.slot, now), auto() && "auto schedule", x.start && "start " + C.byName(x.start, now), x.by && "due by " + C.byName(x.by, now)].filter(Boolean);
     $("aMoreText").textContent = "Priority, duration and time" + (said.length ? ": " + said.join(", ") : "…");
   }
@@ -354,7 +355,7 @@
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});   // ask Chrome not to clear the list when space is short
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("../sw.js", { scope: "../" }).catch(() => {});   // the site's own, so updates load fresh
   F.start({ jobs: () => jobs, people: () => people.list, family: () => people, setPeople, change, edit, draw, hint: hideToast,
-    add: j => { j.pos = C.endPos(jobs); jobs.push(j); }, remove: id => { jobs = jobs.filter(j => j.id !== id); }, day: () => calDay || C.ymd(new Date()), go: d => { calDay = d; peek = false; draw(); } });
+    add: j => { j.pos = C.endPos(jobs); jobs.push(j); }, remove: id => { jobs = jobs.filter(j => j.id !== id); }, usual: () => +usual(), extras: showExtras, day: () => calDay || C.ymd(new Date()), go: d => { calDay = d; peek = false; draw(); } });
   draw();
   const back = Sync.finish();
   if (back && back !== "ok") Sync.onstate(Sync.cfg.on ? "signin" : "off", back);

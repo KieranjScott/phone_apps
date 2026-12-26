@@ -9,12 +9,12 @@
   const colourName = c => (COLOURS.find(x => x[1] === c) || ["Other"])[0], everyone = () => app.family().all || COLOURS[4][1];
   // Line drawings made for this app.
   const DRAW = { clock: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3.5 2", repeat: "M5 9h11l-3-3M19 15H8l3 3", who: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M3 19c0-6 12-6 12 0M16 5.5a3 3 0 0 1 0 5.5M18 14c2 .7 3 2.300 3 5", place: "M12 21c5-6 7-8.500 7-11.500a7 7 0 0 0-14 0C5 12.500 7 15 12 21M12 7.500v4M10 9.500h4", bell: "M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10.500 21h3", note: "M5 4h14v16H5zM8.500 9h7M8.500 13h4", more: "M5 7h14M5 12h14M5 17h14M9 5v4M15 10v4M8 15v4",
-    home: "M4 11.500 12 5l8 6.500M6.500 10v9.500h11V10", cal: "M4 6h16v14H4zM4 10.500h16M8.500 3.500v4M15.500 3.500v4", list: "M9 7h11M9 12h11M9 17h11M4 7h1M4 12h1M4 17h1", add: "M12 5v14M5 12h14", edit: "M5 19l1-4L16 5l3 3L9 18z", bin: "M5 7h14M10 7V4.500h4V7M7 7l1 13h8l1-13M10.500 11v5M13.500 11v5", shut: "M6 6l12 12M18 6 6 18", copy: "M9 8h11v12H9zM15 8V4H4v12h5", menu: "M4 6.500h16M4 12h16M4 17.500h16", today: "M4 6h16v14H4zM4 10h16M8.500 3.500v4M15.500 3.500v4M12 13v4M10 15h4" };
+    home: "M4 11.500 12 5l8 6.500M6.500 10v9.500h11V10", cal: "M4 6h16v14H4zM4 10.500h16M8.500 3.500v4M15.500 3.500v4", list: "M9 7h11M9 12h11M9 17h11M4 7h1M4 12h1M4 17h1", add: "M12 5v14M5 12h14", edit: "M5 19l1-4L16 5l3 3L9 18z", bin: "M5 7h14M10 7V4.500h4V7M7 7l1 13h8l1-13M10.500 11v5M13.500 11v5", shut: "M6 6l12 12M18 6 6 18", copy: "M9 8h11v12H9zM15 8V4H4v12h5", keys: "M3 6.500h18v11H3zM6.500 10h.01M10 10h.01M13.500 10h.01M17 10h.01M8 14h8", menu: "M4 6.500h16M4 12h16M4 17.500h16", today: "M4 6h16v14H4zM4 10h16M8.500 3.500v4M15.500 3.500v4M12 13v4M10 15h4" };
   const icon = n => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), p = document.createElementNS(s.namespaceURI, "path"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", "ico"); s.setAttribute("aria-hidden", "true"); p.setAttribute("d", DRAW[n]); s.append(p); return s; };
   const tool = (n, label, onclick, id) => { const b = el("button", { type: "button", className: "tool", title: label, onclick, id: id || "" }, icon(n)); b.setAttribute("aria-label", label); return b; };
   const on = () => root.dataset.look === "family";
   let app, away = 30, only = null, home;   // away: days of agenda on show; only: the one person on show
-  const tab = () => { const t = read(TAB); return ["3", "month"].includes(t) ? t : "agenda"; };
+  const tab = () => { const t = read(TAB); return C.RANGES.includes(t) ? t : "agenda"; };
 
   const people = j => app.people().filter(p => j.who.includes(p.id));   // none left = everyone
   const colour = j => people(j).length ? people(j)[0].colour : on() ? everyone() : "";
@@ -67,7 +67,7 @@
   const evRow = e => { const [a, z] = e.day ? times(e) : ["Due by", clock(C.minutes(e.job.by))]; return el("button", { type: "button", className: "ev", onclick: () => view(e.job, e.day) }, el("span", { className: "t" }, el("b", {}, a), z ? el("span", {}, z) : null), el("span", { className: "n" }, el("b", {}, e.job.text), el("span", { className: "whos" }, ...names(e.job)))); };
   function draw(calendar) {
     const yes = on(), t = tab(), at = yes && home; if (!app) return;
-    root.classList.toggle("fam-home", at); root.classList.toggle("fam-cal", yes && calendar && !at); root.classList.toggle("fam-agenda", yes && t === "agenda");
+    addTimes(); root.classList.toggle("fam-home", at); root.classList.toggle("fam-cal", yes && calendar && !at); root.classList.toggle("fam-agenda", yes && t === "agenda"); root.classList.toggle("fam-day", yes && t === "1");
     $("famHome").hidden = !at; $("famTabs").hidden = $("famAdd").hidden = !(yes && calendar && !at); $("famAgenda").hidden = !(yes && calendar && t === "agenda" && !at); $("famPeople").hidden = !yes; $("famGo").hidden = $("famTitle").hidden = $("famMenu").hidden = $("famHomeBtn").hidden = !yes;
     document.querySelector(".topbar h1").hidden = yes; if (!yes) return;
     if (at) for (const b of document.querySelectorAll("nav button")) b.removeAttribute("aria-current");
@@ -75,7 +75,7 @@
     const cal = calendar && !at; $("famTitle").disabled = !cal; $("famTitle").textContent = at ? "Home" : !cal ? "Organizer" : long(app.day(), { month: "long" }) + " ▾";
     $("famToday").hidden = $("famWho").hidden = !cal; $("famWho").classList.toggle("lit", !!only);
     for (const b of $("famTabs").children) b.setAttribute("aria-pressed", String(b.value === t));
-    if (at) drawHome(app.jobs()); if (cal && t === "agenda") agenda(app.jobs()); else $("famAgenda").replaceChildren(); drawPeople(); if (sheet) sheet();
+    if (at) drawHome(app.jobs()); if (cal && t === "agenda") agenda(app.jobs()); else $("famAgenda").replaceChildren(); drawPeople(); if (sheet) sheet(); 
     const p = app.people().find(o => o.id === only); $("famFilter").hidden = !(cal && p); if (p) $("famFilter").replaceChildren(dot(p.colour), el("span", {}, "Showing " + p.name), tool("shut", "Show everyone", () => { only = null; app.draw(); }));
   }
 
@@ -101,6 +101,33 @@
         el("label", { className: "until" }, "Until (if it ends)", to)] : []), el("div", { className: "acts" }, el("button", { type: "button", className: "act", onclick: () => { d.close(); done(r); } }, "Done")));
       const at = d.querySelector(".picks [aria-pressed=true]"); if (at) at.scrollIntoView({ block: "nearest" });
     } fill();
+  }
+  // Our own clock, as Chrome's has four buttons that run off the screen at a large text size. Tap or drag round the face:
+  // the hour, then the minutes (a tap goes to the nearest 5, dragging to any minute); or type it with the keyboard button.
+  function clockBox(t, title, done) {
+    let h = +t.slice(0, 2), m = +t.slice(3), part = "h", typing = false; const d = popup("clock"), two = n => String(n).padStart(2, "0"), finish = () => { d.close(); done(two(h) + ":" + two(m)); };
+    d.setAttribute("aria-label", title);
+    function fill() {
+      const big = (p, text, name) => { const b = el("button", { type: "button", onclick: () => { part = p; typing = false; fill(); } }, text); b.setAttribute("aria-pressed", String(p === part && !typing)); b.setAttribute("aria-label", name + " " + text); return b; };
+      const half = (pm, name) => { const b = el("button", { type: "button", onclick: () => { h = h % 12 + (pm ? 12 : 0); fill(); } }, name); b.setAttribute("aria-pressed", String(h >= 12 === pm)); return b; };
+      const box = (value, name, low, high, set) => { const i = el("input", { inputMode: "numeric", maxLength: 2, value, onfocus: () => i.select(), oninput: () => { const v = +i.value; if (/^\d+$/.test(i.value) && v >= low && v <= high) set(v); }, onkeydown: e => { if (e.key === "Enter") finish(); } }); i.setAttribute("aria-label", name); return i; };
+      const pad = typing && el("div", { className: "typed" }, box(h % 12 || 12, "Hour", 1, 12, v => { h = v % 12 + (h >= 12 ? 12 : 0); }), ":", box(two(m), "Minutes", 0, 59, v => { m = v; }));
+      const face = !typing && el("div", { className: "face" }), at = part === "h" ? (h % 12) / 12 : m / 60;
+      if (face) {
+        const hand = el("i", { className: "hand" }); hand.style.transform = `rotate(${at * 360}deg)`; face.append(hand);
+        for (let i = 0; i < 12; i++) { const v = part === "h" ? i || 12 : i * 5, a = i / 6 * Math.PI, now = part === "h" ? i === h % 12 : v === m, n = el("button", { type: "button", className: now ? "now" : "", onclick: e => { if (e.detail) return; set(i / 12, false); up(); } }, part === "h" ? String(v) : two(v)); n.style.left = 50 + 40 * Math.sin(a) + "%"; n.style.top = 50 - 40 * Math.cos(a) + "%"; face.append(n); }
+        const turn = e => { const r = face.getBoundingClientRect(); return (Math.atan2(e.clientX - r.left - r.width / 2, r.top + r.height / 2 - e.clientY) / (2 * Math.PI) + 1) % 1; };
+        face.onpointerdown = e => { e.preventDefault(); down = { x: e.clientX, y: e.clientY, far: false, face }; set(turn(e), false); };
+        d.onpointermove = e => { if (!down) return; if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) down.far = true; if (down.far) { const f = d.querySelector(".face"), r = f.getBoundingClientRect(); set((Math.atan2(e.clientX - r.left - r.width / 2, r.top + r.height / 2 - e.clientY) / (2 * Math.PI) + 1) % 1, true); } };
+        d.onpointerup = () => { if (down) up(); }; d.onpointercancel = () => { down = null; };
+      }
+      const keys = el("button", { type: "button", className: "tool", onclick: () => { typing = !typing; fill(); const i = d.querySelector(".typed input"); if (i) i.focus(); } }, icon(typing ? "clock" : "keys")); keys.setAttribute("aria-label", typing ? "Use the clock" : "Type the time");
+      d.replaceChildren(el("div", { className: "clocktop" }, el("div", { className: "digits" }, big("h", String(h % 12 || 12), "Hour"), ":", big("m", two(m), "Minutes")), el("div", { className: "halves" }, half(false, "AM"), half(true, "PM"))), pad || face,
+        el("div", { className: "acts" }, keys, el("button", { type: "button", className: "act", onclick: () => d.close() }, "Cancel"), el("button", { type: "button", className: "act", onclick: finish }, "OK")));
+    }
+    let down = null; const up = () => { down = null; if (part === "h") { part = "m"; fill(); } };
+    function set(turn, fine) { if (part === "h") h = Math.round(turn * 12) % 12 + (h >= 12 ? 12 : 0); else m = fine ? Math.round(turn * 60) % 60 : Math.round(turn * 12) % 12 * 5; fill(); }
+    fill();
   }
   const ahead = m => m < 60 ? m + " minutes" : m < 1440 ? m / 60 + (m === 60 ? " hour" : " hours") : m / 1440 + (m === 1440 ? " day" : " days");
   function alertBox(list, done) {
@@ -128,19 +155,22 @@
   // copy: start a new one with the same details.
   function edit(j, day, apart, copy) {
     const now = new Date(), soon = C.nextHalf(now), today = C.ymd(now), isNew = !j || !!copy; app.hint();
-    if (!j) { const d = day || today; j = Object.assign(C.job("", now, 0), { event: true, start: d + (d === today && soon.slice(0, 10) === d ? soon.slice(10) : "T08:00"), mins: 60 }); j = Object.assign(C.clean([Object.assign({}, j, { text: "x" })])[0], { text: "" }); }
+    if (!j) { const d = day || today; j = Object.assign(C.job("", now, 0), { event: true, start: d + (d === today && soon.slice(0, 10) === d ? soon.slice(10) : "T08:00"), mins: app.usual() }); j = Object.assign(C.clean([Object.assign({}, j, { text: "x" })])[0], { text: "" }); }
     const was = j, x = JSON.parse(JSON.stringify(j)); if (apart) { x.start = day + x.start.slice(10); x.until = x.until ? C.plus(day, C.runsOn(j)) : ""; x.rep = null; x.skip = []; }
     if (copy) { x.skip = []; if (x.start) { x.start = day + x.start.slice(10); x.until = x.until ? C.plus(day, C.runsOn(j)) : ""; } }
     // When it starts and ends, as the two dates and times on show
-    const w = {}, load = () => { const m = x.start ? C.minutes(x.start) + (x.whole ? 60 : x.mins) : 0, d = x.start.slice(0, 10); Object.assign(w, { d, t: x.whole ? "08:00" : x.start.slice(11), d2: !d ? "" : x.whole ? x.until || d : C.plus(d, Math.floor(m / 1440)), t2: x.whole ? "09:00" : !d ? "" : C.at(d, 0).slice(0, 11) && two(Math.floor(m / 60) % 24) + ":" + two(m % 60) }); };
+    const w = {}, load = () => { const m = x.start ? C.minutes(x.start) + (x.whole ? app.usual() : x.mins) : 0, d = x.start.slice(0, 10); Object.assign(w, { d, t: x.whole ? "08:00" : x.start.slice(11), d2: !d ? "" : x.whole ? x.until || d : C.plus(d, Math.floor(m / 1440)), t2: x.whole ? C.at(d, 480 + Math.min(app.usual(), 900)).slice(11) : !d ? "" : C.at(d, 0).slice(0, 11) && two(Math.floor(m / 60) % 24) + ":" + two(m % 60) }); };
     const two = n => String(n).padStart(2, "0"), stamp = (d, t) => Date.parse(d + "T" + t + ":00Z") / 6e4, gap = () => stamp(w.d2, w.t2) - stamp(w.d, w.t); load();
     const d = el("dialog", { className: "fam page" }), first = () => JSON.stringify([x, w]), leave = () => first() === orig ? d.close() : ask("Discard changes to this event?", [["No"], ["Yes", () => d.close()]]);
     d.onclose = () => d.remove(); d.oncancel = e => { e.preventDefault(); leave(); };   // Android's back button too
     const text = el("textarea", { rows: 1, className: "name", placeholder: "Enter a description…", value: x.text, maxLength: 500, oninput: e => { x.text = e.target.value; grow(e.target); } }), grow = t => { t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; }; text.setAttribute("aria-label", "Description");
     text.onkeydown = e => { if (e.key === "Enter") e.preventDefault(); };
     const say = el("p", { className: "warn", role: "alert", hidden: true }), body = el("div");
-    const field = (type, key, label) => { const i = el("input", { type, value: w[key], onchange: () => { if (!i.value) { i.value = w[key]; return; } const g = key === "d" || key === "t" ? gap() : 0; w[key] = i.value;
-      if (g) { const e = new Date((stamp(w.d, w.t) + g) * 6e4).toISOString(); w.d2 = e.slice(0, 10); w.t2 = e.slice(11, 16); } say.hidden = true; fill(); } }); i.setAttribute("aria-label", label); const show = type === "date" ? long(w[key], { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : clock(C.minutes("x".repeat(11) + w[key])); return el("span", { className: "over " + type }, el("span", {}, show), i); };
+    const field = (type, key, label) => {
+      if (type === "time") { const name = clock(C.minutes("x".repeat(11) + w[key])), b = el("button", { type: "button", className: "over time", onclick: () => clockBox(w[key], label, v => put(key, v)) }, name); b.setAttribute("aria-label", label + " " + name); return b; }
+      const i = el("input", { type, value: w[key], onchange: () => { if (!i.value) { i.value = w[key]; return; } put(key, i.value); } }); i.setAttribute("aria-label", label); return el("span", { className: "over " + type }, el("span", {}, long(w[key], { weekday: "short", day: "numeric", month: "short", year: "numeric" })), i); };
+    const put = (key, v) => { const g = key === "d" || key === "t" ? gap() : 0; w[key] = v;
+      if (g) { const e = new Date((stamp(w.d, w.t) + g) * 6e4).toISOString(); w.d2 = e.slice(0, 10); w.t2 = e.slice(11, 16); } say.hidden = true; fill(); };
     const row = (ic, fn, ...kids) => el("button", { type: "button", className: "line", onclick: fn }, icon(ic), el("span", {}, ...kids));
     const write = (ic, key, name) => { const t = el("textarea", { rows: 1, placeholder: name, value: x[key], maxLength: 1000, oninput: () => { x[key] = t.value; grow(t); } }); t.setAttribute("aria-label", name); return el("div", { className: "line" }, icon(ic), t); };
     const place = write("place", "where", "Add location"), note = write("note", "note", "Add note");
@@ -151,7 +181,7 @@
       const date = w.d ? [el("label", { className: "line" }, icon("clock"), el("span", {}, "All day"), sw), el("div", { className: "when" }, field("date", "d", "Start date"), x.whole ? null : field("time", "t", "Start time")), el("div", { className: "when" }, field("date", "d2", "End date"), x.whole ? null : field("time", "t2", "End time")),
           el("p", { className: "long" }, x.event ? null : el("button", { type: "button", className: "act", onclick: () => { Object.assign(w, { d: "", t: "", d2: "", t2: "" }); x.whole = false; x.rep = null; x.alerts = []; fill(); } }, "Clear date"), el("span", {}, x.whole ? "" : g > 0 ? g < 1440 ? C.lengthName(g) : C.lengthName(g).replace(/^.*$/, () => Math.floor(g / 1440) + " d" + (g % 1440 ? " " + C.lengthName(g % 1440) : "")) : g ? "Ends before it starts" : "No duration")),
           row("repeat", () => repeatBox(x.rep, w.d, r => { x.rep = r; fill(); }), C.repName(x.rep, w.d))]
-        : [row("clock", () => { const s = C.nextHalf(new Date()); x.start = s; if (!x.mins) x.mins = 60; x.slot = null; load(); fill(); }, el("span", { className: "quiet" }, "Add a date"))];
+        : [row("clock", () => { const s = C.nextHalf(new Date()); x.start = s; if (!x.mins) x.mins = app.usual(); x.slot = null; load(); fill(); }, el("span", { className: "quiet" }, "Add a date"))];
       const slots = C.slots(now); if (x.slot && !slots.some(s => C.same(s, x.slot))) slots.unshift(x.slot);
       const by = el("input", { type: "datetime-local", value: x.by, onchange: () => { if (!by.value || C.isBy(by.value)) x.by = by.value; } });
       const extra = more ? [option("Priority", x.kind, [["", "Not decided"], ["must", "Must be done"], ["nice", "Nice to get done"], ["low", "Low priority"], ["hold", "On hold"]], v => { x.kind = v; }), el("label", { className: "opt" }, el("span", {}, "Due by"), by),
@@ -211,14 +241,25 @@
     document.body.append(d); d.showModal(); if (isNew) name.focus();
   }
 
+  // Adding jobs: an End box beside Start. Moving the start moves the end with it; the length is worked out.
+  const stampOf = v => Date.parse(v + ":00Z") / 6e4, isoOf = m => new Date(m * 6e4).toISOString().slice(0, 16); let wasStart = "";
+  const addMins = () => !on() || !app ? null : $("aStart").value && $("aEnd").value ? Math.max(0, stampOf($("aEnd").value) - stampOf($("aStart").value)) : app.usual();
+  function addTimes() {   // called whenever the Add page's choices change
+    const e = $("aEnd"); if (!app || !e) return; const s = on() ? $("aStart").value : "";
+    if (s && s !== wasStart) e.value = isoOf(stampOf(s) + (wasStart && e.value ? Math.max(0, stampOf(e.value) - stampOf(wasStart)) : app.usual())); if (!s) e.value = ""; wasStart = s;
+    for (const n of [e.parentNode, e.parentNode.previousSibling, $("aLong")]) n.hidden = !s; const g = s && e.value ? stampOf(e.value) - stampOf(s) : 0;
+    $("aLong").textContent = g < 0 ? "Ends before it starts" : g ? C.lengthName(g) : "No duration"; $("aLong").className = g < 0 ? "warn" : "quiet";
+  }
   function start(a) {
     app = a; home = read(HOME) !== "no"; const bar = document.querySelector(".topbar"), n = document.querySelector("nav");
     const jump = el("input", { type: "date", tabIndex: -1, onchange: () => { if (C.isDay(jump.value)) app.go(jump.value); } }); jump.setAttribute("aria-label", "Go to a date");
     bar.prepend(Object.assign(tool("menu", "Menu", menu, "famMenu"), { hidden: true })); bar.querySelector("h1").after(el("button", { type: "button", id: "famTitle", hidden: true, onclick: () => { jump.value = app.day(); try { jump.showPicker(); } catch (e) { jump.focus(); } } })); bar.querySelector(".tools").before(el("span", { id: "famGo", hidden: true }, jump, tool("today", "Today", () => { away = 30; app.go(""); scrollTo(0, 0); }, "famToday"), tool("who", "Whose events", () => whoBox(only ? [only] : [], v => { only = v[0] || null; app.draw(); }, true), "famWho")));
     for (const b of n.children) { b.dataset.short = b.id === "addBtn" ? "Add jobs" : b.dataset.sched === "list" ? "To do" : "Calendar"; b.addEventListener("click", () => go(false), true); }
     const go = h => { home = h; write(HOME, h ? "yes" : "no"); }, h = el("button", { type: "button", id: "famHomeBtn", hidden: true, onclick: () => { go(true); app.draw(); scrollTo(0, 0); } }, "Home"); h.dataset.short = "Home"; h.dataset.sched = "home"; n.prepend(h);
-    document.querySelector("main").prepend(el("div", { id: "famHome", hidden: true }), el("div", { id: "famTabs", hidden: true }, ...[["agenda", "Agenda"], ["3", "3-day"], ["month", "Month"]].map(([v, t]) => el("button", { type: "button", value: v, onclick: () => { write(TAB, v); app.go(""); scrollTo(0, 0); } }, t)))); $("cal").append(el("div", { id: "famAgenda", hidden: true }));
-    const plus = el("button", { type: "button", id: "famAdd", hidden: true, onclick: () => edit(null, app.day()) }, icon("add")); plus.setAttribute("aria-label", "New event"); document.body.append(plus, el("div", { id: "famFilter", hidden: true }));
+    const end = el("input", { type: "datetime-local", id: "aEnd", onchange: () => { if (!C.isBy(end.value)) end.value = isoOf(stampOf(wasStart) + app.usual()); app.extras(); } });
+    $("aStart").parentNode.after(el("label", { htmlFor: "aEnd", hidden: true }, "End"), el("div", { className: "row when", hidden: true }, end), el("p", { id: "aLong", hidden: true }));
+    document.querySelector("main").prepend(el("div", { id: "famHome", hidden: true }), el("div", { id: "famTabs", hidden: true }, ...[["agenda", "Agenda"], ["1", "Day"], ["3", "3-day"], ["5", "5-day"], ["7", "7-day"], ["month", "Month"]].map(([v, t]) => el("button", { type: "button", value: v, onclick: () => { write(TAB, v); app.go(""); scrollTo(0, 0); } }, t)))); $("cal").append(el("div", { id: "famAgenda", hidden: true }));
+    const plus = el("button", { type: "button", id: "famAdd", hidden: true, onclick: () => edit(null, app.day()) }, icon("add")); plus.setAttribute("aria-label", "New event"); document.body.append(plus, el("div", { id: "famFilter", hidden: true })); app.extras();
   }
-  window.OrganizerFamily = { on, start, draw, view, month, colour, wanted, range: tab };
+  window.OrganizerFamily = { on, start, draw, view, month, addMins, addTimes, colour, wanted, range: tab };
 })();
