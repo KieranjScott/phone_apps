@@ -1,0 +1,38 @@
+/* The browser's own controls, colours and fonts (standards 1.1.8 and 1.1.10). Only sizes and spacing are set here,
+   plus one fixed-meaning colour: red for a warning. */
+:root { color-scheme: light dark; --muted: GrayText; --warn: light-dark(#b3261e, #ff8a80); }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0 auto; max-width: 640px; padding: 8px 14px 90px; font: 1rem/1.4 system-ui, sans-serif; background: Canvas; color: CanvasText; }
+button, input, textarea { font: inherit; }
+button, input[type=datetime-local] { min-height: 44px; padding: 0 14px; }
+textarea { display: block; width: 100%; padding: 8px; margin: 4px 0 8px; resize: vertical; }
+input[type=checkbox], input[type=radio] { width: 22px; height: 22px; margin: 0; flex: none; }
+.topbar { display: flex; align-items: center; gap: 8px; }
+.topbar a, .spacer { flex: 0 0 64px; }
+.topbar a { line-height: 44px; }
+h1 { font-size: 1.3rem; margin: 0; text-align: center; }
+h2 { font-size: 1.05rem; margin: 22px 0 4px; }
+nav { display: flex; gap: 8px; margin: 10px 0 16px; }
+nav button { flex: 1; }
+nav button[aria-current], .slot[aria-pressed=true] { font-weight: 700; outline: 2px solid Highlight; outline-offset: 1px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+.tap { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+ul { list-style: none; margin: 0; padding: 0; }
+li { display: flex; align-items: center; border-bottom: 1px solid ButtonBorder; background: Canvas; }
+li.moving { outline: 2px solid Highlight; position: relative; z-index: 1; }
+.tick { display: flex; align-items: center; justify-content: center; flex: 0 0 44px; min-height: 48px; }
+/* A job's words are the thing you tap, so they read as text rather than as a button. */
+.words { flex: 1; min-width: 0; min-height: 48px; padding: 8px 4px; border: 0; background: none; color: inherit; text-align: left; overflow-wrap: anywhere; white-space: pre-wrap; }
+.grip { flex: 0 0 44px; min-height: 48px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 1.3rem; touch-action: none; cursor: grab; }
+.meta { display: block; font-size: 0.88rem; }
+.warn { color: var(--warn); font-weight: 700; }
+.quiet { color: var(--muted); }
+.done .words { text-decoration: line-through; }
+#alert { color: var(--warn); font-weight: 700; }
+#doneArea { margin-top: 26px; }
+dialog { width: min(520px, calc(100% - 20px)); max-height: calc(100dvh - 20px); padding: 14px; }
+dialog h2 { margin-top: 0; }
+fieldset { margin: 12px 0; padding: 4px 10px 10px; min-width: 0; }
+.foot { justify-content: space-between; margin-top: 14px; }
+#toast { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100% - 24px); padding: 8px 14px; background: Canvas; border: 1px solid CanvasText; }

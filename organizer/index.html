@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Security: the browser blocks this page from loading or connecting to anything outside this site. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Organizer</title>
+<link rel="manifest" href="../manifest.json">
+<link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="organizer.css">
+</head>
+<body>
+<header class="topbar"><a href="../" aria-label="Back to Phone Apps">‹ Apps</a><h1>Organizer</h1><span class="spacer"></span></header>
+<nav aria-label="Pages"><button type="button" data-view="dump">Dump</button><button type="button" data-view="plan">Plan</button></nav>
+<p id="alert" role="alert" hidden></p>
+<main>
+  <section id="dump">
+    <label for="box">What's on your mind? One job per line.</label>
+    <textarea id="box" rows="3" enterkeyhint="enter"></textarea>
+    <button type="button" id="add">Add</button>
+    <div id="dumpList"></div>
+  </section>
+  <section id="plan" hidden><div id="planList"></div></section>
+  <section id="doneArea"><label class="tap"><input type="checkbox" id="showDone"> <span id="doneLabel"></span></label><div id="doneList"></div></section>
+</main>
+<dialog id="job" aria-labelledby="jobTitle">
+  <h2 id="jobTitle">Job</h2>
+  <label for="jText">Wording</label>
+  <textarea id="jText" rows="2"></textarea>
+  <button type="button" id="jHint" hidden></button>
+  <fieldset><legend>How much does it matter?</legend>
+    <label class="tap"><input type="radio" name="kind" value=""> Not decided</label>
+    <label class="tap"><input type="radio" name="kind" value="must"> Must be done</label>
+    <label class="tap"><input type="radio" name="kind" value="nice"> Nice to get done</label>
+  </fieldset>
+  <label for="jBy">By a set time (optional)</label>
+  <div class="row"><input type="datetime-local" id="jBy"><button type="button" id="jByClear">Clear</button></div>
+  <fieldset><legend>Push it to roughly…</legend><div id="jSlots" class="row"></div></fieldset>
+  <div class="row foot"><button type="button" id="jGo">Let it go</button><button type="button" id="jDelete">Delete</button><button type="button" id="jClose">Close</button></div>
+</dialog>
+<div id="toast" role="status" hidden><span id="toastText"></span><button type="button" id="undo">Undo</button></div>
+<script src="app_version.js"></script>
+<script src="../version.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

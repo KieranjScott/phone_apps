@@ -1,0 +1,65 @@
+"""Runs the page in Chrome at phone size, with made-up jobs and the clock set to Saturday 26 Dec 2026, 3:30 pm.
+   python3 organizer/tests/test_browser.py [screenshot folder]"""
+import functools, http.server, pathlib, sys, threading
+from playwright.sync_api import sync_playwright
+root = pathlib.Path(__file__).resolve().parents[2]; shots = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else None
+class H(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(H, directory=str(root))); threading.Thread(target=srv.serve_forever, daemon=True).start()
+with sync_playwright() as p:
+    b = p.chromium.launch(); cx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True, timezone_id="Pacific/Auckland", locale="en-NZ")
+    pg = cx.new_page(); pg.set_default_timeout(4000); errors = []; outside = []
+    pg.on("pageerror", lambda e: errors.append(str(e))); pg.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    pg.on("request", lambda r: outside.append(r.url) if "127.0.0.1" not in r.url else None)
+    pg.clock.install(time="2026-12-26T15:30:00+13:00"); pg.goto(f"http://127.0.0.1:{srv.server_port}/organizer/")
+    def shot(n):
+        if shots: shots.mkdir(parents=True, exist_ok=True); pg.screenshot(path=str(shots / (n + ".png")))
+    words = lambda sel: [t.split("\n")[0] for t in pg.locator(sel + " .words").all_inner_texts()]
+    def push(text, slot, kind=None):
+        pg.locator("main section:visible .words", has_text=text).click()
+        if kind: pg.get_by_label(kind).check()
+        pg.locator("#jSlots").get_by_text(slot, exact=True).click()
+    # What's typed survives the page being closed; then one job per line
+    pg.fill("#box", "half typed"); pg.reload(); assert pg.input_value("#box") == "half typed"
+    pg.fill("#box", "Water the plants\nWash the car\n\nReturn library books at 7 tonight\n<img src=x onerror=alert(1)>\nFix the gate\nSort the shed"); pg.click("#add")
+    assert words("#dumpList") == ["Water the plants", "Wash the car", "Return library books at 7 tonight", "<img src=x onerror=alert(1)>", "Fix the gate", "Sort the shed"] and pg.input_value("#box") == ""
+    # Drag the first job below the second, and it's remembered
+    g = pg.locator("#dumpList .grip"); a = g.nth(0).bounding_box(); c = g.nth(1).bounding_box()
+    pg.mouse.move(a["x"] + 20, a["y"] + 20); pg.mouse.down(); pg.mouse.move(c["x"] + 20, c["y"] + 44, steps=8); pg.mouse.up()
+    pg.reload(); assert words("#dumpList")[:2] == ["Wash the car", "Water the plants"]
+    g.nth(0).press("ArrowDown"); assert words("#dumpList")[:2] == ["Water the plants", "Wash the car"]
+    # Delete and undo
+    pg.locator("#dumpList .words", has_text="onerror").click(); pg.click("#jDelete"); assert len(words("#dumpList")) == 5
+    pg.click("#undo"); assert len(words("#dumpList")) == 6
+    pg.locator("#dumpList .words", has_text="onerror").click(); pg.click("#jDelete"); shot("1_dump")
+    # Plan: the time that was said is offered; must goes above nice
+    pg.click("nav [data-view=plan]")
+    push("Wash the car", "Tonight", "Nice to get done"); push("Water the plants", "Tomorrow morning")
+    pg.locator("#planList .words", has_text="library").click(); assert "today, 7:00 pm" in pg.inner_text("#jHint")
+    pg.click("#jHint"); assert pg.input_value("#jBy") == "2026-12-26T19:00"; pg.get_by_label("Must be done").check(); shot("2_job"); pg.click("#jClose")
+    assert pg.locator("#planList h2").all_inner_texts() == ["Tonight", "Tomorrow morning", "Not sorted yet"]
+    assert words("#planList")[:2] == ["Return library books at 7 tonight", "Wash the car"]; pg.locator("#undo").wait_for(state="hidden"); shot("3_plan")
+    pg.emulate_media(color_scheme="dark"); shot("4_plan_dark"); pg.emulate_media(color_scheme="light")
+    # Rewording is kept when a rough time is tapped straight after
+    pg.locator("#planList .words", has_text="Fix the gate").click(); pg.fill("#jText", "Fix the front gate"); pg.locator("#jSlots").get_by_text("Later", exact=True).click()
+    assert "Fix the front gate" in words("#planList")
+    # Two hours before, the must is flagged; next day, everything from tonight has slipped and only the nice one is moved
+    pg.clock.fast_forward(2 * 3600 * 1000); assert pg.locator("#planList .warn").all_inner_texts() == ["Coming up soon"]
+    pg.clock.fast_forward(15 * 3600 * 1000); assert pg.locator("#planList h2").all_inner_texts()[:2] == ["From earlier", "This morning"]
+    assert pg.locator("#planList .warn").all_inner_texts() == ["Time has passed"]; shot("5_next_day")
+    pg.get_by_role("button", name="Move the ones that aren't a must to This morning").click()
+    assert pg.locator("#planList ul").nth(0).locator("li").count() == 1 and pg.locator("#planList ul").nth(1).locator("li").count() == 2
+    # Done, shown, put back
+    pg.locator("section:visible").get_by_label("Done: Wash the car").click(); assert "Wash the car" not in words("#planList")
+    pg.check("#showDone"); assert words("#doneList") == ["Wash the car"]; pg.locator("section:visible").get_by_label("Done: Wash the car").click(); assert "Wash the car" in words("#planList")
+    # Let one go: off the list, but it can be put back
+    pg.locator("#planList .words", has_text="Sort the shed").click(); pg.click("#jGo"); assert "Sort the shed" not in words("#planList") and pg.inner_text("#toastText") == "One less thing"
+    pg.reload(); pg.check("#showDone"); assert "Let go" in pg.inner_text("#doneList"); pg.locator("section:visible").get_by_label("Done: Sort the shed").click(); assert "Sort the shed" in words("#planList") and not pg.locator("#doneList li").count()
+    # A damaged list is kept aside, not lost
+    pg.evaluate("localStorage.setItem('organizer.jobs.v1', '{bad')"); pg.reload(); assert "couldn't be read" in pg.inner_text("#alert") and pg.evaluate("localStorage.getItem('organizer.jobs.v1.damaged')") == "{bad"
+    assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    # It's on the home page
+    pg.goto(f"http://127.0.0.1:{srv.server_port}/"); assert pg.get_by_text("Organizer", exact=True).count() == 1
+    assert not errors, errors; assert not outside, outside
+    b.close()
+print("browser: all passed")
