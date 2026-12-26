@@ -46,7 +46,7 @@ with sync_playwright() as p:
     assert words("#planList")[:2] == ["Return library books at 7 tonight", "Wash the car"]; pg.locator("#undo").wait_for(state="hidden"); shot("3_plan")
     pg.emulate_media(color_scheme="dark"); shot("4_plan_dark"); pg.emulate_media(color_scheme="light")
     # Rewording is kept when a rough time is tapped straight after
-    pg.locator("#planList .words", has_text="Fix the gate").click(); pg.fill("#jText", "Fix the front gate"); pg.click("#jPush"); pg.locator("#jSlots").get_by_text("Later", exact=True).click(); pg.click("#jClose")
+    pg.locator("#planList .words", has_text="Fix the gate").click(); pg.click("#jEdit"); pg.fill("#jText", "Fix the front gate"); pg.click("#jPush"); pg.locator("#jSlots").get_by_text("Later", exact=True).click(); assert pg.inner_text("#jobTitle") == "Fix the front gate"; pg.click("#jClose")
     assert "Fix the front gate" in words("#planList")
     # Two hours before, the must is flagged; next day, everything from tonight has slipped and only the nice one is moved
     pg.clock.fast_forward(2 * 3600 * 1000); assert pg.locator("#planList .warn").all_inner_texts() == ["Coming up soon"]
@@ -56,12 +56,13 @@ with sync_playwright() as p:
     assert pg.locator("#planList ul").nth(0).locator("li").count() == 1 and pg.locator("#planList ul").nth(1).locator("li").count() == 2
     # On a short screen, opening the chevron scrolls to show every choice; choosing one goes back to where it was
     pg.set_viewport_size({"width": 390, "height": 560}); pg.locator("#planList .words", has_text="Sort the shed").click()
-    pg.evaluate("job.scrollTop = 30"); top = pg.evaluate("job.scrollTop"); assert top == 30
-    pg.evaluate("jPush.click()"); seen = pg.evaluate("[job.scrollTop, jSlots.getBoundingClientRect().bottom <= job.getBoundingClientRect().bottom, jPush.getBoundingClientRect().top >= job.getBoundingClientRect().top]")
-    assert seen[0] > top and seen[1:] == [True, True], seen; shot("10_chevron_short")
+    pg.evaluate("job.scrollTop = 10"); top = pg.evaluate("job.scrollTop"); assert top == 10
+    pg.evaluate("jPush.click()"); seen = pg.evaluate("[job.scrollTop, jSlots.getBoundingClientRect().bottom <= job.getBoundingClientRect().bottom, jPush.getBoundingClientRect().top >= jHead.getBoundingClientRect().bottom, Math.abs(jHead.getBoundingClientRect().top - job.getBoundingClientRect().top) < 5]")
+    assert seen[0] > top and seen[1:] == [True] * 3 and pg.inner_text("#jobTitle") == "Sort the shed", seen; shot("10_chevron_short")
+    pg.locator("#jCloseTop").click(trial=True); assert pg.evaluate("job.scrollTop") == seen[0]   # Close at the top is in reach without scrolling
     pg.locator("#jSlots").get_by_text("Tonight", exact=True).click(); assert pg.evaluate("job.scrollTop") == top and pg.locator("#jSlots").is_hidden()
     pg.click("#jPush"); pg.locator("#jSlots").get_by_text("No time", exact=True).click(); assert pg.inner_text("#jPushText") == "Push it to roughly…"; pg.click("#jClose")
-    pg.set_viewport_size({"width": 390, "height": 844}); pg.locator("#planList .words", has_text="Sort the shed").click(); shot("11_chevron_closed"); pg.click("#jPush"); shot("12_chevron_open")
+    pg.set_viewport_size({"width": 390, "height": 844}); pg.locator("#planList .words", has_text="Sort the shed").click(); shot("11_chevron_closed"); pg.click("#jPush"); shot("12_chevron_open"); pg.click("#jCloseTop"); assert not pg.evaluate("job.open"); pg.locator("#planList .words", has_text="Sort the shed").click(); assert pg.locator("#jSlots").is_hidden(); pg.click("#jPush")
     pg.emulate_media(color_scheme="dark"); shot("13_chevron_dark"); pg.emulate_media(color_scheme="light"); pg.click("#jClose")
     # ASAP goes to the top
     push("Water the plants", "ASAP"); assert pg.locator("#planList h2").all_inner_texts()[0] == "ASAP" and words("#planList")[0] == "Water the plants"; shot("9_immediately")

@@ -55,3 +55,8 @@ fieldset { margin: 12px 0; padding: 4px 10px 10px; min-width: 0; }
 .chev[aria-expanded=true] .mark::after { content: ""; position: absolute; left: 50%; top: 50%; width: calc(var(--chev-size) * 0.7); height: calc(var(--chev-size) * 0.58); transform: translate(-50%, -58%); background: var(--chev-open); clip-path: polygon(0 0, 100% 0, 50% 100%); }
 .chevbody { margin-left: var(--chev-indent); padding: 4px 4px 4px var(--chev-pad); border-left: 2px solid var(--chev-open); display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .chevbody button { min-height: 60px; padding: 4px 8px; }
+/* The open job's name stays at the top while the rest scrolls under it. A very long one is cut at three lines. */
+#job { padding-top: 0; }
+#jHead { display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 1; margin: 0 -14px 10px; padding: 12px 14px 10px; background: Canvas; border-bottom: 1px solid ButtonBorder; }
+#jHead button { flex: none; }
+#jHead h2 { flex: 1; min-width: 0; margin: 0; font-size: 1.15rem; font-weight: 700; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }

@@ -109,14 +109,14 @@
     if (open) backTo = box.scrollTop;
     $("jSlots").hidden = !open; $("jPush").setAttribute("aria-expanded", String(open));
     if (!open) { box.scrollTop = backTo; return; }
-    const b = box.getBoundingClientRect(), hidden = $("jSlots").getBoundingClientRect().bottom + 12 - b.bottom, room = $("jPush").getBoundingClientRect().top - b.top - 8;
-    box.scrollTop += Math.max(0, Math.min(hidden, room));   // but never so far that the chevron itself goes off the top
+    const b = box.getBoundingClientRect(), hidden = $("jSlots").getBoundingClientRect().bottom + 12 - b.bottom, room = $("jPush").getBoundingClientRect().top - $("jHead").getBoundingClientRect().bottom - 4;
+    box.scrollTop += Math.max(0, Math.min(hidden, room));   // but never so far that the chevron itself goes under the job's name
   }
   $("jPush").onclick = () => push($("jSlots").hidden);
-  function show(j) { openId = j.id; hideToast(); push(false); fill(); $("job").showModal(); $("job").scrollTop = 0; $("jClose").focus(); }
+  function show(j) { openId = j.id; hideToast(); push(false); editing(false); fill(); $("job").showModal(); $("job").scrollTop = 0; $("jClose").focus(); }
   function fill() {
     const j = current(), now = new Date(); if (!j) { $("job").close(); return; }
-    $("jText").value = j.text; $("jBy").value = j.by;
+    $("jobTitle").textContent = $("jText").value = j.text; $("jBy").value = j.by;
     for (const r of document.getElementsByName("kind")) r.checked = r.value === j.kind;
     const h = j.by || j.slot ? null : C.hint(j);
     $("jHint").hidden = !h;
@@ -126,16 +126,18 @@
     $("jPushText").textContent = "Push it to roughly" + (j.slot ? ": " + C.slotName(j.slot, now) : "…");
     $("jSlots").replaceChildren(...list.map(s => b(s, C.slotName(s, now))), ...(j.slot ? [b(null, "No time")] : []));
   }
-  function commitText() { const j = current(), t = $("jText").value.trim().slice(0, 500); if (j && t && t !== j.text) { change(() => edit(j, { text: t })); } }
+  function commitText() { const j = current(), t = $("jText").value.trim().slice(0, 500); if (j && t && t !== j.text) { change(() => edit(j, { text: t })); $("jobTitle").textContent = t; } }
   // These two don't redraw the pop-up: they fire as you tap the next button, and redrawing it would lose that tap.
   $("jText").onchange = commitText;
+  function editing(on) { $("jText").hidden = !on; $("jEdit").hidden = on; }
+  $("jEdit").onclick = () => { editing(true); $("jText").focus(); };
   for (const r of document.getElementsByName("kind")) r.onchange = () => { change(() => edit(current(), { kind: r.value })); };
   $("jBy").onchange = e => { const v = e.target.value; if (!v || C.isBy(v)) change(() => edit(current(), { by: v })); };
   $("jByClear").onclick = () => { change(() => edit(current(), { by: "" })); fill(); };
   // Deciding not to do something counts as dealing with it. It stays under "Show finished", so it can be put back.
   $("jGo").onclick = () => { commitText(); change(() => edit(current(), { done: Date.now(), gone: true }), "One less thing"); $("job").close(); };
   $("jDelete").onclick = () => { const id = openId; change(() => { jobs = jobs.filter(j => j.id !== id); }, "Deleted"); openId = ""; $("job").close(); };
-  $("jClose").onclick = () => $("job").close();
+  $("jCloseTop").onclick = $("jClose").onclick = () => $("job").close();
   $("job").onclose = () => { commitText(); openId = ""; };
 
   // The dump box. What's typed is kept until it's added, even if Chrome closes the page.

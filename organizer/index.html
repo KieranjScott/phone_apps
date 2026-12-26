@@ -38,9 +38,9 @@
   <div class="row foot"><button type="button" id="sGo">Sign in with Google</button><button type="button" id="sOff" hidden>Turn off on this device</button><button type="button" id="sClose">Close</button></div>
 </dialog>
 <dialog id="job" aria-labelledby="jobTitle">
-  <h2 id="jobTitle">Job</h2>
-  <label for="jText">Wording</label>
-  <textarea id="jText" rows="2"></textarea>
+  <div id="jHead"><h2 id="jobTitle"></h2><button type="button" id="jCloseTop">Close</button></div>
+  <button type="button" id="jEdit">Edit wording</button>
+  <textarea id="jText" rows="2" aria-label="Wording" hidden></textarea>
   <button type="button" id="jHint" hidden></button>
   <fieldset><legend>How much does it matter?</legend>
     <label class="tap"><input type="radio" name="kind" value=""> Not decided</label>

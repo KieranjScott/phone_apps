@@ -6,7 +6,7 @@ Address once it's on `main`: `https://kieranjscott.github.io/phone_apps/organize
 
 ## Using it
 
-- **Dump**: type jobs, one per line, and tap **Add**. Nothing else is asked for. Drag ≡ to reorder, tick to finish, tap the words to change them.
+- **Dump**: type jobs, one per line, and tap **Add**. Nothing else is asked for. Drag ≡ to reorder, tick to finish, tap the words to open the job.
 - **Speak**: tap it, say a job, pause, then say the next. Each one becomes a line you can fix before tapping **Add**. It listens until you tap **Stop**, leave the page, or go quiet for a while.
 - **Plan**: tap a job to say how much it matters and roughly when you'll do it. Either can be left out.
 
@@ -18,6 +18,7 @@ Address once it's on `main`: `https://kieranjscott.github.io/phone_apps/organize
 | ASAP | Goes to the top of Plan and stays there until it's done or moved |
 | By a set time | A real date and time. Also places the job if you haven't pushed it anywhere |
 
+- An open job's name and a **Close** button stay at the top while you scroll. **Edit wording** changes it.
 - **Let it go** is for a job you've decided not to do. It leaves the list, and can be put back from **Show finished**.
 - When a rough time goes by, its jobs move to **From earlier**. One button moves all but the "must" jobs to the next rough time.
 - If the wording has a day or time in it ("drop the gear off at 7 tonight"), opening the job offers to use it.
