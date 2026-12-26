@@ -1,5 +1,6 @@
 // Organizer: the jobs and the rules for sorting them. No screen code, so it can be tested on its own.
-// A job: { id, text, kind: "" | "must" | "nice", by: "" | "2026-12-26T19:00", slot: null | {d, p}, done, gone, made, mod }
+// A job: { id, text, kind: "" | "must" | "nice", by: "" | "2026-12-26T19:00", slot: null | {d, p}, done, gone, made, mod, pos }
+// mod: when it was last changed, so the newest version wins when devices sync. pos: its place in the list.
 // done: when it was finished or let go (0 = still to do). gone: true if it was let go rather than done.
 // A slot is a rough time: a day (d) and a part of it (p). It's never a deadline; only "by" is.
 //   p: am, pm, eve = that part of day d; week = any time up to Sunday d; later = no day at all.
@@ -21,16 +22,42 @@
   const split = t => String(t).split(/\r?\n/).map(s => s.replace(/^\s*[-*•]\s+/, "").trim().slice(0, 500)).filter(Boolean);
   let last = 0;
   const newId = () => Date.now().toString(36) + (last++).toString(36) + Math.random().toString(36).slice(2, 8);
-  const job = (text, now) => ({ id: newId(), text, kind: "", by: "", slot: null, done: 0, gone: false, made: +now, mod: +now });
+  const job = (text, now, pos) => ({ id: newId(), text, kind: "", by: "", slot: null, done: 0, gone: false, made: +now, mod: +now, pos: pos || 0 });
 
   // Saved data is checked on the way in: anything that isn't a proper job is dropped.
   function clean(list) {
     const seen = new Set(), num = v => typeof v === "number" && isFinite(v) && v > 0 ? v : 0;
-    return (Array.isArray(list) ? list : []).filter(j => j && typeof j.id === "string" && typeof j.text === "string" && j.text.trim() && !seen.has(j.id) && seen.add(j.id)).map(j => ({
+    return (Array.isArray(list) ? list : []).filter(j => j && typeof j.id === "string" && typeof j.text === "string" && j.text.trim() && !seen.has(j.id) && seen.add(j.id)).map((j, i) => ({
       id: j.id, text: j.text.slice(0, 500), kind: ["must", "nice"].includes(j.kind) ? j.kind : "", by: isBy(j.by) ? j.by : "",
       slot: j.slot && j.slot.p === "later" ? { d: "", p: "later" } : j.slot && PARTS.includes(j.slot.p) && isDay(j.slot.d) ? { d: j.slot.d, p: j.slot.p } : null,
-      done: num(j.done), gone: !!num(j.done) && j.gone === true, made: num(j.made), mod: num(j.mod) }));
+      done: num(j.done), gone: !!num(j.done) && j.gone === true, made: num(j.made), mod: num(j.mod), pos: typeof j.pos === "number" && isFinite(j.pos) ? j.pos : i })).sort(byPos);
   }
+  const byPos = (a, b) => a.pos - b.pos || (a.id < b.id ? -1 : 1);
+  const endPos = jobs => jobs.reduce((m, j) => Math.max(m, j.pos), 0) + 1;
+
+  // Syncing. A list is { jobs, dels }, where dels remembers when each deleted job was deleted, so another device's
+  // older copy can't bring it back. The newest change to a job wins, whichever device made it.
+  const YEAR = 366 * 864e5;
+  function cleanDels(d) { return Object.fromEntries(Object.entries(d && typeof d === "object" && !Array.isArray(d) ? d : {}).filter(([k, v]) => k.length < 60 && typeof v === "number" && isFinite(v) && v > 0).sort((a, b) => a[0] < b[0] ? -1 : 1)); }
+  function cleanDoc(d) {
+    if (d === null) return { jobs: [], dels: {} };
+    if (!d || d.app !== "organizer" || !Array.isArray(d.jobs)) throw new Error("The copy in Google Drive couldn't be read, so nothing was changed.");
+    if (d.v !== 1) throw new Error("Another device has a newer version of this app. Reload this page to update.");
+    return { jobs: clean(d.jobs), dels: cleanDels(d.dels) };
+  }
+  function merge(a, b, now) {
+    const dels = Object.assign({}, a.dels), best = new Map();
+    for (const [k, v] of Object.entries(b.dels)) dels[k] = Math.max(v, dels[k] || 0);
+    for (const j of [...clean(a.jobs), ...clean(b.jobs)]) {
+      const o = best.get(j.id);
+      if (!o || j.mod > o.mod || (j.mod === o.mod && JSON.stringify(j) > JSON.stringify(o))) best.set(j.id, j);
+    }
+    const jobs = [...best.values()].filter(j => !(dels[j.id] >= j.mod)).sort(byPos);
+    for (const j of jobs) delete dels[j.id];
+    for (const k of Object.keys(dels)) if (dels[k] < now - YEAR) delete dels[k];
+    return { jobs, dels: cleanDels(dels) };
+  }
+  const sameDoc = (a, b) => JSON.stringify([clean(a.jobs), cleanDels(a.dels)]) === JSON.stringify([clean(b.jobs), cleanDels(b.dels)]);
 
   // The rough times on offer right now, soonest first.
   function slots(now) {
@@ -121,6 +148,6 @@
     return d ? { slot: { d, p: part || (d === t ? "eve" : "am") } } : null;
   }
 
-  const api = { split, job, clean, slots, slotName, byName, past, place, sorted, warning, plan, hint, same, isBy };
+  const api = { byPos, endPos, cleanDels, cleanDoc, merge, sameDoc, split, job, clean, slots, slotName, byName, past, place, sorted, warning, plan, hint, same, isBy };
   if (typeof module !== "undefined") module.exports = api; else root.OrganizerCore = api;
 })(typeof window !== "undefined" ? window : globalThis);

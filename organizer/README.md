@@ -24,19 +24,29 @@ Address once it's on `main`: `https://kieranjscott.github.io/phone_apps/organize
 
 ## Where the list is kept
 
-In Chrome on that device only. The list is never uploaded, the phone and laptop have separate lists, and clearing Chrome's site data deletes the list. This repo is public: never commit real jobs, including in the tests.
+In Chrome on each device. Clearing Chrome's site data deletes that device's copy.
+
+**Sync my devices…** at the bottom of the page keeps them the same through one file, `organizer_sync.json`, in the app's own hidden Google Drive folder. It uses the Gmail cleaner's Google project and client ID, with this app's address added to the client ID's authorised redirect URIs.
+
+- It syncs on opening or coming back to the page, a few seconds after a change, each minute while on screen, and with **Sync now**.
+- If the same job was changed on two devices, the newest change wins. Deleted jobs stay deleted.
+- Google's sign-in lasts about an hour. The app renews it when you come back to the page, or shows **Sign in to sync**. Changes made meanwhile are kept and sent later.
+- It won't sync with a different Google account without asking.
+
+This repo is public: never commit real jobs, including in the tests.
 
 Speak uses Chrome's own speech recognition, which is free but normally sends the sound to Google to turn into words. The microphone is only on while the button says **Stop**.
 
 ## Parked for later
 
-Google Drive sync, Google Calendar, notes, time estimates, trips and checklists, repeating jobs.
+Google Calendar, notes, time estimates, trips and checklists, repeating jobs.
 
 ## Files
 
 | File | Purpose |
 |---|---|
 | `core.js` | The jobs and the sorting rules; no screen code |
+| `sync.js` | Google sign-in and the Drive file |
 | `speak.js` | Listening through Chrome's speech recognition |
 | `app.js`, `organizer.css`, `index.html` | The screens |
-| `tests/` | `node organizer/tests/test_core.js` and `python3 organizer/tests/test_browser.py [screenshot folder]` |
+| `tests/` | `node organizer/tests/test_core.js` and `python3 organizer/tests/test_browser.py [screenshot folder]`, and the same for `test_sync.py` (a pretend Google) |

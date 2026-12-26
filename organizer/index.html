@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- Security: the browser blocks this page from loading or connecting to anything outside this site. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://www.googleapis.com; font-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Organizer</title>
 <link rel="manifest" href="../manifest.json">
 <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
@@ -24,7 +24,19 @@
   </section>
   <section id="plan" hidden><div id="planList"></div></section>
   <section id="doneArea"><label class="tap"><input type="checkbox" id="showDone"> <span id="doneLabel"></span></label><div id="doneList"></div></section>
+  <section id="syncArea"><p id="syncText" role="status"></p><div class="row"><button type="button" id="syncGo"></button><button type="button" id="syncOther" hidden></button><button type="button" id="syncSet" hidden>Sync settings…</button></div></section>
 </main>
+<dialog id="syncBox" aria-labelledby="syncTitle">
+  <h2 id="syncTitle">Sync my devices</h2>
+  <p>Keeps this list the same on your phone and laptop, through a hidden folder in your Google Drive. The app can't see your other Drive files.</p>
+  <ol>
+    <li>One time only: in Google Cloud, open your client ID under <b>Credentials</b>, add this address to <b>Authorised redirect URIs</b>, and save:<br><code id="sAddress"></code> <button type="button" id="sCopy">Copy</button></li>
+    <li><label for="sId">Client ID (the same one the Gmail cleaner uses)</label><input id="sId" autocomplete="off" autocapitalize="none" spellcheck="false"></li>
+    <li>Sign in, and tick the box for the app's own Drive data if Google shows one.</li>
+  </ol>
+  <p id="sNote" role="status"></p>
+  <div class="row foot"><button type="button" id="sGo">Sign in with Google</button><button type="button" id="sOff" hidden>Turn off on this device</button><button type="button" id="sClose">Close</button></div>
+</dialog>
 <dialog id="job" aria-labelledby="jobTitle">
   <h2 id="jobTitle">Job</h2>
   <label for="jText">Wording</label>
@@ -44,6 +56,7 @@
 <script src="app_version.js"></script>
 <script src="../version.js"></script>
 <script src="core.js"></script>
+<script src="sync.js"></script>
 <script src="speak.js"></script>
 <script src="app.js"></script>
 </body>

@@ -1,6 +1,7 @@
 // node organizer/tests/test_core.js
 const A = require("assert"), C = require("../core.js");
-const sat = new Date(2026, 11, 26, 15, 30), J = (text, v) => Object.assign(C.job(text, sat), v), T = "2026-12-26", M = "2026-12-27";
+let n = 0;
+const sat = new Date(2026, 11, 26, 15, 30), J = (text, v) => Object.assign(C.job(text, sat, ++n), v), T = "2026-12-26", M = "2026-12-27";
 A.deepEqual(C.split("- one\n\n * two \r\nthree"), ["one", "two", "three"]);
 const names = d => C.slots(d).map(s => C.slotName(s, d));
 A.deepEqual(names(sat), ["This afternoon", "Tonight", "Tomorrow morning", "Tomorrow afternoon", "Next week", "Later"]);
@@ -36,4 +37,16 @@ A.equal(w({ kind: "must", by: T + "T19:00", slot: { d: M, p: "am" } }), "Planned
 const c = C.clean([{ id: "a", text: "ok", kind: "zzz", by: "2026-02-31T10:00", slot: { d: "bad", p: "am" } }, { id: "a", text: "same id" }, null, { id: 5, text: "x" }, { id: "b", text: " " }]);
 A.equal(c.length, 1); A.deepEqual([c[0].kind, c[0].by, c[0].slot], ["", "", null]); A.deepEqual(C.clean("junk"), []);
 A.deepEqual(C.clean(jobs), jobs);
+// Syncing: newest change wins, deletions stick unless the job was changed afterwards, either way round gives the same list
+const j = (id, mod, v) => Object.assign(J(id, v), { id, mod, pos: 1 }), D = (jobs, dels) => ({ jobs, dels: dels || {} }), now = +sat;
+const both = (a, b) => { const x = C.merge(a, b, now), y = C.merge(b, a, now); A.ok(C.sameDoc(x, y)); A.ok(C.sameDoc(C.merge(x, b, now), x)); return x; };
+A.deepEqual(both(D([j("a", now)]), D([j("b", now)])).jobs.map(x => x.id), ["a", "b"]);
+A.equal(both(D([j("a", now, { text: "old" })]), D([j("a", now + 1, { text: "new" })])).jobs[0].text, "new");
+A.equal(both(D([j("a", now, { text: "x" })]), D([j("a", now, { text: "y" })])).jobs.length, 1);
+A.equal(both(D([j("a", now)]), D([], { a: now + 5 })).jobs.length, 0);
+let m = both(D([j("a", now + 9)]), D([], { a: now + 5 })); A.equal(m.jobs.length, 1); A.deepEqual(m.dels, {});
+A.deepEqual(both(D([]), D([], { old: now - 400 * 864e5, recent: now })).dels, { recent: now });
+A.deepEqual(C.cleanDoc(null), D([])); for (const bad of [{}, [], "x", { app: "organizer", v: 1 }, { app: "organizer", v: 2, jobs: [] }]) A.throws(() => C.cleanDoc(bad));
+// A list saved before jobs had places keeps its order
+A.deepEqual(C.clean(["z", "m", "a"].map(id => { const x = j(id, 1); delete x.pos; return x; })).map(x => x.id), ["z", "m", "a"]);
 console.log("core: all passed");
