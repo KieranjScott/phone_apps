@@ -341,6 +341,7 @@
   });
   setInterval(() => { if (!document.hidden && state === "ok") Sync.run(); }, 60e3);
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});   // ask Chrome not to clear the list when space is short
+  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("../sw.js", { scope: "../" }).catch(() => {});   // the site's own, so updates load fresh
   draw();
   const back = Sync.finish();
   if (back && back !== "ok") Sync.onstate(Sync.cfg.on ? "signin" : "off", back);

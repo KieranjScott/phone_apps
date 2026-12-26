@@ -1,5 +1,5 @@
 {
-  "version": "1.21.1",
-  "summary": "Fixed placing a job when tapping on a deadline or another job",
-  "built": "2026-12-26 17:26"
+  "version": "1.22.0",
+  "summary": "Organizer now installs as its own app with its own icon",
+  "built": "2026-12-26 17:54"
 }

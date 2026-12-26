@@ -4,6 +4,9 @@ A place to dump everything you've got to do, then sort it out later. Runs in Chr
 
 Address once it's on `main`: `https://kieranjscott.github.io/phone_apps/organizer/`
 
+To install it on Android as its own app: open the address in Chrome, tap ⋮, **Add to Home screen**, **Install**. If Phone Apps is already
+installed, Chrome treats this page as part of it and says it's already installed, so uninstall Phone Apps, install Organizer, then install Phone Apps again.
+
 ## Using it
 
 - **Add**: type jobs, one per line. The **Add** button at the top becomes **Add to list** once there's something to add; tap it. Nothing else is asked for, but you can open **Priority, duration and time** first to put those on every line you're adding. They go back to blank after each Add. Drag ≡ to reorder, tick to finish, tap the words to open the job.

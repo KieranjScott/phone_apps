@@ -30,6 +30,9 @@ with sync_playwright() as p:
     def usual(m): pg.click("#setBtn"); pg.select_option("#setMins", m); pg.click("#sClose")
     pg.fill("#box", "One"); pg.click("#addBtn"); usual("60"); pg.fill("#box", "Two"); pg.click("#addBtn"); pg.reload(); pg.fill("#box", "Three"); pg.click("#addBtn"); assert mins() == [30, 60, 60], mins()
     pg.click("#setBtn"); assert pg.input_value("#setMins") == "60"; shot("37_settings"); pg.click("#sClose"); pg.evaluate("localStorage.clear()"); pg.reload(); usual("0")
+    # Installs as its own app, apart from Phone Apps
+    cdp = cx.new_cdp_session(pg); m = cdp.send("Page.getAppManifest"); bad = cdp.send("Page.getInstallabilityErrors")["installabilityErrors"]
+    assert m["url"].endswith("/organizer/manifest.json") and not m["errors"] and not [e for e in bad if e["errorId"] != "in-incognito"], (m, bad)
     # What's typed survives the page being closed; then one job per line
     pg.fill("#box", "half typed"); pg.reload(); assert pg.input_value("#box") == "half typed"; assert pg.inner_text("#addBtn") == "Add to list"; pg.fill("#box", " "); assert pg.inner_text("#addBtn") == "Add"; pg.click("#addBtn"); assert pg.locator("#dumpList li").count() == 0
     pg.fill("#box", "half typed"); pg.click("nav [data-sched=list]"); assert pg.inner_text("#addBtn") == "Add"; pg.click("#addBtn"); assert pg.inner_text("#addBtn") == "Add to list" and pg.locator("#dumpList li").count() == 0
