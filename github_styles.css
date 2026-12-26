@@ -1,0 +1,70 @@
+/* GitHub Styles: a page style for the phone apps, in the spirit of GitHub's Releases page on a phone.
+   Written from scratch from a screenshot. No code, icons or logos of GitHub's are used, and nothing is loaded from outside.
+   Load it after a page's own styles. It uses the names the phone apps already share (--bg, --card, .card, .btn, .primary, .row). */
+
+:root {
+  --bg: #ffffff; --card: #ffffff; --soft: #f6f8fa;        /* page, boxes, quiet fills */
+  --text: #1f2328; --muted: #59636e; --line: #d1d9e0;     /* writing, details, thin borders */
+  --accent: #0969da; --accent-text: #ffffff;              /* links and what's selected */
+  --go: #1a7f37; --go-text: #ffffff;                      /* the one main button on a page */
+  --tab: #fd8c73;                                         /* line under the open tab */
+  --ok-bg: #dafbe1; --ok-text: #116329; --bad-bg: #ffebe9; --bad-text: #a40e26; --warn-bg: #fff8c5; --warn-text: #6f4e00;
+  --r: 6px; --gap: 8px; --tap: 44px;                      /* corners, gaps, smallest height to tap */
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1117; --card: #0d1117; --soft: #161b22; --text: #f0f6fc; --muted: #9aa4af; --line: #3d444d;
+    --accent: #58a6ff; --accent-text: #0d1117; --go: #238636; --go-text: #ffffff; --tab: #f78166;
+    --ok-bg: #12261e; --ok-text: #7ee787; --bad-bg: #2d1619; --bad-text: #ffa198; --warn-bg: #2b2210; --warn-text: #e3b341;
+  }
+}
+
+body { background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, Roboto, sans-serif; }
+h1 { font-size: 1.4rem; font-weight: 600; line-height: 1.25; }
+h2 { font-size: 1.1rem; font-weight: 600; line-height: 1.3; }
+a { color: var(--accent); text-decoration: none; }
+@media (hover: hover) { a:hover { text-decoration: underline; } .tabs > a:hover { text-decoration: none; } }
+.muted { color: var(--muted); font-size: 0.875rem; }
+code, .mono, .serial { font-family: ui-monospace, "Roboto Mono", monospace; font-size: 0.9em; color: var(--muted); overflow-wrap: anywhere; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Boxes: a thin border, no shadow */
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; margin-bottom: 16px; box-shadow: none; }
+
+/* Buttons: pale grey, and green for the main one */
+button, .btn { min-height: var(--tap); padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--soft); color: var(--text); font: inherit; font-weight: 500; }
+button.primary, .btn.primary { background: var(--go); border-color: var(--go); color: var(--go-text); }
+button:disabled { opacity: 0.55; }
+.row { display: flex; flex-wrap: wrap; gap: var(--gap); }
+
+/* Fields */
+input[type=text], input[type=search], input[type=number], input[type=date], input[type=time], select, textarea {
+  width: 100%; min-height: var(--tap); padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); color: var(--text); font: inherit; }
+textarea { padding: 8px 12px; }
+::placeholder { color: var(--muted); opacity: 1; }
+
+/* Tabs along the top: <nav class="tabs"><a aria-current="page">... */
+.tabs { display: flex; overflow-x: auto; background: var(--soft); border-bottom: 1px solid var(--line); }
+.tabs > * { flex: none; display: flex; align-items: center; min-height: var(--tap); padding: 0 14px; color: var(--text); border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; font-weight: 400; }
+.tabs > [aria-current=page] { border-bottom-color: var(--tab); font-weight: 600; }
+
+/* Pills: .pill is an outline such as "Latest"; .count is a grey number after a heading */
+.pill { display: inline-block; padding: 1px 10px; border: 1px solid currentColor; border-radius: 99px; color: var(--go); font-size: 0.8rem; font-weight: 500; }
+.count { display: inline-block; min-width: 24px; padding: 1px 7px; border-radius: 99px; background: var(--line); color: var(--text); font-size: 0.8rem; font-weight: 500; text-align: center; }
+@media (prefers-color-scheme: dark) { .pill { color: var(--ok-text); } }
+
+/* Lists in one box, a thin line between items: <ul class="list"><li><a>Name</a><span class="muted">2 MB</span></li> */
+.list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--r); }
+.list > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; min-height: var(--tap); padding: 8px 14px; }
+.list > li + li { border-top: 1px solid var(--line); }
+.list a { font-weight: 600; overflow-wrap: anywhere; }
+
+/* Sections that open and close: <details><summary>Assets <span class="count">3</span></summary> */
+summary { min-height: var(--tap); display: flex; align-items: center; gap: 8px; font-size: 1.1rem; font-weight: 600; cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "\25B6"; font-size: 0.7em; width: 1em; }
+details[open] > summary::before { content: "\25BC"; }
+
+/* Messages */
+.result { border: 1px solid; border-radius: var(--r); padding: 10px 14px; }
+.result.ok { background: var(--ok-bg); color: var(--ok-text); } .result.bad { background: var(--bad-bg); color: var(--bad-text); } .result.warn { background: var(--warn-bg); color: var(--warn-text); }
