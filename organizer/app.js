@@ -94,9 +94,9 @@
 
     const fresh = open.filter(j => !C.sorted(j)), planned = open.length - fresh.length;
     $("dumpList").replaceChildren(el("ul", {}, ...fresh.map(j => row(j, true))),
-      el("p", { className: "quiet" }, (fresh.length ? "" : "Nothing waiting here. ") + (planned ? `${planned} already in List.` : "")));
+      el("p", { className: "quiet" }, (fresh.length ? "" : "Nothing waiting here. ") + (planned ? F.on() ? `${planned} already in To do or the calendar.` : `${planned} already in List.` : "")));
 
-    const next = C.slots(now).find(s => s.p !== "now"), secs = C.plan(jobs, now);
+    const next = C.slots(now).find(s => s.p !== "now"), secs = C.plan(F.on() ? F.todo(jobs) : jobs, now);   // in the family calendar, To do holds only what has no date
     $("planList").replaceChildren(...secs.flatMap(s => {
       const out = [el("h2", {}, s.name, C.total(s.jobs) ? el("span", { className: "quiet" }, " · " + C.lengthName(C.total(s.jobs))) : null)], slipped = s.key === "!" ? s.jobs.filter(j => j.kind !== "must") : [];
       out.push(el("ul", {}, ...s.jobs.map(j => row(j))));
@@ -104,14 +104,14 @@
         `Move ${slipped.length === s.jobs.length ? "these" : "the ones that aren't a must"} to ${C.slotName(next, now)}`)));
       return out;
     }));
-    if (!secs.length) $("planList").append(el("p", { className: "quiet" }, "Nothing to schedule yet. Put some jobs on the Add page."));
+    if (!secs.length) $("planList").append(el("p", { className: "quiet" }, F.on() ? "Nothing to do. Tasks wait here until you tick them off or give them a date." : "Nothing to schedule yet. Put some jobs on the Add page."));
 
     calendar(now, view === "plan");
 
     const done = jobs.filter(j => j.done).sort((a, b) => b.done - a.done);
     $("doneArea").hidden = !done.length; $("doneLabel").textContent = `Show finished (${done.length})`;
     $("doneList").replaceChildren(...($("showDone").checked && done.length ? [el("ul", {}, ...done.map(j => row(j))),
-      el("p", {}, el("button", { type: "button", onclick: () => change(() => { jobs = jobs.filter(j => !j.done); }, "Finished jobs cleared") }, "Clear finished jobs"))] : []));
+      el("p", {}, el("button", { type: "button", onclick: () => change(() => { jobs = jobs.filter(j => !j.done); }, F.on() ? "Finished tasks cleared" : "Finished jobs cleared") }, F.on() ? "Clear finished tasks" : "Clear finished jobs"))] : []));
   }
 
   // One job, opened. Changes save as they're made.
@@ -183,7 +183,7 @@
 
     const loose = C.plan(jobs, now).flatMap(s => s.jobs).filter(j => !j.start && C.live(j)), pick = open.find(j => j.id === placing);
     if (!pick) placing = "";
-    $("trayName").textContent = `${F.on() ? "Events" : "Jobs"} without a start time (${loose.length})`;
+    $("trayName").textContent = `${F.on() ? "Tasks" : "Jobs"} without a ${F.on() ? "date" : "start time"} (${loose.length})`;
     $("tray").replaceChildren(...loose.map(j => el("button", { type: "button", onclick: () => { placing = j.id; tray(false); hideToast(); draw(); } }, j.text + (j.mins ? " · " + C.lengthName(j.mins) : ""))));
     $("placing").hidden = !pick; if (pick) $("placingText").textContent = `Tap a ${span === "month" ? "day" : "time"} for: ` + pick.text;
 
@@ -268,7 +268,7 @@
   $("box").oninput = () => { write(DRAFT, $("box").value); addName(); };
   // The Add button at the top adds what's typed, once there is something; otherwise it just opens this page.
   const adding = () => !$("dump").hidden && !!$("box").value.trim();
-  function addName() { $("addBtn").textContent = adding() ? "Add to list" : "New activity"; }
+  function addName() { $("addBtn").textContent = adding() ? "Add to list" : F.on() ? "Add tasks" : "New activity"; }
   function addJobs() { S.stop(); const list = C.split($("box").value), now = Date.now(); if (list.length) {
       const p = C.endPos(jobs), x = extras(), fresh = list.map((t, i) => Object.assign(C.job(t, now, p + i), x)); let said = C.sorted(x) ? "Added to list" : "";
       if (auto() && x.kind !== "hold") {   // each new job gets its own gap
@@ -310,12 +310,12 @@
   more(read(MORE) === "open"); roughTimes(); setInterval(roughTimes, 60e3); document.addEventListener("visibilitychange", roughTimes);
   // Speaking: each stretch of talk lands in the box as its own line, to fix or delete before tapping Add to list.
   const S = window.OrganizerSpeak, say = t => { $("hearing").textContent = t; $("hearing").hidden = !t; };
-  const LISTENING = "Listening. Say one job, pause, then the next. Chrome sends the sound to Google to turn it into words.";
+  const LISTENING = () => "Listening. Say one " + (F.on() ? "task" : "job") + ", pause, then the next. Chrome sends the sound to Google to turn it into words.";
   const mic = on => { const b = $("speak"); b.classList.toggle("on", on); b.title = on ? "Stop" : "Speak"; b.setAttribute("aria-label", b.title); };
   mic(false); $("speak").hidden = !S.can;
   $("speak").onclick = () => S.on ? S.stop() : S.start();
-  S.onstate = (on, message) => { mic(on); say(on ? LISTENING : message); };
-  S.onhearing = t => { if (S.on) say(t ? "Hearing: " + t : LISTENING); };
+  S.onstate = (on, message) => { mic(on); say(on ? LISTENING() : message); };
+  S.onhearing = t => { if (S.on) say(t ? "Hearing: " + t : LISTENING()); };
   S.online = t => { const v = $("box").value.replace(/\s+$/, ""); $("box").value = (v ? v + "\n" : "") + t + "\n"; write(DRAFT, $("box").value); addName(); $("box").scrollTop = $("box").scrollHeight; };
   for (const b of document.querySelectorAll("nav button")) b.onclick = () => { if (b.id === "addBtn" && adding()) { addJobs(); return; } S.stop(); write(VIEW, b.dataset.view); if (b.dataset.sched) write(SCHED, b.dataset.sched); placing = ""; peek = false; calDay = ""; draw(); scrollTo(0, 0); };
   $("showDone").onchange = draw;

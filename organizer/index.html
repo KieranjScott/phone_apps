@@ -60,7 +60,7 @@
   <select id="setStyle"><option value="original">Original</option><option value="compact">Compact (trial)</option><option value="family">Family calendar (trial)</option></select>
   <fieldset><legend>How lists look on this device</legend>
     <label class="tap"><input type="radio" name="size" value="standard"> Standard view: all the details</label>
-    <label class="tap"><input type="radio" name="size" value="compact"> Compact view: one line per job</label>
+    <label class="tap"><input type="radio" name="size" value="compact"> Compact view: one line per <span id="viewWord">job</span></label>
   </fieldset>
   <div id="famPeople" hidden></div>
   <h3>Sync my devices</h3>
@@ -75,6 +75,7 @@
 </dialog>
 <dialog id="helpBox" aria-labelledby="helpTitle">
   <div class="dhead"><h2 id="helpTitle">Help</h2><button type="button" id="hClose">Close</button></div>
+  <div id="stdHelp">
   <h3>New activity</h3>
   <p>Get everything out of your head, one job per line. Once you start, the <b>New activity</b> button at the top becomes <b>Add to list</b>: tap it to add them. Nothing else is needed.</p>
   <p>If you already know them, open <b>Priority, duration and time</b> first. What you choose goes on every line you add.</p>
@@ -96,6 +97,26 @@
   <p><b>Auto schedule</b> puts a job in the first gap it fits, between 8 am and 9 pm, keeping to its rough time and deadline. It never moves or overlaps other jobs. It's beside <b>Roughly when</b> as you add jobs, and beside <b>Duration</b> inside each job.</p>
   <h3>Settings</h3>
   <p>⚙&#xFE0E; has the <b>Standard</b> and <b>Compact</b> views, and syncing between your devices. <b>Page style</b> can be <b>Original</b> or <b>Compact</b>, which fits more on the screen, or <b>Family calendar</b>, with an agenda, a colour for each person, and all-day and repeating events. Add the people here in Settings. Reminders are saved, but don't go off yet.</p>
+  </div>
+  <div id="famHelp">
+  <h3>Events and tasks</h3>
+  <p>The date is the only difference:</p>
+  <ul>
+    <li><b>With a date</b>, it's an event, on the calendar.</li>
+    <li><b>Without a date</b>, it's a task. It waits in <b>To do</b> until you tick it off or give it a date.</li>
+    <li>Tap one, then the pencil, to change it. <b>Remove date</b> turns an event back into a task.</li>
+  </ul>
+  <h3>Adding</h3>
+  <p>In Calendar, tap <b>+</b>, or a day's heading. To add several at once, use <b>Add tasks</b>: one per line, or tap the microphone and say them.</p>
+  <h3>Calendar</h3>
+  <p>Choose the agenda, 1, 3, 5 or 7 days, or a month. Swipe left or right to move on or back. Tap the month's name to jump to a date, the calendar picture for today, or the people picture to see one person's events. In a month, tap a day for its list.</p>
+  <h3>Repeats</h3>
+  <p>Tap each part of the sentence to change it. Changing or deleting a repeating event asks whether you mean just that one or all of them. Removing the date also stops it repeating.</p>
+  <h3>Reminders</h3>
+  <p>They're saved, but don't go off yet.</p>
+  <h3>Settings</h3>
+  <p>In the ☰ menu: your family's names and colours, how long new events take, and syncing between your own devices.</p>
+  </div>
   <h3>Security and privacy</h3>
   <p>Your list is kept in Chrome on this device. If you turn on sync, it's also kept in a hidden folder in your own Google Drive. While the microphone is on, Chrome normally sends the sound to Google to turn it into words. Nothing else is sent anywhere.</p>
 </dialog>

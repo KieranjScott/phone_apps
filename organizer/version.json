@@ -1,5 +1,5 @@
 {
-  "version": "1.29.2",
-  "summary": "Family calendar: much bigger back arrow, and everything is called an event",
-  "built": "2026-12-27 08:31"
+  "version": "1.30.0",
+  "summary": "Family calendar: with a date it's an event, without one it's a task",
+  "built": "2026-12-27 08:38"
 }
