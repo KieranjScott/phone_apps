@@ -17,11 +17,11 @@ installed, Chrome treats this page as part of it and says it's already installed
 |---|---|
 | Must be done | Goes first in its section. With a start or finish-by time, it's flagged 2 hours before, when the time has passed, and if it's planned for later than its time |
 | Nice to get done | Goes last in its section. Never warns |
-| How long will it take? | From 5 minutes to 8 hours, or none. New jobs start at half an hour; ⚙ **Settings** changes that, on each device. Each List heading shows its total. Without one, a job counts as zero |
-| Push it to roughly… | Tap the chevron to open the choices. A rough time, such as Tonight or Tomorrow morning. Not a deadline |
+| Duration | From 5 minutes to 8 hours, or none. New jobs start at half an hour; ⚙ **Settings** changes that, on each device. Each List heading shows its total. Without one, a job counts as zero |
+| Pencil it in… | Tap the chevron to open the choices. A rough time, such as Tonight or Tomorrow morning. Not a deadline |
 | ASAP | Goes to the top of List and stays there until it's done or moved |
-| Start at | When you'll do it. Tapping it while empty fills in the next half hour. Shows in the calendar. Replaces a rough time, and the other way round |
-| Finish by | A deadline. Also places the job if you haven't pushed it anywhere |
+| Start | When you'll do it. Tapping it while empty fills in the next half hour. Shows in the calendar. Replaces a rough time, and the other way round |
+| Due by | A deadline. Also places the job if you haven't pencilled it in anywhere |
 
 - **Calendar** shows jobs with a start time as blocks as tall as their duration, side by side if they overlap. ⚙ **Settings** chooses 1 day, 3 days, a 5-day or 7-day week from Monday, or a month; each device remembers its own. At the weekend the 5-day week is the coming one. Swipe sideways to change the day, week or month (on a computer: drag, a trackpad swipe or the ← → keys); tapping **Calendar** comes back to today. Tapping a day in the month opens it; **‹ Month** returns. To place a job, open **Jobs without a start time**, tap it, then tap a time. Drag ≡ to move it in steps of 15 minutes. Dashed lines are deadlines.
 - **Auto schedule**, beside **Roughly when** as you add jobs and also inside each job, gives a job the first gap it fits, between 8 am and 9 pm, within its rough time and before its deadline. No duration takes a 30-minute gap. It never moves or overlaps other jobs. While adding, tap it on or off; it takes effect at **Add to list**, and several lines each get their own gap.

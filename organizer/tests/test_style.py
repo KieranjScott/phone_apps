@@ -37,7 +37,12 @@ with sync_playwright() as p:
                     FULL = "(id => { const i = document.getElementById(id), c = document.createElement('canvas').getContext('2d'); c.font = getComputedStyle(i).font; return i.clientWidth - 6 - (innerWidth > 400 ? 17 : 0) - c.measureText('27/12/2026, 11:30 am').width; })"; assert pg.evaluate(FULL, "aBy") >= 0, "date cut short"
                 pg.click("#addBtn"); pg.fill("#box", "Water the plants\nReturn library books by 7 tonight\nA much longer job, to see how a couple of lines of words sit in the list"); pg.click("#addBtn"); shot("jobs")
                 pg.click("nav [data-sched=list]"); ok("list"); shot("list")
-                pg.locator("#planList .words", has_text="Usb charger").click(); ok("job"); shot("job"); assert style == "original" or pg.evaluate(FULL, "jBy") >= 0; pg.click("#jPush"); ok("push"); pg.click("#jPush"); pg.click("#jCloseTop")
+                pg.locator("#planList .words", has_text="Usb charger").click(); ok("job"); shot("job")
+                if style == "compact":   # Duration, Start and Due by each take one line, label on the left; Auto schedule is right of Duration
+                    for ids in (["label[for=jMins]", "#jMins", "#jAuto"], ["label[for=jStart]", "#jStart", "#jStartClear"], ["label[for=jBy]", "#jBy", "#jByClear"]):
+                        bs = [pg.locator("#job " + i).bounding_box() for i in ids]; mid = [q["y"] + q["height"] / 2 for q in bs]
+                        assert max(mid) - min(mid) < 2 and all(a["x"] + a["width"] <= c["x"] for a, c in zip(bs, bs[1:])), (ids, bs)
+                assert style == "original" or pg.evaluate(FULL, "jBy") >= 0; pg.click("#jPush"); ok("push"); shot("pencil"); assert pg.locator("#jMins").bounding_box()["y"] < pg.locator("#jPush").bounding_box()["y"] < pg.locator("#jStart").bounding_box()["y"]; pg.click("#jPush"); pg.click("#jCloseTop")
                 pg.click("nav [data-sched=calendar]"); pg.click("#trayBtn"); ok("calendar"); shot("calendar")
                 pg.locator("#tray button", has_text="Water").click(); ok("placing"); pg.click("#placeCancel")
                 pg.click("#helpBtn"); ok("help"); pg.click("#hClose")
@@ -48,4 +53,4 @@ with sync_playwright() as p:
             assert pg.evaluate("document.styleSheets.length") == 1 and pg.locator("#setBtn").is_visible()
             cx.close()
     b.close()
-print("styles: all passed. Bottom of Finish by, in pixels (screen is 698 high):", ends)
+print("styles: all passed. Bottom of Due by, in pixels (screen is 698 high):", ends)

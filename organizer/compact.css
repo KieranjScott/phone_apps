@@ -36,11 +36,11 @@ nav .btn[aria-current], .btn[aria-pressed=true], #aAuto[aria-pressed=true] { out
 /* Each label beside its box: the Add page's choices, a job's window and Settings */
 #aMore:not([hidden]), #job[open], #syncBox[open] { display: grid; grid-template-columns: var(--label) minmax(0, 1fr); gap: var(--gap); align-items: center; align-content: start; }
 #aMore { margin-bottom: 6px; }
-#aMore > p, #job > :not(label):not(select):not(.when), #syncBox > :not(label):not(select) { grid-column: 1 / -1; }
+#aMore > p, #job > :not(label):not(select):not(.when):not(.slotrow), #syncBox > :not(label):not(select) { grid-column: 1 / -1; }
 #aMore > p { margin: 0; }
 #aMore .form-select, #job > .form-select, #syncBox > .form-select { width: 100%; margin: 0; }
 #syncBox { --label: 128px; }
-#job > label[for=jStart], #job > label[for=jStart] + .when { grid-column: 1 / -1; }   /* its label is too long to sit beside the box */
+#job { --label: 68px; }   /* short labels, so each date and its Clear button fit on one line */
 .when, .slotrow { flex-wrap: nowrap; margin: 0; }
 .when input.form-control { flex: 1 1 0; min-width: 0; max-width: none; padding: 0 3px; }
 .when input::-webkit-datetime-edit { padding: 0; }
@@ -67,7 +67,9 @@ legend { float: none; width: auto; margin: 0; padding: 0 4px; font-size: 1rem; l
 #job fieldset legend { grid-column: 1 / -1; }
 .tap { gap: 8px; }
 #jEdit { justify-self: start; }
-#jAuto, #jAutoNote { margin: 0; }
+#jAuto { flex: none; }
+#job #jMins, #aMore #aMins { flex: none; width: auto; justify-self: start; }   /* only as wide as its longest choice */
+#jAutoNote { margin: 0; }
 .foot { margin-top: 4px; }
 #syncBox ol { margin: 0; }
 #syncBox li { margin: 4px 0; }

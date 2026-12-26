@@ -122,8 +122,7 @@ body.week .block .grip { flex-basis: 22px; }
 .monthday .more { font-size: 0.7rem; }
 body.week .monthday { min-height: 110px; }
 body.week .monthday .item, body.week .monthday .more { font-size: 0.82rem; text-overflow: ellipsis; }
-#jAutoNote { align-self: center; margin-bottom: 12px; }
-#jAuto { margin-bottom: 12px; }
+#jAutoNote { margin: 0; }
 #aMore { grid-template-columns: minmax(0, 1fr); gap: 4px; margin-bottom: 12px; }
 #aMore p { margin: 4px 0; }
 #aMore select { justify-self: start; max-width: 100%; margin: 0 0 8px; }
@@ -136,4 +135,5 @@ body.week .monthday .item, body.week .monthday .more { font-size: 0.82rem; text-
 #speak[hidden], #speak:not(.on) .stop, #speak.on .mic { display: none; }
 .slotrow { flex-wrap: nowrap; margin-bottom: 8px; }
 #aMore .slotrow select { flex: 1 1 0; min-width: 0; margin: 0; }
+#job .slotrow select { margin: 0; }   /* only as wide as its longest choice, with Auto schedule beside it */
 #aAuto[aria-pressed=true] { font-weight: 700; outline: 2px solid Highlight; outline-offset: 1px; }

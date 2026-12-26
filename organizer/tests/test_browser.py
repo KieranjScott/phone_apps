@@ -24,7 +24,7 @@ with sync_playwright() as p:
         pg.locator("main section:visible .words", has_text=text).click()
         if kind: pg.get_by_label(kind).check()
         pg.click("#jPush"); pg.locator("#jSlots").get_by_text(slot, exact=True).click()
-        assert pg.locator("#jSlots").is_hidden() and pg.inner_text("#jPushText") == "Push it to roughly: " + slot; pg.click("#jClose")
+        assert pg.locator("#jSlots").is_hidden() and pg.inner_text("#jPushText") == "Pencil it in: " + slot; pg.click("#jClose")
     # A new job takes half an hour, unless Settings says otherwise; the rest of these tests start from no duration
     mins = lambda: [j["mins"] for j in pg.evaluate("JSON.parse(localStorage['organizer.jobs.v1'])")]
     def usual(m): pg.click("#setBtn"); pg.select_option("#setMins", m); pg.click("#sClose")
@@ -50,7 +50,7 @@ with sync_playwright() as p:
     # Plan: the time that was said is offered; must goes above nice
     pg.click("nav [data-sched=list]")
     push("Wash the car", "Tonight", "Nice to get done"); push("Water the plants", "Tomorrow morning")
-    pg.locator("#planList .words", has_text="library").click(); assert "finish by today, 7:00 pm" in pg.inner_text("#jHint")
+    pg.locator("#planList .words", has_text="library").click(); assert "due by today, 7:00 pm" in pg.inner_text("#jHint")
     pg.click("#jHint"); assert pg.input_value("#jBy") == "2026-12-26T19:00"; pg.get_by_label("Must be done").check(); shot("2_job"); pg.click("#jClose")
     assert pg.locator("#planList h2").all_inner_texts() == ["Tonight", "Tomorrow morning", "Not sorted yet"]
     assert words("#planList")[:2] == ["Return library books by 7 tonight", "Wash the car"]; pg.locator("#undo").wait_for(state="hidden"); shot("3_plan")
@@ -71,7 +71,7 @@ with sync_playwright() as p:
     assert seen[0] > top and seen[1:] == [True] * 3 and pg.inner_text("#jobTitle") == "Sort the shed", seen; shot("10_chevron_short")
     pg.locator("#jCloseTop").click(trial=True); assert pg.evaluate("job.scrollTop") == seen[0]   # Close at the top is in reach without scrolling
     pg.locator("#jSlots").get_by_text("Tonight", exact=True).click(); assert pg.evaluate("job.scrollTop") == top and pg.locator("#jSlots").is_hidden()
-    pg.click("#jPush"); pg.locator("#jSlots").get_by_text("No time", exact=True).click(); assert pg.inner_text("#jPushText") == "Push it to roughly…"; pg.click("#jClose")
+    pg.click("#jPush"); pg.locator("#jSlots").get_by_text("No time", exact=True).click(); assert pg.inner_text("#jPushText") == "Pencil it in…"; pg.click("#jClose")
     pg.set_viewport_size({"width": 390, "height": 844}); pg.locator("#planList .words", has_text="Sort the shed").click(); shot("11_chevron_closed"); pg.click("#jPush"); shot("12_chevron_open"); pg.click("#jCloseTop"); assert not pg.evaluate("job.open"); pg.locator("#planList .words", has_text="Sort the shed").click(); assert pg.locator("#jSlots").is_hidden(); pg.click("#jPush")
     pg.emulate_media(color_scheme="dark"); shot("13_chevron_dark"); pg.emulate_media(color_scheme="light"); pg.click("#jClose")
     # ASAP goes to the top
@@ -111,7 +111,7 @@ with sync_playwright() as p:
     w = box("Wash the car"); pg.mouse.move(w["x"] + 20, w["y"] + 20); pg.mouse.down(); pg.mouse.move(w["x"] + 110, w["y"] + 22, steps=4); pg.mouse.up(); assert "Sat 26 Dec" in name() and pg.locator("#job").is_hidden(); pg.click("nav [data-sched=calendar]")
     # Tapping one opens it; a rough time takes it off the calendar; yesterday shows the deadline
     pg.locator(".block .words", has_text="Sort the shed").click(); assert pg.input_value("#jStart") == "2026-12-27T10:00"; shot("23_job_start"); pg.click("#jPush"); pg.locator("#jSlots").get_by_text("Later", exact=True).click(); assert pg.input_value("#jStart") == ""; pg.click("#jCloseTop"); assert pg.locator(".block").count() == 1
-    swipe(1); assert "finish by 7:00 pm" in pg.inner_text(".due"); pg.click("nav [data-sched=calendar]")
+    swipe(1); assert "due by 7:00 pm" in pg.inner_text(".due"); pg.click("nav [data-sched=calendar]")
     # A wide screen shows the week, and a job can be dragged to another day
     pg.set_viewport_size({"width": 1280, "height": 900}); pg.locator(".calday").nth(6).wait_for(); assert pg.locator(".calday").count() == 7 and "Mon 21 Dec to Sun 27 Dec" in pg.inner_text("#calName")
     swipe(-1); swipe(1); gr = pg.locator(".block .grip").bounding_box(); to = pg.locator(".calday").nth(4).bounding_box(); pg.mouse.move(gr["x"] + 5, gr["y"] + 10); pg.mouse.down(); pg.mouse.move(to["x"] + 60, gr["y"] + 10, steps=8); pg.mouse.up()
@@ -148,7 +148,7 @@ with sync_playwright() as p:
     pg.reload(); assert pg.locator("#aMore").is_visible(); pg.click("#aMoreBtn"); assert pg.locator("#aMore").is_hidden()
     pg.click("nav [data-sched=list]")
     for t in ("Mow the lawn", "Trim the hedge", "Ring the vet"): pg.locator("#planList .words", has_text=t).click(); pg.click("#jDelete")
-    # Tapping an empty Start at fills in the next half hour; tapping a filled one leaves it
+    # Tapping an empty Start fills in the next half hour; tapping a filled one leaves it
     pg.click("nav [data-view=dump]"); pg.click("#aMoreBtn"); assert pg.input_value("#aStart") == ""; pg.locator("#aStart").click(position={"x": 20, "y": 20}); assert pg.input_value("#aStart") == "2026-12-27T09:00" and "start today, 9:00 am" in pg.inner_text("#aMoreText"), pg.input_value("#aStart")
     pg.click("#aStartClear"); pg.click("#aMoreBtn"); pg.click("nav [data-sched=list]"); pg.locator("#planList .words", has_text="Sort the shed").click(); pg.locator("#jStart").click(position={"x": 20, "y": 20}); assert pg.input_value("#jStart") == "2026-12-27T09:00"
     pg.locator("#jStart").fill("2026-12-27T11:00"); pg.locator("#jStart").click(position={"x": 20, "y": 20}); assert pg.input_value("#jStart") == "2026-12-27T11:00"; pg.click("#jStartClear"); pg.click("#jCloseTop")

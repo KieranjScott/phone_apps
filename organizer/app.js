@@ -41,7 +41,7 @@
   function row(j, grip) {
     const now = new Date(), w = C.warning(j, now), bits = [];
     if (!j.done) {
-      if (j.kind || j.by) bits.push(({ must: "Must be done", nice: "Nice to get done", low: "Low priority", hold: "On hold", "": "Finish" })[j.kind] + (j.by ? (["low", "hold"].includes(j.kind) ? ", finish by " : " by ") + C.byName(j.by, now) : ""));
+      if (j.kind || j.by) bits.push(({ must: "Must be done", nice: "Nice to get done", low: "Low priority", hold: "On hold", "": "Due" })[j.kind] + (j.by ? (["low", "hold"].includes(j.kind) ? ", due by " : " by ") + C.byName(j.by, now) : ""));
       if (j.start) bits.unshift("Start " + C.byName(j.start, now));
       if (j.mins) bits.push(C.lengthName(j.mins));
     }
@@ -130,10 +130,10 @@
     $("jMins").replaceChildren(...[...new Set([...C.LENGTHS, j.mins])].sort((a, b) => a - b).map(m => el("option", { value: m, selected: m === j.mins }, m ? C.lengthName(m) : "No duration")));
     const h = j.by || j.slot || j.start ? null : C.hint(j);
     $("jHint").hidden = !h;
-    if (h) { $("jHint").textContent = "You said: " + (h.by || h.start ? (h.by ? "finish by " : "start ") + C.byName(h.by || h.start, now) : C.slotName(h.slot, now)) + ". Use it"; $("jHint").onclick = () => { change(() => edit(current(), h)); fill(); }; }
+    if (h) { $("jHint").textContent = "You said: " + (h.by || h.start ? (h.by ? "due by " : "start ") + C.byName(h.by || h.start, now) : C.slotName(h.slot, now)) + ". Use it"; $("jHint").onclick = () => { change(() => edit(current(), h)); fill(); }; }
     const list = C.slots(now); if (j.slot && !list.some(s => C.same(s, j.slot))) list.unshift(j.slot);
     const b = (s, name) => { const x = el("button", { type: "button", className: "slot", onclick: () => { commitText(); change(() => edit(current(), { slot: s, start: "" })); push(false); fill(); $("jPush").focus({ preventScroll: true }); } }, name); x.setAttribute("aria-pressed", String(!!s && C.same(s, j.slot))); return x; };
-    $("jPushText").textContent = "Push it to roughly" + (j.slot ? ": " + C.slotName(j.slot, now) : "…");
+    $("jPushText").textContent = "Pencil it in" + (j.slot ? ": " + C.slotName(j.slot, now) : "…");
     $("jSlots").replaceChildren(...list.map(s => b(s, C.slotName(s, now))), ...(j.slot ? [b(null, "No time")] : []));
   }
   function commitText() { const j = current(), t = $("jText").value.trim().slice(0, 500); if (j && t && t !== j.text) { change(() => edit(j, { text: t })); $("jobTitle").textContent = t; } }
@@ -145,7 +145,7 @@
   $("jBy").onchange = e => { const v = e.target.value; if (!v || C.isBy(v)) change(() => edit(current(), { by: v })); };
   // A start time replaces a rough time, and the other way round.
   const startAt = (j, v) => edit(j, v ? { start: v, slot: null } : { start: "" });
-  $("jStart").onchange = e => { const v = e.target.value; if (!v || C.isBy(v)) { change(() => startAt(current(), v)); if (v) $("jPushText").textContent = "Push it to roughly…"; } };
+  $("jStart").onchange = e => { const v = e.target.value; if (!v || C.isBy(v)) { change(() => startAt(current(), v)); if (v) $("jPushText").textContent = "Pencil it in…"; } };
   $("jAuto").onclick = () => { if (current().kind === "hold") { $("jAutoNote").textContent = "It's on hold. Change that first."; return; }
     const j = current(), start = C.autoSchedule(jobs, new Date(), [j.id]).starts.get(j.id);
     if (start) { change(() => startAt(j, start)); fill(); } $("jAutoNote").textContent = start ? C.byName(start, new Date()) : "No gap found that fits."; };
@@ -193,7 +193,7 @@
       // While placing a job, a tap anywhere sets its time, even on another job or a deadline (so this runs before their own taps).
       col.addEventListener("click", e => { if (!placing) return; e.stopPropagation(); const j = { id: placing }, t = when(col, e.clientY, 30); placing = ""; change(() => startAt(j, t), "Starts " + C.byName(t, new Date())); }, true);
       col.dataset.day = d; col.style.height = tall;
-      for (const j of dues[i]) { const b = el("button", { type: "button", className: "due", onclick: () => show(j) }, `${j.text}: finish by ${C.clock(+j.by.slice(11, 13), +j.by.slice(14))}`); b.style.top = y(C.minutes(j.by)); col.append(b); }
+      for (const j of dues[i]) { const b = el("button", { type: "button", className: "due", onclick: () => show(j) }, `${j.text}: due by ${C.clock(+j.by.slice(11, 13), +j.by.slice(14))}`); b.style.top = y(C.minutes(j.by)); col.append(b); }
       for (const b of blocks[i]) col.append(block(b, y));
       if (d === today) { const n = el("div", { className: "nowline" }); n.style.top = y(now.getHours() * 60 + now.getMinutes()); col.append(n); }
       return col;
@@ -274,7 +274,7 @@
   const auto = () => $("aAuto").getAttribute("aria-pressed") === "true", setAuto = on => $("aAuto").setAttribute("aria-pressed", String(on));
   $("aAuto").onclick = () => { setAuto(!auto()); if (auto()) $("aStart").value = ""; showExtras(); };   // it chooses the start
   function showExtras() {
-    const now = new Date(), x = extras(), said = [x.kind && $("aKind").selectedOptions[0].text, x.mins && C.lengthName(x.mins), x.slot && C.slotName(x.slot, now), auto() && "auto schedule", x.start && "start " + C.byName(x.start, now), x.by && "finish by " + C.byName(x.by, now)].filter(Boolean);
+    const now = new Date(), x = extras(), said = [x.kind && $("aKind").selectedOptions[0].text, x.mins && C.lengthName(x.mins), x.slot && C.slotName(x.slot, now), auto() && "auto schedule", x.start && "start " + C.byName(x.start, now), x.by && "due by " + C.byName(x.by, now)].filter(Boolean);
     $("aMoreText").textContent = "Priority, duration and time" + (said.length ? ": " + said.join(", ") : "…");
   }
   // The rough times move on with the clock. Only rebuilt when they differ, so an open list isn't closed.
@@ -293,7 +293,7 @@
   $("setMins").onchange = e => { const was = usual(); write(MINS, e.target.value); if ($("aMins").value === was) $("aMins").value = usual(); showExtras(); };
   for (const id of ["aKind", "aMins", "aSlot", "aStart", "aBy"]) $(id).onchange = () => { if (id === "aStart" && time(id)) { $("aSlot").value = ""; setAuto(false); } if (id === "aSlot" && $(id).value) $("aStart").value = ""; showExtras(); };
   for (const id of ["aStart", "aBy"]) $(id + "Clear").onclick = () => { $(id).value = ""; showExtras(); };
-  // Tapping an empty Start at fills in the next half hour, ready to change. Not before, or every job added would get a start.
+  // Tapping an empty Start fills in the next half hour, ready to change. Not before, or every job added would get a start.
   for (const id of ["aStart", "jStart"]) $(id).onclick = e => { const b = e.target; if (b.value || b.validity.badInput) return; b.value = C.nextHalf(new Date()); b.onchange({ target: b }); };
   $("aMoreBtn").onclick = () => { const open = $("aMore").hidden; more(open); write(MORE, open ? "open" : ""); };
   more(read(MORE) === "open"); roughTimes(); setInterval(roughTimes, 60e3); document.addEventListener("visibilitychange", roughTimes);

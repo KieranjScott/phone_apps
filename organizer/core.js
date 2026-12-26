@@ -101,7 +101,7 @@
   const slotEnd = s => { const d = day(s.d); d.setHours(ENDS[s.p]); return d; };
   const past = (s, now) => !!s && !NODAY.includes(s.p) && slotEnd(s) <= now;
   const slotOfBy = by => { const h = +by.slice(11, 13); return { d: by.slice(0, 10), p: h < 12 ? "am" : h < 17 ? "pm" : "eve" }; };
-  // Where a job sits in the plan: where you pushed it, or else the part of the day its set time falls in.
+  // Where a job sits in the plan: where you pencilled it in, or else the part of the day its set time falls in.
   const place = j => j.start ? slotOfBy(j.start) : j.slot || (j.by ? slotOfBy(j.by) : null);
   const sorted = j => !!(j.kind || j.by || j.slot || j.start);
 
