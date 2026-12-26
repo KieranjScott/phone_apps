@@ -263,7 +263,7 @@
       sw("Game mode", V.game ? "On. Switching it off needs the PIN." : "Dims the picture " + V.set.gameDelay + " seconds into the music, so nobody watches the phone. Only the PIN switches it off.", V.game, function () {
         if (!V.game) send({ m: "gameOn" }).then(re); else pin("Switch game mode off", function () { send({ m: "gameOff" }).then(re); });
       }),
-      h("h3", { text: "Colours" }), h("div", { class: "themes" }, GM.THEMES.map(function (k) { const i = h("i"); i.style.backgroundImage = 'url("art/' + k + '.svg")'; if (k === "classic") i.style.borderBottom = "26px solid #e00000"; return h("button", { type: "button", "aria-pressed": String(V.theme === k), onclick: function () { send({ m: "look", theme: k }).then(re); } }, i, GMT[k].name); })),
+      h("h3", { text: "Colours" }), h("div", { class: "themes" }, GM.THEMES.map(function (k) { const i = h("i"); i.style.backgroundImage = 'url("art/' + k + '.svg")'; if (k === "classic") i.style.borderBottom = "26px solid #e00000"; return h("button", { type: "button", "aria-pressed": String(V.theme === k), onclick: function () { send({ m: "look", theme: k }).then(function (r) { if (r && r.setup) V = r; s.close(); draw(); }); } }, i, GMT[k].name); })),
       h("h3", { text: "Picture" }), h("div", { class: "wrap" }, file("Take a selfie", "user"), file("Back camera", "environment"), file("Choose a photo")),
       h("div", { class: "pick" }, GM.ICONS.map(function (k) { return h("button", { type: "button", "aria-label": k, "aria-pressed": String(!!(V.avatar && V.avatar.icon === k)), onclick: function () { send({ m: "look", icon: k }).then(re); } }, h("img", { src: "icons/" + k + ".svg", alt: "" })); })),
       btn("Help", function () { s.close(); help(); }, "quiet wide")]);

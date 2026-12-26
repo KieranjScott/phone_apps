@@ -3,7 +3,8 @@
 Music on YouTube from the phone, without the endless scrolling. A Firefox add-on, for Firefox on Android (and on a computer).
 Everything it stores stays on the phone, it makes no outside connections and it uses no outside code.
 
-**Version 0.8.0** is **not yet installed on the phone**, and is the first one signed automatically. It changes user from the main screen, with a password for each person,
+**Version 0.8.1** closes the settings as soon as a style is tapped. Version 0.8.0 was installed on the phone on 27 December 2026, the first
+one signed automatically. It changes user from the main screen, with a password for each person,
 makes the settings icons small and plain like the other phone apps, and turns the Classic theme into YouTube style, and fits screens as narrow as 270 (a phone with its display
 size turned up). Version 0.7.0 added signing with a finger after the PIN, and starts the search clock at the first touch. Version 0.6.1 was signed and installed on the phone on 23 December 2026.
 

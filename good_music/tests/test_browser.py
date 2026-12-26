@@ -31,11 +31,11 @@ def yt(url):
         p.loadVideoById=(n)=>{{id=n;window.loads=(window.loads||0)+1;v.src='/v.webm?'+n;v.play()}};v.src='/v.webm';v.play().catch(()=>{{}});</script></body></html>"""
     return f"<html><head><meta name=viewport content='width=device-width'></head><body style='margin:0;background:#eee'><ytm-mobile-topbar-renderer>YouTube bar</ytm-mobile-topbar-renderer>{''.join(tile(i) for i in SONGS)}<ytm-reel-shelf-renderer>SHORTS</ytm-reel-shelf-renderer></body></html>"
 
-BG = """window.__s={};const L=()=>({f:[],addListener(x){this.f.push(x)}});window.browser={runtime:{getURL:p=>'https://gm.test/'+p,getManifest:()=>({version:'0.8.0'}),onStartup:L(),onInstalled:L(),onMessage:L()},
+BG = """window.__s={};const L=()=>({f:[],addListener(x){this.f.push(x)}});window.browser={runtime:{getURL:p=>'https://gm.test/'+p,getManifest:()=>({version:'0.8.1'}),onStartup:L(),onInstalled:L(),onMessage:L()},
 extension:{isAllowedIncognitoAccess:async()=>false},browserAction:{onClicked:L()},
 storage:{local:{get:async k=>{const o={};for(const x of [].concat(k))if(x in __s)o[x]=JSON.parse(__s[x]);return o},set:async o=>{for(const k in o)__s[k]=JSON.stringify(o[k])},remove:async k=>{for(const x of [].concat(k))delete __s[x]}}},
 tabs:{create:async()=>{},query:async()=>[],update:async(id,o)=>{__tab('update',id,o.url)},remove:async id=>{__tab('remove',id,'')},onCreated:L(),onUpdated:L()}};"""
-PAGE = """window.__awake=0;try{Object.defineProperty(navigator,'wakeLock',{value:{request:async()=>{window.__awake++;return {addEventListener(){},release(){window.__awake--}}}}})}catch(e){}window.browser={runtime:{getManifest:()=>({version:'0.8.0'}),getURL:p=>'https://gm.test/'+p,sendMessage:async m=>JSON.parse(await __send(JSON.stringify(m)))}};"""
+PAGE = """window.__awake=0;try{Object.defineProperty(navigator,'wakeLock',{value:{request:async()=>{window.__awake++;return {addEventListener(){},release(){window.__awake--}}}}})}catch(e){}window.browser={runtime:{getManifest:()=>({version:'0.8.1'}),getURL:p=>'https://gm.test/'+p,sendMessage:async m=>JSON.parse(await __send(JSON.stringify(m)))}};"""
 
 async def main():
     ok = 0
@@ -274,7 +274,8 @@ async def main():
         await bg.evaluate("setSt(GM.idle())"); await A.goto("https://gm.test/app.html"); await A.wait_for_selector(".tool")
         await A.get_by_label("Quick settings").click(); await A.wait_for_timeout(200); await shot(A, "classic_quick"); await A.locator(".cogrow", has_text="PIN settings").click(); check("its cog is inside quick settings and asks for the PIN", await A.get_by_label("PIN", exact=True).is_visible()); await A.get_by_label("Close").click()
         await A.get_by_label("Quick settings").click(); await A.locator(".cogrow", has_text="Change user").click(); check("changing user is in there too", await A.locator(".user").count() == 2); await A.get_by_label("Close").click()
-        await bgm({"m":"look","theme":"room"}); await A.reload(); await A.wait_for_selector(".tool")
+        await A.get_by_label("Quick settings").click(); await A.locator(".themes button", has_text="My room").click(); await A.wait_for_timeout(400)
+        check("tapping a style changes it and closes the settings", (await bgm({"m":"view"}))["theme"] == "room" and await A.locator(".shade").count() == 0 and await A.locator("header .tool").count() == 2)
         check("everything fits on a 270 wide screen: " + "; ".join(bad), not bad)
         await A.get_by_label("Change user", exact=True).click(); await A.wait_for_timeout(200); await shot(A, "small_users"); await A.locator(".user", has_text="Rosalinde").click(); await A.wait_for_timeout(200); await shot(A, "small_password"); await A.get_by_label("Close").click()
         await A.get_by_label("Quick settings").click(); await shot(A, "small_quick"); await A.get_by_label("Close").click()

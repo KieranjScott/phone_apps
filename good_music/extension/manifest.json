@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Good Music",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Music on YouTube without the endless scrolling: no Shorts, quiet ads, search limits, playlists, game mode and a bedtime. Everything stays on the phone.",
   "icons": { "48": "icons/raven.svg", "96": "icons/raven.svg" },
   "browser_specific_settings": {
