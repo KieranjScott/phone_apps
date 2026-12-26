@@ -76,7 +76,7 @@ with sync_playwright() as p:
     g["email"] = "other@example.com"; before = g["file"]; add(phone, "Private one"); phone.click("#syncGo"); phone.get_by_role("button", name="Use other@example.com instead").wait_for(); assert g["file"] == before
     phone.click("#syncOther"); ok(phone); assert "Private one" in g["file"]
     # Turned off: no more contact
-    phone.click("#syncSet"); phone.click("#sOff"); n = g["writes"]; add(phone, "Stays here"); phone.wait_for_timeout(3000); assert g["writes"] == n and "only on this device" in phone.inner_text("#syncText")
+    phone.click("#setBtn"); phone.click("#sOff"); n = g["writes"]; add(phone, "Stays here"); phone.wait_for_timeout(3000); assert g["writes"] == n and "only on this device" in phone.inner_text("#syncText")
     assert not errors, errors
     b.close()
 print("sync: all passed")

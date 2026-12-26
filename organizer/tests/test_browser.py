@@ -19,6 +19,7 @@ with sync_playwright() as p:
     def shot(n):
         if shots: shots.mkdir(parents=True, exist_ok=True); pg.screenshot(path=str(shots / (n + ".png")))
     words = lambda sel: [t.split("\n")[0] for t in pg.locator(sel + " .words").all_inner_texts()]
+    def size(name): pg.click("#setBtn"); pg.get_by_label(name + " view").check(); pg.click("#sClose")
     def push(text, slot, kind=None):
         pg.locator("main section:visible .words", has_text=text).click()
         if kind: pg.get_by_label(kind).check()
@@ -49,9 +50,9 @@ with sync_playwright() as p:
     pg.locator("#planList .words", has_text="Fix the gate").click(); pg.click("#jEdit"); pg.fill("#jText", "Fix the front gate"); pg.click("#jPush"); pg.locator("#jSlots").get_by_text("Later", exact=True).click(); assert pg.inner_text("#jobTitle") == "Fix the front gate"; pg.click("#jClose")
     assert "Fix the front gate" in words("#planList")
     # Two hours before, the must is flagged; next day, everything from tonight has slipped and only the nice one is moved
-    pg.clock.fast_forward(2 * 3600 * 1000); assert pg.locator("#planList .warn").all_inner_texts() == ["Coming up soon"]
+    pg.clock.fast_forward(2 * 3600 * 1000); assert pg.locator("#planList .meta.warn").all_inner_texts() == ["Coming up soon"]
     pg.clock.fast_forward(15 * 3600 * 1000); assert pg.locator("#planList h2").all_inner_texts()[:2] == ["From earlier", "This morning"]
-    assert pg.locator("#planList .warn").all_inner_texts() == ["Time has passed"]; shot("5_next_day")
+    assert pg.locator("#planList .meta.warn").all_inner_texts() == ["Time has passed"]; shot("5_next_day")
     pg.get_by_role("button", name="Move the ones that aren't a must to This morning").click()
     assert pg.locator("#planList ul").nth(0).locator("li").count() == 1 and pg.locator("#planList ul").nth(1).locator("li").count() == 2
     # On a short screen, opening the chevron scrolls to show every choice; choosing one goes back to where it was
@@ -66,6 +67,15 @@ with sync_playwright() as p:
     pg.emulate_media(color_scheme="dark"); shot("13_chevron_dark"); pg.emulate_media(color_scheme="light"); pg.click("#jClose")
     # ASAP goes to the top
     push("Water the plants", "ASAP"); assert pg.locator("#planList h2").all_inner_texts()[0] == "ASAP" and words("#planList")[0] == "Water the plants"; shot("9_immediately")
+    # Compact: every job on one line, even a long one, with the warning cut to a word; remembered; and back again
+    pg.locator("#planList .words", has_text="Sort the shed").click(); pg.click("#jEdit"); pg.fill("#jText", "Sort the shed " + "and everything in it " * 6); pg.click("#jCloseTop")
+    tall = pg.evaluate("planList.offsetHeight"); shot("14_standard"); size("Compact"); pg.reload(); pg.click("#setBtn"); assert pg.get_by_label("Compact view").is_checked(); pg.click("#sClose")
+    assert set(pg.evaluate("[...document.querySelectorAll('#planList li')].map(x => x.offsetHeight <= 36)")) == {True} and pg.evaluate("planList.offsetHeight") < tall * 0.7
+    assert pg.locator("#planList .tag:visible").all_inner_texts() == ["Passed"] and not pg.locator("#planList .meta:visible").count() and pg.evaluate("document.documentElement.scrollWidth <= innerWidth"); shot("15_compact")
+    pg.locator("#planList .words", has_text="Sort the shed").click(); pg.click("#jEdit"); pg.fill("#jText", "Sort the shed"); pg.click("#jCloseTop"); size("Standard"); assert pg.locator("#planList .meta:visible").count()
+    # Settings and help open, and their Close stays in reach at the bottom of a scroll
+    pg.set_viewport_size({"width": 360, "height": 560}); shot("16_narrow"); assert pg.evaluate("new Set([...document.querySelectorAll('nav button')].map(b => b.offsetTop)).size") == 1 and pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    pg.click("#helpBtn"); shot("17_help"); pg.evaluate("helpBox.scrollTop = 9999"); pg.click("#hClose"); pg.click("#setBtn"); shot("18_settings"); pg.evaluate("syncBox.scrollTop = 9999"); pg.click("#sClose"); assert not pg.locator("dialog[open]").count(); pg.set_viewport_size({"width": 390, "height": 844})
     # Done, shown, put back
     pg.locator("section:visible").get_by_label("Done: Wash the car").click(); assert "Wash the car" not in words("#planList")
     pg.check("#showDone"); assert words("#doneList") == ["Wash the car"]; pg.locator("section:visible").get_by_label("Done: Wash the car").click(); assert "Wash the car" in words("#planList")

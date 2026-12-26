@@ -9,7 +9,9 @@ button, input[type=datetime-local] { min-height: 44px; padding: 0 14px; }
 textarea { display: block; width: 100%; padding: 8px; margin: 4px 0 8px; resize: vertical; }
 input[type=checkbox], input[type=radio] { width: 22px; height: 22px; margin: 0; flex: none; }
 .topbar { display: flex; align-items: center; gap: 8px; }
-.topbar a, .spacer { flex: 0 0 64px; }
+.topbar a, .tools { flex: 0 0 92px; }
+.tools { display: flex; gap: 4px; }
+.icon { width: 44px; padding: 0; font-size: 1.2rem; }
 .topbar a { line-height: 44px; }
 h1 { font-size: 1.3rem; margin: 0; text-align: center; }
 h2 { font-size: 1.05rem; margin: 22px 0 4px; }
@@ -55,8 +57,22 @@ fieldset { margin: 12px 0; padding: 4px 10px 10px; min-width: 0; }
 .chev[aria-expanded=true] .mark::after { content: ""; position: absolute; left: 50%; top: 50%; width: calc(var(--chev-size) * 0.7); height: calc(var(--chev-size) * 0.58); transform: translate(-50%, -58%); background: var(--chev-open); clip-path: polygon(0 0, 100% 0, 50% 100%); }
 .chevbody { margin-left: var(--chev-indent); padding: 4px 4px 4px var(--chev-pad); border-left: 2px solid var(--chev-open); display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .chevbody button { min-height: 60px; padding: 4px 8px; }
-/* The open job's name stays at the top while the rest scrolls under it. A very long one is cut at three lines. */
-#job { padding-top: 0; }
-#jHead { display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 1; margin: 0 -14px 10px; padding: 12px 14px 10px; background: Canvas; border-bottom: 1px solid ButtonBorder; }
-#jHead button { flex: none; }
-#jHead h2 { flex: 1; min-width: 0; margin: 0; font-size: 1.15rem; font-weight: 700; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+/* Each pop-up's title (for a job, its name) and Close stay at the top while the rest scrolls under them. A very long name is cut at three lines. */
+dialog { padding-top: 0; }
+dialog h3 { font-size: 1rem; margin: 16px 0 4px; }
+dialog p { margin: 6px 0; }
+#helpBox ul { list-style: disc; padding-left: 22px; }
+#helpBox ul li { display: list-item; border: 0; margin: 6px 0; }
+.dhead { display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 1; margin: 0 -14px 10px; padding: 12px 14px 10px; background: Canvas; border-bottom: 1px solid ButtonBorder; }
+.dhead button { flex: none; }
+.dhead h2 { flex: 1; min-width: 0; margin: 0; font-size: 1.15rem; font-weight: 700; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+/* Compact view: every job on one line, cut short if it's long. Rows are below the usual 44 px on purpose. */
+.compact ul li { min-height: 34px; }
+.compact .tick, .compact .words, .compact .grip { min-height: 34px; }
+.compact .tick input { width: 18px; height: 18px; }
+.compact .words { display: flex; align-items: center; gap: 8px; padding: 2px 4px; }
+.compact .words .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.compact .meta { display: none; }
+.tag { display: none; }
+.compact .tag { display: inline; flex: none; font-size: 0.85rem; }
+.compact h2 { margin-top: 12px; font-size: 1rem; }

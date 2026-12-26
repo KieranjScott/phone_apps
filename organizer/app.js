@@ -2,7 +2,7 @@
 // them: your voice while Speak is on (see speak.js), and the list itself if you turn on Google Drive sync (see sync.js).
 (function () {
   "use strict";
-  const C = window.OrganizerCore, KEY = "organizer.jobs.v1", DELS = "organizer.dels.v1", DRAFT = "organizer.draft", VIEW = "organizer.view";
+  const C = window.OrganizerCore, KEY = "organizer.jobs.v1", DELS = "organizer.dels.v1", DRAFT = "organizer.draft", VIEW = "organizer.view", SIZE = "organizer.size";
   const $ = id => document.getElementById(id);
   const read = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const write = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } };
@@ -46,8 +46,10 @@
     const tick = el("input", { type: "checkbox", checked: !!j.done, onchange: () => change(() => edit(j, { done: j.done ? 0 : Date.now(), gone: false }), j.done ? "Put back" : "Done") });
     tick.setAttribute("aria-label", "Done: " + j.text);
     const li = el("li", { className: j.done ? "done" : "" }, el("label", { className: "tick" }, tick),
-      el("button", { type: "button", className: "words", onclick: () => show(j) }, j.text,
-        j.gone ? el("span", { className: "meta" }, "Let go") : null, bits.length ? el("span", { className: "meta" }, bits.join("")) : null, w ? el("span", { className: "meta warn" }, w) : null));
+      el("button", { type: "button", className: "words", onclick: () => show(j) }, el("span", { className: "name" }, j.text),
+        j.gone ? el("span", { className: "meta" }, "Let go") : null, bits.length ? el("span", { className: "meta" }, bits.join("")) : null, w ? el("span", { className: "meta warn" }, w) : null,
+        // The compact view's one short word at the end of the line
+        w || (j.kind === "must" && !j.done) ? el("span", { className: "tag" + (w ? " warn" : "") }, w ? ({ "Time has passed": "Passed", "Coming up soon": "Soon" })[w] || "Too late" : "Must") : null));
     li.dataset.id = j.id;
     if (grip) li.append(handle(j, li));
     return li;
@@ -77,11 +79,12 @@
     if (dragging) return;
     const now = new Date(), view = read(VIEW) === "plan" ? "plan" : "dump", open = jobs.filter(j => !j.done);
     for (const b of document.querySelectorAll("nav button")) { if (b.dataset.view === view) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
+    const compact = read(SIZE) === "compact"; document.querySelector("main").classList.toggle("compact", compact);
     $("dump").hidden = view !== "dump"; $("plan").hidden = view !== "plan";
 
     const fresh = open.filter(j => !C.sorted(j)), planned = open.length - fresh.length;
     $("dumpList").replaceChildren(el("ul", {}, ...fresh.map(j => row(j, true))),
-      el("p", { className: "quiet" }, (fresh.length ? "" : "Nothing waiting here. ") + (planned ? `${planned} already in Plan.` : "")));
+      el("p", { className: "quiet" }, (fresh.length ? "" : "Nothing waiting here. ") + (planned ? `${planned} already in Schedule.` : "")));
 
     const next = C.slots(now).find(s => s.p !== "now"), secs = C.plan(jobs, now);
     $("planList").replaceChildren(...secs.flatMap(s => {
@@ -91,7 +94,7 @@
         `Move ${slipped.length === s.jobs.length ? "these" : "the ones that aren't a must"} to ${C.slotName(next, now)}`)));
       return out;
     }));
-    if (!secs.length) $("planList").append(el("p", { className: "quiet" }, "Nothing to plan yet. Add some jobs on the Dump page."));
+    if (!secs.length) $("planList").append(el("p", { className: "quiet" }, "Nothing to schedule yet. Put some jobs on the Add page."));
 
     const done = jobs.filter(j => j.done).sort((a, b) => b.done - a.done);
     $("doneArea").hidden = !done.length; $("doneLabel").textContent = `Show finished (${done.length})`;
@@ -140,12 +143,12 @@
   $("jCloseTop").onclick = $("jClose").onclick = () => $("job").close();
   $("job").onclose = () => { commitText(); openId = ""; };
 
-  // The dump box. What's typed is kept until it's added, even if Chrome closes the page.
+  // The Add box. What's typed is kept until it's added, even if Chrome closes the page.
   $("box").value = read(DRAFT) || "";
   $("box").oninput = () => write(DRAFT, $("box").value);
   $("add").onclick = () => { S.stop(); const list = C.split($("box").value), now = Date.now(); if (list.length) { change(() => { const p = C.endPos(jobs); jobs.push(...list.map((t, i) => C.job(t, now, p + i))); }); if (!$("alert").hidden) return; $("box").value = ""; write(DRAFT, ""); } $("box").focus(); };
   $("box").onkeydown = e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $("add").click(); } };
-  // Speaking: each stretch of talk lands in the box as its own line, to fix or delete before tapping Add.
+  // Speaking: each stretch of talk lands in the box as its own line, to fix or delete before tapping Add to list.
   const S = window.OrganizerSpeak, say = t => { $("hearing").textContent = t; $("hearing").hidden = !t; };
   const LISTENING = "Listening. Say one job, pause, then the next. Chrome sends the sound to Google to turn it into words.";
   $("speak").hidden = !S.can;
@@ -155,6 +158,7 @@
   S.online = t => { const v = $("box").value.replace(/\s+$/, ""); $("box").value = (v ? v + "\n" : "") + t + "\n"; write(DRAFT, $("box").value); $("box").scrollTop = $("box").scrollHeight; };
   for (const b of document.querySelectorAll("nav button")) b.onclick = () => { S.stop(); write(VIEW, b.dataset.view); draw(); scrollTo(0, 0); };
   $("showDone").onchange = draw;
+  for (const r of document.getElementsByName("size")) { r.checked = r.value === (read(SIZE) === "compact" ? "compact" : "standard"); r.onchange = () => { write(SIZE, r.value); draw(); }; }
   // The same list open in another tab: take its changes. Coming back later: redraw, as "tonight" may have moved on.
   addEventListener("storage", e => { if (e.key === KEY) { jobs = load(); dels = loadDels(); hideToast(); draw(); if (openId) fill(); } });
   document.addEventListener("visibilitychange", () => { if (document.hidden) S.stop("Stopped listening when you left the page."); else draw(); });
@@ -169,11 +173,12 @@
     $("syncText").textContent = { off: "This list is only on this device.", busy: "Syncing…", ok: "Synced at " + t + "." }[s] || message;
     $("syncText").className = s === "error" || s === "other" ? "warn" : "quiet";
     $("syncGo").textContent = { off: "Sync my devices…", signin: "Sign in to sync", error: "Try again", other: "Sign in as " + Sync.cfg.email }[s] || "Sync now";
-    $("syncSet").hidden = s === "off"; $("syncOther").hidden = s !== "other"; $("syncOther").textContent = "Use " + Sync.other + " instead";
+    $("syncOther").hidden = s !== "other"; $("syncOther").textContent = "Use " + Sync.other + " instead";
   };
   function openSync() { $("sId").value = Sync.suggestedId(); $("sAddress").textContent = Sync.redirect(); $("sNote").textContent = ""; $("sOff").hidden = !Sync.cfg.on; $("syncBox").showModal(); }
   $("syncGo").onclick = () => state === "off" ? openSync() : (state === "signin" || state === "other") && Sync.validId(Sync.cfg.id) ? Sync.signIn(Sync.cfg.id) : Sync.run();
-  $("syncSet").onclick = openSync; $("syncOther").onclick = () => Sync.useOther();
+  $("setBtn").onclick = openSync; $("helpBtn").onclick = () => { $("helpBox").showModal(); $("helpBox").scrollTop = 0; }; $("hClose").onclick = () => $("helpBox").close();
+  $("syncOther").onclick = () => Sync.useOther();
   $("sGo").onclick = () => { const id = $("sId").value.trim(); if (Sync.validId(id)) Sync.signIn(id); else $("sNote").textContent = "Error: that isn't a client ID. It ends in .apps.googleusercontent.com."; };
   $("sCopy").onclick = async () => { try { await navigator.clipboard.writeText(Sync.redirect()); $("sNote").textContent = "Address copied."; } catch (e) { $("sNote").textContent = "Couldn't copy. Press and hold the address instead."; } };
   $("sOff").onclick = () => { Sync.off(); $("syncBox").close(); };
