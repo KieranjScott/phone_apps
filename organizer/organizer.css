@@ -103,7 +103,7 @@ body.week #tray { grid-template-columns: repeat(3, 1fr); }
 body.week .block .grip { flex-basis: 22px; }
 .due { position: absolute; left: 0; right: 0; border: 0; border-top: 2px dashed var(--warn); padding: 0 4px; min-height: 0; background: none; color: inherit; font-size: 0.78rem; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nowline { position: absolute; left: 0; right: 0; border-top: 2px solid Highlight; pointer-events: none; z-index: 2; }
-#calRange { margin: 4px 0 14px; }
+#calRange, #setMins { margin: 4px 0 14px; }
 #calName { flex: 1 1 100px; margin: 0; font-weight: 700; }
 /* Narrow columns, such as a week on a phone: smaller words and no ≡. */
 .tight .grip, .tight .block .quiet { display: none; }
@@ -122,10 +122,15 @@ body.week .block .grip { flex-basis: 22px; }
 .monthday .more { font-size: 0.7rem; }
 body.week .monthday { min-height: 110px; }
 body.week .monthday .item, body.week .monthday .more { font-size: 0.82rem; text-overflow: ellipsis; }
-#jAutoNote { align-self: center; }
+#jAutoNote { align-self: center; margin-bottom: 12px; }
 #jAuto { margin-bottom: 12px; }
 #aMore { grid-template-columns: minmax(0, 1fr); gap: 4px; margin-bottom: 12px; }
 #aMore p { margin: 4px 0; }
 #aMore select { justify-self: start; max-width: 100%; margin: 0 0 8px; }
 #aMore button { min-height: 44px; }
 #aMoreBtn { margin: 0 0 8px; }
+/* The microphone sits in the entry box's top right corner; while it's listening it's a square, to stop. */
+.entry { position: relative; }
+.entry textarea { padding-right: 58px; }
+#speak { position: absolute; top: 5px; right: 5px; display: flex; align-items: center; justify-content: center; }
+#speak[hidden], #speak:not(.on) .stop, #speak.on .mic { display: none; }

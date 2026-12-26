@@ -25,9 +25,15 @@ with sync_playwright() as p:
         if kind: pg.get_by_label(kind).check()
         pg.click("#jPush"); pg.locator("#jSlots").get_by_text(slot, exact=True).click()
         assert pg.locator("#jSlots").is_hidden() and pg.inner_text("#jPushText") == "Push it to roughly: " + slot; pg.click("#jClose")
+    # A new job takes half an hour, unless Settings says otherwise; the rest of these tests start from no duration
+    mins = lambda: [j["mins"] for j in pg.evaluate("JSON.parse(localStorage['organizer.jobs.v1'])")]
+    def usual(m): pg.click("#setBtn"); pg.select_option("#setMins", m); pg.click("#sClose")
+    pg.fill("#box", "One"); pg.click("#addBtn"); usual("60"); pg.fill("#box", "Two"); pg.click("#addBtn"); pg.reload(); pg.fill("#box", "Three"); pg.click("#addBtn"); assert mins() == [30, 60, 60], mins()
+    pg.click("#setBtn"); assert pg.input_value("#setMins") == "60"; shot("37_settings"); pg.click("#sClose"); pg.evaluate("localStorage.clear()"); pg.reload(); usual("0")
     # What's typed survives the page being closed; then one job per line
-    pg.fill("#box", "half typed"); pg.reload(); assert pg.input_value("#box") == "half typed"
-    pg.fill("#box", "Water the plants\nWash the car\n\nReturn library books by 7 tonight\n<img src=x onerror=alert(1)>\nFix the gate\nSort the shed"); pg.click("#add")
+    pg.fill("#box", "half typed"); pg.reload(); assert pg.input_value("#box") == "half typed"; assert pg.inner_text("#addBtn") == "Add to list"; pg.fill("#box", " "); assert pg.inner_text("#addBtn") == "Add"; pg.click("#addBtn"); assert pg.locator("#dumpList li").count() == 0
+    pg.fill("#box", "half typed"); pg.click("nav [data-sched=list]"); assert pg.inner_text("#addBtn") == "Add"; pg.click("#addBtn"); assert pg.inner_text("#addBtn") == "Add to list" and pg.locator("#dumpList li").count() == 0
+    pg.fill("#box", "Water the plants\nWash the car\n\nReturn library books by 7 tonight\n<img src=x onerror=alert(1)>\nFix the gate\nSort the shed"); pg.click("#addBtn")
     assert words("#dumpList") == ["Water the plants", "Wash the car", "Return library books by 7 tonight", "<img src=x onerror=alert(1)>", "Fix the gate", "Sort the shed"] and pg.input_value("#box") == ""
     # Drag the first job below the second, and it's remembered
     g = pg.locator("#dumpList .grip"); a = g.nth(0).bounding_box(); c = g.nth(1).bounding_box()
@@ -129,13 +135,17 @@ with sync_playwright() as p:
     # Adding with priority, duration and time: goes on every line, then back to blank
     pg.click("nav [data-view=dump]"); assert pg.locator("#aMore").is_hidden(); pg.click("#aMoreBtn"); pg.fill("#box", "Mow the lawn\nTrim the hedge"); pg.select_option("#aKind", "must"); pg.select_option("#aMins", "60"); pg.fill("#aStart", "2026-12-28T10:00"); pg.locator("#aStart").blur()
     pg.select_option("#aSlot", label="Tomorrow morning"); assert pg.input_value("#aStart") == "" and "Must be done, 1 hour, Tomorrow morning" in pg.inner_text("#aMoreText"); pg.evaluate("scrollTo(0, 0)"); shot("31_add_options"); assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    pg.click("#add"); assert pg.inner_text("#toastText") == "Added to List" and pg.inner_text("#aMoreText") == "Priority, duration and time…" and pg.input_value("#aKind") == ""
+    pg.click("#addBtn"); assert pg.inner_text("#toastText") == "Added to List" and pg.inner_text("#aMoreText") == "Priority, duration and time…" and pg.input_value("#aKind") == ""
     new = [j for j in pg.evaluate("JSON.parse(localStorage['organizer.jobs.v1'])") if j["text"] in ("Mow the lawn", "Trim the hedge")]; assert len(new) == 2 and all(j["kind"] == "must" and j["mins"] == 60 and j["slot"] == {"d": "2026-12-28", "p": "am"} and j["start"] == "" for j in new)
-    pg.fill("#box", "Ring the vet"); pg.select_option("#aSlot", label="Tomorrow morning"); pg.fill("#aStart", "2026-12-28T10:00"); pg.locator("#aStart").blur(); assert pg.input_value("#aSlot") == ""; pg.fill("#aBy", "2026-12-28T12:00"); pg.click("#add")
+    pg.fill("#box", "Ring the vet"); pg.select_option("#aSlot", label="Tomorrow morning"); pg.fill("#aStart", "2026-12-28T10:00"); pg.locator("#aStart").blur(); assert pg.input_value("#aSlot") == ""; pg.fill("#aBy", "2026-12-28T12:00"); pg.click("#addBtn")
     vet = [j for j in pg.evaluate("JSON.parse(localStorage['organizer.jobs.v1'])") if j["text"] == "Ring the vet"][0]; assert vet["start"] == "2026-12-28T10:00" and vet["by"] == "2026-12-28T12:00" and vet["slot"] is None
     pg.reload(); assert pg.locator("#aMore").is_visible(); pg.click("#aMoreBtn"); assert pg.locator("#aMore").is_hidden()
     pg.click("nav [data-sched=list]")
     for t in ("Mow the lawn", "Trim the hedge", "Ring the vet"): pg.locator("#planList .words", has_text=t).click(); pg.click("#jDelete")
+    # Tapping an empty Start at fills in the next half hour; tapping a filled one leaves it
+    pg.click("nav [data-view=dump]"); pg.click("#aMoreBtn"); assert pg.input_value("#aStart") == ""; pg.locator("#aStart").click(position={"x": 20, "y": 20}); assert pg.input_value("#aStart") == "2026-12-27T09:00" and "start today, 9:00 am" in pg.inner_text("#aMoreText"), pg.input_value("#aStart")
+    pg.click("#aStartClear"); pg.click("#aMoreBtn"); pg.click("nav [data-sched=list]"); pg.locator("#planList .words", has_text="Sort the shed").click(); pg.locator("#jStart").click(position={"x": 20, "y": 20}); assert pg.input_value("#jStart") == "2026-12-27T09:00"
+    pg.locator("#jStart").fill("2026-12-27T11:00"); pg.locator("#jStart").click(position={"x": 20, "y": 20}); assert pg.input_value("#jStart") == "2026-12-27T11:00"; pg.click("#jStartClear"); pg.click("#jCloseTop")
     # On hold: last in the list, and off the calendar until it's taken off hold
     pg.locator("#planList .words", has_text="Sort the shed").click(); pg.locator("#jStart").fill("2026-12-27T15:00"); pg.locator("#jStart").blur(); pg.get_by_label("On hold").check(); pg.click("#jAuto"); assert "on hold" in pg.inner_text("#jAutoNote"); shot("34_on_hold"); pg.click("#jCloseTop")
     assert pg.locator("#planList h2").last.inner_text() == "On hold"; pg.click("nav [data-sched=calendar]"); assert pg.locator(".block").count() == 0; pg.click("nav [data-sched=list]")
@@ -154,17 +164,17 @@ with sync_playwright() as p:
     pg.evaluate("localStorage.setItem('organizer.jobs.v1', '{bad')"); pg.reload(); assert "couldn't be read" in pg.inner_text("#alert") and pg.evaluate("localStorage.getItem('organizer.jobs.v1.damaged')") == "{bad"
     assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
     # Speaking: each pause makes a line, added after what's typed; Android's repeated pieces aren't doubled
-    pg.evaluate("localStorage.clear()"); pg.reload(); pg.fill("#box", "Typed one"); pg.click("#speak"); assert pg.inner_text("#speak") == "Stop"
+    pg.evaluate("localStorage.clear()"); pg.reload(); pg.fill("#box", "Typed one"); shot("35_mic"); pg.click("#speak"); assert pg.get_attribute("#speak", "title") == "Stop"; shot("36_mic_on")
     pg.evaluate("hear('water')"); assert pg.inner_text("#hearing") == "Hearing: water"; shot("6_speak")
     pg.evaluate("hear('water', 'water the plants'); endRound()"); pg.clock.run_for(200); assert pg.evaluate("starts") == 2
     pg.evaluate("hear('wash', ' the car'); endRound()"); pg.clock.run_for(200)
     assert pg.input_value("#box") == "Typed one\nWater the plants\nWash the car\n"
-    pg.evaluate("hear('half said')"); pg.click("#add"); assert words("#dumpList") == ["Typed one", "Water the plants", "Wash the car", "Half said"] and pg.inner_text("#speak") == "Speak"
+    pg.evaluate("hear('half said')"); pg.click("#addBtn"); assert words("#dumpList") == ["Typed one", "Water the plants", "Wash the car", "Half said"] and pg.get_attribute("#speak", "title") == "Speak"
     pg.click("#speak"); n = pg.evaluate("starts")
     for i in range(4): pg.evaluate("endRound('no-speech')"); pg.clock.run_for(200)
-    assert pg.evaluate("starts") == n + 3 and "went quiet" in pg.inner_text("#hearing") and pg.inner_text("#speak") == "Speak"
+    assert pg.evaluate("starts") == n + 3 and "went quiet" in pg.inner_text("#hearing") and pg.get_attribute("#speak", "title") == "Speak"
     pg.click("#speak"); pg.evaluate("endRound('not-allowed')"); assert "isn't allowed" in pg.inner_text("#hearing")
-    pg.click("#speak"); pg.click("nav [data-sched=list]"); assert pg.evaluate("mic") is None and pg.inner_text("#planList .words >> nth=0") == "Typed one"
+    pg.click("#speak"); pg.click("nav [data-sched=list]"); assert pg.evaluate("mic") is None and words("#planList")[0] == "Typed one"
     # It's on the home page
     pg.goto(f"http://127.0.0.1:{srv.server_port}/"); assert pg.get_by_text("Organizer", exact=True).count() == 1
     assert not errors, errors; assert not outside, outside

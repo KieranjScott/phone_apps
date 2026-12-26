@@ -183,6 +183,8 @@
   }
   const minutes = t => +t.slice(11, 13) * 60 + +t.slice(14);
   const at = (d, m) => { m = Math.max(0, Math.min(1425, m)); return `${d}T${two(Math.floor(m / 60))}:${two(m % 60)}`; };
+  // Now, or the next half hour on from it.
+  const nextHalf = now => { const x = new Date(Math.ceil(now / 1800e3) * 1800e3); return `${ymd(x)}T${two(x.getHours())}:${two(x.getMinutes())}`; };
   // The days on show. range: "1" or "3" days from d; "7" = d's week from Monday; "5" = Monday to Friday (the coming
   // week if d is at the weekend); "month" = whole weeks covering d's month.
   const RANGES = ["1", "3", "5", "7", "month"];
@@ -225,6 +227,6 @@
     return { starts, missed };
   }
 
-  const api = { live, autoSchedule, dayBlocks, minutes, at, daysShown, turned, monthName, RANGES, plus, ymd, dayName, clock, LENGTHS, lengthName, total, byPos, endPos, cleanDels, cleanDoc, merge, sameDoc, split, job, clean, slots, slotName, byName, past, place, sorted, warning, plan, hint, same, isBy };
+  const api = { nextHalf, live, autoSchedule, dayBlocks, minutes, at, daysShown, turned, monthName, RANGES, plus, ymd, dayName, clock, LENGTHS, lengthName, total, byPos, endPos, cleanDels, cleanDoc, merge, sameDoc, split, job, clean, slots, slotName, byName, past, place, sorted, warning, plan, hint, same, isBy };
   if (typeof module !== "undefined") module.exports = api; else root.OrganizerCore = api;
 })(typeof window !== "undefined" ? window : globalThis);

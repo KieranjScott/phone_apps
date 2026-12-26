@@ -12,12 +12,13 @@
 </head>
 <body>
 <header class="topbar"><a href="../" aria-label="Back to Phone Apps">‹ Apps</a><h1>Organizer</h1><div class="tools"><button type="button" id="setBtn" class="icon" aria-label="Settings" title="Settings">⚙&#xFE0E;</button><button type="button" id="helpBtn" class="icon" aria-label="Help" title="Help">?</button></div></header>
-<nav aria-label="Pages"><button type="button" data-view="dump">Add</button><button type="button" data-view="plan" data-sched="list">List</button><button type="button" data-view="plan" data-sched="calendar">Calendar</button></nav>
+<nav aria-label="Pages"><button type="button" id="addBtn" data-view="dump">Add</button><button type="button" data-view="plan" data-sched="list">List</button><button type="button" data-view="plan" data-sched="calendar">Calendar</button></nav>
 <p id="alert" role="alert" hidden></p>
 <main>
   <section id="dump">
-    <label for="box">What's on your mind? One job per line.</label>
-    <textarea id="box" rows="3" enterkeyhint="enter"></textarea>
+    <label for="box">Task description</label>
+    <div class="entry"><textarea id="box" rows="3" enterkeyhint="enter"></textarea>
+      <button type="button" id="speak" class="icon" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><g class="mic"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></g><rect class="stop" x="6" y="6" width="12" height="12" fill="currentColor"/></svg></button></div>
     <button type="button" class="chev" id="aMoreBtn" aria-expanded="false" aria-controls="aMore"><span class="mark"></span><span id="aMoreText"></span></button>
     <div id="aMore" class="chevbody" hidden>
       <p class="quiet">Optional. Goes on every line in the box.</p>
@@ -32,7 +33,6 @@
       <label for="aBy">Finish by (a deadline)</label>
       <div class="row when"><input type="datetime-local" id="aBy"><button type="button" id="aByClear">Clear</button></div>
     </div>
-    <div class="row"><button type="button" id="add">Add to list</button><button type="button" id="speak" hidden>Speak</button></div>
     <p id="hearing" role="status" hidden></p>
     <div id="dumpList"></div>
   </section>
@@ -51,6 +51,8 @@
 </main>
 <dialog id="syncBox" aria-labelledby="setTitle">
   <div class="dhead"><h2 id="setTitle">Settings</h2><button type="button" id="sClose">Close</button></div>
+  <label for="setMins">New tasks take (on this device)</label>
+  <select id="setMins"></select>
   <label for="calRange">Calendar shows (on this device)</label>
   <select id="calRange"><option value="1">1 day</option><option value="3">3 days</option><option value="5">5-day week</option><option value="7">7-day week</option><option value="month">Month</option></select>
   <fieldset><legend>How lists look on this device</legend>
@@ -70,16 +72,16 @@
 <dialog id="helpBox" aria-labelledby="helpTitle">
   <div class="dhead"><h2 id="helpTitle">Help</h2><button type="button" id="hClose">Close</button></div>
   <h3>Add</h3>
-  <p>Get everything out of your head, one job per line, then tap <b>Add to list</b>. Nothing else is needed.</p>
+  <p>Get everything out of your head, one job per line. Once you start, the <b>Add</b> button at the top becomes <b>Add to list</b>: tap it to add them. Nothing else is needed.</p>
   <p>If you already know them, open <b>Priority, duration and time</b> first. What you choose goes on every line you add.</p>
-  <p><b>Speak</b> lets you say them: say a job, pause, then say the next. Drag ≡ to change the order.</p>
+  <p>Tap the <b>microphone</b> to say them instead: say a job, pause, then say the next. Tap the square to stop. Drag ≡ to change the order.</p>
   <h3>List</h3>
   <p>Sort jobs when you feel like it. Tap one to choose any of these, or none:</p>
   <ul>
     <li><b>Must be done</b> goes first. With a set time, it warns you 2 hours before.</li>
     <li><b>Nice to get done</b> goes after those, and <b>Low priority</b> after that. Neither warns.</li>
     <li><b>On hold</b> keeps a job at the bottom of the list and off the calendar until you change it.</li>
-    <li><b>How long will it take?</b> adds up beside each heading. Jobs without one count as zero.</li>
+    <li><b>How long will it take?</b> adds up beside each heading. New jobs start at half an hour; change that in ⚙ Settings. Jobs with no duration count as zero.</li>
     <li><b>Start at</b> is when you'll do it. <b>Finish by</b> is a deadline.</li>
     <li><b>Push it to roughly</b> is a rough time, not a deadline. <b>ASAP</b> stays at the top until it's done or moved.</li>
     <li><b>Let it go</b> is for deciding not to do it. One less thing.</li>
@@ -91,7 +93,7 @@
   <h3>Settings</h3>
   <p>⚙&#xFE0E; has the <b>Standard</b> and <b>Compact</b> views, and syncing between your devices.</p>
   <h3>Security and privacy</h3>
-  <p>Your list is kept in Chrome on this device. If you turn on sync, it's also kept in a hidden folder in your own Google Drive. While Speak is on, Chrome normally sends the sound to Google to turn it into words. Nothing else is sent anywhere.</p>
+  <p>Your list is kept in Chrome on this device. If you turn on sync, it's also kept in a hidden folder in your own Google Drive. While the microphone is on, Chrome normally sends the sound to Google to turn it into words. Nothing else is sent anywhere.</p>
 </dialog>
 <dialog id="job" aria-labelledby="jobTitle">
   <div id="jHead" class="dhead"><h2 id="jobTitle"></h2><button type="button" id="jCloseTop">Close</button></div>

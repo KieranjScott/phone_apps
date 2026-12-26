@@ -1,8 +1,8 @@
 // Organizer: the screens. Jobs are kept in Chrome on this device. Two things can leave it, both only if you use
-// them: your voice while Speak is on (see speak.js), and the list itself if you turn on Google Drive sync (see sync.js).
+// them: your voice while the microphone is on (see speak.js), and the list itself if you turn on Google Drive sync (see sync.js).
 (function () {
   "use strict";
-  const C = window.OrganizerCore, KEY = "organizer.jobs.v1", DELS = "organizer.dels.v1", DRAFT = "organizer.draft", VIEW = "organizer.view", SIZE = "organizer.size", SCHED = "organizer.schedule", RANGE = "organizer.range", MORE = "organizer.more";
+  const C = window.OrganizerCore, KEY = "organizer.jobs.v1", DELS = "organizer.dels.v1", DRAFT = "organizer.draft", VIEW = "organizer.view", SIZE = "organizer.size", SCHED = "organizer.schedule", RANGE = "organizer.range", MORE = "organizer.more", MINS = "organizer.mins";
   const $ = id => document.getElementById(id);
   const read = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const write = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } };
@@ -84,7 +84,7 @@
     const page = view === "dump" ? "" : read(SCHED) === "calendar" ? "calendar" : "list";
     for (const b of document.querySelectorAll("nav button")) { if ((b.dataset.sched || "") === page) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
     const compact = read(SIZE) === "compact"; document.querySelector("main").classList.toggle("compact", compact);
-    $("dump").hidden = view !== "dump"; $("plan").hidden = view !== "plan";
+    $("dump").hidden = view !== "dump"; $("plan").hidden = view !== "plan"; addName();
 
     const fresh = open.filter(j => !C.sorted(j)), planned = open.length - fresh.length;
     $("dumpList").replaceChildren(el("ul", {}, ...fresh.map(j => row(j, true))),
@@ -256,9 +256,12 @@
 
   // The Add box. What's typed is kept until it's added, even if Chrome closes the page.
   $("box").value = read(DRAFT) || "";
-  $("box").oninput = () => write(DRAFT, $("box").value);
-  $("add").onclick = () => { S.stop(); const list = C.split($("box").value), now = Date.now(); if (list.length) { change(() => { const p = C.endPos(jobs); jobs.push(...list.map((t, i) => Object.assign(C.job(t, now, p + i), extras()))); }, C.sorted(extras()) ? "Added to List" : ""); if (!$("alert").hidden) return; $("box").value = ""; write(DRAFT, ""); clearExtras(); } $("box").focus(); };
-  $("box").onkeydown = e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $("add").click(); } };
+  $("box").oninput = () => { write(DRAFT, $("box").value); addName(); };
+  // The Add button at the top adds what's typed, once there is something; otherwise it just opens this page.
+  const adding = () => !$("dump").hidden && !!$("box").value.trim();
+  function addName() { $("addBtn").textContent = adding() ? "Add to list" : "Add"; }
+  function addJobs() { S.stop(); const list = C.split($("box").value), now = Date.now(); if (list.length) { change(() => { const p = C.endPos(jobs); jobs.push(...list.map((t, i) => Object.assign(C.job(t, now, p + i), extras()))); }, C.sorted(extras()) ? "Added to List" : ""); if (!$("alert").hidden) return; $("box").value = ""; write(DRAFT, ""); clearExtras(); addName(); } $("box").focus(); }
+  $("box").onkeydown = e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); addJobs(); } };
   // Priority, duration and times to put on what's being added. They go back to blank after each Add.
   const time = id => C.isBy($(id).value) ? $(id).value : "";
   const extras = () => ({ kind: $("aKind").value, mins: +$("aMins").value, start: time("aStart"), by: time("aBy"), slot: time("aStart") || !$("aSlot").value ? null : JSON.parse($("aSlot").value) });
@@ -274,22 +277,28 @@
     if (JSON.stringify(next) !== JSON.stringify([...box.options].map(o => [o.value, o.text]))) { box.replaceChildren(...next.map(([v, t]) => el("option", { value: v }, t))); box.value = was; }
     showExtras();
   }
-  function clearExtras() { for (const id of ["aKind", "aSlot", "aStart", "aBy"]) $(id).value = ""; $("aMins").value = "0"; showExtras(); }
+  function clearExtras() { for (const id of ["aKind", "aSlot", "aStart", "aBy"]) $(id).value = ""; $("aMins").value = usual(); showExtras(); }
   function more(open) { $("aMore").hidden = !open; $("aMoreBtn").setAttribute("aria-expanded", String(open)); }
-  $("aMins").replaceChildren(...C.LENGTHS.map(m => el("option", { value: m }, m ? C.lengthName(m) : "No duration")));
+  // How long a new job takes unless you say otherwise: half an hour until it's changed in Settings.
+  const usual = () => C.LENGTHS.map(String).includes(read(MINS)) ? read(MINS) : "30";
+  for (const id of ["aMins", "setMins"]) { $(id).replaceChildren(...C.LENGTHS.map(m => el("option", { value: m }, m ? C.lengthName(m) : "No duration"))); $(id).value = usual(); }
+  $("setMins").onchange = e => { const was = usual(); write(MINS, e.target.value); if ($("aMins").value === was) $("aMins").value = usual(); showExtras(); };
   for (const id of ["aKind", "aMins", "aSlot", "aStart", "aBy"]) $(id).onchange = () => { if (id === "aStart" && time(id)) $("aSlot").value = ""; if (id === "aSlot" && $(id).value) $("aStart").value = ""; showExtras(); };
   for (const id of ["aStart", "aBy"]) $(id + "Clear").onclick = () => { $(id).value = ""; showExtras(); };
+  // Tapping an empty Start at fills in the next half hour, ready to change. Not before, or every job added would get a start.
+  for (const id of ["aStart", "jStart"]) $(id).onclick = e => { const b = e.target; if (b.value || b.validity.badInput) return; b.value = C.nextHalf(new Date()); b.onchange({ target: b }); };
   $("aMoreBtn").onclick = () => { const open = $("aMore").hidden; more(open); write(MORE, open ? "open" : ""); };
   more(read(MORE) === "open"); roughTimes(); setInterval(roughTimes, 60e3); document.addEventListener("visibilitychange", roughTimes);
   // Speaking: each stretch of talk lands in the box as its own line, to fix or delete before tapping Add to list.
   const S = window.OrganizerSpeak, say = t => { $("hearing").textContent = t; $("hearing").hidden = !t; };
   const LISTENING = "Listening. Say one job, pause, then the next. Chrome sends the sound to Google to turn it into words.";
-  $("speak").hidden = !S.can;
+  const mic = on => { const b = $("speak"); b.classList.toggle("on", on); b.title = on ? "Stop" : "Speak"; b.setAttribute("aria-label", b.title); };
+  mic(false); $("speak").hidden = !S.can;
   $("speak").onclick = () => S.on ? S.stop() : S.start();
-  S.onstate = (on, message) => { $("speak").textContent = on ? "Stop" : "Speak"; say(on ? LISTENING : message); };
+  S.onstate = (on, message) => { mic(on); say(on ? LISTENING : message); };
   S.onhearing = t => { if (S.on) say(t ? "Hearing: " + t : LISTENING); };
-  S.online = t => { const v = $("box").value.replace(/\s+$/, ""); $("box").value = (v ? v + "\n" : "") + t + "\n"; write(DRAFT, $("box").value); $("box").scrollTop = $("box").scrollHeight; };
-  for (const b of document.querySelectorAll("nav button")) b.onclick = () => { S.stop(); write(VIEW, b.dataset.view); if (b.dataset.sched) write(SCHED, b.dataset.sched); placing = ""; peek = false; calDay = ""; draw(); scrollTo(0, 0); };
+  S.online = t => { const v = $("box").value.replace(/\s+$/, ""); $("box").value = (v ? v + "\n" : "") + t + "\n"; write(DRAFT, $("box").value); addName(); $("box").scrollTop = $("box").scrollHeight; };
+  for (const b of document.querySelectorAll("nav button")) b.onclick = () => { if (b.id === "addBtn" && adding()) { addJobs(); return; } S.stop(); write(VIEW, b.dataset.view); if (b.dataset.sched) write(SCHED, b.dataset.sched); placing = ""; peek = false; calDay = ""; draw(); scrollTo(0, 0); };
   $("showDone").onchange = draw;
   for (const r of document.getElementsByName("size")) { r.checked = r.value === (read(SIZE) === "compact" ? "compact" : "standard"); r.onchange = () => { write(SIZE, r.value); draw(); }; }
   // The same list open in another tab: take its changes. Coming back later: redraw, as "tonight" may have moved on.

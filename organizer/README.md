@@ -6,18 +6,18 @@ Address once it's on `main`: `https://kieranjscott.github.io/phone_apps/organize
 
 ## Using it
 
-- **Add**: type jobs, one per line, and tap **Add to list**. Nothing else is asked for, but you can open **Priority, duration and time** first to put those on every line you're adding. They go back to blank after each Add. Drag ≡ to reorder, tick to finish, tap the words to open the job.
-- **Speak**: tap it, say a job, pause, then say the next. Each one becomes a line you can fix before tapping **Add to list**. It listens until you tap **Stop**, leave the page, or go quiet for a while.
+- **Add**: type jobs, one per line. The **Add** button at the top becomes **Add to list** once there's something to add; tap it. Nothing else is asked for, but you can open **Priority, duration and time** first to put those on every line you're adding. They go back to blank after each Add. Drag ≡ to reorder, tick to finish, tap the words to open the job.
+- **Microphone**, in the box's top right corner: tap it, say a job, pause, then say the next. Each one becomes a line you can fix before tapping **Add to list**. It listens until you tap the square, leave the page, or go quiet for a while.
 - **List**: tap a job to say how much it matters and roughly when you'll do it. Either can be left out.
 
 | Choice | What it means |
 |---|---|
 | Must be done | Goes first in its section. With a start or finish-by time, it's flagged 2 hours before, when the time has passed, and if it's planned for later than its time |
 | Nice to get done | Goes last in its section. Never warns |
-| How long will it take? | Optional, from 5 minutes to 8 hours. Each List heading shows its total. Without one, a job counts as zero |
+| How long will it take? | From 5 minutes to 8 hours, or none. New jobs start at half an hour; ⚙ **Settings** changes that, on each device. Each List heading shows its total. Without one, a job counts as zero |
 | Push it to roughly… | Tap the chevron to open the choices. A rough time, such as Tonight or Tomorrow morning. Not a deadline |
 | ASAP | Goes to the top of List and stays there until it's done or moved |
-| Start at | When you'll do it. Shows in the calendar. Replaces a rough time, and the other way round |
+| Start at | When you'll do it. Tapping it while empty fills in the next half hour. Shows in the calendar. Replaces a rough time, and the other way round |
 | Finish by | A deadline. Also places the job if you haven't pushed it anywhere |
 
 - **Calendar** shows jobs with a start time as blocks as tall as their duration, side by side if they overlap. ⚙ **Settings** chooses 1 day, 3 days, a 5-day or 7-day week from Monday, or a month; each device remembers its own. At the weekend the 5-day week is the coming one. Swipe sideways to change the day, week or month (on a computer: drag, a trackpad swipe or the ← → keys); tapping **Calendar** comes back to today. Tapping a day in the month opens it; **‹ Month** returns. To place a job, open **Jobs without a start time**, tap it, then tap a time. Drag ≡ to move it in steps of 15 minutes. Dashed lines are deadlines.
@@ -44,7 +44,7 @@ In Chrome on each device. Clearing Chrome's site data deletes that device's copy
 
 This repo is public: never commit real jobs, including in the tests.
 
-Speak uses Chrome's own speech recognition, which is free but normally sends the sound to Google to turn into words. The microphone is only on while the button says **Stop**.
+The microphone uses Chrome's own speech recognition, which is free but normally sends the sound to Google to turn into words. It's only on while the button shows a square.
 
 ## Parked for later
 

@@ -1,5 +1,5 @@
 // Organizer: speaking instead of typing, with Chrome's built-in speech recognition. It's free, needs no key, and
-// normally sends the sound to Google to turn into words. The microphone is only on between tapping Speak and Stop.
+// normally sends the sound to Google to turn into words. The microphone is only on between tapping the microphone and the square.
 // Chrome stops listening at each pause, so this starts it again until you tap Stop. Each stretch of talk is one line.
 (function () {
   "use strict";
@@ -36,7 +36,7 @@
       else if (bad === "audio-capture") Speak.stop("No microphone was found, or another app is using it.");
       else if (bad === "network") Speak.stop("Speaking needs an internet connection. What you've said so far is kept.");
       else if (bad === "language-not-supported") Speak.stop("Chrome can't do New Zealand English speech on this device.");
-      else if (silent >= SILENT_ROUNDS) Speak.stop("Stopped listening, as it went quiet. Tap Speak to carry on.");
+      else if (silent >= SILENT_ROUNDS) Speak.stop("Stopped listening, as it went quiet. Tap the microphone to carry on.");
       else timer = setTimeout(round, GAP);
     };
     try { r.start(); } catch (e) { rec = null; Speak.stop("The microphone couldn't be started. Try again."); }

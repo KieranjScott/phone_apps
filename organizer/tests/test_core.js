@@ -67,6 +67,7 @@ const st = j("s", now, { start: T + "T18:00" }), was = Object.assign({}, st); de
 { const L = [J("h", { kind: "hold", start: T + "T16:00", mins: 60 }), J("l", { kind: "low", slot: { d: T, p: "eve" } }), J("n", { kind: "nice", slot: { d: T, p: "eve" } }), J("new")], P = C.plan(L, sat);
 A.deepEqual(P.map(s => s.name + ":" + s.jobs.map(x => x.text)), ["Tonight:n,l", "Not sorted yet:new", "On hold:h"]); A.equal(C.clean(L)[1].kind, "low"); A.equal(C.clean(L)[0].kind, "hold"); A.equal(C.dayBlocks(L, T).length, 0); A.equal(C.warning(L[0], sat), "");
 const r = C.autoSchedule([...L, J("x", { slot: { d: "", p: "now" }, mins: 60 })], sat); A.deepEqual([...r.starts.values()], [T + "T15:30", T + "T17:00", T + "T17:30"]); }
+A.equal(C.nextHalf(new Date(2026, 11, 26, 15, 1)), T + "T15:30"); A.equal(C.nextHalf(new Date(2026, 11, 26, 15, 30)), T + "T15:30"); A.equal(C.nextHalf(new Date(2026, 11, 26, 23, 45)), M + "T00:00");
 // The calendar: overlapping jobs side by side, others full width, no duration = a one-line placeholder, nothing past midnight
 const cal = [J("a", { start: T + "T09:00", mins: 120 }), J("b", { start: T + "T10:00", mins: 60 }), J("c", { start: T + "T11:00" }), J("d", { start: T + "T23:45", mins: 90 }), J("done", { start: T + "T09:00", done: 1 }), J("other", { start: M + "T09:00" }), J("none")];
 A.deepEqual(C.dayBlocks(cal, T).map(b => [b.job.text, b.from, b.to, b.lane, b.lanes]), [["a", 540, 660, 0, 2], ["b", 600, 660, 1, 2], ["c", 660, 690, 0, 1], ["d", 1425, 1440, 0, 1]]);

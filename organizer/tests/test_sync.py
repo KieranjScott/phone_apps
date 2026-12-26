@@ -34,7 +34,7 @@ with sync_playwright() as p:
     says = lambda pg, t: expect(pg.locator("#syncText")).to_contain_text(t)
     ok = lambda pg: says(pg, "Synced at")
     def sync(pg): pg.click("#syncGo"); ok(pg)
-    def add(pg, t): pg.fill("#box", t); pg.click("#add")
+    def add(pg, t): pg.fill("#box", t); pg.click("#addBtn")
     def stored(): return json.loads(g["file"])
     phone, laptop = device(390, 844), device(1200, 800)
     # A list saved by the version before sync, in its own order; the Gmail cleaner's ID is offered on the phone
