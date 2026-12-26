@@ -73,6 +73,11 @@ with sync_playwright() as p:
     assert set(pg.evaluate("[...document.querySelectorAll('#planList li')].map(x => x.offsetHeight <= 36)")) == {True} and pg.evaluate("planList.offsetHeight") < tall * 0.7
     assert pg.locator("#planList .tag:visible").all_inner_texts() == ["Passed"] and not pg.locator("#planList .meta:visible").count() and pg.evaluate("document.documentElement.scrollWidth <= innerWidth"); shot("15_compact")
     pg.locator("#planList .words", has_text="Sort the shed").click(); pg.click("#jEdit"); pg.fill("#jText", "Sort the shed"); pg.click("#jCloseTop"); size("Standard"); assert pg.locator("#planList .meta:visible").count()
+    # Durations: none to start with; shown on the job and added up on the heading; one-line rows still fit
+    pg.locator("#planList .words", has_text="Wash the car").click(); assert pg.locator("#jMins option:checked").inner_text() == "No duration"; pg.select_option("#jMins", "90"); pg.click("#jCloseTop")
+    pg.locator("#planList .words", has_text="library").click(); pg.select_option("#jMins", "15"); shot("19_job_duration"); pg.click("#jCloseTop")
+    t = pg.inner_text("#planList"); assert "This morning · 1½ hours" in t and "From earlier · 15 min" in t and "Nice to get done · 1½ hours" in t and "Later\n" in t; shot("20_durations")
+    size("Compact"); assert set(pg.evaluate("[...document.querySelectorAll('#planList li')].map(x => x.offsetHeight <= 36)")) == {True} and pg.evaluate("document.documentElement.scrollWidth <= innerWidth"); shot("21_durations_compact"); size("Standard")
     # Settings and help open, and their Close stays in reach at the bottom of a scroll
     pg.set_viewport_size({"width": 360, "height": 560}); shot("16_narrow"); assert pg.evaluate("new Set([...document.querySelectorAll('nav button')].map(b => b.offsetTop)).size") == 1 and pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
     pg.click("#helpBtn"); shot("17_help"); pg.evaluate("helpBox.scrollTop = 9999"); pg.click("#hClose"); pg.click("#setBtn"); shot("18_settings"); pg.evaluate("syncBox.scrollTop = 9999"); pg.click("#sClose"); assert not pg.locator("dialog[open]").count(); pg.set_viewport_size({"width": 390, "height": 844})

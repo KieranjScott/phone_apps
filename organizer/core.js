@@ -1,5 +1,7 @@
 // Organizer: the jobs and the rules for sorting them. No screen code, so it can be tested on its own.
 // A job: { id, text, kind: "" | "must" | "nice", by: "" | "2026-12-26T19:00", slot: null | {d, p}, done, gone, made, mod, pos }
+// mins: how long it takes; 0 = none given, just a placeholder. It sits straight after kind so that, when two copies tie,
+// the one from a device still on a version without durations loses (see merge).
 // mod: when it was last changed, so the newest version wins when devices sync. pos: its place in the list.
 // done: when it was finished or let go (0 = still to do). gone: true if it was let go rather than done.
 // A slot is a rough time: a day (d) and a part of it (p). It's never a deadline; only "by" is.
@@ -23,13 +25,13 @@
   const split = t => String(t).split(/\r?\n/).map(s => s.replace(/^\s*[-*•]\s+/, "").trim().slice(0, 500)).filter(Boolean);
   let last = 0;
   const newId = () => Date.now().toString(36) + (last++).toString(36) + Math.random().toString(36).slice(2, 8);
-  const job = (text, now, pos) => ({ id: newId(), text, kind: "", by: "", slot: null, done: 0, gone: false, made: +now, mod: +now, pos: pos || 0 });
+  const job = (text, now, pos) => ({ id: newId(), text, kind: "", mins: 0, by: "", slot: null, done: 0, gone: false, made: +now, mod: +now, pos: pos || 0 });
 
   // Saved data is checked on the way in: anything that isn't a proper job is dropped.
   function clean(list) {
     const seen = new Set(), num = v => typeof v === "number" && isFinite(v) && v > 0 ? v : 0;
     return (Array.isArray(list) ? list : []).filter(j => j && typeof j.id === "string" && typeof j.text === "string" && j.text.trim() && !seen.has(j.id) && seen.add(j.id)).map((j, i) => ({
-      id: j.id, text: j.text.slice(0, 500), kind: ["must", "nice"].includes(j.kind) ? j.kind : "", by: isBy(j.by) ? j.by : "",
+      id: j.id, text: j.text.slice(0, 500), kind: ["must", "nice"].includes(j.kind) ? j.kind : "", mins: Number.isInteger(j.mins) && j.mins > 0 && j.mins <= 10080 ? j.mins : 0, by: isBy(j.by) ? j.by : "",
       slot: j.slot && NODAY.includes(j.slot.p) ? { d: "", p: j.slot.p } : j.slot && PARTS.includes(j.slot.p) && isDay(j.slot.d) ? { d: j.slot.d, p: j.slot.p } : null,
       done: num(j.done), gone: !!num(j.done) && j.gone === true, made: num(j.made), mod: num(j.mod), pos: typeof j.pos === "number" && isFinite(j.pos) ? j.pos : i })).sort(byPos);
   }
@@ -82,6 +84,13 @@
     return dayName(s.d) + " " + part;
   }
   const dayName = s => { const d = day(s); return `${DAYS[d.getDay()].slice(0, 3)} ${d.getDate()} ${MONTHS[d.getMonth()]}`; };
+  // The durations on offer, in minutes, and how one is written: "45 min", "1½ hours", "1 h 45 min".
+  const LENGTHS = [0, 5, 10, 15, 30, 45, 60, 90, 120, 180, 240, 480];
+  function lengthName(m) {
+    const h = Math.floor(m / 60), r = m % 60;
+    if (!h) return m + " min"; if (!r) return h + (h === 1 ? " hour" : " hours"); return r === 30 ? h + "½ hours" : h + " h " + r + " min";
+  }
+  const total = jobs => jobs.reduce((n, j) => n + j.mins, 0);
   const clock = (h, m) => `${h % 12 || 12}:${two(m)} ${h < 12 ? "am" : "pm"}`;
   function byName(by, now) {
     const d = by.slice(0, 10), t = ymd(now), c = clock(+by.slice(11, 13), +by.slice(14));
@@ -150,6 +159,6 @@
     return d ? { slot: { d, p: part || (d === t ? "eve" : "am") } } : null;
   }
 
-  const api = { byPos, endPos, cleanDels, cleanDoc, merge, sameDoc, split, job, clean, slots, slotName, byName, past, place, sorted, warning, plan, hint, same, isBy };
+  const api = { LENGTHS, lengthName, total, byPos, endPos, cleanDels, cleanDoc, merge, sameDoc, split, job, clean, slots, slotName, byName, past, place, sorted, warning, plan, hint, same, isBy };
   if (typeof module !== "undefined") module.exports = api; else root.OrganizerCore = api;
 })(typeof window !== "undefined" ? window : globalThis);

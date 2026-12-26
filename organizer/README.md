@@ -14,6 +14,7 @@ Address once it's on `main`: `https://kieranjscott.github.io/phone_apps/organize
 |---|---|
 | Must be done | Goes first in its section. With a set time, it's flagged 2 hours before, when the time has passed, and if it's planned for later than its time |
 | Nice to get done | Goes last in its section. Never warns |
+| How long will it take? | Optional, from 5 minutes to 8 hours. Each Schedule heading shows its total. Without one, a job counts as zero |
 | Push it to roughly… | Tap the chevron to open the choices. A rough time, such as Tonight or Tomorrow morning. Not a deadline |
 | ASAP | Goes to the top of Schedule and stays there until it's done or moved |
 | By a set time | A real date and time. Also places the job if you haven't pushed it anywhere |
@@ -43,7 +44,7 @@ Speak uses Chrome's own speech recognition, which is free but normally sends the
 
 ## Parked for later
 
-Google Calendar, notes, time estimates, trips and checklists, repeating jobs.
+Google Calendar, notes, trips and checklists, repeating jobs.
 
 ## Files
 

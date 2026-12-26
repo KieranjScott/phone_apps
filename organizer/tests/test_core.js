@@ -53,4 +53,9 @@ A.deepEqual(both(D([]), D([], { old: now - 400 * 864e5, recent: now })).dels, { 
 A.deepEqual(C.cleanDoc(null), D([])); for (const bad of [{}, [], "x", { app: "organizer", v: 1 }, { app: "organizer", v: 2, jobs: [] }]) A.throws(() => C.cleanDoc(bad));
 // A list saved before jobs had places keeps its order
 A.deepEqual(C.clean(["z", "m", "a"].map(id => { const x = j(id, 1); delete x.pos; return x; })).map(x => x.id), ["z", "m", "a"]);
+// Durations: none is zero; junk is zero; a device on a version without them can't wipe one
+A.equal(C.job("x", sat).mins, 0); A.deepEqual([30, -5, 1.5, "60", 99999, undefined].map(mins => C.clean([J("x", { mins })])[0].mins), [30, 0, 0, 0, 0, 0]);
+A.deepEqual([5, 45, 60, 90, 105, 120, 480].map(C.lengthName), ["5 min", "45 min", "1 hour", "1½ hours", "1 h 45 min", "2 hours", "8 hours"]);
+A.equal(C.total([J("a", { mins: 30 }), J("b"), J("c", { mins: 15 })]), 45);
+const timed = j("t", now, { mins: 30 }), older = Object.assign({}, timed); delete older.mins; A.equal(both(D([timed]), D([older])).jobs[0].mins, 30);
 console.log("core: all passed");

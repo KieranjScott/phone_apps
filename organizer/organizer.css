@@ -76,3 +76,5 @@ dialog p { margin: 6px 0; }
 .tag { display: none; }
 .compact .tag { display: inline; flex: none; font-size: 0.85rem; }
 .compact h2 { margin-top: 12px; font-size: 1rem; }
+select { font: inherit; min-height: 44px; padding: 0 8px; display: block; margin: 4px 0 12px; }
+h2 .quiet { font-weight: 400; font-size: 0.9rem; }

@@ -40,15 +40,17 @@
 
   function row(j, grip) {
     const now = new Date(), w = C.warning(j, now), bits = [];
-    if (!grip && !j.done) {
+    if (!j.done) {
       if (j.kind || j.by) bits.push(({ must: "Must be done", nice: "Nice to get done", "": "Set time" })[j.kind] + (j.by ? (j.kind ? " by " : ": ") + C.byName(j.by, now) : ""));
+      if (j.mins) bits.push(C.lengthName(j.mins));
     }
     const tick = el("input", { type: "checkbox", checked: !!j.done, onchange: () => change(() => edit(j, { done: j.done ? 0 : Date.now(), gone: false }), j.done ? "Put back" : "Done") });
     tick.setAttribute("aria-label", "Done: " + j.text);
     const li = el("li", { className: j.done ? "done" : "" }, el("label", { className: "tick" }, tick),
       el("button", { type: "button", className: "words", onclick: () => show(j) }, el("span", { className: "name" }, j.text),
-        j.gone ? el("span", { className: "meta" }, "Let go") : null, bits.length ? el("span", { className: "meta" }, bits.join("")) : null, w ? el("span", { className: "meta warn" }, w) : null,
-        // The compact view's one short word at the end of the line
+        j.gone ? el("span", { className: "meta" }, "Let go") : null, bits.length ? el("span", { className: "meta" }, bits.join(" · ")) : null, w ? el("span", { className: "meta warn" }, w) : null,
+        // The compact view's short words at the end of the line
+        j.mins && !j.done ? el("span", { className: "tag" }, C.lengthName(j.mins)) : null,
         w || (j.kind === "must" && !j.done) ? el("span", { className: "tag" + (w ? " warn" : "") }, w ? ({ "Time has passed": "Passed", "Coming up soon": "Soon" })[w] || "Too late" : "Must") : null));
     li.dataset.id = j.id;
     if (grip) li.append(handle(j, li));
@@ -88,7 +90,7 @@
 
     const next = C.slots(now).find(s => s.p !== "now"), secs = C.plan(jobs, now);
     $("planList").replaceChildren(...secs.flatMap(s => {
-      const out = [el("h2", {}, s.name)], slipped = s.key === "!" ? s.jobs.filter(j => j.kind !== "must") : [];
+      const out = [el("h2", {}, s.name, C.total(s.jobs) ? el("span", { className: "quiet" }, " · " + C.lengthName(C.total(s.jobs))) : null)], slipped = s.key === "!" ? s.jobs.filter(j => j.kind !== "must") : [];
       out.push(el("ul", {}, ...s.jobs.map(j => row(j))));
       if (slipped.length) out.push(el("p", {}, el("button", { type: "button", onclick: () => change(() => slipped.forEach(j => edit(j, { slot: next })), "Moved to " + C.slotName(next, now)) },
         `Move ${slipped.length === s.jobs.length ? "these" : "the ones that aren't a must"} to ${C.slotName(next, now)}`)));
@@ -121,6 +123,7 @@
     const j = current(), now = new Date(); if (!j) { $("job").close(); return; }
     $("jobTitle").textContent = $("jText").value = j.text; $("jBy").value = j.by;
     for (const r of document.getElementsByName("kind")) r.checked = r.value === j.kind;
+    $("jMins").replaceChildren(...[...new Set([...C.LENGTHS, j.mins])].sort((a, b) => a - b).map(m => el("option", { value: m, selected: m === j.mins }, m ? C.lengthName(m) : "No duration")));
     const h = j.by || j.slot ? null : C.hint(j);
     $("jHint").hidden = !h;
     if (h) { $("jHint").textContent = "You said: " + (h.by ? C.byName(h.by, now) : C.slotName(h.slot, now)) + ". Use it"; $("jHint").onclick = () => { change(() => edit(current(), h)); fill(); }; }
@@ -136,6 +139,7 @@
   $("jEdit").onclick = () => { editing(true); $("jText").focus(); };
   for (const r of document.getElementsByName("kind")) r.onchange = () => { change(() => edit(current(), { kind: r.value })); };
   $("jBy").onchange = e => { const v = e.target.value; if (!v || C.isBy(v)) change(() => edit(current(), { by: v })); };
+  $("jMins").onchange = e => { change(() => edit(current(), { mins: +e.target.value })); };
   $("jByClear").onclick = () => { change(() => edit(current(), { by: "" })); fill(); };
   // Deciding not to do something counts as dealing with it. It stays under "Show finished", so it can be put back.
   $("jGo").onclick = () => { commitText(); change(() => edit(current(), { done: Date.now(), gone: true }), "One less thing"); $("job").close(); };

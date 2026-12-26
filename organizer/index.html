@@ -52,6 +52,7 @@
   <ul>
     <li><b>Must be done</b> goes first. With a set time, it warns you 2 hours before.</li>
     <li><b>Nice to get done</b> goes last, and never warns.</li>
+    <li><b>How long will it take?</b> adds up beside each heading. Jobs without one count as zero.</li>
     <li><b>Push it to roughly</b> is a rough time, not a deadline. <b>ASAP</b> stays at the top until it's done or moved.</li>
     <li><b>Let it go</b> is for deciding not to do it. One less thing.</li>
   </ul>
@@ -71,6 +72,8 @@
     <label class="tap"><input type="radio" name="kind" value="must"> Must be done</label>
     <label class="tap"><input type="radio" name="kind" value="nice"> Nice to get done</label>
   </fieldset>
+  <label for="jMins">How long will it take?</label>
+  <select id="jMins"></select>
   <label for="jBy">By a set time (optional)</label>
   <div class="row"><input type="datetime-local" id="jBy"><button type="button" id="jByClear">Clear</button></div>
   <button type="button" class="chev" id="jPush" aria-expanded="false" aria-controls="jSlots"><span class="mark"></span><span id="jPushText"></span></button>
