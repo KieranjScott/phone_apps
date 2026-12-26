@@ -83,8 +83,6 @@ h2 .quiet { font-weight: 400; font-size: 0.9rem; }
 /* Calendar: one column a day, --hour high for each hour. Positions are set in app.js from the same number. */
 :root { --hour: 52px; --times: 46px; }
 body.week { max-width: 1240px; }
-.switch { margin-bottom: 12px; }
-.switch [aria-pressed=true] { font-weight: 700; outline: 2px solid Highlight; outline-offset: 1px; }
 .calnav { align-items: center; }
 #tray { grid-template-columns: 1fr; gap: 6px; }
 #tray button { min-height: 44px; text-align: left; overflow-wrap: anywhere; }

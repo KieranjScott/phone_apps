@@ -81,13 +81,14 @@
   function draw() {
     if (dragging) return;
     const now = new Date(), view = read(VIEW) === "plan" ? "plan" : "dump", open = jobs.filter(j => !j.done);
-    for (const b of document.querySelectorAll("nav button")) { if (b.dataset.view === view) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
+    const page = view === "dump" ? "" : read(SCHED) === "calendar" ? "calendar" : "list";
+    for (const b of document.querySelectorAll("nav button")) { if ((b.dataset.sched || "") === page) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
     const compact = read(SIZE) === "compact"; document.querySelector("main").classList.toggle("compact", compact);
     $("dump").hidden = view !== "dump"; $("plan").hidden = view !== "plan";
 
     const fresh = open.filter(j => !C.sorted(j)), planned = open.length - fresh.length;
     $("dumpList").replaceChildren(el("ul", {}, ...fresh.map(j => row(j, true))),
-      el("p", { className: "quiet" }, (fresh.length ? "" : "Nothing waiting here. ") + (planned ? `${planned} already in Schedule.` : "")));
+      el("p", { className: "quiet" }, (fresh.length ? "" : "Nothing waiting here. ") + (planned ? `${planned} already in List.` : "")));
 
     const next = C.slots(now).find(s => s.p !== "now"), secs = C.plan(jobs, now);
     $("planList").replaceChildren(...secs.flatMap(s => {
@@ -159,7 +160,7 @@
   $("jCloseTop").onclick = $("jClose").onclick = () => $("job").close();
   $("job").onclose = () => { commitText(); openId = ""; };
 
-  // The calendar: Schedule's other view. Until you choose, it shows one day on a narrow screen and a week on a wide one.
+  // The calendar. Until you choose, it shows one day on a narrow screen and a week on a wide one.
   const HOUR = 52, SNAP = 15;   // pixels an hour (the same as --hour in organizer.css); minutes a dragged job jumps by
   let calDay = "", placing = "", first = 6;
   const wide = matchMedia("(min-width: 900px)");
@@ -168,7 +169,6 @@
   const chosen = () => C.RANGES.includes(read(RANGE)) ? read(RANGE) : wide.matches ? "7" : "1", range = () => peek ? "1" : chosen();
   function calendar(now, showing) {
     const on = read(SCHED) === "calendar", today = C.ymd(now), span = range();
-    for (const b of document.querySelectorAll("[data-sched]")) b.setAttribute("aria-pressed", String((b.dataset.sched === "calendar") === on));
     $("calRange").value = chosen(); $("calUp").hidden = !peek;
     $("planList").hidden = on; $("cal").hidden = !on; document.body.classList.toggle("week", on && showing && wide.matches && span !== "1");
     if (!on || !showing) { $("calGrid").replaceChildren(); return; }
@@ -242,13 +242,12 @@
   $("calRange").onchange = e => { peek = false; write(RANGE, e.target.value); draw(); };
   $("calUp").onclick = () => { peek = false; draw(); };
   $("calBack").onclick = () => turn(-1); $("calNext").onclick = () => turn(1); $("calToday").onclick = () => { calDay = ""; draw(); };
-  for (const b of document.querySelectorAll("[data-sched]")) b.onclick = () => { write(SCHED, b.dataset.sched); placing = ""; peek = false; draw(); };
   for (const m of [wide, matchMedia("(min-width: 600px)")]) m.addEventListener("change", () => draw());
 
   // The Add box. What's typed is kept until it's added, even if Chrome closes the page.
   $("box").value = read(DRAFT) || "";
   $("box").oninput = () => write(DRAFT, $("box").value);
-  $("add").onclick = () => { S.stop(); const list = C.split($("box").value), now = Date.now(); if (list.length) { change(() => { const p = C.endPos(jobs); jobs.push(...list.map((t, i) => Object.assign(C.job(t, now, p + i), extras()))); }, C.sorted(extras()) ? "Added to Schedule" : ""); if (!$("alert").hidden) return; $("box").value = ""; write(DRAFT, ""); clearExtras(); } $("box").focus(); };
+  $("add").onclick = () => { S.stop(); const list = C.split($("box").value), now = Date.now(); if (list.length) { change(() => { const p = C.endPos(jobs); jobs.push(...list.map((t, i) => Object.assign(C.job(t, now, p + i), extras()))); }, C.sorted(extras()) ? "Added to List" : ""); if (!$("alert").hidden) return; $("box").value = ""; write(DRAFT, ""); clearExtras(); } $("box").focus(); };
   $("box").onkeydown = e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $("add").click(); } };
   // Priority, duration and times to put on what's being added. They go back to blank after each Add.
   const time = id => C.isBy($(id).value) ? $(id).value : "";
@@ -280,7 +279,7 @@
   S.onstate = (on, message) => { $("speak").textContent = on ? "Stop" : "Speak"; say(on ? LISTENING : message); };
   S.onhearing = t => { if (S.on) say(t ? "Hearing: " + t : LISTENING); };
   S.online = t => { const v = $("box").value.replace(/\s+$/, ""); $("box").value = (v ? v + "\n" : "") + t + "\n"; write(DRAFT, $("box").value); $("box").scrollTop = $("box").scrollHeight; };
-  for (const b of document.querySelectorAll("nav button")) b.onclick = () => { S.stop(); write(VIEW, b.dataset.view); draw(); scrollTo(0, 0); };
+  for (const b of document.querySelectorAll("nav button")) b.onclick = () => { S.stop(); write(VIEW, b.dataset.view); if (b.dataset.sched) write(SCHED, b.dataset.sched); placing = ""; peek = false; draw(); scrollTo(0, 0); };
   $("showDone").onchange = draw;
   for (const r of document.getElementsByName("size")) { r.checked = r.value === (read(SIZE) === "compact" ? "compact" : "standard"); r.onchange = () => { write(SIZE, r.value); draw(); }; }
   // The same list open in another tab: take its changes. Coming back later: redraw, as "tonight" may have moved on.

@@ -1,5 +1,5 @@
 {
-  "version": "1.13.0",
-  "summary": "Choosing how many days the calendar shows is now in Settings",
-  "built": "2026-12-26 17:10"
+  "version": "1.14.0",
+  "summary": "Schedule button removed; Add, List and Calendar now share one row",
+  "built": "2026-12-26 17:11"
 }

@@ -39,7 +39,7 @@ with sync_playwright() as p:
     pg.click("#undo"); assert len(words("#dumpList")) == 6
     pg.locator("#dumpList .words", has_text="onerror").click(); pg.click("#jDelete"); shot("1_dump")
     # Plan: the time that was said is offered; must goes above nice
-    pg.click("nav [data-view=plan]")
+    pg.click("nav [data-sched=list]")
     push("Wash the car", "Tonight", "Nice to get done"); push("Water the plants", "Tomorrow morning")
     pg.locator("#planList .words", has_text="library").click(); assert "finish by today, 7:00 pm" in pg.inner_text("#jHint")
     pg.click("#jHint"); assert pg.input_value("#jBy") == "2026-12-26T19:00"; pg.get_by_label("Must be done").check(); shot("2_job"); pg.click("#jClose")
@@ -116,12 +116,12 @@ with sync_playwright() as p:
     # Adding with priority, duration and time: goes on every line, then back to blank
     pg.click("nav [data-view=dump]"); assert pg.locator("#aMore").is_hidden(); pg.click("#aMoreBtn"); pg.fill("#box", "Mow the lawn\nTrim the hedge"); pg.select_option("#aKind", "must"); pg.select_option("#aMins", "60"); pg.fill("#aStart", "2026-12-28T10:00"); pg.locator("#aStart").blur()
     pg.select_option("#aSlot", label="Tomorrow morning"); assert pg.input_value("#aStart") == "" and "Must be done, 1 hour, Tomorrow morning" in pg.inner_text("#aMoreText"); pg.evaluate("scrollTo(0, 0)"); shot("31_add_options"); assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    pg.click("#add"); assert pg.inner_text("#toastText") == "Added to Schedule" and pg.inner_text("#aMoreText") == "Priority, duration and time…" and pg.input_value("#aKind") == ""
+    pg.click("#add"); assert pg.inner_text("#toastText") == "Added to List" and pg.inner_text("#aMoreText") == "Priority, duration and time…" and pg.input_value("#aKind") == ""
     new = [j for j in pg.evaluate("JSON.parse(localStorage['organizer.jobs.v1'])") if j["text"] in ("Mow the lawn", "Trim the hedge")]; assert len(new) == 2 and all(j["kind"] == "must" and j["mins"] == 60 and j["slot"] == {"d": "2026-12-28", "p": "am"} and j["start"] == "" for j in new)
     pg.fill("#box", "Ring the vet"); pg.select_option("#aSlot", label="Tomorrow morning"); pg.fill("#aStart", "2026-12-28T10:00"); pg.locator("#aStart").blur(); assert pg.input_value("#aSlot") == ""; pg.fill("#aBy", "2026-12-28T12:00"); pg.click("#add")
     vet = [j for j in pg.evaluate("JSON.parse(localStorage['organizer.jobs.v1'])") if j["text"] == "Ring the vet"][0]; assert vet["start"] == "2026-12-28T10:00" and vet["by"] == "2026-12-28T12:00" and vet["slot"] is None
     pg.reload(); assert pg.locator("#aMore").is_visible(); pg.click("#aMoreBtn"); assert pg.locator("#aMore").is_hidden()
-    pg.click("nav [data-view=plan]")
+    pg.click("nav [data-sched=list]")
     for t in ("Mow the lawn", "Trim the hedge", "Ring the vet"): pg.locator("#planList .words", has_text=t).click(); pg.click("#jDelete")
     # Settings and help open, and their Close stays in reach at the bottom of a scroll
     pg.set_viewport_size({"width": 360, "height": 560}); shot("16_narrow"); assert pg.evaluate("new Set([...document.querySelectorAll('nav button')].map(b => b.offsetTop)).size") == 1 and pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -146,7 +146,7 @@ with sync_playwright() as p:
     for i in range(4): pg.evaluate("endRound('no-speech')"); pg.clock.run_for(200)
     assert pg.evaluate("starts") == n + 3 and "went quiet" in pg.inner_text("#hearing") and pg.inner_text("#speak") == "Speak"
     pg.click("#speak"); pg.evaluate("endRound('not-allowed')"); assert "isn't allowed" in pg.inner_text("#hearing")
-    pg.click("#speak"); pg.click("nav [data-view=plan]"); assert pg.evaluate("mic") is None and pg.inner_text("#planList .words >> nth=0") == "Typed one"
+    pg.click("#speak"); pg.click("nav [data-sched=list]"); assert pg.evaluate("mic") is None and pg.inner_text("#planList .words >> nth=0") == "Typed one"
     # It's on the home page
     pg.goto(f"http://127.0.0.1:{srv.server_port}/"); assert pg.get_by_text("Organizer", exact=True).count() == 1
     assert not errors, errors; assert not outside, outside

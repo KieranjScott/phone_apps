@@ -12,7 +12,7 @@
 </head>
 <body>
 <header class="topbar"><a href="../" aria-label="Back to Phone Apps">‹ Apps</a><h1>Organizer</h1><div class="tools"><button type="button" id="setBtn" class="icon" aria-label="Settings" title="Settings">⚙&#xFE0E;</button><button type="button" id="helpBtn" class="icon" aria-label="Help" title="Help">?</button></div></header>
-<nav aria-label="Pages"><button type="button" data-view="dump">Add</button><button type="button" data-view="plan">Schedule</button></nav>
+<nav aria-label="Pages"><button type="button" data-view="dump">Add</button><button type="button" data-view="plan" data-sched="list">List</button><button type="button" data-view="plan" data-sched="calendar">Calendar</button></nav>
 <p id="alert" role="alert" hidden></p>
 <main>
   <section id="dump">
@@ -37,7 +37,6 @@
     <div id="dumpList"></div>
   </section>
   <section id="plan" hidden>
-    <div class="row switch" role="group" aria-label="Schedule view"><button type="button" data-sched="list">List</button><button type="button" data-sched="calendar">Calendar</button></div>
     <div id="planList"></div>
     <div id="cal" hidden>
       <div class="row calnav"><button type="button" id="calBack" aria-label="Earlier">‹</button><button type="button" id="calToday">Today</button><button type="button" id="calNext" aria-label="Later">›</button><button type="button" id="calUp" hidden>Back to month</button></div>
@@ -76,7 +75,7 @@
   <p>Get everything out of your head, one job per line, then tap <b>Add to list</b>. Nothing else is needed.</p>
   <p>If you already know them, open <b>Priority, duration and time</b> first. What you choose goes on every line you add.</p>
   <p><b>Speak</b> lets you say them: say a job, pause, then say the next. Drag ≡ to change the order.</p>
-  <h3>Schedule</h3>
+  <h3>List</h3>
   <p>Sort jobs when you feel like it. Tap one to choose any of these, or none:</p>
   <ul>
     <li><b>Must be done</b> goes first. With a set time, it warns you 2 hours before.</li>
@@ -88,7 +87,7 @@
   </ul>
   <p>Jobs whose rough time has gone by wait under <b>From earlier</b>. Done or let-go jobs can be put back from <b>Show finished</b>.</p>
   <h3>Calendar</h3>
-  <p>In Schedule, tap <b>Calendar</b> to see jobs by time of day: In ⚙ Settings, choose 1 day, 3 days, a 5 or 7-day week, or a month. In a month, tap a day to open it. Open <b>Jobs without a start time</b>, tap a job, then tap a time to place it. Drag ≡ on a job to move it, or tap it to change it (where the columns are too narrow for ≡, tap it). A dashed line is a deadline.</p>
+  <p>Shows jobs by time of day. In ⚙ Settings, choose 1 day, 3 days, a 5 or 7-day week, or a month. In a month, tap a day to open it. Open <b>Jobs without a start time</b>, tap a job, then tap a time to place it. Drag ≡ on a job to move it, or tap it to change it (where the columns are too narrow for ≡, tap it). A dashed line is a deadline.</p>
   <p><b>Auto schedule</b> puts each sorted job in the first gap it fits, between 8 am and 9 pm, keeping to its rough time and deadline. Musts go first. It leaves Later and unsorted jobs alone, and never moves one that has a start time. Inside a job, it places just that one.</p>
   <h3>Settings</h3>
   <p>⚙&#xFE0E; has the <b>Standard</b> and <b>Compact</b> views, and syncing between your devices.</p>
