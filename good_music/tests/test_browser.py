@@ -31,11 +31,11 @@ def yt(url):
         p.loadVideoById=(n)=>{{id=n;window.loads=(window.loads||0)+1;v.src='/v.webm?'+n;v.play()}};v.src='/v.webm';v.play().catch(()=>{{}});</script></body></html>"""
     return f"<html><head><meta name=viewport content='width=device-width'></head><body style='margin:0;background:#eee'><ytm-mobile-topbar-renderer>YouTube bar</ytm-mobile-topbar-renderer>{''.join(tile(i) for i in SONGS)}<ytm-reel-shelf-renderer>SHORTS</ytm-reel-shelf-renderer></body></html>"
 
-BG = """window.__s={};const L=()=>({f:[],addListener(x){this.f.push(x)}});window.browser={runtime:{getURL:p=>'https://gm.test/'+p,getManifest:()=>({version:'0.7.0'}),onStartup:L(),onInstalled:L(),onMessage:L()},
+BG = """window.__s={};const L=()=>({f:[],addListener(x){this.f.push(x)}});window.browser={runtime:{getURL:p=>'https://gm.test/'+p,getManifest:()=>({version:'0.8.0'}),onStartup:L(),onInstalled:L(),onMessage:L()},
 extension:{isAllowedIncognitoAccess:async()=>false},browserAction:{onClicked:L()},
 storage:{local:{get:async k=>{const o={};for(const x of [].concat(k))if(x in __s)o[x]=JSON.parse(__s[x]);return o},set:async o=>{for(const k in o)__s[k]=JSON.stringify(o[k])},remove:async k=>{for(const x of [].concat(k))delete __s[x]}}},
 tabs:{create:async()=>{},query:async()=>[],update:async(id,o)=>{__tab('update',id,o.url)},remove:async id=>{__tab('remove',id,'')},onCreated:L(),onUpdated:L()}};"""
-PAGE = """window.__awake=0;try{Object.defineProperty(navigator,'wakeLock',{value:{request:async()=>{window.__awake++;return {addEventListener(){},release(){window.__awake--}}}}})}catch(e){}window.browser={runtime:{getManifest:()=>({version:'0.7.0'}),getURL:p=>'https://gm.test/'+p,sendMessage:async m=>JSON.parse(await __send(JSON.stringify(m)))}};"""
+PAGE = """window.__awake=0;try{Object.defineProperty(navigator,'wakeLock',{value:{request:async()=>{window.__awake++;return {addEventListener(){},release(){window.__awake--}}}}})}catch(e){}window.browser={runtime:{getManifest:()=>({version:'0.8.0'}),getURL:p=>'https://gm.test/'+p,sendMessage:async m=>JSON.parse(await __send(JSON.stringify(m)))}};"""
 
 async def main():
     ok = 0
@@ -206,8 +206,8 @@ async def main():
         await A.goto("https://m.youtube.com/watch?v=good0000001"); check("nothing plays after bedtime", await until(lambda: aio(on_app())))
         await bgm({"m":"bedOk","on":True}); check("the PIN opens it", not (await bgm({"m":"view"}))["bed"])
         await bgm({"m":"set","set":{"bedtime":False}})
-        ps = await bgm({"m":"profiles"}); await bgm({"m":"profileGo","id":ps[1]["id"]}); L = await bgm({"m":"lists"})
-        check("the other profile is separate", L["playlists"] == [] and L["favs"] == {}); await bgm({"m":"profileGo","id":ps[0]["id"]})
+        ps = await bgm({"m":"profiles"}); await bgm({"m":"profileGo","id":ps[1]["id"],"pin":True}); L = await bgm({"m":"lists"})
+        check("the other profile is separate", L["playlists"] == [] and L["favs"] == {}); await bgm({"m":"profileGo","id":ps[0]["id"],"pin":True})
         bgtab = lambda url, inc=False: bg.evaluate("([u,i])=>browser.tabs.onUpdated.f[0](1,{url:u},{id:1,url:u,incognito:i})", [url, inc])
         await A.goto("about:blank"); await bgtab("https://www.example.com/"); check("another website goes to Good Music", await until(lambda: aio(on_app()))); await A.wait_for_selector("text=Only YouTube is open here")
         await bg.evaluate("browser.tabs.onCreated.f[0]({id:9,url:'about:privatebrowsing',incognito:true})"); check("private tabs are closed", await until(lambda: aio(9 in removed)))
@@ -238,6 +238,48 @@ async def main():
             await bgm({"m":"look","theme":t}); await A.reload(); await A.get_by_role("button", name="Playlists").first.click(); await A.wait_for_selector("text=Game night"); await shot(A, "theme_" + t)
             if await A.evaluate("document.documentElement.scrollWidth>innerWidth"): wide.append(t)
         check("no theme is wider than the screen", not wide)
+
+        print("Changing user, and a small screen")
+        await bgm({"m":"lock"}); who = lambda: bgm({"m":"view"}); PW = " é😀 'x\" 1"
+        async def pick(n): await A.locator(".user", has_text=n).click()
+        check("no password, no change", "error" in await bgm({"m":"profileGo","id":ps[1]["id"]}) and "error" in await bgm({"m":"profileGo","id":ps[1]["id"],"pin":True}) and (await who())["name"] == "Ava")
+        await A.get_by_label("Change user", exact=True).click(); await pick("Ben"); f = lambda n: A.get_by_label(n, exact=True)
+        await f("New password").fill(PW); await f("New password again").fill("x"); await A.get_by_text("Save and change user").click(); check("two different passwords are refused", await A.get_by_text("don't match").is_visible())
+        await f("New password again").fill(PW); await f("Hint, shown after a wrong try").fill("is " + PW); await A.get_by_text("Save and change user").click(); await A.wait_for_selector("text=gives the password away")
+        await f("Hint, shown after a wrong try").fill("the usual"); await A.get_by_text("Save and change user").click(); await A.wait_for_selector("text=on Ben's profile")
+        check("first time: choose a password, any characters", (await who())["name"] == "Ben"); check("settings still need the PIN", (await bgm({"m":"set","set":{}})).get("error") == "locked"); check("adding a user still needs the PIN", (await bgm({"m":"profileAdd","name":"Z"})).get("error") == "locked"); check("clearing a password needs the PIN", (await bgm({"m":"pwClear","id":ps[1]["id"]})).get("error") == "locked")
+        check("the password isn't stored or sent", "the usual" in await bg.evaluate("JSON.stringify(__s)") and "\U0001F600" not in await bg.evaluate("JSON.stringify(__s)") and "salt" not in json.dumps([await bgm({"m":"profiles"}), await who(), await bgm({"m":"lists"})]))
+        await A.get_by_label("Ben, change user").click(); await pick("Ava"); await f("New password").fill("a"); await f("New password again").fill("a"); await f("New password again").press("Enter"); await A.wait_for_timeout(400); check("one character is enough", (await who())["name"] == "Ava")
+        await A.get_by_label("Change user", exact=True).click(); await pick("Ben"); check("no hint yet", not await A.get_by_text("the usual").is_visible()); await f("Password").fill(PW.strip()); await A.locator(".box .btn").click(); await A.wait_for_selector("text=Hint: the usual"); check("a wrong try shows the hint and changes nothing", (await who())["name"] == "Ava"); await shot(A, "password")
+        await f("Password").fill(PW); await A.locator(".box .btn").click(); await A.wait_for_timeout(400); check("the right one works", (await who())["name"] == "Ben")
+        for _ in range(5): r = await bgm({"m":"profileGo","id":ps[0]["id"],"pw":"no"})
+        check("five wrong passwords mean a wait", "Wait" in r["error"] and "Wait" in (await bgm({"m":"profileGo","id":ps[0]["id"],"pw":"a"}))["error"])
+        check("changing your own needs the old one", "error" in await bgm({"m":"pwSet","pw":"b","old":"no"}) and (await bgm({"m":"pwSet","pw":"b","old":PW})) == {})
+        await unlock(); await bgm({"m":"pwClear","id":ps[0]["id"]}); check("the PIN clears a forgotten one and changes user", not (await bgm({"m":"profiles"}))[0]["hasPw"] and (await bgm({"m":"profileGo","id":ps[0]["id"],"pin":True}))["name"] == "Ava")
+        await A.set_viewport_size({"width":270,"height":476}); await unlock(); await bgm({"m":"profileName","id":ps[0]["id"],"name":"Rosalinde"}); await bgm({"m":"lock"})
+        bad = []
+        FIT = """()=>{const o=[],n=document.querySelector('nav').getBoundingClientRect();if(document.documentElement.scrollWidth>innerWidth)o.push('wide');
+          document.querySelectorAll('nav button').forEach(b=>{const r=b.getBoundingClientRect(),t=b.querySelector('span').getBoundingClientRect();if(r.right>n.right||t.left<r.left-1||t.right>r.right+1)o.push('tab '+b.innerText)});
+          const h=document.querySelector('header h1'),r=document.createRange();if(h)r.selectNodeContents(h);if(h&&r.getBoundingClientRect().right>document.querySelector('.tool').getBoundingClientRect().left)o.push('title '+h.innerText);
+          const w=document.querySelector('.whobtn span');if(w&&w.scrollWidth>w.clientWidth)o.push('name');
+          const f=[...document.querySelectorAll('.card .btn')].find(b=>b.innerText==='Search');if(f&&f.getBoundingClientRect().bottom>n.top)o.push('search button');return o}"""
+        for t in await A.evaluate("GM.THEMES"):
+            await bgm({"m":"look","theme":t}); await A.reload()
+            for name in ("Search","Playlists","Favourites","Listening"):
+                await A.locator("nav button", has_text=name).click(); await A.wait_for_timeout(120); bad += [t + " " + name + ": " + x for x in await A.evaluate(FIT)]
+                if t in ("blueprint","blossom","classic"): await shot(A, f"small_{t}_{name}")
+        await bgm({"m":"look","theme":"classic"}); await A.reload(); await A.wait_for_selector(".tool")
+        check("YouTube style: one icon, no picture or name", await A.locator("header .tool").count() == 1 and await A.locator("header img").count() == 0 and "Rosalinde" not in await A.locator("header").inner_text())
+        await A.locator("nav button", has_text="Search").click(); await A.get_by_label("Song or artist").fill("abc"); await A.locator(".topsearch button").click(); await A.wait_for_url("**/results**"); check("its search box is at the top and works", "search_query=abc" in A.url)
+        await bg.evaluate("setSt(GM.idle())"); await A.goto("https://gm.test/app.html"); await A.wait_for_selector(".tool")
+        await A.get_by_label("Quick settings").click(); await A.wait_for_timeout(200); await shot(A, "classic_quick"); await A.locator(".cogrow", has_text="PIN settings").click(); check("its cog is inside quick settings and asks for the PIN", await A.get_by_label("PIN", exact=True).is_visible()); await A.get_by_label("Close").click()
+        await A.get_by_label("Quick settings").click(); await A.locator(".cogrow", has_text="Change user").click(); check("changing user is in there too", await A.locator(".user").count() == 2); await A.get_by_label("Close").click()
+        await bgm({"m":"look","theme":"room"}); await A.reload(); await A.wait_for_selector(".tool")
+        check("everything fits on a 270 wide screen: " + "; ".join(bad), not bad)
+        await A.get_by_label("Change user", exact=True).click(); await A.wait_for_timeout(200); await shot(A, "small_users"); await A.locator(".user", has_text="Rosalinde").click(); await A.wait_for_timeout(200); await shot(A, "small_password"); await A.get_by_label("Close").click()
+        await A.get_by_label("Quick settings").click(); await shot(A, "small_quick"); await A.get_by_label("Close").click()
+        await A.get_by_label("PIN settings").click(); await A.get_by_label("PIN", exact=True).fill("2468"); await A.get_by_text("OK", exact=True).click(); await A.locator(".gm-pad").wait_for(); await scribble(A); await A.get_by_text("Done", exact=True).click(); await A.wait_for_selector("text=Longest video"); await shot(A, "small_settings")
+        check("the settings fit too", await A.evaluate("document.documentElement.scrollWidth<=innerWidth"))
         for _ in range(5): r = await bgm({"m":"unlock","pin":"0000"})
         check("five wrong PINs mean a wait", r["wait"] > 30 and not (await bgm({"m":"unlock","pin":"2468"}))["ok"])
         await bg.evaluate("__s"); check("no errors: " + "; ".join(errors[:5]), not errors)

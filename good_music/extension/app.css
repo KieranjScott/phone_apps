@@ -14,14 +14,24 @@ h1 { font-size: 25px; } h2 { font-size: 21px; } h3 { font-size: 18px; }
 @keyframes fall { to { transform: translate(-90px, 108vh) rotate(300deg); } }
 @media (prefers-reduced-motion: reduce) { #art i { display: none; } }
 
-#app { max-width: 560px; margin: 0 auto; padding: 14px 16px 112px; }
-header { display: flex; align-items: center; gap: 12px; min-height: 64px; margin-bottom: 18px; color: var(--gm-head); }
+#app { max-width: 560px; margin: 0 auto; padding: 8px 14px 92px; }
+header { display: flex; align-items: center; gap: 8px; min-height: 48px; margin-bottom: 10px; color: var(--gm-head); }
 header .who { flex: 1; min-width: 0; text-shadow: 0 0 8px var(--gm-bg), 0 0 3px var(--gm-bg); }
+header .who h1 { font-size: 20px; }
 header .who p { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pic { width: 60px; height: 60px; border-radius: 50%; object-fit: cover; border: 3px solid var(--gm-card); background: var(--gm-card); flex: none; }
+header .pic { width: 44px; height: 44px; border-width: 2px; display: block; }
+.picbtn { padding: 0; flex: none; border-radius: 50%; }
+.whobtn { display: flex; align-items: center; gap: 4px; max-width: 100%; min-height: 28px; padding: 0 6px 0 0; font-size: 15px; font-weight: 600; text-shadow: inherit; }
+.whobtn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .whobtn svg { flex: none; }
+/* Same look as the settings cog on the other phone apps: just the symbol, no box */
+.tool { min-width: 40px; min-height: 44px; padding: 0; display: grid; place-items: center; flex: none; color: var(--gm-head); font: 1.5rem/1 system-ui, sans-serif; text-shadow: 0 0 8px var(--gm-bg), 0 0 3px var(--gm-bg); }
+.tool svg { filter: drop-shadow(0 0 3px var(--gm-bg)); }
+.user { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 5px 8px; text-align: left; border: 2px solid transparent; border-radius: min(18px, var(--gm-r)); }
+.user .pic { width: 44px; height: 44px; } .user .grow { flex: 1; min-width: 0; } .user b { display: block; overflow-wrap: anywhere; } .user small { color: var(--gm-sub); font-size: 14px; } .user[aria-current] { border-color: var(--gm-main); }
 .round { width: 46px; height: 46px; border-radius: min(23px, var(--gm-r)); background: var(--gm-card); color: var(--gm-ink); border: 2px solid var(--gm-line); display: grid; place-items: center; flex: none; padding: 0; }
 
-.card { background: var(--gm-card); color: var(--gm-ink); border: 2px solid var(--gm-line); border-radius: var(--gm-r); padding: 18px; margin-bottom: 14px; }
+.card { background: var(--gm-card); color: var(--gm-ink); border: 2px solid var(--gm-line); border-radius: var(--gm-r); padding: 14px; margin-bottom: 12px; }
 .card > * + * { margin-top: 12px; }
 .soft { color: var(--gm-sub); font-size: 15px; }
 .mid { text-align: center; }
@@ -44,7 +54,7 @@ input::placeholder { color: var(--gm-sub); opacity: 1; }
 select option { background: #fff; color: #222; }
 label.f { display: block; font-weight: 700; } label.f input, label.f select { margin-top: 6px; font-weight: 400; }
 
-.raven { display: block; height: 170px; margin: 0 auto; }
+.raven { display: block; height: clamp(84px, 18vh, 170px); margin: 0 auto; }
 .ring { width: 210px; height: 210px; border-radius: 50%; margin: 0 auto; display: grid; place-items: center; position: relative;
   background: conic-gradient(var(--gm-main) 0 var(--turn, 0deg), color-mix(in srgb, var(--gm-sub) 35%, transparent) var(--turn, 0deg)); }
 .ring::before { content: ""; position: absolute; inset: 15px; border-radius: 50%; background: linear-gradient(var(--gm-card), var(--gm-card)), var(--gm-bg); }
@@ -63,8 +73,8 @@ label.f { display: block; font-weight: 700; } label.f input, label.f select { ma
 .song .grow { flex: 1; min-width: 0; }
 .song span { font-size: 15px; color: var(--gm-sub); display: block; overflow-wrap: anywhere; }
 
-nav { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); width: calc(100% - 20px); max-width: 540px; display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px; gap: 2px; background: var(--gm-card); border: 2px solid var(--gm-line); border-radius: min(30px, var(--gm-r)); box-shadow: 0 4px 18px rgba(0,0,0,.25); }
-nav button { min-height: 60px; display: grid; justify-items: center; align-content: center; gap: 3px; border-radius: min(24px, var(--gm-r)); color: var(--gm-sub); font-size: 13.500px; font-weight: 700; padding: 4px 0; }
+nav { position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%); width: calc(100% - 20px); max-width: 540px; display: grid; grid-template-columns: repeat(4, auto); padding: 4px; gap: 2px; background: var(--gm-card); border: 2px solid var(--gm-line); border-radius: min(30px, var(--gm-r)); box-shadow: 0 4px 18px rgba(0,0,0,.25); }
+nav button { min-width: 0; min-height: 52px; display: grid; justify-items: center; align-content: center; gap: 3px; border-radius: min(24px, var(--gm-r)); color: var(--gm-sub); font-size: 13.500px; font-weight: 700; padding: 4px 0; }
 nav button[aria-current=page] { background: var(--gm-main); color: var(--gm-onmain); }
 
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; } .two .card { margin: 0; padding: 14px 8px; text-align: center; }
@@ -95,7 +105,7 @@ nav button[aria-current=page] { background: var(--gm-main); color: var(--gm-onma
 .shade { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: grid; place-items: center; padding: 16px; z-index: 10; }
 .box { width: min(100%, 440px); max-height: 88vh; overflow: auto; background: var(--gm-bg); border-radius: var(--gm-r); }
 .box > .card { margin: 0; }
-#note { position: fixed; left: 50%; bottom: 100px; transform: translateX(-50%); width: max-content; max-width: min(92vw, 420px); background: var(--gm-card); color: var(--gm-ink); border: 2px solid var(--gm-main); border-radius: min(24px, var(--gm-r)); padding: 13px 20px; font-weight: 700; z-index: 20; box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+#note { position: fixed; left: 50%; bottom: 80px; transform: translateX(-50%); width: max-content; max-width: min(92vw, 420px); background: var(--gm-card); color: var(--gm-ink); border: 2px solid var(--gm-main); border-radius: min(24px, var(--gm-r)); padding: 13px 20px; font-weight: 700; z-index: 20; box-shadow: 0 6px 24px rgba(0,0,0,.35); }
 .err { font-weight: 700; min-height: 1.4em; }
 .log { font-size: 15px; } .log li { padding: 6px 0; border-top: 1px solid color-mix(in srgb, var(--gm-sub) 40%, transparent); list-style: none; overflow-wrap: anywhere; } .log { padding: 0; } .log time { color: var(--gm-sub); margin-right: 6px; }
 .face { width: 110px; height: 110px; border-radius: 50%; margin: 0 auto; border: 6px solid var(--gm-ink); background: conic-gradient(var(--gm-main) 0 var(--turn), transparent var(--turn)); }
@@ -106,3 +116,38 @@ body[data-theme=blueprint] .go, body[data-theme=blueprint] .round, body[data-the
 .gm-pad { display: block; width: 100%; height: auto; border: 2px dashed var(--gm-sub); border-radius: min(16px, var(--gm-r)); color: var(--gm-ink); touch-action: none; user-select: none; cursor: crosshair; }
 .signed { padding: 14px 0; border-top: 1px solid color-mix(in srgb, var(--gm-sub) 40%, transparent); } .signed:first-child { border-top: 0; padding-top: 0; }
 .signed svg { display: block; width: 200px; max-width: 100%; margin: 6px 0; }
+
+/* Narrow screens: a phone with its display size turned up can be as little as 270 wide */
+@media (max-width: 350px) {
+  #app { padding: 6px 10px 84px; }
+  h2 { font-size: 18px; } header { gap: 5px; } .tool { min-width: 38px; }
+  body[data-theme=blueprint] header .who h1 { font-size: 17px; } body[data-theme=blueprint] .whobtn { font-size: 14px; }
+  .card { padding: 12px; } .card > * + * { margin-top: 9px; }
+  nav { width: calc(100% - 12px); bottom: 6px; } nav button { min-height: 48px; font: 700 11.5px/1.3 system-ui, sans-serif; }
+  .btn { min-height: 46px; padding: 9px 16px; } input[type=text], input[type=password], input[type=number], input[type=time], select { min-height: 46px; padding: 8px 12px; }
+  .ring { width: 150px; height: 150px; } .ring::before { inset: 11px; } .ring .raven { height: 90px; } .count { font-size: 36px; }
+  .shade { padding: 8px; } .num input { width: 84px; } .num input[type=time] { width: 128px; }
+  .person { flex-wrap: wrap; } .person .grow { min-width: 120px; } .row { gap: 8px; } .themes button { overflow-wrap: anywhere; font-size: 12px; } .small { width: 38px; }
+}
+
+/* YouTube style: flat and edge to edge, laid out like YouTube's mobile site. No logo or artwork of theirs is used. */
+body[data-theme=classic] { font-family: Roboto, system-ui, sans-serif; font-size: 16px; }
+body[data-theme=classic] #app { padding: 0 0 72px; }
+body[data-theme=classic] header { padding: 4px 12px; margin: 0; min-height: 52px; } body[data-theme=classic] header .who h1 { font-size: 18px; }
+.cogrow { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; text-align: left; font-weight: 700; } .cogrow img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; } .cogrow span { width: 24px; text-align: center; font: 1.5rem/1 system-ui, sans-serif; }
+body[data-theme=classic] #app .card { background: none; border: 0; border-bottom: 1px solid #303030; border-radius: 0; margin: 0; padding: 14px 12px; }
+body[data-theme=classic] #app > .btn { display: block; width: calc(100% - 24px); margin: 14px 12px; }
+body[data-theme=classic] #app .card > .raven, body[data-theme=classic] .dots { display: none; }
+body[data-theme=classic] .btn { min-height: 44px; padding: 8px 18px; border-radius: 22px; background: #f1f1f1; color: #0f0f0f; font-weight: 500; }
+body[data-theme=classic] .btn.quiet { background: #272727; color: #f1f1f1; border: 0; }
+body[data-theme=classic] input:not([type=file]), body[data-theme=classic] select { background: #222; border: 1px solid #3f3f3f; border-radius: 22px; min-height: 44px; padding: 8px 16px; }
+body[data-theme=classic] select option { background: #222; color: #f1f1f1; }
+body[data-theme=classic] .disc { width: 80px; height: 45px; border-radius: 8px; background: linear-gradient(135deg, var(--dot, #555), #272727); }
+body[data-theme=classic] .go { background: none; color: #f1f1f1; }
+body[data-theme=classic] .song { border-top: 0; } body[data-theme=classic] .song b, body[data-theme=classic] .row b { font-weight: 500; } body[data-theme=classic] .song span { font-size: 13px; }
+body[data-theme=classic] .two { gap: 0; margin: 0; }
+body[data-theme=classic] nav { left: 0; bottom: 0; transform: none; width: 100%; max-width: none; padding: 0; background: #0f0f0f; border: 0; border-top: 1px solid #303030; border-radius: 0; box-shadow: none; grid-template-columns: repeat(4, 1fr); }
+body[data-theme=classic] nav button { min-height: 52px; border-radius: 0; color: #f1f1f1; font: 400 11px/1.3 Roboto, system-ui, sans-serif; gap: 2px; }
+body[data-theme=classic] nav button[aria-current=page] { background: none; font-weight: 700; } body[data-theme=classic] nav button[aria-current=page] path { stroke-width: 3; }
+.topsearch { display: flex; } .topsearch button { width: 48px; flex: none; display: grid; place-items: center; background: #333; color: #f1f1f1; border: 1px solid #3f3f3f; border-left: 0; border-radius: 0 22px 22px 0; }
+body[data-theme=classic] .topsearch input { flex: 1; min-width: 0; border-radius: 22px 0 0 22px; }

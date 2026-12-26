@@ -3,8 +3,9 @@
 Music on YouTube from the phone, without the endless scrolling. A Firefox add-on, for Firefox on Android (and on a computer).
 Everything it stores stays on the phone, it makes no outside connections and it uses no outside code.
 
-**Version 0.7.0** is built and packaged but **not yet signed or installed**. It adds signing with a finger after the PIN, and starts
-the search clock at the first touch. Version 0.6.1 was signed and installed on the phone on 23 December 2026.
+**Version 0.8.0** is **not yet installed on the phone**, and is the first one signed automatically. It changes user from the main screen, with a password for each person,
+makes the settings icons small and plain like the other phone apps, and turns the Classic theme into YouTube style, and fits screens as narrow as 270 (a phone with its display
+size turned up). Version 0.7.0 added signing with a finger after the PIN, and starts the search clock at the first touch. Version 0.6.1 was signed and installed on the phone on 23 December 2026.
 
 ## What it does
 
@@ -44,9 +45,13 @@ the search clock at the first touch. Version 0.6.1 was signed and installed on t
 - Up to 50 m extra is allowed for the phone's position being rough. If the position is unknown or very rough, it counts as away.
 
 **Profiles**: three to start with, more can be added. Each has its own playlists, favourites, listening summary, log, settings,
-picture (either camera, a photo, or one of 20 icons) and theme. Changing profile needs the PIN.
+picture (either camera, a photo, or one of 20 icons) and theme. Tap the picture or
+name at the top of the main screen to change user. Each person has their own password, of any length and any characters. They choose it,
+with a hint, the first time someone changes to them, so whoever gets there first chooses it: each person should set their own straight
+after installing (tap your own name; in YouTube style it's settings icon → Change user). The hint shows after a wrong try, and five wrong tries mean a wait. A forgotten password is
+cleared in the PIN settings, where changing user doesn't need passwords. Adding, renaming and deleting profiles needs the PIN.
 
-**Themes**: Cherry blossom, Blueprint, Classic, Starry night, Summer sky, Neon city, Lo-fi rainy window, Concert lights, Vampire
+**Themes**: Cherry blossom, Blueprint, YouTube style (`classic` in the code: laid out like YouTube's mobile site, without its logo; just one settings icon at the top, with changing user and the cog inside it, and the search box in the top row), Starry night, Summer sky, Neon city, Lo-fi rainy window, Concert lights, Vampire
 dusk, Armageddon, My room. All artwork is original and drawn by `art_source/make_art.py`.
 
 **Listening**: time each day, longest time in a row, how much was with the screen dark, and the week's most played songs.
@@ -62,11 +67,12 @@ that it may have been switched off and on again: a clue, not proof.
 
 ## Signing, then installing on the phone
 
-Regular Firefox only installs add-ons signed by Mozilla. Each change needs a higher version in `manifest.json` and a fresh signing.
-1. On a computer, download https://kieranjscott.github.io/phone_apps/good_music/good_music.xpi
-2. Go to https://addons.mozilla.org/developers/ → Good Music → **Upload new version** → choose the file. No source code upload is
-   needed: nothing is minified.
-3. When it's approved, download the signed `.xpi` and get it onto the phone.
+Regular Firefox only installs add-ons signed by Mozilla. GitHub gets that done by itself (`.github/workflows/sign_good_music.yml`)
+whenever a push to `main` changes `extension/manifest.json`, so raise the version there for each release.
+1. Push the new version. GitHub tests the rules, packs it and sends it to Mozilla. If anything stops it, the reason is under the repo's
+   **Actions** tab, where **Run workflow** tries again.
+2. When it's signed, it appears at https://github.com/KieranjScott/phone_apps/releases
+3. On the phone, open that page **in Chrome** (Good Music sends Firefox back from other websites) and download the `_signed.xpi` file.
 4. Firefox on the phone → Settings → About Firefox → tap the logo 5 times. Then Settings → **Install extension from file** → pick
    it → allow it to **access browser tabs** (needed for YouTube only and for closing
    private tabs) and **access your location** (needed for the saved places).
@@ -136,6 +142,8 @@ theme: requests are kept in a list to approve or turn down later. Recordings sta
   `app.html`, `.js` and `.css` (Good Music's own screens), `themes.js`, `sign.js` (the signing box), `art/`, `icons/`, `data/slop_channels.txt`.
 - `python3 good_music/build.py` makes `good_music.xpi`.
 - `node good_music/tests/test_rules.js` and `python3 good_music/tests/test_browser.py` run the tests.
+- `sign_release.py` gets Mozilla's signature, using two keys kept as GitHub secrets (`AMO_JWT_ISSUER`, `AMO_JWT_SECRET`), never in the files.
+  `python3 good_music/tests/test_sign.py` tests it against a pretend Mozilla.
 
 **AI slop list:** AiSList community blocklist, https://aisloplist.com, licence CC BY-NC 4.0 (non-commercial, with credit), copied
 22 December 2026 with comments removed. The other list considered, bokblock-lists, has no licence, so it isn't included.

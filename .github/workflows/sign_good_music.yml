@@ -1,0 +1,43 @@
+# Has Mozilla sign each new version of Good Music and puts the signed file on the repo's Releases page.
+# Uses no outside actions or packages: only git, Python and GitHub's own gh, already on GitHub's machines.
+name: Sign Good Music
+on:
+  push:
+    branches: [main]
+    paths: ["good_music/extension/manifest.json"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: sign-good-music
+jobs:
+  sign:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Get the code
+        run: |
+          git init -q .
+          git fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+      - name: Test the rules and pack
+        run: |
+          node good_music/tests/test_rules.js
+          python3 good_music/build.py
+          echo "V=$(python3 -c "import json;print(json.load(open('good_music/extension/manifest.json'))['version'])")" >> "$GITHUB_ENV"
+      - name: Sign
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: python3 good_music/sign_release.py "good_music_${V}_signed.xpi"
+      - name: Put it on the Releases page
+        run: |
+          if gh release view "good-music-$V" >/dev/null 2>&1; then
+            gh release upload "good-music-$V" "good_music_${V}_signed.xpi" --clobber
+          else
+            gh release create "good-music-$V" "good_music_${V}_signed.xpi" --target "$GITHUB_SHA" --title "Good Music $V" \
+              --notes "Signed by Mozilla. On the phone: download the .xpi in Chrome, then Firefox > Settings > Install extension from file."
+          fi

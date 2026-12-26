@@ -19,7 +19,7 @@
   }
   const D = { search: "M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM15.500 15.500L20 20", list: "M4 6h13M4 12h8M4 18h8M18 10v8M18 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0z",
     heart: "M12 20C2 13 4 5 8.500 5 11 5 12 7.500 12 7.500S13 5 15.500 5C20 5 22 13 12 20z", bars: "M5 19v-7M12 19V5M19 19v-10", quick: "M4 8h9M19 8h1M4 16h1M11 16h9M16 8m-2.500 0a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0M8 16m-2.500 0a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0",
-    cog: "M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 3v4M12 17v4M3 12h4M17 12h4M5.600 5.600l2.900 2.900M15.500 15.500l2.900 2.900M18.400 5.600l-2.900 2.900M8.500 15.500l-2.900 2.900", play: "M8 5l11 7-11 7z", up: "M12 19V5M6 11l6-6 6 6",
+    play: "M8 5l11 7-11 7z", up: "M12 19V5M6 11l6-6 6 6", drop: "M5 9l7 7 7-7", key: "M8 9a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM11 11l9-7M16 7l3 4",
     down: "M12 5v14M6 13l6 6 6-6", bin: "M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13", add: "M12 5v14M5 12h14", back: "M15 5l-7 7 7 7", pen: "M4 20l1-5L16 4l4 4L9 19z", close: "M6 6l12 12M18 6L6 18" };
   function ic(k, size) {
     const NS = "http://www.w3.org/2000/svg", s = document.createElementNS(NS, "svg"), p = document.createElementNS(NS, "path");
@@ -103,19 +103,49 @@
   // ---------- Frame ----------
   const TABS = [["search", "Search", "search"], ["playlists", "Playlists", "list"], ["favourites", "Favourites", "heart"], ["listening", "Listening", "bars"]];
   function head(title, sub) {
-    return h("header", {}, h("img", { class: "pic", src: picSrc(V.avatar), alt: "" }), h("div", { class: "who" }, h("h1", { text: title }), h("p", { text: sub })),
-      h("button", { type: "button", class: "round", "aria-label": "Quick settings", title: "Quick settings", onclick: quick }, ic("quick")),
-      h("button", { type: "button", class: "round", "aria-label": "PIN settings", title: "PIN settings", onclick: function () { pin("PIN settings", settings); } }, ic("cog")));
+    const plain = V.theme === "classic";   // YouTube style: just one icon; changing user and the cog are inside quick settings
+    return h("header", {}, plain ? null : h("button", { type: "button", class: "picbtn", "aria-label": "Change user", title: "Change user", onclick: users }, h("img", { class: "pic", src: picSrc(V.avatar), alt: "" })),
+      h("div", { class: "who" }, h("h1", { text: title }), plain ? null : h("button", { type: "button", class: "whobtn", "aria-label": sub + ", change user", title: "Change user", onclick: users }, h("span", { text: sub }), ic("drop", 16))),
+      h("button", { type: "button", class: "tool", "aria-label": "Quick settings", title: "Quick settings", onclick: quick }, ic("quick", 24)),
+      plain ? null : h("button", { type: "button", class: "tool", "aria-label": "PIN settings", title: "PIN settings", text: "\u2699\uFE0E", onclick: function () { pin("PIN settings", settings); } }));
+  }
+  async function users() {   // change user, no PIN: opened by tapping the picture or the name. Each person has their own password
+    const L = await send({ m: "profiles" });
+    const s = sheet("Change user", L.map(function (p) {
+      return h("button", { type: "button", class: "user", "aria-current": p.current ? "true" : null, onclick: function () { s.close(); password(p); } }, h("img", { class: "pic", src: picSrc(p.avatar), alt: "" }), h("span", { class: "grow" }, h("b", { text: p.name }), h("small", { text: p.current ? "In use now. Tap to " + (p.hasPw ? "change" : "choose") + " your password" : p.hasPw ? "" : "No password yet" })));
+    }));
+  }
+  function password(p) {   // type it, or choose it the first time; your own name changes it
+    const box = function (label) { const i = h("input", { type: "password", autocomplete: "off", autocapitalize: "off", spellcheck: "false" }); return { i: i, el: h("label", { class: "f" }, label, i) }; };
+    const fresh = p.current || !p.hasPw, old = p.hasPw ? box(p.current ? "Password now" : "Password") : null, a = fresh ? box("New password") : null, b = fresh ? box("New password again") : null;
+    const hint = h("input", { type: "text", maxlength: 100, autocomplete: "off" }), tip = h("p", { class: "soft", hidden: true }), err = h("p", { class: "err", role: "alert" });
+    const show = sw("Show the password", "", false, function () { const on = show.getAttribute("aria-checked") !== "true"; show.setAttribute("aria-checked", String(on)); [old, a, b].forEach(function (x) { if (x) x.i.type = on ? "text" : "password"; }); });
+    const go = async function () {
+      if (fresh && a.i.value !== b.i.value) { err.textContent = "The two passwords don't match."; return; }
+      const m = { m: p.current ? "pwSet" : "profileGo", id: p.id, pw: fresh ? a.i.value : old.i.value, hint: hint.value };
+      if (p.current && old) m.old = old.i.value;
+      const r = await send(m);
+      if (r.error) { err.textContent = r.error; if (r.hint) { tip.textContent = "Hint: " + r.hint; tip.hidden = false; } return; }
+      s.close();
+      if (p.current) note("Password saved."); else { V = r; open = ""; note("You're on " + V.name + "'s profile."); draw(); }
+    };
+    const kids = [fresh ? h("p", { class: "soft", text: "Any characters, as short or long as you like." }) : null, old && old.el, a && a.el, b && b.el, fresh ? h("label", { class: "f" }, "Hint, shown after a wrong try", hint) : null, show, err, tip, btn(p.current ? "Save" : fresh ? "Save and change user" : "Change user", go, "wide")].filter(Boolean);
+    const s = sheet(fresh ? "Choose a password for " + p.name : p.name + "'s password", kids);
+    s.el.addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target.tagName === "INPUT") go(); });
   }
   function nav() { return h("nav", { "aria-label": "Screens" }, TABS.map(function (t) { return h("button", { type: "button", "aria-current": tab === t[0] ? "page" : null, onclick: function () { tab = t[0]; open = ""; draw(); scrollTo(0, 0); } }, ic(t[2]), h("span", { text: t[1] })); })); }
+  let topBox = null;
   let live = null;   // called every second to move countdowns on
   async function draw() {
     paint(); live = null;
     if (!V.setup) return setup();
     if (page === "settings") return settings();
     if (V.bed && tab !== "listening") return night();
+    topBox = null;
     const body = await { search: search, playlists: playlists, favourites: favourites, listening: listening }[tab]();
-    $app.replaceChildren.apply($app, [head(TABS.find(function (t) { return t[0] === tab; })[1], V.name)].concat(body, [nav()]));
+    const top = head(TABS.find(function (t) { return t[0] === tab; })[1], V.name);
+    if (topBox) top.querySelector(".who").replaceChildren(topBox);
+    $app.replaceChildren.apply($app, [top].concat(body, [nav()]));
   }
   function night() {
     $app.replaceChildren(head("Good night!", V.name), h("div", { class: "card mid" }, raven("sleep"), h("h2", { text: "Music opens again at " + time(V.set.wakeAt) }), h("p", { class: "soft", text: "Sleep well." }),
@@ -125,7 +155,7 @@
 
   // ---------- Search ----------
   function searchBox() {
-    const q = h("input", { type: "text", placeholder: "Song or artist", "aria-label": "Song or artist", enterkeyhint: "search" });
+    const q = h("input", { type: "text", placeholder: V.theme === "classic" ? "Search" : "Song or artist", "aria-label": "Song or artist", enterkeyhint: "search" });
     const go = function () { if (q.value.trim()) send({ m: "search", q: q.value }); else q.focus(); };
     q.addEventListener("keydown", function (e) { if (e.key === "Enter") go(); });
     return [q, btn("Search", go, "wide"), V.set.limits ? h("p", { class: "soft", text: "You'll have " + waitName(V.set.searchSecs) + " to pick a song, from when you first touch the results. What you pick is what you hear, right to the end." }) : null];
@@ -143,7 +173,9 @@
     if (V.set.limits && st.k === "searching" && !st.fresh) return [ring("wide", function () { return V.st.until || 0; }, V.set.searchSecs * 1000, "Still time to pick a song", [btn("Back to the results", function () { send({ m: "back" }); })])];
     if (V.set.limits && st.k === "playing" && !st.free) return [ring("wide", function () { return V.st.endsAt || 0; }, Math.max(60, st.secs || 240) * 1000, (st.title || "Your song") + " isn't finished", [btn("Back to the song", function () { send({ m: "back" }); })]),
       h("p", { class: "card soft mid", text: "You can start something new once the song's time is up." })];
-    return [h("div", { class: "card" }, raven("wide"), h("h2", { class: "mid", text: "What would you like to hear?" }), searchBox()),
+    const box = searchBox(), top = V.theme === "classic";   // YouTube style has the box in the top row
+    if (top) topBox = h("div", { class: "topsearch" }, box[0], h("button", { type: "button", "aria-label": "Search", title: "Search", onclick: function () { box[1].click(); } }, ic("search", 22)));
+    return [top ? (box[2] ? h("div", { class: "card" }, box[2]) : null) : h("div", { class: "card" }, raven("wide"), h("h2", { class: "mid", text: "What would you like to hear?" }), box),
       st.k === "playing" ? h("div", { class: "card row" }, h("div", { class: "grow" }, h("b", { text: st.title || "Your song" }), h("span", { class: "soft", text: "Was playing" })), btn("Back to it", function () { send({ m: "back" }); }, "quiet")) : null].filter(Boolean);
   }
 
@@ -226,6 +258,8 @@
       return h("span", {}, f, btn(label, function () { f.click(); }, "quiet"));
     };
     s = sheet("Quick settings", [
+      V.theme === "classic" ? h("button", { type: "button", class: "cogrow", onclick: function () { s.close(); users(); } }, h("img", { src: picSrc(V.avatar), alt: "" }), "Change user") : null,
+      V.theme === "classic" ? h("button", { type: "button", class: "cogrow", onclick: function () { s.close(); pin("PIN settings", settings); } }, h("span", { "aria-hidden": "true", text: "\u2699\uFE0E" }), "PIN settings") : null,
       sw("Game mode", V.game ? "On. Switching it off needs the PIN." : "Dims the picture " + V.set.gameDelay + " seconds into the music, so nobody watches the phone. Only the PIN switches it off.", V.game, function () {
         if (!V.game) send({ m: "gameOn" }).then(re); else pin("Switch game mode off", function () { send({ m: "gameOff" }).then(re); });
       }),
@@ -275,8 +309,9 @@
     $app.replaceChildren(
       h("header", {}, h("button", { type: "button", class: "round", "aria-label": "Close and lock", title: "Close and lock", onclick: leave }, ic("back")), h("div", { class: "who" }, h("h1", { text: "Settings" }), h("p", { text: "For " + V.name + "'s profile" }))),
       card("Profiles", [h("div", {}, P.map(function (p) {
-        return h("div", { class: "song" }, h("img", { src: picSrc(p.avatar), alt: "", width: 44, height: 44, style: "border-radius:50%;object-fit:cover;margin-right:8px" }), h("div", { class: "grow" }, h("b", { text: p.name }), p.current ? h("span", { text: "In use now" }) : null),
-          p.current ? null : btn("Use", async function () { V = await send({ m: "profileGo", id: p.id }); paint(); settings(); scrollTo(0, 0); }, "quiet"), small("Rename " + p.name, "pen", function () { ask("Rename profile", "Name", p.name, async function (n) { await send({ m: "profileName", id: p.id, name: n }); gone(); }); }),
+        return h("div", { class: "song person" }, h("img", { src: picSrc(p.avatar), alt: "", width: 44, height: 44, style: "border-radius:50%;object-fit:cover;margin-right:8px" }), h("div", { class: "grow" }, h("b", { text: p.name }), p.current ? h("span", { text: "In use now" }) : null),
+          p.current ? null : btn("Use", async function () { V = await send({ m: "profileGo", id: p.id, pin: true }); paint(); settings(); scrollTo(0, 0); }, "quiet"), small("Rename " + p.name, "pen", function () { ask("Rename profile", "Name", p.name, async function (n) { await send({ m: "profileName", id: p.id, name: n }); gone(); }); }),
+          p.hasPw ? small("Clear " + p.name + "'s password", "key", function () { sure("Clear " + p.name + "'s password?", "They choose a new one next time.", "Clear", async function () { await send({ m: "pwClear", id: p.id }); gone(); }); }) : null,
           p.current ? null : small("Delete " + p.name, "bin", function () { sure("Delete " + p.name + "?", "Their playlists, favourites, log and settings are deleted for good.", "Delete", async function () { await send({ m: "profileDel", id: p.id }); gone(); }); }));
       })), btn("Add a profile", function () { ask("Add a profile", "Name", "", async function (n) { const r = await send({ m: "profileAdd", name: n }); if (r.error) return r; gone(); }, "Add"); }, "quiet"), h("p", { class: "soft", text: "Everything below is for " + V.name + "'s profile only." })]),
       card("Searching", [on("limits", "Search limits", "The search time, the waits and finishing each song."), num("searchSecs", "Time to find a song", "Seconds"), num("failWaitSecs", "Wait when nothing's picked", "Minutes", 60)]),

@@ -117,6 +117,24 @@ async function tryPin(pin) {   // {ok} or {ok:false, wait:seconds}
   await saveMeta();
   return { ok: ok, wait: ok ? 0 : Math.max(0, Math.ceil((meta.lockedUntil - Date.now()) / 1000)) };
 }
+// Each person's own password: any characters, any length. Only a scrambled copy is kept, plus the hint.
+async function setPw(p, pw, hint) {
+  if (typeof pw !== "string" || !pw) return "Type a password.";
+  hint = String(hint || "").trim().slice(0, 100);
+  if (hint && hint.toLowerCase().indexOf(pw.toLowerCase()) >= 0) return "The hint gives the password away. Try another hint.";
+  const salt = Array.from(crypto.getRandomValues(new Uint8Array(16))).join("-");
+  p.pw = { salt: salt, hash: await hash(pw, salt), hint: hint, fails: 0, until: 0 };
+  await saveP(p.id); return "";
+}
+async function tryPw(p, pw) {   // null when right, or {error, hint}
+  const now = Date.now(), w = p.pw, wait = function () { return "Too many tries. Wait " + Math.ceil((w.until - Date.now()) / 1000) + " seconds."; };
+  if (w.until > now) return { error: wait(), hint: w.hint };
+  if ((await hash(String(pw), w.salt)) === w.hash) { w.fails = 0; await saveP(p.id); return null; }
+  w.fails++; log("Wrong password for " + p.name);
+  if (w.fails % 5 === 0) w.until = Date.now() + 60000 * Math.min(60, Math.pow(2, w.fails / 5 - 1));
+  await saveP(p.id);
+  return { error: w.until > Date.now() ? wait() : "That's not the password.", hint: w.hint };
+}
 function askSign(what, why) { pending = { act: what, why: why, until: Date.now() + 5 * 60000 }; log("PIN entered", why); }
 const unlocked = function () { return Date.now() < unlockedUntil; };
 
@@ -246,7 +264,7 @@ const SETTING = { limits: "search limits", searchSecs: "time to find a song (sec
   compilation: "block compilations", chapterSecs: "shortest average chapter (seconds)", words: "compilation words", slop: "AI slop filter", autoplay: "autoplay",
   autoplayMax: "songs that can autoplay", gameDefault: "game mode on to start with", gameDelay: "bright time (seconds)", bedtime: "bedtime cutoff", bedAt: "music stops at",
   wakeAt: "opens again at", youtubeOnly: "YouTube only", noPrivate: "close private tabs", chime: "ad chime" };
-const NEED_PIN = ["set", "profileAdd", "profileDel", "profileName", "profileGo", "newPin", "bedOk", "clear", "allow", "theLog", "places", "placeAdd", "placeDel", "signs"];
+const NEED_PIN = ["set", "profileAdd", "profileDel", "profileName", "pwClear", "newPin", "bedOk", "clear", "allow", "theLog", "places", "placeAdd", "placeDel", "signs"];
 async function handle(m, sender) {
   await ready;
   const tabId = sender.tab ? sender.tab.id : -1, now = Date.now();
@@ -379,8 +397,22 @@ async function handle(m, sender) {
       await saveP(); sweepTabs(); return view();
     }
     case "bedOk": p.bedOk = m.on ? GM.nextTime(now, p.settings.wakeAt) : 0; act(m.on ? "Opened after bedtime with the PIN" : "Bedtime put back"); await saveP(); return view();
-    case "profiles": return meta.ids.map(function (id) { return { id: id, name: P[id].name, avatar: P[id].avatar, current: id === meta.current }; });
-    case "profileGo": if (P[m.id]) { meta.current = m.id; await saveMeta(); act("Changed to " + P[m.id].name + "'s profile"); sweepTabs(); } return view();
+    case "profiles": return meta.ids.map(function (id) { return { id: id, name: P[id].name, avatar: P[id].avatar, hasPw: !!P[id].pw, current: id === meta.current }; });
+    case "profileGo": {
+      const to = P[m.id];
+      if (!to) return view();
+      if (!(m.pin && unlocked())) {   // from the main screen: their password, chosen the first time
+        if (to.pw) { const bad = await tryPw(to, m.pw); if (bad) return bad; }
+        else { const why = await setPw(to, m.pw, m.hint); if (why) return { error: why }; log(to.name + " chose a password"); }
+      }
+      meta.current = m.id; await saveMeta(); act("Changed to " + P[m.id].name + "'s profile"); sweepTabs(); return view();
+    }
+    case "pwSet": {   // the person using it now sets or changes their own
+      if (p.pw) { const bad = await tryPw(p, m.old); if (bad) return bad; }
+      const why = await setPw(p, m.pw, m.hint); if (why) return { error: why };
+      log("Password changed"); return {};
+    }
+    case "pwClear": if (P[m.id]) { delete P[m.id].pw; await saveP(m.id); act("Password cleared", P[m.id].name); } return {};
     case "profileAdd": {
       const n = String(m.name || "").trim().slice(0, 20);
       if (!n) return { error: "Type a name." };

@@ -330,7 +330,17 @@
     <li><b>Condition of approval:</b> nothing is sent anywhere. The add-on makes no outside connections; its profiles, playlists, log (including the names of websites sent back) and PIN (stored scrambled, not readable) stay in Firefox's storage on the phone.</li>
     <li><b>Location (added in 0.6.1, approved by Kieran Scott, 22 December 2026):</b> while music plays, the phone's position is compared on the phone with places saved behind the PIN, about every 5 minutes. Within 100 m of one, the screen may be kept awake between songs. Anywhere else the music stops after a song if the phone hasn't been touched for 2 minutes, so a lost phone locks. Only the saved places are kept (to about 10 m); the phone's position is never stored, logged or sent.</li>
     <li><b>Signatures (added in 0.7.0, asked for by Kieran Scott, 23 December 2026):</b> whoever enters the PIN writes a name or initials with a finger. The drawing, the time and what was changed are kept on the phone for 7 days, can only be seen with the PIN, and are never sent.</li>
+    <li><b>Passwords (added in 0.8.0, asked for by Kieran Scott, 27 December 2026):</b> each person has their own for changing user. Only a scrambled copy and the hint are kept, on the phone. The PIN can clear one but not show it.</li>
     <li><b>Outside data included:</b> a copied list of YouTube channel names (AiSList, CC BY-NC 4.0). It is only compared with channel names, never run as code.</li>
+  </ul>
+  <h3>Approval record: Good Music, signing by Mozilla from GitHub (set up with Good Music 0.8.0)</h3>
+  <ul>
+    <li><b>Approved by:</b> Kieran Scott (owner), 27 December 2026, by voice.</li>
+    <li><b>What was approved:</b> GitHub sending each new version of the add-on to Mozilla (<code>addons.mozilla.org</code>) to be signed, and putting the signed file on this repository's Releases page.</li>
+    <li><b>Purpose:</b> updating Good Music using only the phone. Firefox installs nothing that Mozilla hasn't signed.</li>
+    <li><b>Keys:</b> two Mozilla API keys, kept as GitHub repository secrets. They are never in the files, and only the signing step is given them.</li>
+    <li><b>Conditions:</b> it runs only from the <code>main</code> branch, never for pull requests. It uses no outside actions or packages: the signing script is our own and uses only Python's built-in library. It sends nothing but the add-on, which is already public here, and checks the signed file against Mozilla's fingerprint.</li>
+    <li><b>Turning it off:</b> delete the keys on Mozilla's API key page, or the two secrets in the repository's settings.</li>
   </ul>
   <a class="top" href="#">Back to top</a>
 </section>

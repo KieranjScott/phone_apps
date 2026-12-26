@@ -5,7 +5,7 @@
 var GMT = {
   blossom:    { name: "Cherry blossom", bg: "#ffc4dc", card: "#fffafcee", ink: "#5c2447", sub: "#80506d", head: "#7a2f5c", main: "#c9336f", onMain: "#ffffff", extra: "#8f62e0", r: 24 },
   blueprint:  { name: "Blueprint", bg: "#0f4c81", card: "#0b3a63f2", ink: "#eaf6ff", sub: "#a9d0ee", head: "#ffffff", main: "#ffffff", onMain: "#0b3a63", extra: "#ffd166", r: 0, line: "#8fc7f0" },
-  classic:    { name: "Classic", bg: "#0f0f0f", card: "#212121", ink: "#f1f1f1", sub: "#aaaaaa", head: "#ffffff", main: "#e00000", onMain: "#ffffff", extra: "#3ea6ff", r: 12 },
+  classic:    { name: "YouTube style", bg: "#0f0f0f", card: "#212121", ink: "#f1f1f1", sub: "#aaaaaa", head: "#ffffff", main: "#e00000", onMain: "#ffffff", extra: "#3ea6ff", r: 12 },
   starry:     { name: "Starry night", bg: "#2a1f6b", card: "#1d1750e6", ink: "#ffffff", sub: "#c9c3f5", head: "#ffffff", main: "#ffe08a", onMain: "#2a1f5c", extra: "#a48cff", r: 24 },
   summer:     { name: "Summer sky", bg: "#8fd6fb", card: "#fffffff0", ink: "#0b3f6b", sub: "#35617f", head: "#0b3f6b", main: "#0b6cb8", onMain: "#ffffff", extra: "#e97a00", r: 24 },
   neon:       { name: "Neon city", bg: "#2b0f55", card: "#170a35ea", ink: "#ffffff", sub: "#cbb6f2", head: "#ffffff", main: "#ff4fb8", onMain: "#22063a", extra: "#3fe5e8", r: 18, line: "#7a3fd0" },
