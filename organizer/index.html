@@ -26,7 +26,8 @@
     <div class="row switch" role="group" aria-label="Schedule view"><button type="button" data-sched="list">List</button><button type="button" data-sched="calendar">Calendar</button></div>
     <div id="planList"></div>
     <div id="cal" hidden>
-      <div class="row calnav"><button type="button" id="calBack" aria-label="Earlier">‹</button><button type="button" id="calToday">Today</button><button type="button" id="calNext" aria-label="Later">›</button><b id="calName"></b></div>
+      <div class="row calnav"><button type="button" id="calBack" aria-label="Earlier">‹</button><button type="button" id="calToday">Today</button><button type="button" id="calNext" aria-label="Later">›</button><select id="calRange" aria-label="How much to show"><option value="1">1 day</option><option value="3">3 days</option><option value="5">5-day week</option><option value="7">7-day week</option><option value="month">Month</option></select></div>
+      <p id="calName"></p>
       <button type="button" class="chev" id="trayBtn" aria-expanded="false" aria-controls="tray"><span class="mark"></span><span id="trayName"></span></button>
       <div id="tray" class="chevbody" hidden></div>
       <p id="placing" role="status" hidden><span id="placingText"></span> <button type="button" id="placeCancel">Cancel</button></p>
@@ -69,7 +70,7 @@
   </ul>
   <p>Jobs whose rough time has gone by wait under <b>From earlier</b>. Done or let-go jobs can be put back from <b>Show finished</b>.</p>
   <h3>Calendar</h3>
-  <p>In Schedule, tap <b>Calendar</b> to see jobs by time of day: one day on a phone, a week on a wide screen. Open <b>Jobs without a start time</b>, tap a job, then tap a time to place it. Drag ≡ on a job to move it, or tap it to change it. A dashed line is a deadline.</p>
+  <p>In Schedule, tap <b>Calendar</b> to see jobs by time of day: choose 1 day, 3 days, a 5 or 7-day week, or a month. In a month, tap a day to open it. Open <b>Jobs without a start time</b>, tap a job, then tap a time to place it. Drag ≡ on a job to move it, or tap it to change it (where the columns are too narrow for ≡, tap it). A dashed line is a deadline.</p>
   <h3>Settings</h3>
   <p>⚙&#xFE0E; has the <b>Standard</b> and <b>Compact</b> views, and syncing between your devices.</p>
   <h3>Security and privacy</h3>

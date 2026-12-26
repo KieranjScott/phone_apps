@@ -96,6 +96,16 @@ with sync_playwright() as p:
     assert pg.locator(".calday").nth(4).locator(".block").count() == 1 and "9:00 am" in pg.inner_text(".block"); pg.evaluate("scrollTo(0, 0)"); shot("24_calendar_week"); pg.click("#undo"); assert pg.locator(".calday").nth(6).locator(".block").count() == 1
     pg.set_viewport_size({"width": 390, "height": 844}); pg.reload(); assert pg.locator("#cal").is_visible(); pg.click("[data-sched=list]"); assert "Start today, 9:00 am" in pg.inner_text("#planList")
     push("Wash the car", "This morning"); assert "Start" not in pg.inner_text("#planList")
+    # The other ranges, on a phone and on a wide screen
+    def shows(r, cols, name): pg.select_option("#calRange", r); assert pg.locator(".calday").count() == cols and name in pg.inner_text("#calName"), (r, pg.inner_text("#calName")); assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), r
+    pg.click("[data-sched=calendar]"); place("Wash the car", 9); shows("3", 3, "Sun 27 Dec to Tue 29 Dec"); shot("25_three_days"); shows("5", 5, "Mon 28 Dec to Fri 1 Jan"); shows("7", 7, "Mon 21 Dec to Sun 27 Dec")
+    assert pg.locator(".block .grip").is_hidden(); shot("26_week_phone"); pg.locator(".block .words").click(); assert pg.inner_text("#jobTitle") == "Wash the car"; pg.click("#jCloseTop")
+    shows("month", 0, "December 2026"); assert pg.locator(".monthday").count() == 35 and "Wash the car" in pg.inner_text(".monthday.today") and pg.locator(".item.deadline").count() == 1; shot("27_month"); pg.reload(); assert pg.locator(".monthday").count() == 35
+    pg.click("#calNext"); assert pg.inner_text("#calName") == "January 2027"
+    # Placing from the month: tap the day, then the time
+    pg.click("#trayBtn"); pg.locator("#tray button", has_text="Sort the shed").click(); assert "Tap a day for" in pg.inner_text("#placing"); pg.get_by_label("Tue 5 Jan, 0 jobs").click(); assert pg.inner_text("#calName") == "Tue 5 Jan"
+    pg.locator(".calday").click(position={"x": 150, "y": 4 * 52 + 10}); assert "10:00 am" in pg.locator(".block", has_text="Sort the shed").inner_text(); pg.click("#undo")
+    pg.set_viewport_size({"width": 1280, "height": 900}); pg.select_option("#calRange", "month"); pg.click("#calToday"); shot("28_month_wide"); pg.set_viewport_size({"width": 390, "height": 844}); pg.click("[data-sched=list]"); push("Wash the car", "This morning")
     # Settings and help open, and their Close stays in reach at the bottom of a scroll
     pg.set_viewport_size({"width": 360, "height": 560}); shot("16_narrow"); assert pg.evaluate("new Set([...document.querySelectorAll('nav button')].map(b => b.offsetTop)).size") == 1 and pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
     pg.click("#helpBtn"); shot("17_help"); pg.evaluate("helpBox.scrollTop = 9999"); pg.click("#hClose"); pg.click("#setBtn"); shot("18_settings"); pg.evaluate("syncBox.scrollTop = 9999"); pg.click("#sClose"); assert not pg.locator("dialog[open]").count(); pg.set_viewport_size({"width": 390, "height": 844})

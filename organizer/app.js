@@ -2,7 +2,7 @@
 // them: your voice while Speak is on (see speak.js), and the list itself if you turn on Google Drive sync (see sync.js).
 (function () {
   "use strict";
-  const C = window.OrganizerCore, KEY = "organizer.jobs.v1", DELS = "organizer.dels.v1", DRAFT = "organizer.draft", VIEW = "organizer.view", SIZE = "organizer.size", SCHED = "organizer.schedule";
+  const C = window.OrganizerCore, KEY = "organizer.jobs.v1", DELS = "organizer.dels.v1", DRAFT = "organizer.draft", VIEW = "organizer.view", SIZE = "organizer.size", SCHED = "organizer.schedule", RANGE = "organizer.range";
   const $ = id => document.getElementById(id);
   const read = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const write = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } };
@@ -154,30 +154,33 @@
   $("jCloseTop").onclick = $("jClose").onclick = () => $("job").close();
   $("job").onclose = () => { commitText(); openId = ""; };
 
-  // The calendar: Schedule's other view. One day on a narrow screen; the whole week, from Monday, on a wide one.
+  // The calendar: Schedule's other view. Until you choose, it shows one day on a narrow screen and a week on a wide one.
   const HOUR = 52, SNAP = 15;   // pixels an hour (the same as --hour in organizer.css); minutes a dragged job jumps by
   let calDay = "", placing = "", first = 6;
   const wide = matchMedia("(min-width: 900px)");
+  const range = () => C.RANGES.includes(read(RANGE)) ? read(RANGE) : wide.matches ? "7" : "1";
   function calendar(now, showing) {
-    const on = read(SCHED) === "calendar", today = C.ymd(now), week = wide.matches;
+    const on = read(SCHED) === "calendar", today = C.ymd(now), span = range();
     for (const b of document.querySelectorAll("[data-sched]")) b.setAttribute("aria-pressed", String((b.dataset.sched === "calendar") === on));
-    $("planList").hidden = on; $("cal").hidden = !on; document.body.classList.toggle("week", on && showing && week);
+    $("planList").hidden = on; $("cal").hidden = !on; document.body.classList.toggle("week", on && showing && wide.matches && span !== "1");
     if (!on || !showing) { $("calGrid").replaceChildren(); return; }
-    const days = C.daysShown(calDay || today, week), open = jobs.filter(j => !j.done);
-    $("calName").textContent = week ? C.dayName(days[0]) + " to " + C.dayName(days[6]) : C.dayName(days[0]) + (days[0] === today ? " (today)" : "");
+    const days = C.daysShown(calDay || today, span), many = days.length > 1, open = jobs.filter(j => !j.done);
+    $("calRange").value = span;
+    $("calName").textContent = span === "month" ? C.monthName(calDay || today) : many ? C.dayName(days[0]) + " to " + C.dayName(days[days.length - 1]) : C.dayName(days[0]) + (days[0] === today ? " (today)" : "");
 
     const loose = C.plan(jobs, now).flatMap(s => s.jobs).filter(j => !j.start), pick = open.find(j => j.id === placing);
     if (!pick) placing = "";
     $("trayName").textContent = `Jobs without a start time (${loose.length})`;
     $("tray").replaceChildren(...loose.map(j => el("button", { type: "button", onclick: () => { placing = j.id; tray(false); hideToast(); draw(); } }, j.text + (j.mins ? " · " + C.lengthName(j.mins) : ""))));
-    $("placing").hidden = !pick; if (pick) $("placingText").textContent = "Tap a time for: " + pick.text;
+    $("placing").hidden = !pick; if (pick) $("placingText").textContent = `Tap a ${span === "month" ? "day" : "time"} for: ` + pick.text;
 
+    if (span === "month") { month(days, today, open); return; }
     // 6 am to 11 pm, stretched if anything falls outside that.
     const blocks = days.map(d => C.dayBlocks(jobs, d)), dues = days.map(d => open.filter(j => !j.start && j.by.slice(0, 10) === d));
     const marks = [...blocks.flat().flatMap(b => [b.from, b.to]), ...dues.flat().map(j => C.minutes(j.by))];
     first = Math.min(6, ...marks.map(m => Math.floor(m / 60))); const end = Math.max(23, ...marks.map(m => Math.ceil(m / 60)));
     const y = m => (m / 60 - first) * HOUR + "px", tall = (end - first) * HOUR + "px", grid = $("calGrid");
-    grid.className = pick ? "placing" : ""; grid.style.gridTemplateColumns = `var(--times) repeat(${days.length}, minmax(0, 1fr))`;
+    const tight = (grid.clientWidth - 46) / days.length < 95; grid.className = (pick ? "placing" : "") + (tight ? " tight" : ""); grid.style.gridTemplateColumns = `var(--times) repeat(${days.length}, minmax(0, 1fr))`;
     const times = el("div", { className: "times" }); times.style.height = tall;
     for (let h = first + 1; h < end; h++) { const t = el("span", {}, `${h % 12 || 12} ${h < 12 ? "am" : "pm"}`); t.style.top = y(h * 60); times.append(t); }
     const cols = days.map((d, i) => {
@@ -188,7 +191,19 @@
       if (d === today) { const n = el("div", { className: "nowline" }); n.style.top = y(now.getHours() * 60 + now.getMinutes()); col.append(n); }
       return col;
     });
-    grid.replaceChildren(...(week ? [el("span"), ...days.map(d => el("div", { className: "calhead" + (d === today ? " today" : "") }, C.dayName(d)))] : []), times, ...cols);
+    grid.replaceChildren(...(many ? [el("span"), ...days.map(d => el("div", { className: "calhead" + (d === today ? " today" : "") }, tight ? C.dayName(d).replace(/ \w+$/, "") : C.dayName(d)))] : []), times, ...cols);
+  }
+  // A month: each day lists its first few jobs. Tapping a day opens it, still holding any job you're placing.
+  function month(days, today, open) {
+    const MOST = 3, grid = $("calGrid"), shown = (calDay || today).slice(0, 7);
+    grid.className = "month"; grid.style.gridTemplateColumns = "repeat(7, minmax(0, 1fr))";
+    grid.replaceChildren(...days.slice(0, 7).map(d => el("div", { className: "calhead" }, C.dayName(d).slice(0, 3))), ...days.map(d => {
+      const time = j => j.start || j.by, list = open.filter(j => time(j).slice(0, 10) === d).sort((a, b) => time(a).localeCompare(time(b)) || C.byPos(a, b));
+      const cell = el("button", { type: "button", className: "monthday" + (d === today ? " today" : "") + (d.slice(0, 7) === shown ? "" : " other"), onclick: () => { calDay = d; write(RANGE, "1"); draw(); scrollTo(0, 0); } },
+        el("span", { className: "num" }, String(+d.slice(8))), ...list.slice(0, list.length > MOST ? MOST - 1 : MOST).map(j => el("span", { className: "item" + (j.start ? "" : " deadline") + (j.kind === "must" ? " must" : "") }, j.text)),
+        list.length > MOST ? el("span", { className: "more" }, `+${list.length - MOST + 1} more`) : null);
+      cell.setAttribute("aria-label", `${C.dayName(d)}, ${list.length} ${list.length === 1 ? "job" : "jobs"}`); return cell;
+    }));
   }
   // The time at a height in a day's column, to the nearest step at or above it.
   const when = (col, y, step) => C.at(col.dataset.day, Math.floor(((y - col.getBoundingClientRect().top) / HOUR + first) * 60 / step + 1e-6) * step);
@@ -216,10 +231,11 @@
   function tray(open) { $("tray").hidden = !open; $("trayBtn").setAttribute("aria-expanded", String(open)); }
   $("trayBtn").onclick = () => tray($("tray").hidden);
   $("placeCancel").onclick = () => { placing = ""; draw(); };
-  const turn = n => { calDay = C.plus(calDay || C.ymd(new Date()), n * (wide.matches ? 7 : 1)); draw(); };
+  const turn = n => { calDay = C.turned(calDay || C.ymd(new Date()), range(), n); draw(); };
+  $("calRange").onchange = e => { write(RANGE, e.target.value); draw(); };
   $("calBack").onclick = () => turn(-1); $("calNext").onclick = () => turn(1); $("calToday").onclick = () => { calDay = ""; draw(); };
   for (const b of document.querySelectorAll("[data-sched]")) b.onclick = () => { write(SCHED, b.dataset.sched); placing = ""; draw(); };
-  wide.addEventListener("change", () => draw());
+  for (const m of [wide, matchMedia("(min-width: 600px)")]) m.addEventListener("change", () => draw());
 
   // The Add box. What's typed is kept until it's added, even if Chrome closes the page.
   $("box").value = read(DRAFT) || "";

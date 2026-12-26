@@ -181,9 +181,25 @@
   }
   const minutes = t => +t.slice(11, 13) * 60 + +t.slice(14);
   const at = (d, m) => { m = Math.max(0, Math.min(1425, m)); return `${d}T${two(Math.floor(m / 60))}:${two(m % 60)}`; };
-  // The days on show: just that one, or its whole week from Monday.
-  const daysShown = (d, week) => week ? [0, 1, 2, 3, 4, 5, 6].map(i => plus(d, i - (day(d).getDay() + 6) % 7)) : [d];
+  // The days on show. range: "1" or "3" days from d; "7" = d's week from Monday; "5" = Monday to Friday (the coming
+  // week if d is at the weekend); "month" = whole weeks covering d's month.
+  const RANGES = ["1", "3", "5", "7", "month"];
+  const run = (d, n) => Array.from({ length: n }, (_, i) => plus(d, i));
+  const monday = d => plus(d, -((day(d).getDay() + 6) % 7));
+  function daysShown(d, range) {
+    if (range === "1" || range === "3") return run(d, +range);
+    if (range === "5") return run(monday([0, 6].includes(day(d).getDay()) ? plus(d, 2) : d), 5);
+    if (range === "7") return run(monday(d), 7);
+    const from = monday(d.slice(0, 8) + "01"), last = plus(turned(d, "month", 1), -1); let n = 28; while (plus(from, n) <= last) n += 7;
+    return run(from, n);
+  }
+  // The day to show after going forward (n = 1) or back (n = -1).
+  function turned(d, range, n) {
+    if (range !== "month") return plus(d, n * (range === "1" ? 1 : range === "3" ? 3 : 7));
+    const x = day(d.slice(0, 8) + "01"); x.setMonth(x.getMonth() + n); return ymd(x);
+  }
+  const monthName = d => day(d).toLocaleDateString("en-NZ", { month: "long", year: "numeric" });
 
-  const api = { dayBlocks, minutes, at, daysShown, plus, ymd, dayName, clock, LENGTHS, lengthName, total, byPos, endPos, cleanDels, cleanDoc, merge, sameDoc, split, job, clean, slots, slotName, byName, past, place, sorted, warning, plan, hint, same, isBy };
+  const api = { dayBlocks, minutes, at, daysShown, turned, monthName, RANGES, plus, ymd, dayName, clock, LENGTHS, lengthName, total, byPos, endPos, cleanDels, cleanDoc, merge, sameDoc, split, job, clean, slots, slotName, byName, past, place, sorted, warning, plan, hint, same, isBy };
   if (typeof module !== "undefined") module.exports = api; else root.OrganizerCore = api;
 })(typeof window !== "undefined" ? window : globalThis);

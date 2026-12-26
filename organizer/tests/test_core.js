@@ -66,6 +66,10 @@ const st = j("s", now, { start: T + "T18:00" }), was = Object.assign({}, st); de
 // The calendar: overlapping jobs side by side, others full width, no duration = a one-line placeholder, nothing past midnight
 const cal = [J("a", { start: T + "T09:00", mins: 120 }), J("b", { start: T + "T10:00", mins: 60 }), J("c", { start: T + "T11:00" }), J("d", { start: T + "T23:45", mins: 90 }), J("done", { start: T + "T09:00", done: 1 }), J("other", { start: M + "T09:00" }), J("none")];
 A.deepEqual(C.dayBlocks(cal, T).map(b => [b.job.text, b.from, b.to, b.lane, b.lanes]), [["a", 540, 660, 0, 2], ["b", 600, 660, 1, 2], ["c", 660, 690, 0, 1], ["d", 1425, 1440, 0, 1]]);
-A.deepEqual(C.daysShown(T, true), ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", T, M]); A.equal(C.daysShown(M, true)[6], M); A.deepEqual(C.daysShown(T), [T]);
+A.deepEqual(C.daysShown(T, "7"), ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", T, M]); A.equal(C.daysShown(M, "7")[6], M); A.deepEqual(C.daysShown(T, "1"), [T]);
+const ends = (d, r) => { const x = C.daysShown(d, r); return [x[0], x[x.length - 1], x.length]; };
+A.deepEqual(ends(T, "3"), [T, "2026-12-28", 3]); A.deepEqual(ends("2026-12-23", "5"), ["2026-12-21", "2026-12-25", 5]); A.deepEqual(ends(T, "5"), ["2026-12-28", "2027-01-01", 5]); A.deepEqual(ends(M, "5"), ends(T, "5"));
+A.deepEqual(ends(T, "month"), ["2026-11-30", "2027-01-03", 35]); A.deepEqual(ends("2027-02-10", "month"), ["2027-02-01", "2027-02-28", 28]); A.deepEqual(ends("2027-08-31", "month"), ["2027-07-26", "2027-09-05", 42]);
+A.equal(C.turned("2027-01-31", "month", 1), "2027-02-01"); A.equal(C.turned(T, "month", -1), "2026-11-01"); A.equal(C.turned(T, "5", 1), "2027-01-02"); A.equal(C.turned(T, "3", -1), "2026-12-23");
 A.equal(C.at(T, -20), T + "T00:00"); A.equal(C.at(T, 2000), T + "T23:45");
 console.log("core: all passed");

@@ -20,7 +20,7 @@ Address once it's on `main`: `https://kieranjscott.github.io/phone_apps/organize
 | Start at | When you'll do it. Shows in the calendar. Replaces a rough time, and the other way round |
 | Finish by | A deadline. Also places the job if you haven't pushed it anywhere |
 
-- **Calendar**, inside Schedule, shows jobs with a start time as blocks as tall as their duration, side by side if they overlap: one day on a narrow screen, Monday to Sunday on a wide one. To place a job, open **Jobs without a start time**, tap it, then tap a time. Drag ≡ to move it in steps of 15 minutes. Dashed lines are deadlines.
+- **Calendar**, inside Schedule, shows jobs with a start time as blocks as tall as their duration, side by side if they overlap. Choose 1 day, 3 days, a 5-day or 7-day week from Monday, or a month; each device remembers its own. At the weekend the 5-day week is the coming one. Tapping a day in the month opens it. To place a job, open **Jobs without a start time**, tap it, then tap a time. Drag ≡ to move it in steps of 15 minutes. Dashed lines are deadlines.
 - An open job's name and a **Close** button stay at the top while you scroll. **Edit wording** changes it.
 - ⚙ **Settings** has a **Compact view**, with one line per job: long ones are cut short, and a must shows only Must, Soon, Passed or Too late (planned after its time). Each device remembers its own.
 - **?** opens the help. Keep it in step with this file when something changes.
