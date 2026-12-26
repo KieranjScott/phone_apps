@@ -80,6 +80,7 @@ with sync_playwright() as p:
     size("Compact"); assert set(pg.evaluate("[...document.querySelectorAll('#planList li')].map(x => x.offsetHeight <= 36)")) == {True} and pg.evaluate("document.documentElement.scrollWidth <= innerWidth"); shot("21_durations_compact"); size("Standard")
     # Calendar on a phone: place a job by tapping it, then a time; a drag moves it 15 minutes at a time; overlaps sit side by side
     pg.click("[data-sched=calendar]"); assert "Sun 27 Dec (today)" in pg.inner_text("#calName") and pg.locator(".calday").count() == 1 and pg.locator("#planList").is_hidden()
+    def swipe(way): g = pg.locator("#calGrid").bounding_box(); x, y = g["x"] + g["width"] / 2, max(g["y"], 0) + 60; pg.mouse.move(x, y); pg.mouse.down(); pg.mouse.move(x + 90 * way, y + 8, steps=5); pg.mouse.up()
     def place(text, hour): pg.click("#trayBtn"); pg.locator("#tray button", has_text=text).click(); assert text in pg.inner_text("#placing"); pg.locator(".calday").click(position={"x": 150, "y": (hour - 6) * 52 + 10}, force=True)
     place("Wash the car", 9); assert "9:00 am, 1½ hours" in pg.locator(".block", has_text="Wash the car").inner_text() and pg.locator("#placing").is_hidden()
     place("Sort the shed", 14); box = lambda t: pg.locator(".block", has_text=t).bounding_box(); assert abs(box("Wash the car")["height"] - 76) < 2 and abs(box("Sort the shed")["height"] - 24) < 2
@@ -87,12 +88,24 @@ with sync_playwright() as p:
     pg.mouse.move(x, y); pg.mouse.down(); pg.mouse.move(x, y - 52 * 3, steps=6); pg.mouse.move(x, y - 52 * 4.25, steps=4); pg.mouse.up(); assert "9:45 am" in pg.locator(".block", has_text="Sort the shed").inner_text()
     assert box("Wash the car")["width"] < 170 and box("Sort the shed")["x"] > box("Wash the car")["x"] + 100
     pg.locator(".block", has_text="Sort the shed").locator(".grip").press("ArrowDown"); assert "10:00 am" in pg.locator(".block", has_text="Sort the shed").inner_text(); pg.evaluate("scrollTo(0, 0)"); shot("22_calendar_day"); assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    # A real finger swipe turns the day, an up-and-down one doesn't; keys and a trackpad do too, once each; Calendar comes back to today
+    touch = cx.new_cdp_session(pg); name = lambda: pg.inner_text("#calName")
+    def finger(dx, dy):
+        x, y = 200, 600; touch.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+        for i in range(1, 7): touch.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x + dx * i / 6, "y": y + dy * i / 6}]})
+        touch.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    finger(-120, 10); assert "Mon 28 Dec" in name(), name(); finger(20, -150); assert "Mon 28 Dec" in name(), name(); pg.evaluate("scrollTo(0, 0)"); finger(120, 0); assert "(today)" in name(), name()
+    pg.keyboard.press("ArrowRight"); assert "Mon 28 Dec" in name(); pg.mouse.move(200, 600)
+    for i in range(4): pg.mouse.wheel(50, 0)
+    pg.wait_for_timeout(300); assert "Tue 29 Dec" in name(), name(); pg.click("nav [data-sched=calendar]"); assert "(today)" in name()
+    # A swipe that starts on a job doesn't open it
+    w = box("Wash the car"); pg.mouse.move(w["x"] + 20, w["y"] + 20); pg.mouse.down(); pg.mouse.move(w["x"] + 110, w["y"] + 22, steps=4); pg.mouse.up(); assert "Sat 26 Dec" in name() and pg.locator("#job").is_hidden(); pg.click("nav [data-sched=calendar]")
     # Tapping one opens it; a rough time takes it off the calendar; yesterday shows the deadline
     pg.locator(".block .words", has_text="Sort the shed").click(); assert pg.input_value("#jStart") == "2026-12-27T10:00"; shot("23_job_start"); pg.click("#jPush"); pg.locator("#jSlots").get_by_text("Later", exact=True).click(); assert pg.input_value("#jStart") == ""; pg.click("#jCloseTop"); assert pg.locator(".block").count() == 1
-    pg.click("#calBack"); assert "finish by 7:00 pm" in pg.inner_text(".due"); pg.click("#calToday")
+    swipe(1); assert "finish by 7:00 pm" in pg.inner_text(".due"); pg.click("nav [data-sched=calendar]")
     # A wide screen shows the week, and a job can be dragged to another day
     pg.set_viewport_size({"width": 1280, "height": 900}); pg.locator(".calday").nth(6).wait_for(); assert pg.locator(".calday").count() == 7 and "Mon 21 Dec to Sun 27 Dec" in pg.inner_text("#calName")
-    pg.click("#calNext"); pg.click("#calBack"); gr = pg.locator(".block .grip").bounding_box(); to = pg.locator(".calday").nth(4).bounding_box(); pg.mouse.move(gr["x"] + 5, gr["y"] + 10); pg.mouse.down(); pg.mouse.move(to["x"] + 60, gr["y"] + 10, steps=8); pg.mouse.up()
+    swipe(-1); swipe(1); gr = pg.locator(".block .grip").bounding_box(); to = pg.locator(".calday").nth(4).bounding_box(); pg.mouse.move(gr["x"] + 5, gr["y"] + 10); pg.mouse.down(); pg.mouse.move(to["x"] + 60, gr["y"] + 10, steps=8); pg.mouse.up()
     assert pg.locator(".calday").nth(4).locator(".block").count() == 1 and "9:00 am" in pg.inner_text(".block"); pg.evaluate("scrollTo(0, 0)"); shot("24_calendar_week"); pg.click("#undo"); assert pg.locator(".calday").nth(6).locator(".block").count() == 1
     pg.set_viewport_size({"width": 390, "height": 844}); pg.reload(); assert pg.locator("#cal").is_visible(); pg.click("[data-sched=list]"); assert "Start today, 9:00 am" in pg.inner_text("#planList")
     push("Wash the car", "This morning"); assert "Start" not in pg.inner_text("#planList")
@@ -102,14 +115,14 @@ with sync_playwright() as p:
     pg.click("[data-sched=calendar]"); place("Wash the car", 9); shows("3", 3, "Sun 27 Dec to Tue 29 Dec"); shot("25_three_days"); shows("5", 5, "Mon 28 Dec to Fri 1 Jan"); shows("7", 7, "Mon 21 Dec to Sun 27 Dec")
     assert pg.locator(".block .grip").is_hidden(); shot("26_week_phone"); pg.locator(".block .words").click(); assert pg.inner_text("#jobTitle") == "Wash the car"; pg.click("#jCloseTop")
     shows("month", 0, "December 2026"); assert pg.locator(".monthday").count() == 35 and "Wash the car" in pg.inner_text(".monthday.today") and pg.locator(".item.deadline").count() == 1; shot("27_month"); pg.reload(); assert pg.locator(".monthday").count() == 35
-    pg.click("#calNext"); assert pg.inner_text("#calName") == "January 2027"
+    swipe(-1); assert pg.inner_text("#calName") == "January 2027"
     # Placing from the month: tap the day, then the time
     pg.click("#trayBtn"); pg.locator("#tray button", has_text="Sort the shed").click(); assert "Tap a day for" in pg.inner_text("#placing"); pg.get_by_label("Tue 5 Jan, 0 jobs").click(); assert pg.inner_text("#calName") == "Tue 5 Jan"
     pg.locator(".calday").click(position={"x": 150, "y": 4 * 52 + 10}); assert "10:00 am" in pg.locator(".block", has_text="Sort the shed").inner_text(); pg.click("#undo")
     pg.evaluate("scrollTo(0, 0)"); shot("32_month_day"); assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"); pg.click("#calUp"); assert pg.inner_text("#calName") == "January 2027" and pg.locator("#calUp").is_hidden(); pg.click("#setBtn"); assert pg.input_value("#calRange") == "month"; shot("33_settings"); pg.click("#sClose")
-    pg.set_viewport_size({"width": 1280, "height": 900}); days("month"); pg.click("#calToday"); shot("28_month_wide"); pg.set_viewport_size({"width": 390, "height": 844}); pg.click("[data-sched=list]"); push("Wash the car", "This morning")
+    pg.set_viewport_size({"width": 1280, "height": 900}); days("month"); pg.click("nav [data-sched=calendar]"); shot("28_month_wide"); pg.set_viewport_size({"width": 390, "height": 844}); pg.click("[data-sched=list]"); push("Wash the car", "This morning")
     # Auto schedule: all sorted jobs at once, undone in one go; then just one, from inside it
-    pg.click("[data-sched=calendar]"); days("1"); pg.click("#calToday"); assert pg.locator(".block").count() == 0
+    pg.click("[data-sched=calendar]"); days("1"); pg.click("nav [data-sched=calendar]"); assert pg.locator(".block").count() == 0
     pg.click("#autoAll"); assert "Placed" in pg.inner_text("#toastText") and "1 didn't fit" in pg.inner_text("#toastText"); assert "8:30 am" in pg.locator(".block", has_text="Water the plants").inner_text() and "9:00 am, 1½ hours" in pg.locator(".block", has_text="Wash the car").inner_text() and pg.locator(".block", has_text="Sort the shed").count() == 0
     pg.evaluate("scrollTo(0, 0)"); shot("29_auto"); pg.click("#undo"); assert pg.locator(".block").count() == 0
     pg.click("[data-sched=list]"); pg.locator("#planList .words", has_text="Sort the shed").click(); pg.click("#jAuto"); assert pg.input_value("#jStart") == "2026-12-27T08:30" and "today, 8:30 am" in pg.inner_text("#jAutoNote"); shot("30_auto_job"); pg.click("#jStartClear"); pg.click("#jCloseTop")

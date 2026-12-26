@@ -164,7 +164,7 @@
   const HOUR = 52, SNAP = 15;   // pixels an hour (the same as --hour in organizer.css); minutes a dragged job jumps by
   let calDay = "", placing = "", first = 6;
   const wide = matchMedia("(min-width: 900px)");
-  // chosen: what Settings says. peek: one day opened from the month, until Back to month.
+  // chosen: what Settings says. peek: one day opened from the month, until ‹ Month.
   let peek = false;
   const chosen = () => C.RANGES.includes(read(RANGE)) ? read(RANGE) : wide.matches ? "7" : "1", range = () => peek ? "1" : chosen();
   function calendar(now, showing) {
@@ -241,7 +241,16 @@
   const turn = n => { calDay = C.turned(calDay || C.ymd(new Date()), range(), n); draw(); };
   $("calRange").onchange = e => { peek = false; write(RANGE, e.target.value); draw(); };
   $("calUp").onclick = () => { peek = false; draw(); };
-  $("calBack").onclick = () => turn(-1); $("calNext").onclick = () => turn(1); $("calToday").onclick = () => { calDay = ""; draw(); };
+  // Swipe sideways (or drag with a mouse) to turn; also a trackpad swipe or the arrow keys. A swipe never counts as a tap.
+  let swipe = null, swiped = false, wheel = 0, rest = 0;
+  const grid = $("calGrid");
+  grid.addEventListener("pointerdown", e => { swiped = false; swipe = dragging || !e.isPrimary || e.button ? null : { x: e.clientX, y: e.clientY }; });
+  addEventListener("pointerup", e => { if (!swipe) return; const x = e.clientX - swipe.x, y = e.clientY - swipe.y; swipe = null; if (Math.abs(x) >= 50 && Math.abs(x) > 1.5 * Math.abs(y)) { swiped = true; turn(x < 0 ? 1 : -1); } });
+  addEventListener("pointercancel", () => { swipe = null; });
+  grid.addEventListener("click", e => { if (swiped) { swiped = false; e.stopPropagation(); } }, true);
+  grid.addEventListener("wheel", e => { if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; e.preventDefault(); clearTimeout(rest); rest = setTimeout(() => { wheel = 0; }, 200);
+    if (wheel === null) return; wheel += e.deltaX; if (Math.abs(wheel) >= 60) { turn(Math.sign(wheel)); wheel = null; } }, { passive: false });   // null: this swipe has turned already
+  addEventListener("keydown", e => { const n = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!n || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || !grid.offsetParent || document.querySelector("dialog[open]") || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return; e.preventDefault(); turn(n); });
   for (const m of [wide, matchMedia("(min-width: 600px)")]) m.addEventListener("change", () => draw());
 
   // The Add box. What's typed is kept until it's added, even if Chrome closes the page.
@@ -279,7 +288,7 @@
   S.onstate = (on, message) => { $("speak").textContent = on ? "Stop" : "Speak"; say(on ? LISTENING : message); };
   S.onhearing = t => { if (S.on) say(t ? "Hearing: " + t : LISTENING); };
   S.online = t => { const v = $("box").value.replace(/\s+$/, ""); $("box").value = (v ? v + "\n" : "") + t + "\n"; write(DRAFT, $("box").value); $("box").scrollTop = $("box").scrollHeight; };
-  for (const b of document.querySelectorAll("nav button")) b.onclick = () => { S.stop(); write(VIEW, b.dataset.view); if (b.dataset.sched) write(SCHED, b.dataset.sched); placing = ""; peek = false; draw(); scrollTo(0, 0); };
+  for (const b of document.querySelectorAll("nav button")) b.onclick = () => { S.stop(); write(VIEW, b.dataset.view); if (b.dataset.sched) write(SCHED, b.dataset.sched); placing = ""; peek = false; calDay = ""; draw(); scrollTo(0, 0); };
   $("showDone").onchange = draw;
   for (const r of document.getElementsByName("size")) { r.checked = r.value === (read(SIZE) === "compact" ? "compact" : "standard"); r.onchange = () => { write(SIZE, r.value); draw(); }; }
   // The same list open in another tab: take its changes. Coming back later: redraw, as "tonight" may have moved on.

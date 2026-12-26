@@ -1,5 +1,5 @@
 {
-  "version": "1.14.0",
-  "summary": "Schedule button removed; Add, List and Calendar now share one row",
-  "built": "2026-12-26 17:11"
+  "version": "1.15.0",
+  "summary": "Swipe the calendar to change day; arrows and Today button removed",
+  "built": "2026-12-26 17:12"
 }
