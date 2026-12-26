@@ -53,6 +53,8 @@ with sync_playwright() as p:
     assert pg.locator("#planList .warn").all_inner_texts() == ["Time has passed"]; shot("5_next_day")
     pg.get_by_role("button", name="Move the ones that aren't a must to This morning").click()
     assert pg.locator("#planList ul").nth(0).locator("li").count() == 1 and pg.locator("#planList ul").nth(1).locator("li").count() == 2
+    # ASAP goes to the top
+    push("Water the plants", "ASAP"); assert pg.locator("#planList h2").all_inner_texts()[0] == "ASAP" and words("#planList")[0] == "Water the plants"; shot("9_immediately")
     # Done, shown, put back
     pg.locator("section:visible").get_by_label("Done: Wash the car").click(); assert "Wash the car" not in words("#planList")
     pg.check("#showDone"); assert words("#doneList") == ["Wash the car"]; pg.locator("section:visible").get_by_label("Done: Wash the car").click(); assert "Wash the car" in words("#planList")

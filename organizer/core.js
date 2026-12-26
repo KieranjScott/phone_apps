@@ -3,10 +3,11 @@
 // mod: when it was last changed, so the newest version wins when devices sync. pos: its place in the list.
 // done: when it was finished or let go (0 = still to do). gone: true if it was let go rather than done.
 // A slot is a rough time: a day (d) and a part of it (p). It's never a deadline; only "by" is.
-//   p: am, pm, eve = that part of day d; week = any time up to Sunday d; later = no day at all.
+//   p: am, pm, eve = that part of day d; week = any time up to Sunday d; later = no day at all;
+//      now = straight away: no day either, so it stays at the top of the plan until it's done or moved.
 (function (root) {
   "use strict";
-  const PARTS = ["am", "pm", "eve", "week"], ENDS = { am: 12, pm: 17, eve: 24, week: 24 };
+  const PARTS = ["am", "pm", "eve", "week"], NODAY = ["now", "later"], ENDS = { am: 12, pm: 17, eve: 24, week: 24 };
   const SOON = 2 * 3600e3;   // a "must" is flagged this long before its time
   const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -29,7 +30,7 @@
     const seen = new Set(), num = v => typeof v === "number" && isFinite(v) && v > 0 ? v : 0;
     return (Array.isArray(list) ? list : []).filter(j => j && typeof j.id === "string" && typeof j.text === "string" && j.text.trim() && !seen.has(j.id) && seen.add(j.id)).map((j, i) => ({
       id: j.id, text: j.text.slice(0, 500), kind: ["must", "nice"].includes(j.kind) ? j.kind : "", by: isBy(j.by) ? j.by : "",
-      slot: j.slot && j.slot.p === "later" ? { d: "", p: "later" } : j.slot && PARTS.includes(j.slot.p) && isDay(j.slot.d) ? { d: j.slot.d, p: j.slot.p } : null,
+      slot: j.slot && NODAY.includes(j.slot.p) ? { d: "", p: j.slot.p } : j.slot && PARTS.includes(j.slot.p) && isDay(j.slot.d) ? { d: j.slot.d, p: j.slot.p } : null,
       done: num(j.done), gone: !!num(j.done) && j.gone === true, made: num(j.made), mod: num(j.mod), pos: typeof j.pos === "number" && isFinite(j.pos) ? j.pos : i })).sort(byPos);
   }
   const byPos = (a, b) => a.pos - b.pos || (a.id < b.id ? -1 : 1);
@@ -61,7 +62,7 @@
 
   // The rough times on offer right now, soonest first.
   function slots(now) {
-    const t = ymd(now), h = now.getHours(), dow = now.getDay(), out = [];
+    const t = ymd(now), h = now.getHours(), dow = now.getDay(), out = [{ d: "", p: "now" }];
     if (h < ENDS.am) out.push({ d: t, p: "am" });
     if (h < ENDS.pm) out.push({ d: t, p: "pm" });
     out.push({ d: t, p: "eve" }, { d: plus(t, 1), p: "am" }, { d: plus(t, 1), p: "pm" });
@@ -72,6 +73,7 @@
   function slotName(s, now) {
     if (!s) return "No time yet";
     if (s.p === "later") return "Later";
+    if (s.p === "now") return "ASAP";
     const t = ymd(now);
     if (s.p === "week") { const sun = plus(t, (7 - now.getDay()) % 7); return s.d === sun ? "This week" : s.d === plus(sun, 7) ? "Next week" : "Week to " + dayName(s.d); }
     const part = { am: "morning", pm: "afternoon", eve: "evening" }[s.p];
@@ -86,7 +88,7 @@
     return (d === t ? "today" : d === plus(t, 1) ? "tomorrow" : dayName(d)) + ", " + c;
   }
   const slotEnd = s => { const d = day(s.d); d.setHours(ENDS[s.p]); return d; };
-  const past = (s, now) => !!s && s.p !== "later" && slotEnd(s) <= now;
+  const past = (s, now) => !!s && !NODAY.includes(s.p) && slotEnd(s) <= now;
   const slotOfBy = by => { const h = +by.slice(11, 13); return { d: by.slice(0, 10), p: h < 12 ? "am" : h < 17 ? "pm" : "eve" }; };
   // Where a job sits in the plan: where you pushed it, or else the part of the day its set time falls in.
   const place = j => j.slot || (j.by ? slotOfBy(j.by) : null);
@@ -98,7 +100,7 @@
     const left = new Date(j.by) - now;
     if (left <= 0) return "Time has passed";
     if (left <= SOON) return "Coming up soon";
-    const s = j.slot; if (!s) return "";
+    const s = j.slot; if (!s || s.p === "now") return "";
     if (s.p === "later") return "Planned for later than its time";
     const start = day(s.d); start.setHours({ am: 0, pm: 12, eve: 17, week: 0 }[s.p]); if (s.p === "week") return "";
     return start > new Date(j.by) ? "Planned for later than its time" : "";
@@ -106,7 +108,7 @@
 
   // The Plan page: [{ key, name, jobs }]. Inside a section: must, then undecided, then nice; then by set time; then as dumped.
   function plan(jobs, now) {
-    const open = jobs.filter(j => !j.done), secs = new Map(), key = s => s.p === "later" ? "9" : s.d + PARTS.indexOf(s.p);
+    const open = jobs.filter(j => !j.done), secs = new Map(), key = s => s.p === "now" ? " " : s.p === "later" ? "9" : s.d + PARTS.indexOf(s.p);
     const put = (k, name, slot, j) => { if (!secs.has(k)) secs.set(k, { key: k, name, slot, jobs: [] }); secs.get(k).jobs.push(j); };
     for (const j of open) {
       const s = place(j);

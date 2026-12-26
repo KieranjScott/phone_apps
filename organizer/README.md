@@ -15,6 +15,7 @@ Address once it's on `main`: `https://kieranjscott.github.io/phone_apps/organize
 | Must be done | Goes first in its section. With a set time, it's flagged 2 hours before, when the time has passed, and if it's planned for later than its time |
 | Nice to get done | Goes last in its section. Never warns |
 | Push it to roughly… | A rough time, such as Tonight or Tomorrow morning. Not a deadline |
+| ASAP | Goes to the top of Plan and stays there until it's done or moved |
 | By a set time | A real date and time. Also places the job if you haven't pushed it anywhere |
 
 - **Let it go** is for a job you've decided not to do. It leaves the list, and can be put back from **Show finished**.

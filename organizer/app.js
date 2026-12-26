@@ -83,7 +83,7 @@
     $("dumpList").replaceChildren(el("ul", {}, ...fresh.map(j => row(j, true))),
       el("p", { className: "quiet" }, (fresh.length ? "" : "Nothing waiting here. ") + (planned ? `${planned} already in Plan.` : "")));
 
-    const next = C.slots(now)[0], secs = C.plan(jobs, now);
+    const next = C.slots(now).find(s => s.p !== "now"), secs = C.plan(jobs, now);
     $("planList").replaceChildren(...secs.flatMap(s => {
       const out = [el("h2", {}, s.name)], slipped = s.key === "!" ? s.jobs.filter(j => j.kind !== "must") : [];
       out.push(el("ul", {}, ...s.jobs.map(j => row(j))));

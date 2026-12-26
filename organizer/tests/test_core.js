@@ -4,9 +4,9 @@ let n = 0;
 const sat = new Date(2026, 11, 26, 15, 30), J = (text, v) => Object.assign(C.job(text, sat, ++n), v), T = "2026-12-26", M = "2026-12-27";
 A.deepEqual(C.split("- one\n\n * two \r\nthree"), ["one", "two", "three"]);
 const names = d => C.slots(d).map(s => C.slotName(s, d));
-A.deepEqual(names(sat), ["This afternoon", "Tonight", "Tomorrow morning", "Tomorrow afternoon", "Next week", "Later"]);
-A.deepEqual(names(new Date(2026, 11, 23, 9)), ["This morning", "This afternoon", "Tonight", "Tomorrow morning", "Tomorrow afternoon", "This week", "Later"]);
-A.equal(names(new Date(2026, 11, 27, 20))[3], "Next week");
+A.deepEqual(names(sat), ["ASAP", "This afternoon", "Tonight", "Tomorrow morning", "Tomorrow afternoon", "Next week", "Later"]);
+A.deepEqual(names(new Date(2026, 11, 23, 9)), ["ASAP", "This morning", "This afternoon", "Tonight", "Tomorrow morning", "Tomorrow afternoon", "This week", "Later"]);
+A.equal(names(new Date(2026, 11, 27, 20))[4], "Next week");
 A.equal(C.slotName({ d: "2027-01-03", p: "week" }, new Date(2026, 11, 28, 9)), "This week");   // "next week" becomes "this week"
 // Rough times pass
 A.equal(C.past({ d: T, p: "am" }, sat), true); A.equal(C.past({ d: T, p: "pm" }, sat), false);
@@ -28,6 +28,10 @@ const jobs = [J("loose"), J("nice", { kind: "nice", slot: { d: T, p: "eve" } }),
   J("slipped", { slot: { d: T, p: "am" } }), J("some day", { slot: { d: "", p: "later" } }), J("matters", { kind: "must" }), J("finished", { done: 1 }), J("week", { slot: { d: "2027-01-03", p: "week" } })];
 A.deepEqual(C.plan(jobs, sat).map(s => [s.name, ...s.jobs.map(j => j.text)]), [["From earlier", "slipped"], ["Tonight", "must", "undecided", "nice"],
   ["Next week", "week"], ["Later", "some day"], ["Not sorted yet", "loose"], ["No time yet", "matters"]]);
+// ASAP: first of all, even above what slipped; still there days later; saved properly; never "planned too late"
+const nowJob = J("urgent", { slot: { d: "", p: "now" } });
+for (const d of [sat, new Date(2027, 0, 9)]) A.deepEqual([C.plan([...jobs, nowJob], d)[0].name, C.plan([...jobs, nowJob], d)[0].jobs.length], ["ASAP", 1]);
+A.deepEqual(C.clean([nowJob])[0].slot, { d: "", p: "now" }); A.equal(C.warning(J("x", { kind: "must", by: M + "T19:00", slot: { d: "", p: "now" } }), sat), "");
 // Warnings: only for a must
 const by = T + "T17:00", w = (v, now = sat) => C.warning(J("x", v), now);
 A.equal(w({ kind: "must", by }), "Coming up soon"); A.equal(w({ kind: "nice", by }), ""); A.equal(w({ kind: "", by }), "");
