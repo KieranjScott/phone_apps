@@ -41,3 +41,17 @@ fieldset { margin: 12px 0; padding: 4px 10px 10px; min-width: 0; }
 #syncBox li { margin: 12px 0; }
 #syncBox code { overflow-wrap: anywhere; }
 #sId { width: 100%; min-height: 44px; padding: 0 8px; }
+/* Chevron (standards 1.6): quiet when closed, bright green when open, with a green guide line down the open part. */
+:root { --chev-size: 20px; --chev-gap: 6px; --chev-indent: 13px; --chev-pad: 10px; --chev-open: #00FF00; }
+.chev { display: flex; align-items: center; gap: var(--chev-gap); width: 100%; min-height: 48px; margin-top: 10px; padding: 0; border: 0; background: none; color: inherit; text-align: left; }
+.chev:focus-visible { outline: 2px solid Highlight; }
+.chev .mark { flex: 0 0 28px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 6px; }
+.chev .mark::before { content: ""; width: calc(var(--chev-size) * 0.6); height: calc(var(--chev-size) * 0.7); background: var(--muted); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.chev:hover .mark { background: ButtonFace; }
+.chev:hover .mark::before { background: CanvasText; }
+/* Open: a black triangle with a slightly smaller green one on top, which gives the black border. */
+.chev[aria-expanded=true] .mark { position: relative; }
+.chev[aria-expanded=true] .mark::before { width: var(--chev-size); height: calc(var(--chev-size) * 0.85); background: #000; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.chev[aria-expanded=true] .mark::after { content: ""; position: absolute; left: 50%; top: 50%; width: calc(var(--chev-size) * 0.7); height: calc(var(--chev-size) * 0.58); transform: translate(-50%, -58%); background: var(--chev-open); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.chevbody { margin-left: var(--chev-indent); padding: 4px 4px 4px var(--chev-pad); border-left: 2px solid var(--chev-open); display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.chevbody button { min-height: 60px; padding: 4px 8px; }

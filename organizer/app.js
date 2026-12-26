@@ -99,9 +99,21 @@
       el("p", {}, el("button", { type: "button", onclick: () => change(() => { jobs = jobs.filter(j => !j.done); }, "Finished jobs cleared") }, "Clear finished jobs"))] : []));
   }
 
-  // One job, opened. Changes save as they're made; choosing a rough time also closes it, so sorting a list is quick.
+  // One job, opened. Changes save as they're made.
   const current = () => jobs.find(j => j.id === openId);
-  function show(j) { openId = j.id; hideToast(); fill(); $("job").showModal(); $("jClose").focus(); }
+  // The rough times fold away behind a chevron. Opening it scrolls just enough to show them all; choosing one (or
+  // closing it) folds it up and puts the view back where it was.
+  let backTo = 0;
+  function push(open) {
+    const box = $("job"), was = !$("jSlots").hidden; if (open === was) return;
+    if (open) backTo = box.scrollTop;
+    $("jSlots").hidden = !open; $("jPush").setAttribute("aria-expanded", String(open));
+    if (!open) { box.scrollTop = backTo; return; }
+    const b = box.getBoundingClientRect(), hidden = $("jSlots").getBoundingClientRect().bottom + 12 - b.bottom, room = $("jPush").getBoundingClientRect().top - b.top - 8;
+    box.scrollTop += Math.max(0, Math.min(hidden, room));   // but never so far that the chevron itself goes off the top
+  }
+  $("jPush").onclick = () => push($("jSlots").hidden);
+  function show(j) { openId = j.id; hideToast(); push(false); fill(); $("job").showModal(); $("job").scrollTop = 0; $("jClose").focus(); }
   function fill() {
     const j = current(), now = new Date(); if (!j) { $("job").close(); return; }
     $("jText").value = j.text; $("jBy").value = j.by;
@@ -110,7 +122,8 @@
     $("jHint").hidden = !h;
     if (h) { $("jHint").textContent = "You said: " + (h.by ? C.byName(h.by, now) : C.slotName(h.slot, now)) + ". Use it"; $("jHint").onclick = () => { change(() => edit(current(), h)); fill(); }; }
     const list = C.slots(now); if (j.slot && !list.some(s => C.same(s, j.slot))) list.unshift(j.slot);
-    const b = (s, name) => { const x = el("button", { type: "button", className: "slot", onclick: () => { commitText(); change(() => edit(current(), { slot: s }), s ? "Moved to " + name : "Time taken off"); $("job").close(); } }, name); x.setAttribute("aria-pressed", String(!!s && C.same(s, j.slot))); return x; };
+    const b = (s, name) => { const x = el("button", { type: "button", className: "slot", onclick: () => { commitText(); change(() => edit(current(), { slot: s })); push(false); fill(); $("jPush").focus({ preventScroll: true }); } }, name); x.setAttribute("aria-pressed", String(!!s && C.same(s, j.slot))); return x; };
+    $("jPushText").textContent = "Push it to roughly" + (j.slot ? ": " + C.slotName(j.slot, now) : "…");
     $("jSlots").replaceChildren(...list.map(s => b(s, C.slotName(s, now))), ...(j.slot ? [b(null, "No time")] : []));
   }
   function commitText() { const j = current(), t = $("jText").value.trim().slice(0, 500); if (j && t && t !== j.text) { change(() => edit(j, { text: t })); } }

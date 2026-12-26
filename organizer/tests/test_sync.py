@@ -58,7 +58,7 @@ with sync_playwright() as p:
     phone.locator("#dumpList .words", has_text="Fix the gate").click(); phone.click("#jDelete"); sync(phone); sync(laptop); sync(phone); assert "Fix the gate" not in words(laptop) + words(phone)
     laptop.locator("#dumpList .grip").nth(0).press("ArrowDown"); n = g["writes"]; laptop.wait_for_timeout(3200); assert g["writes"] == n + 1
     sync(phone); assert words(phone) == words(laptop)
-    phone.locator("#dumpList .words", has_text="Wash the car").click(); phone.get_by_label("Must be done").check(); phone.locator("#jSlots").get_by_text("Later", exact=True).click(); sync(phone); sync(laptop)
+    phone.locator("#dumpList .words", has_text="Wash the car").click(); phone.get_by_label("Must be done").check(); phone.click("#jPush"); phone.locator("#jSlots").get_by_text("Later", exact=True).click(); phone.click("#jClose"); sync(phone); sync(laptop)
     laptop.click("nav [data-view=plan]"); assert "Must be done" in laptop.locator("#planList li", has_text="Wash the car").inner_text(); laptop.click("nav [data-view=dump]")
     # Google down, a damaged copy, or a newer version: said plainly, nothing lost or overwritten
     keep = words(phone); good = g["file"]; g["mode"] = "down"; phone.click("#syncGo"); says(phone, "error 500"); g["mode"] = "ok"

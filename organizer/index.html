@@ -49,7 +49,8 @@
   </fieldset>
   <label for="jBy">By a set time (optional)</label>
   <div class="row"><input type="datetime-local" id="jBy"><button type="button" id="jByClear">Clear</button></div>
-  <fieldset><legend>Push it to roughly…</legend><div id="jSlots" class="row"></div></fieldset>
+  <button type="button" class="chev" id="jPush" aria-expanded="false" aria-controls="jSlots"><span class="mark"></span><span id="jPushText"></span></button>
+  <div id="jSlots" class="chevbody" hidden></div>
   <div class="row foot"><button type="button" id="jGo">Let it go</button><button type="button" id="jDelete">Delete</button><button type="button" id="jClose">Close</button></div>
 </dialog>
 <div id="toast" role="status" hidden><span id="toastText"></span><button type="button" id="undo">Undo</button></div>
