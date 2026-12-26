@@ -213,6 +213,7 @@
   function month(days, today, open) {
     const MOST = 3, grid = $("calGrid"), shown = (calDay || today).slice(0, 7);
     grid.className = "month"; grid.style.gridTemplateColumns = "repeat(7, minmax(0, 1fr))";
+    if (F.on() && !placing) { F.month(grid, days, today, open, shown); return; }
     grid.replaceChildren(...days.slice(0, 7).map(d => el("div", { className: "calhead" }, C.dayName(d).slice(0, 3))), ...days.map(d => {
       const time = j => j.start || j.by, list = [...C.eventsOn(open, d).map(e => e.job), ...open.filter(j => !j.start && j.by.slice(0, 10) === d)].map((j, i) => [j, i]).sort(([a, x], [b, y]) => (a.start && b.start ? 0 : time(a).slice(11).localeCompare(time(b).slice(11))) || x - y).map(x => x[0]);
       const cell = el("button", { type: "button", className: "monthday" + (d === today ? " today" : "") + (d.slice(0, 7) === shown ? "" : " other"), onclick: () => { calDay = d; peek = true; draw(); scrollTo(0, 0); } },

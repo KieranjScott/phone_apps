@@ -54,7 +54,15 @@ with sync_playwright() as p:
         # One person's events; 3 days and a month
         pg.click("#famWho"); top().get_by_label("Sam").check(); act("Done"); assert not pg.locator(".ev", has_text="Swimming").count() and pg.locator(".ev", has_text="Lake").count() == 3; pg.click("#famWho"); top().get_by_label("All").check(); act("Done")
         pg.get_by_role("button", name="3-day").click(); assert pg.locator(".allday button", has_text="Lake trip").count() == 1 and pg.locator(".block", has_text="Swimming").count() == 1; shot("3day")
-        pg.get_by_role("button", name="Month", exact=True).click(); assert pg.locator(".monthday .item", has_text="Lake").count() == 3; shot("month"); pg.get_by_role("button", name="Agenda").click()
+        pg.get_by_role("button", name="Month", exact=True).click(); assert pg.locator(".monthday .item", has_text="Lake").count() == 3
+        # The day list slides up: look, copy, edit and delete from it, and it keeps up
+        for n in ("Dentist", "Bins", "Library", "Piano"): pg.locator(".monthday", has_text="Swimming").first.click(); act("Add event"); assert top().get_by_label("Start date").input_value() == "2026-12-28"; top().get_by_label("Description").fill(n); act("Save"); act("Close")
+        cell = pg.locator(".monthday[aria-label^='Mon 28']"); assert cell.locator(".item").count() == 4 and cell.locator(".more i").count() == 3 and "5 events" in cell.get_attribute("aria-label"); shot("month")
+        cell.click(); assert pg.locator(".sheet .ev").count() == 5; pg.wait_for_timeout(300); shot("sheet"); pg.locator(".sheet .ev", has_text="Bins").click(); act("Copy"); assert top().get_by_label("Description").input_value() == "Bins"; top().get_by_label("Start date").fill("2026-12-30"); act("Save"); assert pg.locator(".sheet .ev").count() == 5 and len(job("Bins")) == 2
+        for n in ("Dentist", "Bins", "Library", "Piano"): pg.locator(".sheet .ev", has_text=n).click(); act("Delete")
+        assert pg.locator(".sheet .ev").count() == 1; act("Close"); pg.locator(".monthday[aria-label^='Wed 30']").click(); pg.locator(".sheet .ev", has_text="Bins").click(); act("Delete"); act("Close"); assert not job("Bins")
+        pg.click("#famWho"); top().get_by_label("Sam").check(); act("Done"); assert not cell.locator(".item").count(); shot("filter"); pg.get_by_role("button", name="Show everyone").click(); assert cell.locator(".item").count() == 1
+        pg.get_by_role("button", name="Agenda").click()
         # Jobs still work: added as before, opened in the new page, out of a rough time and into a date
         pg.click("nav #addBtn"); pg.fill("#box", "Fix the gate\nPay the plumber"); shot("add"); pg.click("#addBtn"); pg.locator("#dumpList .words", has_text="gate").click(); shot("viewjob"); act("Edit"); top().get_by_label("Priority").select_option("must"); act("Add a date"); shot("job"); act("Save")
         j = job("Fix the gate")[0]; assert (j["kind"], j["start"], j["event"]) == ("must", "2026-12-27T08:30", False), j

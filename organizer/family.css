@@ -104,3 +104,16 @@ dialog.pop { width: min(420px, calc(100% - 40px)); padding: 14px 18px 8px; borde
 .line.colour { min-height: 64px; font-weight: 500; } #famPeople .line { padding: 4px 0; border: 0; } .line.colour > :first-child { flex: 1; } .line .swatch { flex: none !important; min-width: 74px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .field { display: block; padding: 12px 16px 6px; } .field input { width: 100%; min-height: 44px; padding: 0; border: 0; background: none; font-size: 1.15rem; } .remove { margin: 34px 0; text-align: center; } .remove button { border: 1.5px solid var(--muted); border-radius: 6px; background: none; font-weight: 600; }
 .bar .edit { display: flex; align-items: center; gap: 6px; padding: 0 12px; border: 1.5px solid currentColor; border-radius: 6px; margin-right: 4px; } .bar .edit .ico { width: 20px; height: 20px; }
+
+/* Month, the day list that slides up, and whose events are showing */
+.fam-cal .month, .fam-cal .month .calhead { border-color: var(--line); } .fam-cal #calGrid.month { margin: 0; } .fam-cal .month .calhead { background: var(--page); color: var(--muted); }
+.fam-cal .monthday { min-height: 98px; padding: 2px; border-color: var(--line); background: var(--page); } .fam-cal .monthday.other { background: light-dark(#f5f5f5, #1f1f1f); } .fam-cal .monthday.today { outline: 0; background: var(--today); } .fam-cal .monthday .num { align-self: center; }
+.monthday.today .num { min-width: 24px; border-radius: 12px; background: var(--bar); color: var(--bar-text); text-align: center; }
+.fam-cal .monthday .item { border: 0; padding: 0; line-height: 1.4; } .fam-cal .monthday .item .dot { display: inline-block; width: 7px; height: 7px; margin-right: 1px; } .fam-cal .monthday .item.deadline { font-style: italic; }
+.monthday .more { display: flex; justify-content: center; gap: 3px; padding-top: 2px; } .monthday .more i { width: 5px; height: 5px; border-radius: 50%; background: var(--link); }
+dialog.sheet[open] { display: flex; flex-direction: column; position: fixed; inset: auto 0 0; width: 100%; max-width: 640px; height: 55dvh; margin: 0 auto; padding: 0 0 8px; border-radius: 16px 16px 0 0; animation: slideup .2s ease-out; } @keyframes slideup { from { transform: translateY(60%); } } @media (prefers-reduced-motion: reduce) { dialog.sheet[open] { animation: none; } }
+.sheethead { display: flex; align-items: center; padding: 6px 6px 6px 16px; border-bottom: 1px solid var(--line); } .sheethead h2 { flex: 1; margin: 0; font-size: 1.15rem; } .sheethead .tool { border: 0; background: none; }
+.sheet .body { flex: 1; overflow-y: auto; min-height: 0; } .sheet .body > p { padding: 10px 16px; } .sheet .ev:first-child { border: 0; }
+.addto { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 6px 16px 0; border: 0; border-radius: 6px; background: var(--bar); color: var(--bar-text) !important; font-weight: 700; }
+#famFilter { position: fixed; left: 0; right: 0; bottom: 61px; z-index: 3; display: flex; align-items: center; gap: 10px; max-width: 640px; margin: 0 auto; padding: 0 6px 0 16px; background: var(--head); font-weight: 600; } #famFilter span:not(.dot) { flex: 1; } #famFilter .tool { border: 0; background: none; } body:has(#famFilter:not([hidden])) #famAdd { bottom: 118px; }
+.bar .edit { padding: 0 9px; }

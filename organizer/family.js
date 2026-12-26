@@ -9,7 +9,7 @@
   const colourName = c => (COLOURS.find(x => x[1] === c) || ["Other"])[0], everyone = () => app.family().all || COLOURS[4][1];
   // Line drawings made for this app.
   const DRAW = { clock: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3.5 2", repeat: "M5 9h11l-3-3M19 15H8l3 3", who: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M3 19c0-6 12-6 12 0M16 5.5a3 3 0 0 1 0 5.5M18 14c2 .7 3 2.300 3 5", place: "M12 21c5-6 7-8.500 7-11.500a7 7 0 0 0-14 0C5 12.500 7 15 12 21M12 7.500v4M10 9.500h4", bell: "M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10.500 21h3", note: "M5 4h14v16H5zM8.500 9h7M8.500 13h4", more: "M5 7h14M5 12h14M5 17h14M9 5v4M15 10v4M8 15v4",
-    home: "M4 11.500 12 5l8 6.500M6.500 10v9.500h11V10", cal: "M4 6h16v14H4zM4 10.500h16M8.500 3.500v4M15.500 3.500v4", list: "M9 7h11M9 12h11M9 17h11M4 7h1M4 12h1M4 17h1", add: "M12 5v14M5 12h14", edit: "M5 19l1-4L16 5l3 3L9 18z", bin: "M5 7h14M10 7V4.500h4V7M7 7l1 13h8l1-13M10.500 11v5M13.500 11v5", menu: "M4 6.500h16M4 12h16M4 17.500h16", today: "M4 6h16v14H4zM4 10h16M8.500 3.500v4M15.500 3.500v4M12 13v4M10 15h4" };
+    home: "M4 11.500 12 5l8 6.500M6.500 10v9.500h11V10", cal: "M4 6h16v14H4zM4 10.500h16M8.500 3.500v4M15.500 3.500v4", list: "M9 7h11M9 12h11M9 17h11M4 7h1M4 12h1M4 17h1", add: "M12 5v14M5 12h14", edit: "M5 19l1-4L16 5l3 3L9 18z", bin: "M5 7h14M10 7V4.500h4V7M7 7l1 13h8l1-13M10.500 11v5M13.500 11v5", shut: "M6 6l12 12M18 6 6 18", copy: "M9 8h11v12H9zM15 8V4H4v12h5", menu: "M4 6.500h16M4 12h16M4 17.500h16", today: "M4 6h16v14H4zM4 10h16M8.500 3.500v4M15.500 3.500v4M12 13v4M10 15h4" };
   const icon = n => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), p = document.createElementNS(s.namespaceURI, "path"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", "ico"); s.setAttribute("aria-hidden", "true"); p.setAttribute("d", DRAW[n]); s.append(p); return s; };
   const tool = (n, label, onclick, id) => { const b = el("button", { type: "button", className: "tool", title: label, onclick, id: id || "" }, icon(n)); b.setAttribute("aria-label", label); return b; };
   const on = () => root.dataset.look === "family";
@@ -41,13 +41,30 @@
     const today = C.ymd(new Date()), from = app.day(), out = [], shown = jobs.filter(wanted);
     out.push(el("button", { type: "button", className: "older", onclick: () => app.go(C.plus(from, -7)) }, "Show the week before"));
     for (let i = 0; i < away; i++) {
-      const d = C.plus(from, i), list = C.eventsOn(shown, d), dues = shown.filter(j => C.live(j) && !j.start && j.by.slice(0, 10) === d), year = d.slice(0, 4) !== today.slice(0, 4);
+      const d = C.plus(from, i), list = onDay(shown, d), year = d.slice(0, 4) !== today.slice(0, 4);
       const b = el("button", { type: "button", className: "dayhead", onclick: () => edit(null, d) }, el("span", { className: "t" }, long(d, { weekday: "short" }).toUpperCase()), el("span", {}, long(d, { day: "numeric", month: "long", ...(year ? { year: "numeric" } : {}) }), d === today ? el("b", {}, " (Today)") : d === C.plus(today, 1) ? " (Tomorrow)" : "")); b.setAttribute("aria-label", "New event on " + C.dayName(d));
-      const row = (j, a, z, day) => el("button", { type: "button", className: "ev", onclick: () => view(j, day) }, el("span", { className: "t" }, el("b", {}, a), z ? el("span", {}, z) : null), el("span", { className: "n" }, el("b", {}, j.text), el("span", { className: "whos" }, ...names(j))));
-      out.push(el("section", { className: "day" + (d === today ? " today" : "") }, b, ...list.map(e => row(e.job, ...times(e), e.day)), ...dues.map(j => row(j, "Due by", clock(C.minutes(j.by))))));
+      out.push(el("section", { className: "day" + (d === today ? " today" : "") }, b, ...list.map(evRow)));
     }
     out.push(el("button", { type: "button", className: "older", onclick: () => { away += 30; app.draw(); } }, "Show more days")); $("famAgenda").replaceChildren(...out);
   }
+  // A month: up to four events a day, with dots for who they're for. Tapping a day slides up its list.
+  const onDay = (jobs, d) => [...C.eventsOn(jobs, d), ...jobs.filter(j => C.live(j) && !j.start && j.by.slice(0, 10) === d).map(job => ({ job, day: "", k: 0 }))];
+  function month(grid, days, today, jobs, shown) {
+    const MOST = 4, mini = j => { const p = people(j); return p.length ? [...p.slice(0, 2).map(x => dot(x.colour)), p.length > 2 ? "+" : null] : [dot(everyone())]; };
+    grid.replaceChildren(...days.slice(0, 7).map(d => el("div", { className: "calhead" }, long(d, { weekday: "short" }))), ...days.map(d => {
+      const list = onDay(jobs, d), b = el("button", { type: "button", className: "monthday" + (d === today ? " today" : "") + (d.slice(0, 7) === shown ? "" : " other"), onclick: () => daySheet(d) }, el("span", { className: "num" }, String(+d.slice(8))),
+        ...list.slice(0, MOST).map(e => el("span", { className: "item" + (e.day ? "" : " deadline") }, ...mini(e.job), " " + e.job.text)), list.length > MOST ? el("span", { className: "more" }, el("i"), el("i"), el("i")) : null);
+      b.setAttribute("aria-label", `${C.dayName(d)}, ${list.length} ${list.length === 1 ? "event" : "events"}`); return b;
+    }));
+  }
+  let sheet = null;   // the open day list, filled again after each change
+  function daySheet(d) {
+    const box = popup("sheet"), fill = () => { const list = onDay(app.jobs().filter(wanted), d);
+      box.replaceChildren(el("div", { className: "sheethead" }, el("h2", {}, long(d, { weekday: "long", day: "numeric", month: "long" })), tool("shut", "Close", () => box.close())), el("div", { className: "body" }, ...(list.length ? list.map(e => evRow(e)) : [el("p", { className: "quiet" }, "Nothing on")])),
+        el("button", { type: "button", className: "addto", onclick: () => edit(null, d) }, icon("add"), "Add event")); };
+    fill(); sheet = fill; box.onclose = () => { sheet = null; box.remove(); }; box.onclick = e => { if (e.target === box && e.clientY < box.getBoundingClientRect().top) box.close(); };
+  }
+  const evRow = e => { const [a, z] = e.day ? times(e) : ["Due by", clock(C.minutes(e.job.by))]; return el("button", { type: "button", className: "ev", onclick: () => view(e.job, e.day) }, el("span", { className: "t" }, el("b", {}, a), z ? el("span", {}, z) : null), el("span", { className: "n" }, el("b", {}, e.job.text), el("span", { className: "whos" }, ...names(e.job)))); };
   function draw(calendar) {
     const yes = on(), t = tab(), at = yes && home; if (!app) return;
     root.classList.toggle("fam-home", at); root.classList.toggle("fam-cal", yes && calendar && !at); root.classList.toggle("fam-agenda", yes && t === "agenda");
@@ -58,7 +75,8 @@
     const cal = calendar && !at; $("famTitle").disabled = !cal; $("famTitle").textContent = at ? "Home" : !cal ? "Organizer" : long(app.day(), { month: "long" }) + " ▾";
     $("famToday").hidden = $("famWho").hidden = !cal; $("famWho").classList.toggle("lit", !!only);
     for (const b of $("famTabs").children) b.setAttribute("aria-pressed", String(b.value === t));
-    if (at) drawHome(app.jobs()); if (cal && t === "agenda") agenda(app.jobs()); else $("famAgenda").replaceChildren(); drawPeople();
+    if (at) drawHome(app.jobs()); if (cal && t === "agenda") agenda(app.jobs()); else $("famAgenda").replaceChildren(); drawPeople(); if (sheet) sheet();
+    const p = app.people().find(o => o.id === only); $("famFilter").hidden = !(cal && p); if (p) $("famFilter").replaceChildren(dot(p.colour), el("span", {}, "Showing " + p.name), tool("shut", "Show everyone", () => { only = null; app.draw(); }));
   }
 
   /* Pop-ups. Each returns nothing; the answer goes to a function. */
@@ -99,7 +117,7 @@
     const now = new Date(), when = !j.start ? [j.slot ? C.slotName(j.slot, now) : "No date yet"] : j.whole ? [full(d0) + (last > d0 ? " to " + full(last) : ""), "All day"] : [full(d0), clock(C.minutes(j.start)) + (j.mins ? " - " + clock(z) + (last > d0 ? ", " + full(last) : "") : "")];
     const KIND = { must: "Must be done", nice: "Nice to get done", low: "Low priority", hold: "On hold" };
     const which = (what, one, all) => j.rep ? ask(`${what} just this one, or all of them?`, [["Cancel"], ["Just this one", one], ["All of them", all]]) : all();
-    d.append(bar(back(close), j.event ? "View event" : "View job", el("button", { type: "button", className: "save edit", onclick: () => which("Change", () => { close(); edit(j, d0, true); }, () => { close(); edit(j); }) }, icon("edit"), "Edit"), tool("bin", "Delete", () => which("Delete", () => { close(); app.change(() => app.edit(j, { skip: [...j.skip, d0] }), "Deleted that one"); }, () => { close(); app.change(() => app.remove(j.id), "Deleted"); }))),
+    d.append(bar(back(close), j.event ? "View event" : "View job", el("button", { type: "button", className: "save edit", onclick: () => which("Change", () => { close(); edit(j, d0, true); }, () => { close(); edit(j); }) }, icon("edit"), "Edit"), tool("copy", "Copy", () => { close(); edit(j, d0, false, true); }), tool("bin", "Delete", () => which("Delete", () => { close(); app.change(() => app.edit(j, { skip: [...j.skip, d0] }), "Deleted that one"); }, () => { close(); app.change(() => app.remove(j.id), "Deleted"); }))),
       el("p", { className: "name" }, j.text), line("clock", ...when.map(t => el("p", {}, t))), ...(j.rep ? [line("repeat", el("p", {}, C.repName(j.rep, s)))] : []), line("who", el("p", {}, ...names(j))), ...(j.where ? [line("place", el("p", {}, j.where))] : []),
       line("bell", el("p", {}, j.alerts.length ? j.alerts.map(ahead).join(", ") + " before (not switched on yet)" : "Off")), ...(j.note ? [line("note", el("p", {}, j.note))] : []), ...(j.kind || j.by ? [line("more", ...[KIND[j.kind], j.by && "Due by " + C.byName(j.by, now)].filter(Boolean).map(t => el("p", {}, t)))] : []));
     document.body.append(d); d.showModal();
@@ -107,10 +125,12 @@
   const back = (fn, x) => { const b = el("button", { type: "button", className: "tool", onclick: fn }, x || "←"); b.setAttribute("aria-label", x ? "Cancel" : "Back"); return b; };
 
   /* One event: making or changing it. Nothing is kept until Save. apart: change just the one on this day, by making it its own event. */
-  function edit(j, day, apart) {
-    const now = new Date(), soon = C.nextHalf(now), today = C.ymd(now), isNew = !j; app.hint();
+  // copy: start a new one with the same details.
+  function edit(j, day, apart, copy) {
+    const now = new Date(), soon = C.nextHalf(now), today = C.ymd(now), isNew = !j || !!copy; app.hint();
     if (!j) { const d = day || today; j = Object.assign(C.job("", now, 0), { event: true, start: d + (d === today && soon.slice(0, 10) === d ? soon.slice(10) : "T08:00"), mins: 60 }); j = Object.assign(C.clean([Object.assign({}, j, { text: "x" })])[0], { text: "" }); }
     const was = j, x = JSON.parse(JSON.stringify(j)); if (apart) { x.start = day + x.start.slice(10); x.until = x.until ? C.plus(day, C.runsOn(j)) : ""; x.rep = null; x.skip = []; }
+    if (copy) { x.skip = []; if (x.start) { x.start = day + x.start.slice(10); x.until = x.until ? C.plus(day, C.runsOn(j)) : ""; } }
     // When it starts and ends, as the two dates and times on show
     const w = {}, load = () => { const m = x.start ? C.minutes(x.start) + (x.whole ? 60 : x.mins) : 0, d = x.start.slice(0, 10); Object.assign(w, { d, t: x.whole ? "08:00" : x.start.slice(11), d2: !d ? "" : x.whole ? x.until || d : C.plus(d, Math.floor(m / 1440)), t2: x.whole ? "09:00" : !d ? "" : C.at(d, 0).slice(0, 11) && two(Math.floor(m / 60) % 24) + ":" + two(m % 60) }); };
     const two = n => String(n).padStart(2, "0"), stamp = (d, t) => Date.parse(d + "T" + t + ":00Z") / 6e4, gap = () => stamp(w.d2, w.t2) - stamp(w.d, w.t); load();
@@ -198,7 +218,7 @@
     for (const b of n.children) { b.dataset.short = b.id === "addBtn" ? "Add jobs" : b.dataset.sched === "list" ? "To do" : "Calendar"; b.addEventListener("click", () => go(false), true); }
     const go = h => { home = h; write(HOME, h ? "yes" : "no"); }, h = el("button", { type: "button", id: "famHomeBtn", hidden: true, onclick: () => { go(true); app.draw(); scrollTo(0, 0); } }, "Home"); h.dataset.short = "Home"; h.dataset.sched = "home"; n.prepend(h);
     document.querySelector("main").prepend(el("div", { id: "famHome", hidden: true }), el("div", { id: "famTabs", hidden: true }, ...[["agenda", "Agenda"], ["3", "3-day"], ["month", "Month"]].map(([v, t]) => el("button", { type: "button", value: v, onclick: () => { write(TAB, v); app.go(""); scrollTo(0, 0); } }, t)))); $("cal").append(el("div", { id: "famAgenda", hidden: true }));
-    const plus = el("button", { type: "button", id: "famAdd", hidden: true, onclick: () => edit(null, app.day()) }, icon("add")); plus.setAttribute("aria-label", "New event"); document.body.append(plus);
+    const plus = el("button", { type: "button", id: "famAdd", hidden: true, onclick: () => edit(null, app.day()) }, icon("add")); plus.setAttribute("aria-label", "New event"); document.body.append(plus, el("div", { id: "famFilter", hidden: true }));
   }
-  window.OrganizerFamily = { on, start, draw, view, colour, wanted, range: tab };
+  window.OrganizerFamily = { on, start, draw, view, month, colour, wanted, range: tab };
 })();
