@@ -1,4 +1,5 @@
-// Organizer: the screens. Jobs are kept in Chrome on this device only; nothing is sent anywhere.
+// Organizer: the screens. Jobs are kept in Chrome on this device only. The one thing that leaves it is your
+// voice, and only while Speak is on: Chrome sends the sound to Google to turn into words (see speak.js).
 (function () {
   "use strict";
   const C = window.OrganizerCore, KEY = "organizer.jobs.v1", DRAFT = "organizer.draft", VIEW = "organizer.view";
@@ -109,13 +110,21 @@
   // The dump box. What's typed is kept until it's added, even if Chrome closes the page.
   $("box").value = read(DRAFT) || "";
   $("box").oninput = () => write(DRAFT, $("box").value);
-  $("add").onclick = () => { const list = C.split($("box").value), now = Date.now(); if (list.length) { change(() => jobs.push(...list.map(t => C.job(t, now)))); if (!$("alert").hidden) return; $("box").value = ""; write(DRAFT, ""); } $("box").focus(); };
+  $("add").onclick = () => { S.stop(); const list = C.split($("box").value), now = Date.now(); if (list.length) { change(() => jobs.push(...list.map(t => C.job(t, now)))); if (!$("alert").hidden) return; $("box").value = ""; write(DRAFT, ""); } $("box").focus(); };
   $("box").onkeydown = e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $("add").click(); } };
-  for (const b of document.querySelectorAll("nav button")) b.onclick = () => { write(VIEW, b.dataset.view); draw(); scrollTo(0, 0); };
+  // Speaking: each stretch of talk lands in the box as its own line, to fix or delete before tapping Add.
+  const S = window.OrganizerSpeak, say = t => { $("hearing").textContent = t; $("hearing").hidden = !t; };
+  const LISTENING = "Listening. Say one job, pause, then the next. Chrome sends the sound to Google to turn it into words.";
+  $("speak").hidden = !S.can;
+  $("speak").onclick = () => S.on ? S.stop() : S.start();
+  S.onstate = (on, message) => { $("speak").textContent = on ? "Stop" : "Speak"; say(on ? LISTENING : message); };
+  S.onhearing = t => { if (S.on) say(t ? "Hearing: " + t : LISTENING); };
+  S.online = t => { const v = $("box").value.replace(/\s+$/, ""); $("box").value = (v ? v + "\n" : "") + t + "\n"; write(DRAFT, $("box").value); $("box").scrollTop = $("box").scrollHeight; };
+  for (const b of document.querySelectorAll("nav button")) b.onclick = () => { S.stop(); write(VIEW, b.dataset.view); draw(); scrollTo(0, 0); };
   $("showDone").onchange = draw;
   // The same list open in another tab: take its changes. Coming back later: redraw, as "tonight" may have moved on.
   addEventListener("storage", e => { if (e.key === KEY) { jobs = load(); hideToast(); draw(); if (openId) fill(); } });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) draw(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) S.stop("Stopped listening when you left the page."); else draw(); });
   setInterval(draw, 60e3);
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});   // ask Chrome not to clear the list when space is short
   draw();

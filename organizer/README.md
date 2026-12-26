@@ -6,7 +6,8 @@ Address once it's on `main`: `https://kieranjscott.github.io/phone_apps/organize
 
 ## Using it
 
-- **Dump**: type or dictate jobs, one per line, and tap **Add**. Nothing else is asked for. Drag ≡ to reorder, tick to finish, tap the words to change them.
+- **Dump**: type jobs, one per line, and tap **Add**. Nothing else is asked for. Drag ≡ to reorder, tick to finish, tap the words to change them.
+- **Speak**: tap it, say a job, pause, then say the next. Each one becomes a line you can fix before tapping **Add**. It listens until you tap **Stop**, leave the page, or go quiet for a while.
 - **Plan**: tap a job to say how much it matters and roughly when you'll do it. Either can be left out.
 
 | Choice | What it means |
@@ -23,7 +24,9 @@ Address once it's on `main`: `https://kieranjscott.github.io/phone_apps/organize
 
 ## Where the list is kept
 
-In Chrome on that device only. Nothing is uploaded, the phone and laptop have separate lists, and clearing Chrome's site data deletes the list. This repo is public: never commit real jobs, including in the tests.
+In Chrome on that device only. The list is never uploaded, the phone and laptop have separate lists, and clearing Chrome's site data deletes the list. This repo is public: never commit real jobs, including in the tests.
+
+Speak uses Chrome's own speech recognition, which is free but normally sends the sound to Google to turn into words. The microphone is only on while the button says **Stop**.
 
 ## Parked for later
 
@@ -34,5 +37,6 @@ Google Drive sync, Google Calendar, notes, time estimates, trips and checklists,
 | File | Purpose |
 |---|---|
 | `core.js` | The jobs and the sorting rules; no screen code |
+| `speak.js` | Listening through Chrome's speech recognition |
 | `app.js`, `organizer.css`, `index.html` | The screens |
 | `tests/` | `node organizer/tests/test_core.js` and `python3 organizer/tests/test_browser.py [screenshot folder]` |

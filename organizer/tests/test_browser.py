@@ -12,6 +12,10 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda e: errors.append(str(e))); pg.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
     pg.on("request", lambda r: outside.append(r.url) if "127.0.0.1" not in r.url else None)
     pg.clock.install(time="2026-12-26T15:30:00+13:00"); pg.goto(f"http://127.0.0.1:{srv.server_port}/organizer/")
+    # A pretend speech recognizer: the test decides what it hears (no microphone or Google is used)
+    cx.add_init_script("""window.SpeechRecognition = class { start() { window.mic = this; window.starts = (window.starts || 0) + 1; } abort() { window.mic = null; } };
+      window.hear = (...parts) => mic.onresult({ results: parts.map(t => [{ transcript: t }]) }); window.endRound = err => { if (err) mic.onerror({ error: err }); mic.onend(); };""")
+    pg.reload()
     def shot(n):
         if shots: shots.mkdir(parents=True, exist_ok=True); pg.screenshot(path=str(shots / (n + ".png")))
     words = lambda sel: [t.split("\n")[0] for t in pg.locator(sel + " .words").all_inner_texts()]
@@ -58,6 +62,18 @@ with sync_playwright() as p:
     # A damaged list is kept aside, not lost
     pg.evaluate("localStorage.setItem('organizer.jobs.v1', '{bad')"); pg.reload(); assert "couldn't be read" in pg.inner_text("#alert") and pg.evaluate("localStorage.getItem('organizer.jobs.v1.damaged')") == "{bad"
     assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    # Speaking: each pause makes a line, added after what's typed; Android's repeated pieces aren't doubled
+    pg.evaluate("localStorage.clear()"); pg.reload(); pg.fill("#box", "Typed one"); pg.click("#speak"); assert pg.inner_text("#speak") == "Stop"
+    pg.evaluate("hear('water')"); assert pg.inner_text("#hearing") == "Hearing: water"; shot("6_speak")
+    pg.evaluate("hear('water', 'water the plants'); endRound()"); pg.clock.run_for(200); assert pg.evaluate("starts") == 2
+    pg.evaluate("hear('wash', ' the car'); endRound()"); pg.clock.run_for(200)
+    assert pg.input_value("#box") == "Typed one\nWater the plants\nWash the car\n"
+    pg.evaluate("hear('half said')"); pg.click("#add"); assert words("#dumpList") == ["Typed one", "Water the plants", "Wash the car", "Half said"] and pg.inner_text("#speak") == "Speak"
+    pg.click("#speak"); n = pg.evaluate("starts")
+    for i in range(4): pg.evaluate("endRound('no-speech')"); pg.clock.run_for(200)
+    assert pg.evaluate("starts") == n + 3 and "went quiet" in pg.inner_text("#hearing") and pg.inner_text("#speak") == "Speak"
+    pg.click("#speak"); pg.evaluate("endRound('not-allowed')"); assert "isn't allowed" in pg.inner_text("#hearing")
+    pg.click("#speak"); pg.click("nav [data-view=plan]"); assert pg.evaluate("mic") is None and pg.inner_text("#planList .words >> nth=0") == "Typed one"
     # It's on the home page
     pg.goto(f"http://127.0.0.1:{srv.server_port}/"); assert pg.get_by_text("Organizer", exact=True).count() == 1
     assert not errors, errors; assert not outside, outside

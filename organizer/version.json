@@ -1,5 +1,5 @@
 {
-  "version": "1.1.1",
-  "summary": "First version: dump jobs, then sort by must, nice and rough time",
-  "built": "2026-12-26 15:32"
+  "version": "1.2.0",
+  "summary": "Speak button: say a job, pause, say the next, each gets a line",
+  "built": "2026-12-26 15:38"
 }
