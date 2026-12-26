@@ -60,7 +60,7 @@ nav button:not(#addBtn) { font-size: 0; } nav button:not(#addBtn)::after { conte
 dialog.fam { color: var(--ink); background: var(--page); border: 0; }
 dialog.page { position: fixed; inset: 0; width: 100%; max-width: 640px; height: auto; max-height: none; margin: 0 auto; padding: 0 0 30px; }
 .bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; padding: 6px 6px; background: var(--bar); color: var(--bar-text); }
-.bar h2 { flex: 1; margin: 0 0 0 14px; font-size: 1.2rem; } .bar .save { font-weight: 700; text-transform: uppercase; }
+.bar h2 { flex: 1; min-width: 0; margin: 0; text-align: center;   /* midway between the arrow and the buttons */ font-size: 1.2rem; } .bar .save { font-weight: 700; text-transform: uppercase; }
 dialog.page textarea { resize: none; overflow: hidden; margin: 0; border: 0; background: none; color: inherit; font-weight: 600; min-height: 44px; }
 dialog.page textarea::placeholder { color: var(--muted); }
 dialog.page .name { margin: 0; padding: 14px 16px; font-size: 1.25rem; font-weight: 600; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
@@ -103,7 +103,6 @@ dialog.pop { width: min(420px, calc(100% - 40px)); padding: 14px 18px 8px; borde
 .pills { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; } .pills button { display: flex; align-items: center; gap: 8px; min-width: 0; border: 1px solid var(--muted); border-radius: 22px; background: none; font-size: 1.05rem; } .pills span:not(.dot) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pills .plus { background: light-dark(#eee, #2a2a2a); color: var(--muted); }
 .line.colour { min-height: 64px; font-weight: 500; } #famPeople .line { padding: 4px 0; border: 0; } .line.colour > :first-child { flex: 1; } .line .swatch { flex: none !important; min-width: 74px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .field { display: block; padding: 12px 16px 6px; } .field input { width: 100%; min-height: 44px; padding: 0; border: 0; background: none; font-size: 1.15rem; } .remove { margin: 34px 0; text-align: center; } .remove button { border: 1.5px solid var(--muted); border-radius: 6px; background: none; font-weight: 600; }
-.bar .edit { display: flex; align-items: center; gap: 6px; padding: 0 12px; border: 1.5px solid currentColor; border-radius: 6px; margin-right: 4px; } .bar .edit .ico { width: 20px; height: 20px; }
 
 /* Month, the day list that slides up, and whose events are showing */
 .fam-cal .month, .fam-cal .month .calhead { border-color: var(--line); } .fam-cal #calGrid.month { margin: 0; } .fam-cal .month .calhead { background: var(--page); color: var(--muted); }
@@ -116,7 +115,6 @@ dialog.sheet[open] { display: flex; flex-direction: column; position: fixed; ins
 .sheet .body { flex: 1; overflow-y: auto; min-height: 0; } .sheet .body > p { padding: 10px 16px; } .sheet .ev:first-child { border: 0; }
 .addto { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 6px 16px 0; border: 0; border-radius: 6px; background: var(--bar); color: var(--bar-text) !important; font-weight: 700; }
 #famFilter { position: fixed; left: 0; right: 0; bottom: 61px; z-index: 3; display: flex; align-items: center; gap: 10px; max-width: 640px; margin: 0 auto; padding: 0 6px 0 16px; background: var(--head); font-weight: 600; } #famFilter span:not(.dot) { flex: 1; } #famFilter .tool { border: 0; background: none; } body:has(#famFilter:not([hidden])) #famAdd { bottom: 118px; }
-.bar .edit { padding: 0 9px; }
 
 /* Day, 3, 5 and 7 days: events in their person's colour, softer lines */
 .fam-day .calnav #calName { display: block; padding-top: 10px; text-align: center; }
@@ -138,3 +136,7 @@ dialog.clock { width: min(330px, calc(100% - 32px)); padding: 0 0 6px; overflow-
 .hand { position: absolute; left: calc(50% - 1px); top: 10%; width: 2px; height: 40%; background: var(--act); transform-origin: 50% 100%; } .hand::before { content: ""; position: absolute; left: -11px; top: -12px; width: 24px; height: 24px; border-radius: 50%; background: var(--act); }
 .typed { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 34px 0; font-size: 34px; } .typed input { width: 84px; min-height: 64px; text-align: center; font-size: 34px; }
 .clock .acts { flex-wrap: wrap; justify-content: flex-end; padding: 0 8px; } .clock .acts .tool { margin-right: auto; border: 0; background: none; }
+
+/* Looking at an event: solid pencil and bin, spaced apart, and a blue line under its name */
+.ico.solid { fill: currentColor; stroke: none; } .bar .tool + .tool { margin-left: 12px; }
+.view .name { border-bottom: 2px solid var(--link); } .view .line { border: 0; } .view .copy { margin-top: 14px; border-top: 1px solid var(--line); color: var(--link) !important; } .view .copy .ico { color: inherit; }
