@@ -137,3 +137,5 @@ body.week .monthday .item, body.week .monthday .more { font-size: 0.82rem; text-
 #aMore .slotrow select { flex: 1 1 0; min-width: 0; margin: 0; }
 #job .slotrow select { margin: 0; }   /* only as wide as its longest choice, with Auto schedule beside it */
 #aAuto[aria-pressed=true] { font-weight: 700; outline: 2px solid Highlight; outline-offset: 1px; }
+.allday { min-width: 0; border-left: 1px solid ButtonBorder; }
+.allday button { display: block; width: 100%; min-height: 28px; margin: 0 0 2px; padding: 1px 5px; border: 1px solid ButtonBorder; border-left: 5px solid Highlight; background: Canvas; color: inherit; font-size: 0.85rem; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -2,13 +2,14 @@
 // A job: { id, text, kind: "" | "must" | "nice" | "low" | "hold", by: "" | "2026-12-26T19:00", slot: null | {d, p}, done, gone, made, mod, pos }
 // start: when you'll do it, as a date and time; this is what the calendar shows. A job has a start or a slot, never both.
 // by: when it has to be finished. mins: how long it takes; 0 = none given, just a placeholder.
-// mins and start sit straight after kind so that, when two copies tie,
-// the one from a device still on a version without them loses (see merge).
 // mod: when it was last changed, so the newest version wins when devices sync. pos: its place in the list.
 // done: when it was finished or let go (0 = still to do). gone: true if it was let go rather than done.
 // A slot is a rough time: a day (d) and a part of it (p). It's never a deadline; only "by" is.
 //   p: am, pm, eve = that part of day d; week = any time up to Sunday d; later = no day at all;
 //      now = straight away: no day either, so it stays at the top of the plan until it's done or moved.
+// The family calendar's fields (all optional). whole: all day, from start's date to until ("" = the same day). rep: how it
+// repeats, or null (see startsOn). skip: dates left out of a repeat. who: people's ids; none = everyone. alerts: minutes
+// before the start. event: made in the calendar, so it's never a job to tick off and stays out of List.
 (function (root) {
   "use strict";
   const PARTS = ["am", "pm", "eve", "week"], NODAY = ["now", "later"], ENDS = { am: 12, pm: 17, eve: 24, week: 24 };
@@ -25,15 +26,64 @@
 
   // Split what was dumped into jobs, one per line, dropping bullets and blank lines.
   const split = t => String(t).split(/\r?\n/).map(s => s.replace(/^\s*[-*•]\s+/, "").trim().slice(0, 500)).filter(Boolean);
+  const PLAIN = () => ({ whole: false, until: "", rep: null, skip: [], who: [], where: "", note: "", alerts: [], event: false });
+  function extras(j) {   // the family calendar's fields, checked
+    const start = isBy(j.start), whole = start && j.whole === true, list = (v, ok, most) => [...new Set(Array.isArray(v) ? v.filter(ok) : [])].slice(0, most), text = v => typeof v === "string" ? v.slice(0, 1000) : "";
+    return { whole, until: whole && isDay(j.until) && j.until > j.start.slice(0, 10) ? j.until : "", rep: start ? cleanRep(j.rep) : null, skip: list(j.skip, isDay, 400), who: list(j.who, x => typeof x === "string" && x.length < 40, 20),
+      where: text(j.where), note: text(j.note), alerts: list(j.alerts, x => ALERTS.includes(x), 3).sort((a, b) => a - b), event: j.event === true };
+  }
+  // The people events can be for: { mod, list: [{ id, name, colour }] }. The newest list wins when devices sync.
+  function cleanPeople(p) {
+    const seen = new Set(), list = p && Array.isArray(p.list) ? p.list : [];
+    return { mod: p && typeof p.mod === "number" && isFinite(p.mod) && p.mod > 0 ? p.mod : 0, list: list.filter(x => x && typeof x.id === "string" && x.id.length < 40 && typeof x.name === "string" && x.name.trim() && /^#[0-9a-f]{6}$/.test(x.colour) && !seen.has(x.id) && seen.add(x.id)).slice(0, 20).map(x => ({ id: x.id, name: x.name.trim().slice(0, 30), colour: x.colour })) };
+  }
+
+  // Repeats. rep: { n, u, days, to }: every nth u, until the date in to ("" = no end). u is one of:
+  //   day; weekday; week (on days, 0 = Sunday); month (same date); monthn (same week and day, such as the 4th Sunday); year; yearn.
+  // A month without that date or 5th Sunday is missed out.
+  const UNITS = ["day", "weekday", "week", "month", "monthn", "year", "yearn"], ALERTS = [0, 5, 10, 15, 30, 60, 120, 180, 360, 720, 1080, 1440, 2880];
+  function cleanRep(r) {
+    if (!r || !UNITS.includes(r.u) || !Number.isInteger(r.n) || r.n < 1 || r.n > 30) return null;
+    return { n: r.n, u: r.u, days: r.u === "week" && Array.isArray(r.days) ? [0, 1, 2, 3, 4, 5, 6].filter(d => r.days.includes(d)) : [], to: isDay(r.to) ? r.to : "" };
+  }
+  const num = s => { const [y, m, d] = s.split("-").map(Number); return Date.UTC(y, m - 1, d) / 864e5; };   // days, free of daylight saving
+  const nth = d => Math.ceil(+d.slice(8) / 7), weekday = s => day(s).getDay(), workdays = n => Math.floor((n + 3) / 7) * 5 + Math.min(5, ((n + 3) % 7));   // Mondays to Fridays before day n
+  function startsOn(j, d) {   // does it, or one of its repeats, start on this day?
+    const s = j.start.slice(0, 10), r = j.rep; if (!s || d < s || j.skip && j.skip.includes(d)) return false;
+    if (!r) return d === s; if (r.to && d > r.to) return false;
+    const a = num(s), b = num(d), months = (+d.slice(0, 4) - +s.slice(0, 4)) * 12 + +d.slice(5, 7) - +s.slice(5, 7), w = weekday(d);
+    if (r.u === "day") return (b - a) % r.n === 0;
+    if (r.u === "weekday") return w > 0 && w < 6 && (workdays(b) - workdays(a)) % r.n === 0;
+    if (r.u === "week") return (r.days.length ? r.days : [weekday(s)]).includes(w) && (Math.floor((b + 3) / 7) - Math.floor((a + 3) / 7)) % r.n === 0;
+    const yearly = r.u[0] === "y"; if (months % (yearly ? 12 * r.n : r.n)) return false;
+    return r.u.endsWith("n") ? w === weekday(s) && nth(d) === nth(s) : d.slice(8) === s.slice(8);
+  }
+  // How many days it runs on past the one it starts on.
+  const runsOn = j => j.whole ? (j.until ? num(j.until) - num(j.start.slice(0, 10)) : 0) : Math.floor(Math.max(0, minutes(j.start) + j.mins - 1) / 1440);
+  // What's on a day: [{ job, day (when this one started), k (its how-manyth day) }], all-day ones first, then by time.
+  function eventsOn(jobs, d) {
+    const out = []; for (const j of jobs) if (live(j) && j.start) for (let k = 0, n = runsOn(j); k <= n; k++) { const s = plus(d, -k); if (startsOn(j, s)) { out.push({ job: j, day: s, k }); break; } }
+    const at = e => e.job.whole ? -1 : e.k ? 0 : minutes(e.job.start); return out.sort((a, b) => at(a) - at(b) || byPos(a.job, b.job));
+  }
+  function nextStart(j, from) { for (let i = 0; i < 4000; i++) { const d = plus(from, i); if (j.rep && j.rep.to && d > j.rep.to) return ""; if (startsOn(j, d)) return d; } return ""; }
+  const th = n => n + (n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
+  const every = r => r.n === 1 ? "Every" : r.n === 2 ? "Every other" : "Every " + th(r.n);
+  const LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  function unitName(u, s) {   // "month (on the 4th Sunday)", for something starting on day s
+    const w = DAYS[weekday(s)], m = LONG[+s.slice(5, 7) - 1];
+    return { day: "day", weekday: "weekday", week: `week (on ${w})`, month: `month (on the ${th(+s.slice(8))})`, monthn: `month (on the ${th(nth(s))} ${w})`, year: `year (on ${m} ${th(+s.slice(8))})`, yearn: `year (on the ${th(nth(s))} ${w} in ${m})` }[u];
+  }
+  const daysName = (r, s) => (r.days.length ? r.days : [weekday(s)]).map(d => DAYS[d].slice(0, 3)).join(", ");
+  const repName = (r, s) => !r ? "Never repeats" : every(r) + " " + (r.u === "week" ? "week on " + daysName(r, s) : unitName(r.u, s).replace(/[()]/g, "")) + (r.to ? ", until " + dayName(r.to) : "");
   let last = 0;
   const newId = () => Date.now().toString(36) + (last++).toString(36) + Math.random().toString(36).slice(2, 8);
-  const job = (text, now, pos) => ({ id: newId(), text, kind: "", mins: 0, start: "", by: "", slot: null, done: 0, gone: false, made: +now, mod: +now, pos: pos || 0 });
+  const job = (text, now, pos) => ({ id: newId(), text, kind: "", mins: 0, start: "", ...PLAIN(), by: "", slot: null, done: 0, gone: false, made: +now, mod: +now, pos: pos || 0 });
 
   // Saved data is checked on the way in: anything that isn't a proper job is dropped.
   function clean(list) {
     const seen = new Set(), num = v => typeof v === "number" && isFinite(v) && v > 0 ? v : 0;
     return (Array.isArray(list) ? list : []).filter(j => j && typeof j.id === "string" && typeof j.text === "string" && j.text.trim() && !seen.has(j.id) && seen.add(j.id)).map((j, i) => ({
-      id: j.id, text: j.text.slice(0, 500), kind: ["must", "nice", "low", "hold"].includes(j.kind) ? j.kind : "", mins: Number.isInteger(j.mins) && j.mins > 0 && j.mins <= 10080 ? j.mins : 0, start: isBy(j.start) ? j.start : "", by: isBy(j.by) ? j.by : "",
+      id: j.id, text: j.text.slice(0, 500), kind: ["must", "nice", "low", "hold"].includes(j.kind) ? j.kind : "", mins: Number.isInteger(j.mins) && j.mins > 0 && j.mins <= 10080 ? j.mins : 0, start: isBy(j.start) ? j.start : "", ...extras(j), by: isBy(j.by) ? j.by : "",
       slot: isBy(j.start) ? null : j.slot && NODAY.includes(j.slot.p) ? { d: "", p: j.slot.p } : j.slot && PARTS.includes(j.slot.p) && isDay(j.slot.d) ? { d: j.slot.d, p: j.slot.p } : null,
       done: num(j.done), gone: !!num(j.done) && j.gone === true, made: num(j.made), mod: num(j.mod), pos: typeof j.pos === "number" && isFinite(j.pos) ? j.pos : i })).sort(byPos);
   }
@@ -45,24 +95,27 @@
   const YEAR = 366 * 864e5;
   function cleanDels(d) { return Object.fromEntries(Object.entries(d && typeof d === "object" && !Array.isArray(d) ? d : {}).filter(([k, v]) => k.length < 60 && typeof v === "number" && isFinite(v) && v > 0).sort((a, b) => a[0] < b[0] ? -1 : 1)); }
   function cleanDoc(d) {
-    if (d === null) return { jobs: [], dels: {} };
+    if (d === null) return { jobs: [], dels: {}, people: cleanPeople() };
     if (!d || d.app !== "organizer" || !Array.isArray(d.jobs)) throw new Error("The copy in Google Drive couldn't be read, so nothing was changed.");
     if (d.v !== 1) throw new Error("Another device has a newer version of this app. Reload this page to update.");
-    return { jobs: clean(d.jobs), dels: cleanDels(d.dels) };
+    return { jobs: clean(d.jobs), dels: cleanDels(d.dels), people: cleanPeople(d.people) };
   }
+  // Two copies changed at the same moment are one job, seen by a device on an older version that dropped what it didn't know. Keep the fuller.
+  const fuller = (a, b) => { const x = JSON.stringify(a), y = JSON.stringify(b); return x.length > y.length || (x.length === y.length && x > y); };
   function merge(a, b, now) {
     const dels = Object.assign({}, a.dels), best = new Map();
     for (const [k, v] of Object.entries(b.dels)) dels[k] = Math.max(v, dels[k] || 0);
     for (const j of [...clean(a.jobs), ...clean(b.jobs)]) {
       const o = best.get(j.id);
-      if (!o || j.mod > o.mod || (j.mod === o.mod && JSON.stringify(j) > JSON.stringify(o))) best.set(j.id, j);
+      if (!o || j.mod > o.mod || (j.mod === o.mod && fuller(j, o))) best.set(j.id, j);
     }
     const jobs = [...best.values()].filter(j => !(dels[j.id] >= j.mod)).sort(byPos);
     for (const j of jobs) delete dels[j.id];
     for (const k of Object.keys(dels)) if (dels[k] < now - YEAR) delete dels[k];
-    return { jobs, dels: cleanDels(dels) };
+    const p = cleanPeople(a.people), q = cleanPeople(b.people);
+    return { jobs, dels: cleanDels(dels), people: q.mod > p.mod || (q.mod === p.mod && JSON.stringify(q) > JSON.stringify(p)) ? q : p };
   }
-  const sameDoc = (a, b) => JSON.stringify([clean(a.jobs), cleanDels(a.dels)]) === JSON.stringify([clean(b.jobs), cleanDels(b.dels)]);
+  const sameDoc = (a, b) => JSON.stringify([clean(a.jobs), cleanDels(a.dels), cleanPeople(a.people)]) === JSON.stringify([clean(b.jobs), cleanDels(b.dels), cleanPeople(b.people)]);
 
   // The rough times on offer right now, soonest first.
   function slots(now) {
@@ -98,6 +151,7 @@
     const d = by.slice(0, 10), t = ymd(now), c = clock(+by.slice(11, 13), +by.slice(14));
     return (d === t ? "today" : d === plus(t, 1) ? "tomorrow" : dayName(d)) + ", " + c;
   }
+  const startName = (j, now) => j.whole ? byName(j.start, now).replace(/, [^,]*$/, "") + (j.until ? " to " + dayName(j.until) : "") + ", all day" : byName(j.start, now);
   const slotEnd = s => { const d = day(s.d); d.setHours(ENDS[s.p]); return d; };
   const past = (s, now) => !!s && !NODAY.includes(s.p) && slotEnd(s) <= now;
   const slotOfBy = by => { const h = +by.slice(11, 13); return { d: by.slice(0, 10), p: h < 12 ? "am" : h < 17 ? "pm" : "eve" }; };
@@ -108,7 +162,7 @@
   // Only "must" jobs ever warn.
   function warning(j, now) {
     if (j.kind !== "must" || !(j.by || j.start) || j.done) return "";
-    const from = j.start && new Date(j.start), end = from && +from + j.mins * 60e3, due = j.by ? +new Date(j.by) : end;
+    const from = j.start && new Date(j.start), end = from && (j.whole ? +day(plus(j.until || j.start.slice(0, 10), 1)) : +from + j.mins * 60e3), due = j.by ? +new Date(j.by) : end;
     if (due <= now) return "Time has passed";
     if (from && j.by && end > due) return "Planned for later than its time";
     if ((j.by ? due : +from) - now <= SOON) return "Coming up soon";
@@ -122,7 +176,7 @@
   // The Plan page: [{ key, name, jobs }]. Inside a section: must, undecided, nice, low; then by set time; then as dumped.
   // Jobs on hold have their own section at the end, whatever their time, and stay off the calendar.
   function plan(jobs, now) {
-    const open = jobs.filter(j => !j.done), secs = new Map(), key = s => s.p === "now" ? " " : s.p === "later" ? "9" : s.d + PARTS.indexOf(s.p);
+    const open = jobs.filter(j => !j.done && !(j.event && j.start)), secs = new Map(), key = s => s.p === "now" ? " " : s.p === "later" ? "9" : s.d + PARTS.indexOf(s.p);
     const put = (k, name, slot, j) => { if (!secs.has(k)) secs.set(k, { key: k, name, slot, jobs: [] }); secs.get(k).jobs.push(j); };
     for (const j of open) {
       const s = place(j);
@@ -170,7 +224,7 @@
   // A job with no duration is a thin placeholder; it's given room for one line of words.
   const LINE = 30, live = j => !j.done && j.kind !== "hold";
   function dayBlocks(jobs, d) {
-    const out = jobs.filter(j => live(j) && j.start.slice(0, 10) === d).map(j => { const from = minutes(j.start); return { job: j, from, to: Math.min(1440, from + Math.max(j.mins, LINE)), lane: 0, lanes: 1 }; })
+    const out = eventsOn(jobs, d).filter(e => !e.job.whole).map(({ job: j, day: s, k }) => { const from = minutes(j.start) - k * 1440; return { job: j, day: s, k, from: Math.max(0, from), to: Math.min(1440, Math.max(from + j.mins, Math.max(0, from) + LINE)), lane: 0, lanes: 1 }; })
       .sort((a, b) => a.from - b.from || b.to - a.to || byPos(a.job, b.job));
     let group = [], ends = [], until = -1;
     const close = () => { for (const b of group) b.lanes = ends.length; group = []; ends = []; };
@@ -227,6 +281,6 @@
     return { starts, missed };
   }
 
-  const api = { nextHalf, live, autoSchedule, dayBlocks, minutes, at, daysShown, turned, monthName, RANGES, plus, ymd, dayName, clock, LENGTHS, lengthName, total, byPos, endPos, cleanDels, cleanDoc, merge, sameDoc, split, job, clean, slots, slotName, byName, past, place, sorted, warning, plan, hint, same, isBy };
+  const api = { UNITS, ALERTS, cleanPeople, startsOn, eventsOn, nextStart, runsOn, every, unitName, daysName, repName, startName, th, day, isDay, newId, nextHalf, live, autoSchedule, dayBlocks, minutes, at, daysShown, turned, monthName, RANGES, plus, ymd, dayName, clock, LENGTHS, lengthName, total, byPos, endPos, cleanDels, cleanDoc, merge, sameDoc, split, job, clean, slots, slotName, byName, past, place, sorted, warning, plan, hint, same, isBy };
   if (typeof module !== "undefined") module.exports = api; else root.OrganizerCore = api;
 })(typeof window !== "undefined" ? window : globalThis);

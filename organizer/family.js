@@ -1,0 +1,193 @@
+// The Family calendar page style's screens: Home, the agenda, and viewing and changing an event. Its look is in family.css.
+// Nothing here runs or shows in the other page styles. app.js still keeps the list, and every change goes through it.
+(function () {
+  "use strict";
+  const C = window.OrganizerCore, TAB = "organizer.familyTab", HOME = "organizer.familyHome", root = document.documentElement;
+  const $ = id => document.getElementById(id), el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k != null)); return n; };
+  const read = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, write = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  const COLOURS = ["#2fa4bb", "#e8622a", "#9b56b3", "#d4356b", "#3b6fd4", "#8a6d3b", "#c79a00", "#5d6d7e"], EVERYONE = "#8bc34a";
+  // Line drawings made for this app.
+  const DRAW = { clock: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3.5 2", repeat: "M5 9h11l-3-3M19 15H8l3 3", who: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M3 19c0-6 12-6 12 0M16 5.5a3 3 0 0 1 0 5.5M18 14c2 .7 3 2.300 3 5", place: "M12 21c5-6 7-8.500 7-11.500a7 7 0 0 0-14 0C5 12.500 7 15 12 21M12 7.500v4M10 9.500h4", bell: "M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10.500 21h3", note: "M5 4h14v16H5zM8.500 9h7M8.500 13h4", more: "M5 7h14M5 12h14M5 17h14M9 5v4M15 10v4M8 15v4",
+    home: "M4 11.500 12 5l8 6.500M6.500 10v9.500h11V10", cal: "M4 6h16v14H4zM4 10.500h16M8.500 3.500v4M15.500 3.500v4", list: "M9 7h11M9 12h11M9 17h11M4 7h1M4 12h1M4 17h1", add: "M12 5v14M5 12h14", edit: "M5 19l1-4L16 5l3 3L9 18z", bin: "M5 7h14M10 7V4.500h4V7M7 7l1 13h8l1-13M10.500 11v5M13.500 11v5", menu: "M4 6.500h16M4 12h16M4 17.500h16", today: "M4 6h16v14H4zM4 10h16M8.500 3.500v4M15.500 3.500v4M12 13v4M10 15h4" };
+  const icon = n => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), p = document.createElementNS(s.namespaceURI, "path"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", "ico"); s.setAttribute("aria-hidden", "true"); p.setAttribute("d", DRAW[n]); s.append(p); return s; };
+  const tool = (n, label, onclick, id) => { const b = el("button", { type: "button", className: "tool", title: label, onclick, id: id || "" }, icon(n)); b.setAttribute("aria-label", label); return b; };
+  const on = () => root.dataset.look === "family";
+  let app, away = 30, only = null, home;   // away: days of agenda on show; only: the one person on show
+  const tab = () => { const t = read(TAB); return ["3", "month"].includes(t) ? t : "agenda"; };
+
+  const people = j => app.people().filter(p => j.who.includes(p.id));   // none left = everyone
+  const colour = j => people(j).length ? people(j)[0].colour : on() ? EVERYONE : "";
+  const wanted = j => !on() || !only || !people(j).length || j.who.includes(only);
+  const dot = c => { const d = el("span", { className: "dot" }); d.style.background = c; return d; };
+  const names = j => people(j).length ? people(j).map(p => el("span", { className: "who" }, dot(p.colour), p.name)) : [el("span", { className: "who" }, dot(EVERYONE), "All")];
+  const clock = m => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, "0")} ${m % 1440 < 720 ? "a" : "p"}`;
+  const long = (d, o) => C.day(d).toLocaleDateString("en-NZ", o);
+  const ends = j => C.minutes(j.start) + j.mins;
+  // The times to show for one of an event's days: [start, end]
+  const times = e => { const j = e.job, n = C.runsOn(j), m = ends(j); return j.whole || (e.k && e.k < n) ? ["All Day", ""] : [e.k ? "" : clock(C.minutes(j.start)), e.k === n && j.mins ? (e.k ? "to " : "") + clock(m % 1440) : ""]; };
+
+  /* Home and the agenda */
+  function drawHome(jobs) {
+    const today = C.ymd(new Date()), day = (d, name) => { const list = C.eventsOn(jobs, d).filter(e => wanted(e.job)); return [el("h3", {}, name), ...(list.length ? list.map(e => el("button", { type: "button", className: "up", onclick: () => view(e.job, e.day) },
+      el("span", { className: "t" }, times(e)[0] || times(e)[1]), el("span", { className: "dots" }, ...(people(e.job).length ? people(e.job).map(p => dot(p.colour)) : [dot(EVERYONE)])), el("span", { className: "n" }, e.job.text))) : [el("p", { className: "quiet" }, "Nothing on")])]; };
+    const todo = C.plan(jobs, new Date()).flatMap(s => s.key === "~~hold" ? [] : s.jobs), MOST = 6;
+    const card = (ic, name, go, ...kids) => el("section", { className: "card" }, el("button", { type: "button", className: "cardhead", onclick: go }, el("span", { className: "round" }, icon(ic)), name), ...kids);
+    $("famHome").replaceChildren(card("cal", "Upcoming events", () => nav("calendar"), ...day(today, "Today"), ...day(C.plus(today, 1), "Tomorrow")),
+      card("list", "To do", () => nav("list"), ...(todo.length ? todo.slice(0, MOST).map(j => el("button", { type: "button", className: "up", onclick: () => view(j) }, el("span", { className: "n" }, j.text))) : [el("p", { className: "quiet" }, "All done")]), todo.length > MOST ? el("p", { className: "quiet" }, `and ${todo.length - MOST} more`) : null));
+  }
+  const nav = s => document.querySelector(`nav [data-sched="${s}"]`).click();
+  function agenda(jobs) {
+    const today = C.ymd(new Date()), from = app.day(), out = [], shown = jobs.filter(wanted);
+    out.push(el("button", { type: "button", className: "older", onclick: () => app.go(C.plus(from, -7)) }, "Show the week before"));
+    for (let i = 0; i < away; i++) {
+      const d = C.plus(from, i), list = C.eventsOn(shown, d), dues = shown.filter(j => C.live(j) && !j.start && j.by.slice(0, 10) === d), year = d.slice(0, 4) !== today.slice(0, 4);
+      const b = el("button", { type: "button", className: "dayhead", onclick: () => edit(null, d) }, el("span", { className: "t" }, long(d, { weekday: "short" }).toUpperCase()), el("span", {}, long(d, { day: "numeric", month: "long", ...(year ? { year: "numeric" } : {}) }), d === today ? el("b", {}, " (Today)") : d === C.plus(today, 1) ? " (Tomorrow)" : "")); b.setAttribute("aria-label", "New event on " + C.dayName(d));
+      const row = (j, a, z, day) => el("button", { type: "button", className: "ev", onclick: () => view(j, day) }, el("span", { className: "t" }, el("b", {}, a), z ? el("span", {}, z) : null), el("span", { className: "n" }, el("b", {}, j.text), el("span", { className: "whos" }, ...names(j))));
+      out.push(el("section", { className: "day" + (d === today ? " today" : "") }, b, ...list.map(e => row(e.job, ...times(e), e.day)), ...dues.map(j => row(j, "Due by", clock(C.minutes(j.by))))));
+    }
+    out.push(el("button", { type: "button", className: "older", onclick: () => { away += 30; app.draw(); } }, "Show more days")); $("famAgenda").replaceChildren(...out);
+  }
+  function draw(calendar) {
+    const yes = on(), t = tab(), at = yes && home; if (!app) return;
+    root.classList.toggle("fam-home", at); root.classList.toggle("fam-cal", yes && calendar && !at); root.classList.toggle("fam-agenda", yes && t === "agenda");
+    $("famHome").hidden = !at; $("famTabs").hidden = $("famAdd").hidden = !(yes && calendar && !at); $("famAgenda").hidden = !(yes && calendar && t === "agenda" && !at); $("famPeople").hidden = !yes; $("famGo").hidden = $("famTitle").hidden = $("famMenu").hidden = $("famHomeBtn").hidden = !yes;
+    document.querySelector(".topbar h1").hidden = yes; if (!yes) return;
+    if (at) for (const b of document.querySelectorAll("nav button")) b.removeAttribute("aria-current");
+    if (at) $("famHomeBtn").setAttribute("aria-current", "page"); else $("famHomeBtn").removeAttribute("aria-current");
+    const cal = calendar && !at; $("famTitle").disabled = !cal; $("famTitle").textContent = at ? "Home" : !cal ? "Organizer" : long(app.day(), { month: "long" }) + " ▾";
+    $("famToday").hidden = $("famWho").hidden = !cal; $("famWho").classList.toggle("lit", !!only);
+    for (const b of $("famTabs").children) b.setAttribute("aria-pressed", String(b.value === t));
+    if (at) drawHome(app.jobs()); if (cal && t === "agenda") agenda(app.jobs()); else $("famAgenda").replaceChildren(); drawPeople();
+  }
+
+  /* Pop-ups. Each returns nothing; the answer goes to a function. */
+  function popup(cls, ...kids) { const d = el("dialog", { className: "fam pop " + (cls || "") }, ...kids); d.onclose = () => d.remove(); document.body.append(d); d.showModal(); return d; }
+  function ask(text, choices) { const d = popup("ask", el("p", {}, text), el("div", { className: "acts" }, ...choices.map(([name, fn]) => el("button", { type: "button", className: "act", onclick: () => { d.close(); if (fn) fn(); } }, name)))); }
+  const ticks = (list, chosen, fn) => el("div", { className: "ticks" }, ...list.map(([v, name, c]) => { const t = el("input", { type: "checkbox", checked: chosen(v), onchange: () => fn(v, t.checked) }); return el("label", {}, c ? dot(c) : null, el("span", {}, name), t); }));
+  function whoBox(chosen, done, one) {   // one: choosing whose events to show, so just one
+    const d = popup(), fill = () => { const list = app.people(); d.replaceChildren(...[ticks([["", "All", EVERYONE], ...list.map(p => [p.id, p.name, p.colour])], v => v ? chosen.includes(v) : !chosen.length, (v, yes) => { chosen = !v ? [] : one ? (yes ? [v] : []) : yes ? [...chosen, v] : chosen.filter(x => x !== v); fill(); }),
+      list.length ? null : el("p", { className: "quiet" }, "Add your family in Settings, from the ☰ menu."), el("div", { className: "acts" }, el("button", { type: "button", className: "act", onclick: () => { d.close(); done(chosen); } }, "Done"))].filter(Boolean)); }; fill();
+  }
+  function repeatBox(rep, s, done) {
+    let r = rep && Object.assign({}, rep), part = "u"; const d = popup("tall"), set = v => { Object.assign(r, v); fill(); };
+    const pick = (list, now, fn) => el("div", { className: "picks" }, ...list.map(([v, name, more]) => { const b = el("button", { type: "button", className: more || "", onclick: () => fn(v) }, name); b.setAttribute("aria-pressed", String(v === now)); return b; }));
+    const link = (p, name) => { const b = el("button", { type: "button", className: "part", onclick: () => { part = p; fill(); } }, name); b.setAttribute("aria-pressed", String(p === part)); return b; };
+    function fill() {
+      const sw = el("input", { type: "checkbox", className: "switch", checked: !!r, onchange: () => { r = r ? null : { n: 1, u: "week", days: [], to: "" }; part = "u"; fill(); } });
+      const to = r && el("input", { type: "date", value: r.to, min: s, onchange: () => { r.to = C.isDay(to.value) ? to.value : ""; } }); if (to) to.setAttribute("aria-label", "Last day");
+      d.replaceChildren(el("label", { className: "swrow" }, el("b", {}, "Repeats"), sw), ...(r ? [el("p", { className: "sentence" }, link("n", C.every(r)), " ", link("u", r.u === "week" ? "week" : C.unitName(r.u, s).replace(/[()]/g, "")), ...(r.u === "week" ? [" on ", link("days", C.daysName(r, s))] : [])),
+        el("div", { className: "body" }, part === "n" ? pick([[1, "Every"], [2, "Every other"], ...Array.from({ length: 28 }, (_, i) => [i + 3, "Every " + C.th(i + 3)])], r.n, n => set({ n }))
+          : part === "u" ? pick(C.UNITS.map(u => [u, C.unitName(u, s)]), r.u, u => { r.days = []; set({ u }); })
+          : ticks([1, 2, 3, 4, 5, 6, 0].map(x => [x, long(C.plus("2026-12-27", x), { weekday: "long" })]), x => (r.days.length ? r.days : [C.day(s).getDay()]).includes(x), (x, yes) => { const now = r.days.length ? r.days : [C.day(s).getDay()], next = yes ? [...now, x] : now.filter(y => y !== x); set({ days: next.length ? next.sort() : now }); })),
+        el("label", { className: "until" }, "Until (if it ends)", to)] : []), el("div", { className: "acts" }, el("button", { type: "button", className: "act", onclick: () => { d.close(); done(r); } }, "Done")));
+      const at = d.querySelector(".picks [aria-pressed=true]"); if (at) at.scrollIntoView({ block: "nearest" });
+    } fill();
+  }
+  const ahead = m => m < 60 ? m + " minutes" : m < 1440 ? m / 60 + (m === 60 ? " hour" : " hours") : m / 1440 + (m === 1440 ? " day" : " days");
+  function alertBox(list, done) {
+    const d = popup("tall"), fill = () => d.replaceChildren(el("p", { className: "quiet" }, "Up to three. They're saved, but don't go off yet: that needs the Google Calendar connection, which isn't built."), el("div", { className: "body" }, ticks(C.ALERTS.map(m => [m, ahead(m)]), m => list.includes(m), (m, yes) => { list = yes ? [...list, m].slice(-3).sort((a, b) => a - b) : list.filter(x => x !== m); fill(); })),
+      el("div", { className: "acts" }, el("button", { type: "button", className: "act", onclick: () => { list = []; fill(); } }, "Clear all"), el("button", { type: "button", className: "act", onclick: () => { d.close(); done(list); } }, "Done"))); fill();
+  }
+
+  /* One event: looking at it */
+  const bar = (left, title, ...right) => el("div", { className: "bar" }, left, el("h2", {}, title), ...right);
+  const line = (ic, ...kids) => el("div", { className: "line" }, icon(ic), el("div", {}, ...kids));
+  function view(j, day) {
+    j = app.jobs().find(x => x.id === j.id); if (!j) return; const s = j.start.slice(0, 10), d0 = day || s, d = el("dialog", { className: "fam page" }), close = () => d.close(); d.onclose = () => d.remove();
+    const full = x => long(x, { weekday: "long", day: "numeric", month: "short" }), last = j.start && C.plus(d0, C.runsOn(j)), z = j.start ? ends(j) % 1440 : 0;
+    const now = new Date(), when = !j.start ? [j.slot ? C.slotName(j.slot, now) : "No date yet"] : j.whole ? [full(d0) + (last > d0 ? " to " + full(last) : ""), "All day"] : [full(d0), clock(C.minutes(j.start)) + (j.mins ? " - " + clock(z) + (last > d0 ? ", " + full(last) : "") : "")];
+    const KIND = { must: "Must be done", nice: "Nice to get done", low: "Low priority", hold: "On hold" };
+    const which = (what, one, all) => j.rep ? ask(`${what} just this one, or all of them?`, [["Cancel"], ["Just this one", one], ["All of them", all]]) : all();
+    d.append(bar(back(close), j.event ? "View event" : "View job", tool("edit", "Change", () => which("Change", () => { close(); edit(j, d0, true); }, () => { close(); edit(j); })), tool("bin", "Delete", () => which("Delete", () => { close(); app.change(() => app.edit(j, { skip: [...j.skip, d0] }), "Deleted that one"); }, () => { close(); app.change(() => app.remove(j.id), "Deleted"); }))),
+      el("p", { className: "name" }, j.text), line("clock", ...when.map(t => el("p", {}, t))), ...(j.rep ? [line("repeat", el("p", {}, C.repName(j.rep, s)))] : []), line("who", el("p", {}, ...names(j))), ...(j.where ? [line("place", el("p", {}, j.where))] : []),
+      line("bell", el("p", {}, j.alerts.length ? j.alerts.map(ahead).join(", ") + " before (not switched on yet)" : "Off")), ...(j.note ? [line("note", el("p", {}, j.note))] : []), ...(j.kind || j.by ? [line("more", ...[KIND[j.kind], j.by && "Due by " + C.byName(j.by, now)].filter(Boolean).map(t => el("p", {}, t)))] : []));
+    document.body.append(d); d.showModal();
+  }
+  const back = (fn, x) => { const b = el("button", { type: "button", className: "tool", onclick: fn }, x || "←"); b.setAttribute("aria-label", x ? "Cancel" : "Back"); return b; };
+
+  /* One event: making or changing it. Nothing is kept until Save. apart: change just the one on this day, by making it its own event. */
+  function edit(j, day, apart) {
+    const now = new Date(), soon = C.nextHalf(now), today = C.ymd(now), isNew = !j; app.hint();
+    if (!j) { const d = day || today; j = Object.assign(C.job("", now, 0), { event: true, start: d + (d === today && soon.slice(0, 10) === d ? soon.slice(10) : "T08:00"), mins: 60 }); j = Object.assign(C.clean([Object.assign({}, j, { text: "x" })])[0], { text: "" }); }
+    const was = j, x = JSON.parse(JSON.stringify(j)); if (apart) { x.start = day + x.start.slice(10); x.until = x.until ? C.plus(day, C.runsOn(j)) : ""; x.rep = null; x.skip = []; }
+    // When it starts and ends, as the two dates and times on show
+    const w = {}, load = () => { const m = x.start ? C.minutes(x.start) + (x.whole ? 60 : x.mins) : 0, d = x.start.slice(0, 10); Object.assign(w, { d, t: x.whole ? "08:00" : x.start.slice(11), d2: !d ? "" : x.whole ? x.until || d : C.plus(d, Math.floor(m / 1440)), t2: x.whole ? "09:00" : !d ? "" : C.at(d, 0).slice(0, 11) && two(Math.floor(m / 60) % 24) + ":" + two(m % 60) }); };
+    const two = n => String(n).padStart(2, "0"), stamp = (d, t) => Date.parse(d + "T" + t + ":00Z") / 6e4, gap = () => stamp(w.d2, w.t2) - stamp(w.d, w.t); load();
+    const d = el("dialog", { className: "fam page" }), first = () => JSON.stringify([x, w]), leave = () => first() === orig ? d.close() : ask("Discard changes to this event?", [["No"], ["Yes", () => d.close()]]);
+    d.onclose = () => d.remove(); d.oncancel = e => { e.preventDefault(); leave(); };   // Android's back button too
+    const text = el("textarea", { rows: 1, className: "name", placeholder: "Enter a description…", value: x.text, maxLength: 500, oninput: e => { x.text = e.target.value; grow(e.target); } }), grow = t => { t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; }; text.setAttribute("aria-label", "Description");
+    text.onkeydown = e => { if (e.key === "Enter") e.preventDefault(); };
+    const say = el("p", { className: "warn", role: "alert", hidden: true }), body = el("div");
+    const field = (type, key, label) => { const i = el("input", { type, value: w[key], onchange: () => { if (!i.value) { i.value = w[key]; return; } const g = key === "d" || key === "t" ? gap() : 0; w[key] = i.value;
+      if (g) { const e = new Date((stamp(w.d, w.t) + g) * 6e4).toISOString(); w.d2 = e.slice(0, 10); w.t2 = e.slice(11, 16); } say.hidden = true; fill(); } }); i.setAttribute("aria-label", label); const show = type === "date" ? long(w[key], { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : clock(C.minutes("x".repeat(11) + w[key])); return el("span", { className: "over " + type }, el("span", {}, show), i); };
+    const row = (ic, fn, ...kids) => el("button", { type: "button", className: "line", onclick: fn }, icon(ic), el("span", {}, ...kids));
+    const write = (ic, key, name) => { const t = el("textarea", { rows: 1, placeholder: name, value: x[key], maxLength: 1000, oninput: () => { x[key] = t.value; grow(t); } }); t.setAttribute("aria-label", name); return el("div", { className: "line" }, icon(ic), t); };
+    const place = write("place", "where", "Add location"), note = write("note", "note", "Add note");
+    let more = !x.event;
+    const option = (name, value, list, fn) => { const s = el("select", { onchange: () => fn(s.value) }, ...list.map(([v, t]) => el("option", { value: v, selected: v === value }, t))); return el("label", { className: "opt" }, el("span", {}, name), s); };
+    function fill() {
+      const at = body.contains(document.activeElement) && document.activeElement.getAttribute("aria-label"), sw = el("input", { type: "checkbox", className: "switch", checked: x.whole, onchange: () => { x.whole = sw.checked; fill(); } }), g = w.d ? gap() : 0;
+      const date = w.d ? [el("label", { className: "line" }, icon("clock"), el("span", {}, "All day"), sw), el("div", { className: "when" }, field("date", "d", "Start date"), x.whole ? null : field("time", "t", "Start time")), el("div", { className: "when" }, field("date", "d2", "End date"), x.whole ? null : field("time", "t2", "End time")),
+          el("p", { className: "long" }, x.event ? null : el("button", { type: "button", className: "act", onclick: () => { Object.assign(w, { d: "", t: "", d2: "", t2: "" }); x.whole = false; x.rep = null; x.alerts = []; fill(); } }, "Clear date"), el("span", {}, x.whole ? "" : g > 0 ? g < 1440 ? C.lengthName(g) : C.lengthName(g).replace(/^.*$/, () => Math.floor(g / 1440) + " d" + (g % 1440 ? " " + C.lengthName(g % 1440) : "")) : g ? "Ends before it starts" : "No duration")),
+          row("repeat", () => repeatBox(x.rep, w.d, r => { x.rep = r; fill(); }), C.repName(x.rep, w.d))]
+        : [row("clock", () => { const s = C.nextHalf(new Date()); x.start = s; if (!x.mins) x.mins = 60; x.slot = null; load(); fill(); }, el("span", { className: "quiet" }, "Add a date"))];
+      const slots = C.slots(now); if (x.slot && !slots.some(s => C.same(s, x.slot))) slots.unshift(x.slot);
+      const by = el("input", { type: "datetime-local", value: x.by, onchange: () => { if (!by.value || C.isBy(by.value)) x.by = by.value; } });
+      const extra = more ? [option("Priority", x.kind, [["", "Not decided"], ["must", "Must be done"], ["nice", "Nice to get done"], ["low", "Low priority"], ["hold", "On hold"]], v => { x.kind = v; }), el("label", { className: "opt" }, el("span", {}, "Due by"), by),
+        w.d ? null : option("Pencil it in", JSON.stringify(x.slot), [["null", "No time"], ...slots.map(s => [JSON.stringify(s), C.slotName(s, now)])], v => { x.slot = JSON.parse(v); }),
+        el("div", { className: "opt" }, el("span", {}, ""), el("button", { type: "button", onclick: () => { if (x.kind === "hold") { warn("It's on hold. Change that first."); return; }
+          const t = Object.assign({}, x, { start: "", mins: w.d && !x.whole ? Math.max(0, g) : x.mins }), s = C.autoSchedule([...app.jobs().filter(o => o.id !== t.id), t], new Date(), [t.id]).starts.get(t.id); if (!s) { warn("No gap found that fits."); return; } Object.assign(x, { start: s, mins: t.mins, whole: false, until: "", rep: null, slot: null }); load(); fill(); } }, "Auto schedule")),
+        isNew ? null : el("div", { className: "opt" }, el("span", {}, ""), el("button", { type: "button", onclick: () => { d.close(); app.change(() => app.edit(was, { done: Date.now(), gone: true }), "One less thing"); } }, "Let it go"))].filter(Boolean) : [];
+      body.replaceChildren(...date, row("who", () => whoBox(x.who.filter(id => app.people().some(p => p.id === id)), v => { x.who = v; fill(); }), ...names(x)), place, ...(w.d ? [row("bell", () => alertBox(x.alerts, v => { x.alerts = v; fill(); }), x.alerts.length ? x.alerts.map(ahead).join(", ") + " before" : "Reminders off", x.alerts.length ? el("small", { className: "quiet" }, "Not switched on yet") : null)] : []), note,
+        row("more", () => { more = !more; fill(); }, more ? "Fewer options" : "Priority, deadline and more"), ...extra);
+      for (const t of body.querySelectorAll("textarea")) grow(t);
+      if (at) { const f = [...body.querySelectorAll("[aria-label]")].find(n => n.getAttribute("aria-label") === at); if (f) f.focus({ preventScroll: true }); }
+    }
+    const warn = t => { say.textContent = t; say.hidden = false; say.scrollIntoView({ block: "nearest" }); };
+    function save() {
+      x.text = x.text.replace(/\s+/g, " ").trim(); if (!x.text) { warn("Enter a description first."); text.focus(); return; }
+      if (w.d) {
+        const g = x.whole ? stamp(w.d2, "00:00") - stamp(w.d, "00:00") : gap(); if (g < 0) { warn("It ends before it starts."); return; } if (!x.whole && g > 10080) { warn("For more than 7 days, turn on All day."); return; }
+        x.start = w.d + "T" + (x.whole ? "00:00" : w.t); x.until = x.whole && g ? w.d2 : ""; x.mins = x.whole ? 0 : g; x.slot = null;
+        // A repeat starts on the first day that fits it, such as the Monday after a Sunday for "every weekday"
+        if (x.rep) { const n = C.runsOn(x), s = C.nextStart(Object.assign({}, x, { skip: [] }), w.d); if (!s) { warn("That repeat ends before it starts."); return; } x.start = s + x.start.slice(10); if (x.until) x.until = C.plus(s, n); }
+        x.alerts = x.rep || Date.parse(x.start) > now ? x.alerts : [];
+      } else Object.assign(x, { start: "", until: "", whole: false, rep: null, alerts: [] });
+      d.close(); const { id, mod, pos, made, ...values } = x;
+      app.change(() => { if (isNew) app.add(Object.assign(C.job(x.text, now, 0), values)); else if (apart) { app.edit(was, { skip: [...was.skip, day] }); app.add(Object.assign(C.job(x.text, now, 0), values)); } else app.edit(was, values); }, isNew ? "Added" : "Saved");
+    }
+    d.append(bar(back(leave, "✕"), (isNew ? "New " : "Change ") + (x.event ? "event" : "job"), el("button", { type: "button", className: "save", onclick: save }, "Save")), text, say, body);
+    fill(); document.body.append(d); d.showModal(); grow(text); for (const t of body.querySelectorAll("textarea")) grow(t); if (isNew) text.focus(); else d.querySelector(".tool").focus(); const orig = first();
+  }
+
+  /* The menu, and the people in Settings: tap one to change them */
+  function menu() {
+    const d = popup("menu", el("div", { className: "mtop" }, el("h2", {}, "Our family"), el("p", {}, ...app.people().map(p => { const o = dot(p.colour); o.title = p.name; return o; })), el("button", { type: "button", className: "outline", onclick: () => { d.close(); $("setBtn").click(); } }, "Settings")),
+      el("button", { type: "button", className: "line", onclick: () => { d.close(); $("helpBtn").click(); } }, "Help"), el("a", { className: "line", href: "../" }, "Back to Phone Apps"));
+    d.onclick = e => { if (e.target === d && e.clientX > d.getBoundingClientRect().right) d.close(); };   // a tap beside it closes it
+  }
+  function drawPeople() {
+    $("famPeople").replaceChildren(el("h3", {}, "People"), ...app.people().map(p => el("button", { type: "button", className: "line", onclick: () => person(p) }, dot(p.colour), el("span", {}, p.name), el("span", { className: "quiet" }, "›"))), el("button", { type: "button", className: "line", onclick: () => person() }, el("span", { className: "quiet" }, "+ Add person")));
+  }
+  function person(p) {
+    const list = app.people(), isNew = !p; let c = p ? p.colour : COLOURS.find(c => !list.some(o => o.colour === c)) || COLOURS[0];
+    const name = el("input", { value: p ? p.name : "", maxLength: 30, placeholder: "Name" }), say = el("p", { className: "warn", role: "alert", hidden: true }), d = el("dialog", { className: "fam page person" }), sw = el("div", { className: "swatches" }); name.setAttribute("aria-label", "Name");
+    const fill = () => sw.replaceChildren(...[...new Set([...COLOURS, c])].map(x => { const b = el("button", { type: "button", onclick: () => { c = x; fill(); } }); b.style.background = x; b.setAttribute("aria-label", "Colour " + x); b.setAttribute("aria-pressed", String(x === c)); return b; })); fill();
+    const save = () => { const n = name.value.trim(); if (!n) { say.textContent = "Enter a name first."; say.hidden = false; name.focus(); return; } d.close(); app.setPeople(isNew ? [...app.people(), { id: C.newId(), name: n, colour: c }] : app.people().map(o => o.id === p.id ? { id: p.id, name: n, colour: c } : o)); };
+    name.onkeydown = e => { if (e.key === "Enter") save(); }; d.onclose = () => d.remove();
+    d.append(bar(back(() => d.close(), "✕"), isNew ? "Add person" : "Change person", el("button", { type: "button", className: "save", onclick: save }, "Save")), say, el("div", { className: "fields" }, el("p", {}, "Name"), name, el("p", {}, "Colour"), sw,
+      isNew ? null : el("button", { type: "button", className: "act", onclick: () => ask(`Remove ${p.name}? Events only for them will show as All.`, [["No"], ["Yes", () => { d.close(); if (only === p.id) only = null; app.setPeople(app.people().filter(o => o.id !== p.id)); }]]) }, "Remove " + p.name)));
+    document.body.append(d); d.showModal(); if (isNew) name.focus();
+  }
+
+  function start(a) {
+    app = a; home = read(HOME) !== "no"; const bar = document.querySelector(".topbar"), n = document.querySelector("nav");
+    const jump = el("input", { type: "date", tabIndex: -1, onchange: () => { if (C.isDay(jump.value)) app.go(jump.value); } }); jump.setAttribute("aria-label", "Go to a date");
+    bar.prepend(Object.assign(tool("menu", "Menu", menu, "famMenu"), { hidden: true })); bar.querySelector("h1").after(el("button", { type: "button", id: "famTitle", hidden: true, onclick: () => { jump.value = app.day(); try { jump.showPicker(); } catch (e) { jump.focus(); } } })); bar.querySelector(".tools").before(el("span", { id: "famGo", hidden: true }, jump, tool("today", "Today", () => { away = 30; app.go(""); scrollTo(0, 0); }, "famToday"), tool("who", "Whose events", () => whoBox(only ? [only] : [], v => { only = v[0] || null; app.draw(); }, true), "famWho")));
+    for (const b of n.children) { b.dataset.short = b.id === "addBtn" ? "Add jobs" : b.dataset.sched === "list" ? "To do" : "Calendar"; b.addEventListener("click", () => go(false), true); }
+    const go = h => { home = h; write(HOME, h ? "yes" : "no"); }, h = el("button", { type: "button", id: "famHomeBtn", hidden: true, onclick: () => { go(true); app.draw(); scrollTo(0, 0); } }, "Home"); h.dataset.short = "Home"; h.dataset.sched = "home"; n.prepend(h);
+    document.querySelector("main").prepend(el("div", { id: "famHome", hidden: true }), el("div", { id: "famTabs", hidden: true }, ...[["agenda", "Agenda"], ["3", "3-day"], ["month", "Month"]].map(([v, t]) => el("button", { type: "button", value: v, onclick: () => { write(TAB, v); app.go(""); scrollTo(0, 0); } }, t)))); $("cal").append(el("div", { id: "famAgenda", hidden: true }));
+    const plus = el("button", { type: "button", id: "famAdd", hidden: true, onclick: () => edit(null, app.day()) }, icon("add")); plus.setAttribute("aria-label", "New event"); document.body.append(plus);
+  }
+  window.OrganizerFamily = { on, start, draw, view, colour, wanted, range: tab };
+})();

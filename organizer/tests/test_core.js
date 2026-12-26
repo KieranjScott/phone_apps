@@ -50,7 +50,7 @@ A.equal(both(D([j("a", now, { text: "x" })]), D([j("a", now, { text: "y" })])).j
 A.equal(both(D([j("a", now)]), D([], { a: now + 5 })).jobs.length, 0);
 let m = both(D([j("a", now + 9)]), D([], { a: now + 5 })); A.equal(m.jobs.length, 1); A.deepEqual(m.dels, {});
 A.deepEqual(both(D([]), D([], { old: now - 400 * 864e5, recent: now })).dels, { recent: now });
-A.deepEqual(C.cleanDoc(null), D([])); for (const bad of [{}, [], "x", { app: "organizer", v: 1 }, { app: "organizer", v: 2, jobs: [] }]) A.throws(() => C.cleanDoc(bad));
+A.deepEqual(C.cleanDoc(null), Object.assign(D([]), { people: { mod: 0, list: [] } })); for (const bad of [{}, [], "x", { app: "organizer", v: 1 }, { app: "organizer", v: 2, jobs: [] }]) A.throws(() => C.cleanDoc(bad));
 // A list saved before jobs had places keeps its order
 A.deepEqual(C.clean(["z", "m", "a"].map(id => { const x = j(id, 1); delete x.pos; return x; })).map(x => x.id), ["z", "m", "a"]);
 // Durations: none is zero; junk is zero; a device on a version without them can't wipe one
@@ -86,4 +86,18 @@ A.deepEqual(auto([J("long", { slot: { d: M, p: "am" }, mins: 300 }), J("due", { 
 A.deepEqual(auto([J("wk", { slot: { d: "2027-01-03", p: "week" } }), J("slipped", { slot: { d: T, p: "am" } })]), [{ wk: "2026-12-28T08:00", slipped: T + "T15:30" }, []]);
 A.deepEqual(auto([J("asap", { slot: { d: "", p: "now" } })], null, new Date(2026, 11, 26, 21, 10)), [{ asap: M + "T08:00" }, []]);
 const one = J("one"); A.deepEqual(auto([one, J("x", { slot: { d: "", p: "now" } })], [one.id]), [{ one: T + "T15:30" }, []]);
+// The family calendar. Repeats, from Sunday 27 December 2026 (M)
+const days = (rep, n, more) => { const x = Object.assign(J("r", { start: M + "T08:00", mins: 60 }), { rep: Object.assign({ n: 1, days: [], to: "" }, rep) }, more), out = []; let d = M; while (out.length < n) { d = C.nextStart(C.clean([x])[0], d); if (!d) break; out.push(d.slice(2)); d = C.plus(d, 1); } return out.join(" "); };
+A.equal(days({ u: "day", n: 5 }, 3), "26-12-27 27-01-01 27-01-06"); A.equal(days({ u: "weekday" }, 6), "26-12-28 26-12-29 26-12-30 26-12-31 27-01-01 27-01-04"); A.equal(days({ u: "weekday", n: 2 }, 4, { start: "2026-12-28T08:00" }), "26-12-28 26-12-30 27-01-01 27-01-05");
+A.equal(days({ u: "week" }, 3), "26-12-27 27-01-03 27-01-10"); A.equal(days({ u: "week", n: 2, days: [2, 0] }, 4), "26-12-27 27-01-05 27-01-10 27-01-19"); A.equal(days({ u: "month" }, 3), "26-12-27 27-01-27 27-02-27"); A.equal(days({ u: "month" }, 3, { start: "2026-12-31T08:00" }), "26-12-31 27-01-31 27-03-31");
+A.equal(days({ u: "monthn" }, 3), "26-12-27 27-01-24 27-02-28"); A.equal(days({ u: "year" }, 2), "26-12-27 27-12-27"); A.equal(days({ u: "yearn" }, 2), "26-12-27 27-12-26"); A.equal(days({ u: "day", to: "2026-12-28" }, 9), "26-12-27 26-12-28"); A.equal(days({ u: "day" }, 2, { skip: ["2026-12-28"] }), "26-12-27 26-12-29");
+A.equal(C.repName({ n: 2, u: "week", days: [], to: "" }, M), "Every other week on Sun"); A.equal(C.repName({ n: 5, u: "day", days: [], to: "" }, M), "Every 5th day"); A.equal(C.repName({ n: 1, u: "yearn", days: [], to: "" }, M), "Every year on the 4th Sunday in December");
+// Several days: all day until a date, or past midnight; on each day once, all-day first
+const trip = J("trip", { start: M + "T00:00", whole: true, until: "2026-12-29" }), late = J("late", { start: T + "T23:00", mins: 120 }), noon = J("noon", { start: M + "T12:00" });
+A.deepEqual(C.eventsOn([noon, late, trip], M).map(e => e.job.text + e.k), ["trip0", "late1", "noon0"]); A.equal(C.eventsOn([trip], "2026-12-29").length, 1); A.equal(C.eventsOn([trip], "2026-12-30").length, 0); A.deepEqual(C.dayBlocks([late, trip], M).map(b => [b.from, b.to]), [[0, 60]]);
+// Calendar events stay out of List; junk is dropped; a device on a version without these can't wipe them; the newest people win
+A.equal(C.plan([J("e", { event: true, start: M + "T08:00" })], sat).length, 0);
+{ const x = C.clean([J("x", { start: M + "T08:00", rep: { n: 0, u: "day" }, who: [1, "a", "a"], alerts: [60, 7, 60], until: "2026-12-29", note: 4 })])[0]; A.deepEqual([x.rep, x.who, x.alerts, x.until, x.note], [null, ["a"], [60], "", ""]); }
+{ const x = C.clean([j("f", now, { start: M + "T08:00", who: ["a"], by: M + "T09:00" })])[0], y = Object.assign({}, x); for (const k of ["whole", "until", "rep", "skip", "who", "where", "note", "alerts", "event"]) delete y[k]; for (const k of [[x, y], [y, x]]) { const r = k.map(o => ({ jobs: [o], dels: {} })), old = JSON.stringify(y) > JSON.stringify(x); A.ok(!old); A.deepEqual(C.merge(r[0], r[1], now).jobs[0].who, ["a"]); } }
+{ const p = (mod, name) => ({ jobs: [], dels: {}, people: { mod, list: [{ id: "1", name, colour: "#112233" }] } }); A.equal(both(p(1, "Old"), p(2, "New")).people.list[0].name, "New"); A.equal(C.cleanPeople({ list: [{ id: "1", name: "x", colour: "red;" }] }).list.length, 0); }
 console.log("core: all passed");

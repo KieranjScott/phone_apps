@@ -1,0 +1,97 @@
+/* Family calendar page style, loaded after organizer.css only when it's chosen in Settings. Its screens are in family.js.
+   Kieran asked for these colours (standard 1.1.8), so the family finds it familiar. They're all listed here. */
+:root { --bar: #0079b8; --bar-text: #fff; --link: light-dark(#0079b8, #5cc0f0); --act: light-dark(#00796b, #4db6a5); --today: light-dark(#e6f3fa, #14303f); --head: light-dark(#cfe8f4, #1b4256); --line: light-dark(#bdbdbd, #4a4a4a); --ink: light-dark(#3c3838, #ececec); --muted: light-dark(#666, #aaa); --page: light-dark(#fff, #161616); }
+body { padding: 0 0 150px; background: var(--page); color: var(--ink); }
+[data-look] button, [data-look] select, [data-look] input { color: inherit; }
+main > section, #cal, #doneArea, #syncArea { padding: 0 14px; }
+#alert { padding: 0 14px; }
+
+/* Blue bar at the top, pages along the bottom */
+.topbar { position: sticky; top: 0; z-index: 6; margin: 0; padding: 2px 6px; gap: 0; background: var(--bar); color: var(--bar-text); }
+.topbar > a, .topbar .tools { display: none; }   /* both are in the menu */
+.topbar button, .bar button { border: 0; background: none; color: inherit; }
+.topbar .icon { width: 40px; }
+#famTitle { flex: 1; min-width: 0; padding: 0 14px; text-align: left; font-size: 1.15rem; font-weight: 700; white-space: nowrap; }
+.topbar #appVersionTop { align-self: flex-start; margin: -11px 0 3px 14px; color: inherit !important; opacity: .85; }
+#famTitle { align-self: flex-start; }
+#famTitle:disabled { color: inherit; }
+#famGo { display: flex; position: relative; }
+#famGo input { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
+.tool { width: 42px; min-height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 1.4rem; }
+.tool.lit { background: rgb(255 255 255 / .3); border-radius: 8px; }
+.ico { width: 25px; height: 25px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; margin: 0 auto; max-width: 640px; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); gap: 0; background: var(--page); border-top: 1px solid var(--line); }
+nav button, nav button[aria-current] { white-space: nowrap; min-height: 52px; padding: 0 2px; border: 0; background: none; outline: 0; font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+nav button[aria-current] { color: var(--link); box-shadow: inset 0 3px var(--link); }
+#famHomeBtn { order: 0; } nav [data-sched=calendar] { order: 1; } nav [data-sched=list] { order: 2; } #addBtn { order: 3; }
+nav button:not(#addBtn) { font-size: 0; } nav button:not(#addBtn)::after { content: attr(data-short); font-size: 0.85rem; }
+#toast { bottom: 76px; background: var(--page); }
+.fam-home main > section, .fam-home #cal { display: none; }
+#dump { padding-top: 12px; }
+
+/* Calendar tabs, agenda and the round + */
+#famTabs { display: flex; position: sticky; top: 56px; z-index: 5; background: var(--bar); color: var(--bar-text); }
+#famTabs button { flex: 1; border: 0; background: none; color: inherit; font-weight: 600; text-transform: uppercase; }
+#famTabs button[aria-pressed=true] { box-shadow: inset 0 -4px var(--bar-text); }
+#famAdd { position: fixed; right: max(18px, calc(50% - 302px)); bottom: 82px; z-index: 4; width: 60px; height: 60px; padding: 0; border: 0; border-radius: 50%; background: var(--bar); color: var(--bar-text); box-shadow: 0 3px 8px rgb(0 0 0 / .4); display: flex; align-items: center; justify-content: center; }
+.fam-cal #plan { padding: 0; } .fam-cal #cal { padding: 0; } .fam-cal #cal > .chev, .fam-cal .calnav { margin: 0; padding: 0 10px; } .fam-cal .calnav #calName { display: none; }
+.fam-cal #cal > .chev { min-height: 44px; } .fam-cal #calGrid { margin: 0 6px; }
+.fam-cal #doneArea, .fam-agenda #trayBtn, .fam-agenda #tray, .fam-agenda .calnav { display: none; }
+.day { border-bottom: 2px solid var(--line); }
+.dayhead { display: flex; gap: 14px; width: 100%; min-height: 44px; align-items: center; padding: 0 12px; border: 0; background: light-dark(#f4f4f4, #232323); font-weight: 700; text-align: left; }
+.dayhead .t { flex: 0 0 72px; text-align: right; } .dayhead b { color: var(--link); }
+.day.today { background: var(--today); } .today .dayhead { background: var(--head); }
+.ev { display: flex; gap: 14px; width: 100%; padding: 7px 12px; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; font-size: 1.05rem; }
+.ev .t { flex: 0 0 72px; text-align: right; white-space: nowrap; } .ev .t > *, .ev .n > * { display: block; }
+.ev .n { flex: 1; min-width: 0; } .ev .n b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.who { display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; } .dot { flex: none; width: 15px; height: 15px; border-radius: 50%; }
+.older { display: block; margin: 0 auto; border: 0; background: none; color: var(--link) !important; font-weight: 600; }
+
+/* Home */
+#famHome { background: var(--head); display: grid; gap: 8px; padding-bottom: 8px; }
+.card { background: var(--page); padding: 10px 14px 12px; }
+.cardhead { display: flex; align-items: center; gap: 12px; width: 100%; padding: 0; border: 0; background: none; color: var(--link) !important; font-size: 1.4rem; font-weight: 600; text-align: left; }
+.round { display: flex; padding: 6px; border-radius: 50%; background: var(--bar); color: var(--bar-text); }
+.card h3 { margin: 6px 0 0 49px; font-size: 1.25rem; font-weight: 400; color: var(--link); } .card p { margin: 2px 0 2px 49px; }
+.up { display: flex; align-items: center; gap: 10px; width: calc(100% - 49px); margin-left: 49px; padding: 0; border: 0; background: none; text-align: left; font-size: 1.05rem; }
+.up .t { flex: 0 0 68px; } .up .dots { display: flex; gap: 3px; } .up .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* An event: a whole page, one row a setting */
+dialog.fam { color: var(--ink); background: var(--page); border: 0; }
+dialog.page { position: fixed; inset: 0; width: 100%; max-width: 640px; height: 100dvh; max-height: none; margin: 0 auto; padding: 0 0 30px; }
+.bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; padding: 6px 6px; background: var(--bar); color: var(--bar-text); }
+.bar h2 { flex: 1; margin: 0 0 0 14px; font-size: 1.2rem; } .bar .save { font-weight: 700; text-transform: uppercase; }
+dialog.page textarea { resize: none; overflow: hidden; margin: 0; border: 0; background: none; color: inherit; font-weight: 600; min-height: 44px; }
+dialog.page textarea::placeholder { color: var(--muted); }
+dialog.page .name { margin: 0; padding: 14px 16px; font-size: 1.25rem; font-weight: 600; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+dialog.page > .warn { padding: 6px 16px; margin: 0; }
+.line { display: flex; align-items: center; gap: 22px; width: 100%; min-height: 52px; padding: 4px 16px; border: 0; background: none; text-align: left; font-size: 1.1rem; font-weight: 600; }
+.line > :nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; } .line textarea { padding: 10px 0; } .line small { display: block; font-weight: 400; }
+button.line, div.line { border-top: 1px solid var(--line); } .name + .line { border-top: 0; }
+.line p { white-space: pre-wrap; margin: 4px 0; } .line .ico { color: var(--muted); }
+.when { display: flex; justify-content: space-between; margin: 0; padding: 0 16px 0 63px; font-size: 1.1rem; font-weight: 600; }
+/* The phone's own date and time pickers, under words in the app's style: the box itself is there but can't be seen */
+.over { position: relative; display: flex; align-items: center; min-height: 44px; } .over input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; max-width: none; padding: 0; margin: 0; border: 0; opacity: 0; }
+.over input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; }
+.over:focus-within { outline: 2px solid Highlight; outline-offset: 2px; }
+.long { display: flex; justify-content: space-between; align-items: center; margin: 0; padding: 0 16px 8px 63px; min-height: 32px; color: var(--muted); } .long span { margin-left: auto; } .long .act { padding: 0; }
+.opt { display: flex; align-items: center; gap: 10px; padding: 4px 16px 4px 63px; } .opt > span { flex: 0 0 92px; } .opt select, .opt input, .opt button { flex: 1; min-width: 0; margin: 0; }
+.switch { appearance: none; width: 48px !important; height: 26px !important; border-radius: 13px; background: var(--line); position: relative; } .switch::after { content: ""; position: absolute; left: 2px; top: 2px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .4); } .switch:checked { background: var(--act); } .switch:checked::after { left: 24px; }
+.switch:focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
+
+/* Pop-ups */
+dialog.pop { width: min(420px, calc(100% - 40px)); padding: 14px 18px 8px; border-radius: 4px; box-shadow: 0 8px 30px rgb(0 0 0 / .5); } dialog.fam::backdrop { background: rgb(0 0 0 / .55); }
+.pop.tall[open] { display: flex; flex-direction: column; } .tall .body { overflow-y: auto; min-height: 0; }
+.acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 6px; } .ask .acts { justify-content: flex-end; } .ask p { font-size: 1.1rem; font-weight: 600; margin: 8px 0 14px; }
+.act { border: 0; background: none; color: var(--act) !important; font-weight: 700; text-transform: uppercase; }
+.ticks label { display: flex; align-items: center; gap: 10px; min-height: 46px; border-bottom: 1px solid var(--line); font-size: 1.1rem; font-weight: 600; } .ticks label:last-child { border: 0; } .ticks label > span:not(.dot) { flex: 1; } .ticks input { accent-color: var(--act); }
+.swrow { display: flex; align-items: center; justify-content: space-between; min-height: 44px; font-size: 1.1rem; }
+.sentence { font-size: 1.15rem; font-weight: 600; } .part { min-height: 40px; padding: 0 2px; border: 0; background: none; color: var(--link) !important; font-weight: 600; text-decoration: underline; text-align: left; } .part[aria-pressed=true] { font-weight: 800; }
+.picks button { display: block; width: 100%; min-height: 46px; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; font-size: 1.1rem; } .picks button[aria-pressed=true] { font-weight: 800; }
+.until { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 50px; } .until input { min-height: 44px; }
+.menu.pop { position: fixed; inset: 0 auto 0 0; width: 78%; max-width: 340px; height: 100dvh; max-height: none; margin: 0; padding: 0; border-radius: 0; background: var(--today); } .mtop { padding: 26px 16px 18px; background: var(--page); border-bottom: 1px solid var(--line); }
+.mtop h2 { margin: 0; font-size: 1.4rem; color: var(--link); } .mtop p { display: flex; gap: 8px; min-height: 22px; margin: 10px 0; } .mtop .dot { width: 22px; height: 22px; }
+.outline { border: 1.5px solid var(--link); border-radius: 6px; background: none; color: var(--link) !important; font-weight: 700; } .menu .line { border: 0; color: inherit; text-decoration: none; }
+#famPeople .line { gap: 12px; padding: 4px 6px; } #famPeople .line > :nth-child(2) { flex: 1; } #famPeople .line > .dot { width: 20px; height: 20px; flex: none; } #famPeople .line:last-child span { flex: 1; }
+.fields { padding: 10px 16px; } .fields p { margin: 12px 0 4px; font-weight: 600; } .fields input { width: 100%; min-height: 46px; padding: 0 10px; } .fields .act { margin-top: 26px; padding: 0; }
+.swatches { display: flex; flex-wrap: wrap; gap: 12px; } .swatches button { width: 46px; min-height: 46px; padding: 0; border: 3px solid var(--page); border-radius: 50%; } .swatches button[aria-pressed=true] { outline: 3px solid var(--ink); }

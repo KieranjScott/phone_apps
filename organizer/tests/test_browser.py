@@ -163,7 +163,7 @@ with sync_playwright() as p:
     pg.locator("#planList .words", has_text="Sort the shed").click(); pg.get_by_label("Low priority").check(); pg.click("#jCloseTop"); assert "Low priority" in pg.inner_text("#planList"); pg.click("nav [data-sched=calendar]"); assert pg.locator(".block").count() == 1; pg.click("nav [data-sched=list]")
     pg.locator("#planList .words", has_text="Sort the shed").click(); pg.click("#jStartClear"); pg.get_by_label("Not decided").check(); pg.click("#jCloseTop")
     # Settings and help open, and their Close stays in reach at the bottom of a scroll
-    pg.set_viewport_size({"width": 360, "height": 560}); shot("16_narrow"); assert pg.evaluate("new Set([...document.querySelectorAll('nav button')].map(b => b.offsetTop)).size") == 1 and pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    pg.set_viewport_size({"width": 360, "height": 560}); shot("16_narrow"); assert pg.evaluate("new Set([...document.querySelectorAll('nav button:not([hidden])')].map(b => b.offsetTop)).size") == 1 and pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
     pg.click("#helpBtn"); shot("17_help"); pg.evaluate("helpBox.scrollTop = 9999"); pg.click("#hClose"); pg.click("#setBtn"); shot("18_settings"); pg.evaluate("syncBox.scrollTop = 9999"); pg.click("#sClose"); assert not pg.locator("dialog[open]").count(); pg.set_viewport_size({"width": 390, "height": 844})
     # Done, shown, put back
     pg.locator("section:visible").get_by_label("Done: Wash the car").click(); assert "Wash the car" not in words("#planList")

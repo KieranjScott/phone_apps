@@ -2,12 +2,13 @@
 // them: your voice while the microphone is on (see speak.js), and the list itself if you turn on Google Drive sync (see sync.js).
 (function () {
   "use strict";
-  const C = window.OrganizerCore, KEY = "organizer.jobs.v1", DELS = "organizer.dels.v1", DRAFT = "organizer.draft", VIEW = "organizer.view", SIZE = "organizer.size", SCHED = "organizer.schedule", RANGE = "organizer.range", MORE = "organizer.more", MINS = "organizer.mins";
+  const C = window.OrganizerCore, KEY = "organizer.jobs.v1", DELS = "organizer.dels.v1", DRAFT = "organizer.draft", VIEW = "organizer.view", SIZE = "organizer.size", SCHED = "organizer.schedule", RANGE = "organizer.range", MORE = "organizer.more", MINS = "organizer.mins", PEOPLE = "organizer.people";
   const $ = id => document.getElementById(id);
   const read = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const write = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } };
   const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k != null)); return n; };
-  let jobs = load(), dels = loadDels(), openId = "", before = null, timer = 0, dragging = false;
+  const F = window.OrganizerFamily;   // the family calendar page style (family.js)
+  let jobs = load(), dels = loadDels(), people = loadPeople(), openId = "", before = null, timer = 0, dragging = false;
 
   function warn(text) { $("alert").textContent = text; $("alert").hidden = !text; }
   function load() {
@@ -16,6 +17,8 @@
     catch (e) { write(KEY + ".damaged", raw); warn("Error: the saved list couldn't be read. A copy has been kept, and a new list started."); return []; }
   }
   function loadDels() { try { return C.cleanDels(JSON.parse(read(DELS))); } catch (e) { return {}; } }
+  function loadPeople() { try { return C.cleanPeople(JSON.parse(read(PEOPLE))); } catch (e) { return C.cleanPeople(); } }
+  function setPeople(list) { people = C.cleanPeople({ mod: Math.max(Date.now(), people.mod + 1), list }); write(PEOPLE, JSON.stringify(people)); draw(); Sync.soon(); }
   function save() { warn(write(DELS, JSON.stringify(dels)) && write(KEY, JSON.stringify(jobs)) ? "" : "Error: Chrome couldn't save that. Copy anything important before closing this page."); }
   // Every change goes through here, so every change can be undone.
   // Undo puts back only the jobs that change touched, as others may have arrived from another device since.
@@ -42,10 +45,13 @@
     const now = new Date(), w = C.warning(j, now), bits = [];
     if (!j.done) {
       if (j.kind || j.by) bits.push(({ must: "Must be done", nice: "Nice to get done", low: "Low priority", hold: "On hold", "": "Due" })[j.kind] + (j.by ? (["low", "hold"].includes(j.kind) ? ", due by " : " by ") + C.byName(j.by, now) : ""));
-      if (j.start) bits.unshift("Start " + C.byName(j.start, now));
+      if (j.start) bits.unshift("Start " + C.startName(j, now)); if (j.rep) bits.push(C.repName(j.rep, j.start.slice(0, 10)));
       if (j.mins) bits.push(C.lengthName(j.mins));
     }
-    const tick = el("input", { type: "checkbox", checked: !!j.done, onchange: () => change(() => edit(j, { done: j.done ? 0 : Date.now(), gone: false }), j.done ? "Put back" : "Done") });
+    const tick = el("input", { type: "checkbox", checked: !!j.done, onchange: () => {
+      const next = !j.done && j.rep ? C.nextStart(j, C.plus(j.start.slice(0, 10), 1)) : "";   // a repeating job moves on to its next day
+      if (next) change(() => edit(j, { start: next + j.start.slice(10), until: j.until ? C.plus(next, C.runsOn(j)) : "" }), "Done. Next: " + C.dayName(next));
+      else change(() => edit(j, { done: j.done ? 0 : Date.now(), gone: false }), j.done ? "Put back" : "Done"); } });
     tick.setAttribute("aria-label", "Done: " + j.text);
     const li = el("li", { className: j.done ? "done" : "" }, el("label", { className: "tick" }, tick),
       el("button", { type: "button", className: "words", onclick: () => show(j) }, el("span", { className: "name" }, j.text),
@@ -122,7 +128,7 @@
     box.scrollTop += Math.max(0, Math.min(hidden, room));   // but never so far that the chevron itself goes under the job's name
   }
   $("jPush").onclick = () => push($("jSlots").hidden);
-  function show(j) { openId = j.id; hideToast(); push(false); editing(false); $("jAutoNote").textContent = ""; fill(); $("job").showModal(); $("job").scrollTop = 0; $("jClose").focus(); }
+  function show(j, d) { if (F.on()) { hideToast(); F.view(j, d); return; } openId = j.id; hideToast(); push(false); editing(false); $("jAutoNote").textContent = ""; fill(); $("job").showModal(); $("job").scrollTop = 0; $("jClose").focus(); }
   function fill() {
     const j = current(), now = new Date(); if (!j) { $("job").close(); return; }
     $("jobTitle").textContent = $("jText").value = j.text; $("jBy").value = j.by; $("jStart").value = j.start;
@@ -144,7 +150,8 @@
   for (const r of document.getElementsByName("kind")) r.onchange = () => { change(() => edit(current(), { kind: r.value })); };
   $("jBy").onchange = e => { const v = e.target.value; if (!v || C.isBy(v)) change(() => edit(current(), { by: v })); };
   // A start time replaces a rough time, and the other way round.
-  const startAt = (j, v) => edit(j, v ? { start: v, slot: null } : { start: "" });
+  const startAt = (j, v) => { const x = jobs.find(o => o.id === j.id), n = x && x.start ? C.runsOn(x) : 0;
+    edit(j, v ? { start: v, slot: null, until: x && x.until ? C.plus(v.slice(0, 10), n) : "" } : { start: "", whole: false, until: "", rep: null, skip: [], alerts: [] }); };
   $("jStart").onchange = e => { const v = e.target.value; if (!v || C.isBy(v)) { change(() => startAt(current(), v)); if (v) $("jPushText").textContent = "Pencil it in…"; } };
   $("jAuto").onclick = () => { if (current().kind === "hold") { $("jAutoNote").textContent = "It's on hold. Change that first."; return; }
     const j = current(), start = C.autoSchedule(jobs, new Date(), [j.id]).starts.get(j.id);
@@ -164,13 +171,14 @@
   const wide = matchMedia("(min-width: 900px)");
   // chosen: what Settings says. peek: one day opened from the month, until ‹ Month.
   let peek = false;
-  const chosen = () => C.RANGES.includes(read(RANGE)) ? read(RANGE) : wide.matches ? "7" : "1", range = () => peek ? "1" : chosen();
+  const chosen = () => C.RANGES.includes(read(RANGE)) ? read(RANGE) : wide.matches ? "7" : "1", range = () => peek ? "1" : F.on() ? F.range() : chosen();
   function calendar(now, showing) {
     const on = read(SCHED) === "calendar", today = C.ymd(now), span = range();
     $("calRange").value = chosen(); $("calUp").hidden = !peek;
     $("planList").hidden = on; $("cal").hidden = !on; document.body.classList.toggle("week", on && showing && wide.matches && span !== "1");
-    if (!on || !showing) { $("calGrid").replaceChildren(); return; }
-    const days = C.daysShown(calDay || today, span), many = days.length > 1, open = jobs.filter(C.live);
+    F.draw(on && showing); $("calGrid").hidden = F.on() && F.range() === "agenda" && !peek;
+    if (!on || !showing || $("calGrid").hidden) { $("calGrid").replaceChildren(); return; }
+    const days = C.daysShown(calDay || today, span), many = days.length > 1, open = jobs.filter(j => C.live(j) && F.wanted(j));
     $("calName").textContent = span === "month" ? C.monthName(calDay || today) : many ? C.dayName(days[0]) + " to " + C.dayName(days[days.length - 1]) : C.dayName(days[0]) + (days[0] === today ? " (today)" : "");
 
     const loose = C.plan(jobs, now).flatMap(s => s.jobs).filter(j => !j.start && C.live(j)), pick = open.find(j => j.id === placing);
@@ -181,7 +189,7 @@
 
     if (span === "month") { month(days, today, open); return; }
     // 6 am to 11 pm, stretched if anything falls outside that.
-    const blocks = days.map(d => C.dayBlocks(jobs, d)), dues = days.map(d => open.filter(j => !j.start && j.by.slice(0, 10) === d));
+    const blocks = days.map(d => C.dayBlocks(open, d)), wholes = days.map(d => C.eventsOn(open, d).filter(e => e.job.whole)), dues = days.map(d => open.filter(j => !j.start && j.by.slice(0, 10) === d));
     const marks = [...blocks.flat().flatMap(b => [b.from, b.to]), ...dues.flat().map(j => C.minutes(j.by))];
     first = Math.min(6, ...marks.map(m => Math.floor(m / 60))); const end = Math.max(23, ...marks.map(m => Math.ceil(m / 60)));
     const y = m => (m / 60 - first) * HOUR + "px", tall = (end - first) * HOUR + "px", grid = $("calGrid");
@@ -198,16 +206,17 @@
       if (d === today) { const n = el("div", { className: "nowline" }); n.style.top = y(now.getHours() * 60 + now.getMinutes()); col.append(n); }
       return col;
     });
-    grid.replaceChildren(...(many ? [el("span"), ...days.map(d => el("div", { className: "calhead" + (d === today ? " today" : "") }, tight ? C.dayName(d).replace(/ \w+$/, "") : C.dayName(d)))] : []), times, ...cols);
+    grid.replaceChildren(...(many ? [el("span"), ...days.map(d => el("div", { className: "calhead" + (d === today ? " today" : "") }, tight ? C.dayName(d).replace(/ \w+$/, "") : C.dayName(d)))] : []),
+      ...(wholes.some(w => w.length) ? [el("span"), ...wholes.map(w => el("div", { className: "allday" }, ...w.map(e => { const b = el("button", { type: "button", onclick: () => show(e.job, e.day) }, e.job.text); b.style.borderLeftColor = F.colour(e.job); return b; })))] : []), times, ...cols);
   }
   // A month: each day lists its first few jobs. Tapping a day opens it, still holding any job you're placing.
   function month(days, today, open) {
     const MOST = 3, grid = $("calGrid"), shown = (calDay || today).slice(0, 7);
     grid.className = "month"; grid.style.gridTemplateColumns = "repeat(7, minmax(0, 1fr))";
     grid.replaceChildren(...days.slice(0, 7).map(d => el("div", { className: "calhead" }, C.dayName(d).slice(0, 3))), ...days.map(d => {
-      const time = j => j.start || j.by, list = open.filter(j => time(j).slice(0, 10) === d).sort((a, b) => time(a).localeCompare(time(b)) || C.byPos(a, b));
+      const time = j => j.start || j.by, list = [...C.eventsOn(open, d).map(e => e.job), ...open.filter(j => !j.start && j.by.slice(0, 10) === d)].map((j, i) => [j, i]).sort(([a, x], [b, y]) => (a.start && b.start ? 0 : time(a).slice(11).localeCompare(time(b).slice(11))) || x - y).map(x => x[0]);
       const cell = el("button", { type: "button", className: "monthday" + (d === today ? " today" : "") + (d.slice(0, 7) === shown ? "" : " other"), onclick: () => { calDay = d; peek = true; draw(); scrollTo(0, 0); } },
-        el("span", { className: "num" }, String(+d.slice(8))), ...list.slice(0, list.length > MOST ? MOST - 1 : MOST).map(j => el("span", { className: "item" + (j.start ? "" : " deadline") + (j.kind === "must" ? " must" : "") }, j.text)),
+        el("span", { className: "num" }, String(+d.slice(8))), ...list.slice(0, list.length > MOST ? MOST - 1 : MOST).map(j => { const x = el("span", { className: "item" + (j.start ? "" : " deadline") + (j.kind === "must" ? " must" : "") }, j.text); if (j.start) x.style.borderLeftColor = F.colour(j); return x; }),
         list.length > MOST ? el("span", { className: "more" }, `+${list.length - MOST + 1} more`) : null);
       cell.setAttribute("aria-label", `${C.dayName(d)}, ${list.length} ${list.length === 1 ? "job" : "jobs"}`); return cell;
     }));
@@ -216,9 +225,9 @@
   const when = (col, y, step) => C.at(col.dataset.day, Math.floor(((y - col.getBoundingClientRect().top) / HOUR + first) * 60 / step + 1e-6) * step);
   function block(b, y) {
     const j = b.job, w = C.warning(j, new Date()), time = C.clock(+j.start.slice(11, 13), +j.start.slice(14));
-    const words = el("button", { type: "button", className: "words", onclick: () => show(j) }, j.text, el("span", { className: "quiet" }, ` ${time}${j.mins ? ", " + C.lengthName(j.mins) : ""}`), w ? el("span", { className: "warn" }, " " + w) : null);
+    const words = el("button", { type: "button", className: "words", onclick: () => show(j, b.day) }, j.text, el("span", { className: "quiet" }, ` ${time}${j.mins ? ", " + C.lengthName(j.mins) : ""}`), w ? el("span", { className: "warn" }, " " + w) : null);
     const grip = el("button", { type: "button", className: "grip" }, "≡"); grip.setAttribute("aria-label", "Move: " + j.text);
-    const box = el("div", { className: "block" + (j.kind === "must" ? " must" : "") }, words, grip); box.dataset.id = j.id;
+    const box = el("div", { className: "block" + (j.kind === "must" ? " must" : "") }, words, j.rep || b.k ? null : grip); box.dataset.id = j.id; box.style.borderLeftColor = F.colour(j);   // a repeating one is moved by opening it
     box.style.top = y(b.from); box.style.height = (b.to - b.from) / 60 * HOUR - 2 + "px"; box.style.left = b.lane / b.lanes * 100 + "%"; box.style.width = 100 / b.lanes + "%";
     // Drag ≡ up, down or to another day; or press the arrow keys on it.
     let from = 0, to = "";
@@ -309,16 +318,16 @@
   for (const b of document.querySelectorAll("nav button")) b.onclick = () => { if (b.id === "addBtn" && adding()) { addJobs(); return; } S.stop(); write(VIEW, b.dataset.view); if (b.dataset.sched) write(SCHED, b.dataset.sched); placing = ""; peek = false; calDay = ""; draw(); scrollTo(0, 0); };
   $("showDone").onchange = draw;
   for (const r of document.getElementsByName("size")) { r.checked = r.value === (read(SIZE) === "compact" ? "compact" : "standard"); r.onchange = () => { write(SIZE, r.value); draw(); }; }
-  $("setStyle").value = window.OrganizerStyle.get(); $("setStyle").onchange = e => window.OrganizerStyle.set(e.target.value);   // applied at once (style.js)
+  $("setStyle").value = window.OrganizerStyle.get(); $("setStyle").onchange = e => { window.OrganizerStyle.set(e.target.value); draw(); };   // applied at once (style.js)
   // The same list open in another tab: take its changes. Coming back later: redraw, as "tonight" may have moved on.
-  addEventListener("storage", e => { if (e.key === KEY) { jobs = load(); dels = loadDels(); hideToast(); draw(); if (openId) fill(); } });
+  addEventListener("storage", e => { if (e.key === PEOPLE) { people = loadPeople(); draw(); } if (e.key === KEY) { jobs = load(); dels = loadDels(); hideToast(); draw(); if (openId) fill(); } });
   document.addEventListener("visibilitychange", () => { if (document.hidden) S.stop("Stopped listening when you left the page."); else draw(); });
   setInterval(draw, 60e3);
 
   // Google Drive sync (sync.js does the work; this is what you see of it).
   const Sync = window.OrganizerSync; let state = "";
-  Sync.get = () => ({ jobs, dels });
-  Sync.apply = d => { if (C.sameDoc(d, { jobs, dels })) return; jobs = d.jobs; dels = d.dels; save(); if (openId && !current()) $("job").close(); draw(); };
+  Sync.get = () => ({ jobs, dels, people });
+  Sync.apply = d => { if (C.sameDoc(d, { jobs, dels, people })) return; jobs = d.jobs; dels = d.dels; people = d.people; write(PEOPLE, JSON.stringify(people)); save(); if (openId && !current()) $("job").close(); draw(); };
   Sync.onstate = (s, message) => {
     state = s; const t = new Date().toLocaleTimeString("en-NZ", { hour: "numeric", minute: "2-digit" });
     $("syncText").textContent = { off: "This list is only on this device.", busy: "Syncing…", ok: "Synced at " + t + "." }[s] || message;
@@ -337,12 +346,14 @@
   // Look for changes on opening, on coming back, and each minute while it's on screen. Send any waiting on the way out.
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) { Sync.flush(); return; }
-    if (!openId && !$("syncBox").open && !$("box").value.trim() && Sync.auto()) return;
+    if (!openId && !document.querySelector("dialog[open]") && !$("box").value.trim() && Sync.auto()) return;
     Sync.run();
   });
   setInterval(() => { if (!document.hidden && state === "ok") Sync.run(); }, 60e3);
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});   // ask Chrome not to clear the list when space is short
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("../sw.js", { scope: "../" }).catch(() => {});   // the site's own, so updates load fresh
+  F.start({ jobs: () => jobs, people: () => people.list, setPeople, change, edit, draw, hint: hideToast,
+    add: j => { j.pos = C.endPos(jobs); jobs.push(j); }, remove: id => { jobs = jobs.filter(j => j.id !== id); }, day: () => calDay || C.ymd(new Date()), go: d => { calDay = d; peek = false; draw(); } });
   draw();
   const back = Sync.finish();
   if (back && back !== "ok") Sync.onstate(Sync.cfg.on ? "signin" : "off", back);

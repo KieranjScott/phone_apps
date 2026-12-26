@@ -1,5 +1,6 @@
 // Page style, chosen in Settings and kept on this device: Original (organizer.css alone) or Compact, which puts
-// Bootstrap's stylesheet under organizer.css and compact.css over it. Original loads nothing extra.
+// Bootstrap's stylesheet under organizer.css and compact.css over it,
+// or Family calendar, which puts family.css over organizer.css (its screens are in family.js). Original loads nothing extra.
 (function () {
   "use strict";
   const KEY = "organizer.pageStyle", root = document.documentElement, dark = matchMedia("(prefers-color-scheme: dark)");
@@ -8,7 +9,7 @@
   const PLAIN = ".words, .grip, .chev, .due, .monthday";   // buttons that don't look like buttons
   let on = false, watcher = null;
 
-  const get = () => { try { return localStorage.getItem(KEY) === "compact" ? "compact" : "original"; } catch (e) { return "original"; } };
+  const get = () => { try { const v = localStorage.getItem(KEY); return v === "compact" || v === "family" ? v : "original"; } catch (e) { return "original"; } };
   // Bootstrap styles by class name, so give each control its name, including those app.js makes later.
   function name(n) {
     if (n.nodeType !== 1) return;
@@ -27,15 +28,16 @@
   }
   function theme() { if (on) root.dataset.bsTheme = dark.matches ? "dark" : "light"; }
   function off() {   // also when a file can't be loaded or fails its check
-    on = false; document.querySelectorAll("link[data-compact]").forEach(l => l.remove()); delete root.dataset.bsTheme;
+    on = false; document.querySelectorAll("link[data-compact]").forEach(l => l.remove()); delete root.dataset.bsTheme; delete root.dataset.look;
     if (watcher) watcher.disconnect(); watcher = null;
   }
-  function start() {
+  function start(v) {
+    if (v === "family") { root.dataset.look = "family"; sheet("family.css", l => document.querySelector('link[href="organizer.css"]').after(l)); return; }
     on = true; theme(); const own = document.querySelector('link[href="organizer.css"]');
     sheet("../vendor/bootstrap/bootstrap.min.css", l => own.before(l), PRINT); sheet("compact.css", l => own.after(l));
     name(root); watcher = new MutationObserver(list => { for (const m of list) m.addedNodes.forEach(name); }); watcher.observe(root, { childList: true, subtree: true });
   }
   dark.addEventListener("change", theme);
-  if (get() === "compact") start();
-  window.OrganizerStyle = { get, set(v) { try { localStorage.setItem(KEY, v); } catch (e) {} if (on) off(); if (v === "compact") start(); } };
+  if (get() !== "original") start(get());
+  window.OrganizerStyle = { get, set(v) { try { localStorage.setItem(KEY, v); } catch (e) {} off(); if (v !== "original") start(v); } };
 })();

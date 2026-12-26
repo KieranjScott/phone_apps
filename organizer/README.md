@@ -28,6 +28,13 @@ installed, Chrome treats this page as part of it and says it's already installed
 - An open job's name and a **Close** button stay at the top while you scroll. **Edit wording** changes it.
 - ⚙ **Settings** has a **Compact view**, with one line per job: long ones are cut short, and a must shows only Must, Soon, Passed or Too late (planned after its time). Each device remembers its own.
 - ⚙ **Settings** also has a **Page style**: Original, or Compact (on trial), which puts labels beside their boxes and closes the gaps, so more fits on the screen. Text size and button height stay the same. Each device remembers its own.
+- **Page style** also has **Family calendar** (on trial), laid out like the calendar app the family already uses:
+  - **Home** shows today's and tomorrow's events, then the jobs to do. The ☰ menu has Settings and Help.
+  - **Calendar** has an agenda, 3 days and a month. **+** or a day's heading makes an event; tap one to look at it, then the pencil to change it.
+  - An event can be all day, run over several days, repeat, and have people, a place and a note. Changing or deleting a repeating one asks: just this one, or all of them.
+  - People, each with a colour, are added in Settings. The list syncs with everything else.
+  - Events stay out of List, and aren't ticked off. A repeating job, once ticked, moves on to its next day.
+  - **Reminders are saved but don't go off yet.** That needs the Google Calendar connection.
 - **?** opens the help. Keep it in step with this file when something changes.
 - **Let it go** is for a job you've decided not to do. It leaves the list, and can be put back from **Show finished**.
 - **On hold** jobs sit in their own group at the end of List and stay off the calendar, keeping any times they had.
@@ -52,7 +59,7 @@ The microphone uses Chrome's own speech recognition, which is free but normally 
 
 ## Parked for later
 
-Google Calendar, notes, trips and checklists, repeating jobs.
+Reminders through Google Calendar (approved, not built), sharing between family members' own Google accounts, loading events from another calendar, trips and checklists.
 
 ## Files
 
@@ -63,4 +70,5 @@ Google Calendar, notes, trips and checklists, repeating jobs.
 | `speak.js` | Listening through Chrome's speech recognition |
 | `app.js`, `organizer.css`, `index.html` | The screens |
 | `style.js`, `compact.css` | The Compact page style. It uses the copy of Bootstrap's stylesheet in `../vendor/bootstrap/`; Original loads nothing extra |
-| `tests/` | `node organizer/tests/test_core.js` and `python3 organizer/tests/test_browser.py [screenshot folder]`, and the same for `test_style.py` (both page styles) and `test_sync.py` (a pretend Google) |
+| `family.js`, `family.css` | The Family calendar page style: its screens and its look |
+| `tests/` | `node organizer/tests/test_core.js` and `python3 organizer/tests/test_browser.py [screenshot folder]`, and the same for `test_style.py` (Original and Compact), `test_family.py` (Family calendar) and `test_sync.py` (a pretend Google) |
