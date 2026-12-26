@@ -28,6 +28,7 @@ installed, Chrome treats this page as part of it and says it's already installed
 - An open job's name and a **Close** button stay at the top while you scroll. **Edit wording** changes it.
 - ⚙ **Settings** has a **Compact view**, with one line per job: long ones are cut short, and a must shows only Must, Soon, Passed or Too late (planned after its time). Each device remembers its own.
 - ⚙ **Settings** also has a **Page style**: Original, or Compact (on trial), which puts labels beside their boxes and closes the gaps, so more fits on the screen. Text size and button height stay the same. Each device remembers its own.
+- **Page style** also has **GitHub Styles** (on trial): a plain look like GitHub's pages, with tabs along the top and jobs in thin-bordered boxes.
 - **Page style** also has **Family calendar** (on trial), laid out like the calendar app the family already uses:
   - **Home** shows today's and tomorrow's events, then the jobs to do. The ☰ menu has Settings and Help.
   - **Calendar** has an agenda, a day, 3 days, a 5-day and 7-day week, and a month. Swipe sideways to move on or back. **+** or a day's heading makes an event; tap one to look at it, then **Edit** to change it.
@@ -76,4 +77,5 @@ Reminders through Google Calendar (approved, not built), sharing between family 
 | `app.js`, `organizer.css`, `index.html` | The screens |
 | `style.js`, `compact.css` | The Compact page style. It uses the copy of Bootstrap's stylesheet in `../vendor/bootstrap/`; Original loads nothing extra |
 | `family.js`, `family.css` | The Family calendar page style: its screens and its look |
-| `tests/` | `node organizer/tests/test_core.js` and `python3 organizer/tests/test_browser.py [screenshot folder]`, and the same for `test_style.py` (Original and Compact), `test_family.py` (Family calendar) and `test_sync.py` (a pretend Google) |
+| `../github_styles.css`, `github.css` | The GitHub Styles page style: the look every app can share, then the Organizer's own parts (tabs, job lists, calendar) |
+| `tests/` | `node organizer/tests/test_core.js` and `python3 organizer/tests/test_browser.py [screenshot folder]`, and the same for `test_style.py` (Original, Compact and GitHub Styles), `test_family.py` (Family calendar) and `test_sync.py` (a pretend Google) |

@@ -1,0 +1,58 @@
+/* GitHub Styles for the Organizer's own parts: loaded after organizer.css and the shared ../github_styles.css, only when
+   it's chosen in Settings. Colours come from the shared file, so a change there reaches every app. Text stays 16px. */
+:root { --warn: var(--bad-text); }
+body { padding: 0 14px 90px; line-height: 1.4; }
+h1 { font-size: 1.2rem; }
+
+/* Top bar and tabs, edge to edge */
+.topbar { margin: 0 -14px; padding: 4px 14px; background: var(--soft); }
+.topbar a { color: var(--text); }
+.icon { border-color: transparent; background: none; color: var(--muted); }
+nav { gap: 0; margin: 0 -14px 14px; padding: 0 6px; background: var(--soft); border-bottom: 1px solid var(--line); }
+nav button { flex: 1 1 auto; padding: 0 6px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; font-weight: 400; }
+nav button[aria-current] { outline: 0; border-bottom-color: var(--tab); font-weight: 600; }
+
+/* Controls */
+input, select, textarea { accent-color: var(--accent); }
+input#sId { border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); color: var(--text); }
+.when input { padding: 0 6px; }
+button[aria-pressed=true], #aAuto[aria-pressed=true], .slot[aria-pressed=true] { outline: 0; border-color: var(--accent); background: var(--accent); color: var(--accent-text); font-weight: 600; }
+#speak { background: var(--bg); }
+#sGo { background: var(--go); border-color: var(--go); color: var(--go-text); }
+.chev, .words { font-weight: 400; }
+.chev { font-weight: 600; }
+.chev:hover .mark { background: var(--soft); }
+.chev:hover .mark::before { background: var(--text); }
+.chev[aria-expanded=true]:hover .mark::before { background: #000; }
+
+/* Lists: one box with a thin line between jobs */
+ul { border: 1px solid var(--line); border-radius: var(--r); overflow: clip; }
+ul:empty, #helpBox ul { border: 0; }
+ul li { background: var(--card); border-bottom-color: var(--line); }
+ul li:last-child { border-bottom: 0; }
+.words .name { font-weight: 600; }
+.meta { color: var(--muted); }
+.meta .warn { color: var(--warn); }
+
+/* Windows and messages */
+dialog { background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 12px; }
+dialog::backdrop { background: rgba(31, 35, 40, 0.5); }
+.dhead { background: var(--soft); border-bottom-color: var(--line); }
+fieldset { border: 1px solid var(--line); border-radius: var(--r); }
+#toast { background: var(--card); border-color: var(--line); border-radius: var(--r); }
+
+/* Calendar */
+#placing { background: var(--card); border: 1px solid var(--accent); border-radius: var(--r); }
+.calday { border-left-color: var(--line); border-bottom-color: var(--line); background: repeating-linear-gradient(to bottom, var(--line) 0 1px, transparent 1px var(--hour)); }
+.calhead.today { color: var(--accent); }
+.allday { border-left-color: var(--line); }
+.block, .allday button { background: var(--soft); border-color: var(--line); border-left-color: var(--accent); border-radius: 4px; }
+.block.moving, ul li.moving { outline-color: var(--accent); }
+.nowline { border-top-color: var(--tab); }
+.month, .month .calhead, .monthday { border-color: var(--line); }
+.monthday { background: var(--card); font-weight: 400; }
+.monthday.other { background: var(--soft); }
+.monthday.today { outline-color: var(--accent); }
+.monthday .item { border-left-color: var(--accent); }
+.monthday .item.deadline { border-left-color: var(--warn); }
+.due { border-radius: 0; font-weight: 400; }

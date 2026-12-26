@@ -1,4 +1,4 @@
-"""Checks the Original and Compact page styles in Chrome at phone size, with made-up jobs.
+"""Checks the Original, Compact and GitHub Styles page styles in Chrome at phone size, with made-up jobs.
    python3 organizer/tests/test_style.py [screenshot folder]"""
 import functools, http.server, pathlib, sys, threading
 from playwright.sync_api import sync_playwright
@@ -10,24 +10,24 @@ url = f"http://127.0.0.1:{srv.server_port}/organizer/"; ends = {}
 FITS = """() => { const top = document.querySelector('dialog[open]') || document; return {
   wide: document.documentElement.scrollWidth > innerWidth || (top !== document && top.scrollWidth > top.clientWidth),
   low: [...top.querySelectorAll('button, select, input:not([type=checkbox]):not([type=radio])')].filter(e => e.offsetParent && !e.closest('#calGrid') && e.getBoundingClientRect().height < 43.9).map(e => e.id || e.textContent),
-  cut: [...top.querySelectorAll('button.btn, input[type=datetime-local]')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map(e => e.id || e.textContent) }; }"""
+  cut: [...top.querySelectorAll('button.btn, nav button, .when button, input[type=datetime-local]')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map(e => e.id || e.textContent) }; }"""
 with sync_playwright() as p:
     b = p.chromium.launch()
     for scheme in ("light", "dark"):
-        for width in (360, 412):
+        for width in (320, 360, 412):
             cx = b.new_context(viewport={"width": width, "height": 698}, device_scale_factor=2, has_touch=True, is_mobile=True, timezone_id="Pacific/Auckland", locale="en-NZ", color_scheme=scheme, service_workers="block")
             pg = cx.new_page(); pg.set_default_timeout(4000); errors = []; urls = []
             pg.on("pageerror", lambda e: errors.append(str(e))); pg.on("console", lambda m: errors.append(m.text) if m.type == "error" else None); pg.on("request", lambda r: urls.append(r.url))
             pg.clock.install(time="2026-12-26T15:30:00+13:00"); pg.goto(url)
-            assert not any("bootstrap" in u or "compact.css" in u for u in urls), urls   # Original loads nothing extra
-            for style in ("original", "compact"):
+            assert not any("bootstrap" in u or "compact.css" in u or "github" in u for u in urls), urls   # Original loads nothing extra
+            for style in ("original", "compact", "github") if width > 320 else ("original", "github"):   # Compact was made for 360 and up
                 def shot(n):
                     if shots and width == 360: pg.screenshot(path=str(shots / f"org_{n}_{style}_{scheme}.png"))
                 def ok(where):
                     r = pg.evaluate(FITS); assert style == "original" or not (r["wide"] or r["low"] or r["cut"]), (where, width, r)
-                if style == "compact":   # chosen in Settings; applies at once and is remembered
-                    pg.click("#setBtn"); assert pg.input_value("#setStyle") == "original"; pg.select_option("#setStyle", "compact")
-                    pg.wait_for_timeout(300); ok("settings"); shot("settings"); pg.click("#sClose"); pg.reload(); pg.wait_for_timeout(200); assert pg.evaluate("document.styleSheets.length") == 3 and pg.input_value("#setStyle") == "compact"
+                if style != "original":   # chosen in Settings; applies at once and is remembered
+                    pg.click("#setBtn"); assert pg.input_value("#setStyle") == ("compact" if style == "github" and width > 320 else "original"); pg.select_option("#setStyle", style)
+                    pg.wait_for_timeout(300); ok("settings"); shot("settings"); pg.click("#sClose"); pg.reload(); pg.wait_for_timeout(200); assert pg.evaluate("document.styleSheets.length") == 3 and pg.input_value("#setStyle") == style and pg.evaluate("document.documentElement.dataset.bsTheme || ''") == (scheme if style == "compact" else "")
                     pg.evaluate("localStorage.removeItem('organizer.jobs.v1'); localStorage.removeItem('organizer.more')"); pg.reload()
                 pg.click("nav #addBtn"); pg.fill("#box", "Usb charger for car"); pg.click("#aMoreBtn"); pg.wait_for_timeout(200); shot("add"); ok("add")
                 assert pg.evaluate("getComputedStyle(document.querySelector('#aKind')).fontSize + getComputedStyle(document.querySelector('label[for=aKind]')).fontSize") == "16px16px"
@@ -42,7 +42,7 @@ with sync_playwright() as p:
                     for ids in (["label[for=jMins]", "#jMins", "#jAuto"], ["label[for=jStart]", "#jStart", "#jStartClear"], ["label[for=jBy]", "#jBy", "#jByClear"]):
                         bs = [pg.locator("#job " + i).bounding_box() for i in ids]; mid = [q["y"] + q["height"] / 2 for q in bs]
                         assert max(mid) - min(mid) < 2 and all(a["x"] + a["width"] <= c["x"] for a, c in zip(bs, bs[1:])), (ids, bs)
-                assert style == "original" or pg.evaluate(FULL, "jBy") >= 0; pg.click("#jPush"); ok("push"); shot("pencil"); assert pg.locator("#jMins").bounding_box()["y"] < pg.locator("#jPush").bounding_box()["y"] < pg.locator("#jStart").bounding_box()["y"]; pg.click("#jPush"); pg.click("#jCloseTop")
+                assert style != "compact" or pg.evaluate(FULL, "jBy") >= 0; pg.click("#jPush"); ok("push"); shot("pencil"); assert pg.locator("#jMins").bounding_box()["y"] < pg.locator("#jPush").bounding_box()["y"] < pg.locator("#jStart").bounding_box()["y"]; pg.click("#jPush"); pg.click("#jCloseTop")
                 pg.click("nav [data-sched=calendar]"); pg.click("#trayBtn"); ok("calendar"); shot("calendar")
                 pg.locator("#tray button", has_text="Water").click(); ok("placing"); pg.click("#placeCancel")
                 pg.click("#helpBtn"); ok("help"); pg.click("#hClose")

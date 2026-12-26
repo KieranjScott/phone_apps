@@ -1,6 +1,7 @@
 // Page style, chosen in Settings and kept on this device: Original (organizer.css alone) or Compact, which puts
 // Bootstrap's stylesheet under organizer.css and compact.css over it,
-// or Family calendar, which puts family.css over organizer.css (its screens are in family.js). Original loads nothing extra.
+// or Family calendar, which puts family.css over organizer.css (its screens are in family.js),
+// or GitHub Styles: the shared ../github_styles.css, then github.css for the Organizer's own parts. Original loads nothing extra.
 (function () {
   "use strict";
   const KEY = "organizer.pageStyle", root = document.documentElement, dark = matchMedia("(prefers-color-scheme: dark)");
@@ -9,7 +10,7 @@
   const PLAIN = ".words, .grip, .chev, .due, .monthday";   // buttons that don't look like buttons
   let on = false, watcher = null;
 
-  const get = () => { try { const v = localStorage.getItem(KEY); return v === "compact" || v === "family" ? v : "original"; } catch (e) { return "original"; } };
+  const get = () => { try { const v = localStorage.getItem(KEY); return v === "compact" || v === "family" || v === "github" ? v : "original"; } catch (e) { return "original"; } };
   // Bootstrap styles by class name, so give each control its name, including those app.js makes later.
   function name(n) {
     if (n.nodeType !== 1) return;
@@ -33,6 +34,10 @@
   }
   function start(v) {
     if (v === "family") { root.dataset.look = "family"; sheet("family.css", l => document.querySelector('link[href="organizer.css"]').after(l)); return; }
+    if (v === "github") {
+      const last = document.querySelector('link[href="organizer.css"]');
+      sheet("github.css", l => last.after(l)); sheet("../github_styles.css", l => last.after(l)); return;
+    }
     on = true; theme(); const own = document.querySelector('link[href="organizer.css"]');
     sheet("../vendor/bootstrap/bootstrap.min.css", l => own.before(l), PRINT); sheet("compact.css", l => own.after(l));
     name(root); watcher = new MutationObserver(list => { for (const m of list) m.addedNodes.forEach(name); }); watcher.observe(root, { childList: true, subtree: true });

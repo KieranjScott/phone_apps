@@ -1,5 +1,5 @@
 {
-  "version": "1.81.0",
-  "built": "2026-12-27 11:40",
-  "summary": "GitHub Styles file added as the base look for future pages"
+  "version": "1.81.1",
+  "built": "2026-12-27 11:46",
+  "summary": "GitHub Styles now also covers date and time boxes"
 }
