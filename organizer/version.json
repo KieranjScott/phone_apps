@@ -1,5 +1,5 @@
 {
-  "version": "1.21.0",
-  "summary": "Auto schedule button moved from the calendar to beside Roughly when",
-  "built": "2026-12-26 17:21"
+  "version": "1.21.1",
+  "summary": "Fixed placing a job when tapping on a deadline or another job",
+  "built": "2026-12-26 17:26"
 }

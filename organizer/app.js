@@ -189,7 +189,9 @@
     const times = el("div", { className: "times" }); times.style.height = tall;
     for (let h = first + 1; h < end; h++) { const t = el("span", {}, `${h % 12 || 12} ${h < 12 ? "am" : "pm"}`); t.style.top = y(h * 60); times.append(t); }
     const cols = days.map((d, i) => {
-      const col = el("div", { className: "calday", onclick: e => { if (placing && e.target === col) { const j = { id: placing }; placing = ""; change(() => startAt(j, when(col, e.clientY, 30)), "Placed"); } } });
+      const col = el("div", { className: "calday" });
+      // While placing a job, a tap anywhere sets its time, even on another job or a deadline (so this runs before their own taps).
+      col.addEventListener("click", e => { if (!placing) return; e.stopPropagation(); const j = { id: placing }, t = when(col, e.clientY, 30); placing = ""; change(() => startAt(j, t), "Starts " + C.byName(t, new Date())); }, true);
       col.dataset.day = d; col.style.height = tall;
       for (const j of dues[i]) { const b = el("button", { type: "button", className: "due", onclick: () => show(j) }, `${j.text}: finish by ${C.clock(+j.by.slice(11, 13), +j.by.slice(14))}`); b.style.top = y(C.minutes(j.by)); col.append(b); }
       for (const b of blocks[i]) col.append(block(b, y));
@@ -214,13 +216,13 @@
   const when = (col, y, step) => C.at(col.dataset.day, Math.floor(((y - col.getBoundingClientRect().top) / HOUR + first) * 60 / step + 1e-6) * step);
   function block(b, y) {
     const j = b.job, w = C.warning(j, new Date()), time = C.clock(+j.start.slice(11, 13), +j.start.slice(14));
-    const words = el("button", { type: "button", className: "words", onclick: () => { if (placing) return; show(j); } }, j.text, el("span", { className: "quiet" }, ` ${time}${j.mins ? ", " + C.lengthName(j.mins) : ""}`), w ? el("span", { className: "warn" }, " " + w) : null);
+    const words = el("button", { type: "button", className: "words", onclick: () => show(j) }, j.text, el("span", { className: "quiet" }, ` ${time}${j.mins ? ", " + C.lengthName(j.mins) : ""}`), w ? el("span", { className: "warn" }, " " + w) : null);
     const grip = el("button", { type: "button", className: "grip" }, "≡"); grip.setAttribute("aria-label", "Move: " + j.text);
     const box = el("div", { className: "block" + (j.kind === "must" ? " must" : "") }, words, grip); box.dataset.id = j.id;
     box.style.top = y(b.from); box.style.height = (b.to - b.from) / 60 * HOUR - 2 + "px"; box.style.left = b.lane / b.lanes * 100 + "%"; box.style.width = 100 / b.lanes + "%";
     // Drag ≡ up, down or to another day; or press the arrow keys on it.
     let from = 0, to = "";
-    grip.onpointerdown = e => { e.preventDefault(); grip.setPointerCapture(e.pointerId); dragging = true; to = ""; from = e.clientY - box.getBoundingClientRect().top; box.classList.add("moving"); };
+    grip.onpointerdown = e => { if (placing) return; e.preventDefault(); grip.setPointerCapture(e.pointerId); dragging = true; to = ""; from = e.clientY - box.getBoundingClientRect().top; box.classList.add("moving"); };
     grip.onpointermove = e => { if (!dragging) return;
       const cols = [...document.querySelectorAll(".calday")], col = cols.find(c => { const r = c.getBoundingClientRect(); return e.clientX >= r.left && e.clientX < r.right; }) || box.parentNode;
       to = when(col, e.clientY - from + SNAP / 120 * HOUR, SNAP);
