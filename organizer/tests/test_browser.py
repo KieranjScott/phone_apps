@@ -97,7 +97,8 @@ with sync_playwright() as p:
     pg.set_viewport_size({"width": 390, "height": 844}); pg.reload(); assert pg.locator("#cal").is_visible(); pg.click("[data-sched=list]"); assert "Start today, 9:00 am" in pg.inner_text("#planList")
     push("Wash the car", "This morning"); assert "Start" not in pg.inner_text("#planList")
     # The other ranges, on a phone and on a wide screen
-    def shows(r, cols, name): pg.select_option("#calRange", r); assert pg.locator(".calday").count() == cols and name in pg.inner_text("#calName"), (r, pg.inner_text("#calName")); assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), r
+    def days(r): pg.click("#setBtn"); pg.select_option("#calRange", r); pg.click("#sClose")
+    def shows(r, cols, name): days(r); assert pg.locator(".calday").count() == cols and name in pg.inner_text("#calName"), (r, pg.inner_text("#calName")); assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), r
     pg.click("[data-sched=calendar]"); place("Wash the car", 9); shows("3", 3, "Sun 27 Dec to Tue 29 Dec"); shot("25_three_days"); shows("5", 5, "Mon 28 Dec to Fri 1 Jan"); shows("7", 7, "Mon 21 Dec to Sun 27 Dec")
     assert pg.locator(".block .grip").is_hidden(); shot("26_week_phone"); pg.locator(".block .words").click(); assert pg.inner_text("#jobTitle") == "Wash the car"; pg.click("#jCloseTop")
     shows("month", 0, "December 2026"); assert pg.locator(".monthday").count() == 35 and "Wash the car" in pg.inner_text(".monthday.today") and pg.locator(".item.deadline").count() == 1; shot("27_month"); pg.reload(); assert pg.locator(".monthday").count() == 35
@@ -105,9 +106,10 @@ with sync_playwright() as p:
     # Placing from the month: tap the day, then the time
     pg.click("#trayBtn"); pg.locator("#tray button", has_text="Sort the shed").click(); assert "Tap a day for" in pg.inner_text("#placing"); pg.get_by_label("Tue 5 Jan, 0 jobs").click(); assert pg.inner_text("#calName") == "Tue 5 Jan"
     pg.locator(".calday").click(position={"x": 150, "y": 4 * 52 + 10}); assert "10:00 am" in pg.locator(".block", has_text="Sort the shed").inner_text(); pg.click("#undo")
-    pg.set_viewport_size({"width": 1280, "height": 900}); pg.select_option("#calRange", "month"); pg.click("#calToday"); shot("28_month_wide"); pg.set_viewport_size({"width": 390, "height": 844}); pg.click("[data-sched=list]"); push("Wash the car", "This morning")
+    pg.evaluate("scrollTo(0, 0)"); shot("32_month_day"); assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"); pg.click("#calUp"); assert pg.inner_text("#calName") == "January 2027" and pg.locator("#calUp").is_hidden(); pg.click("#setBtn"); assert pg.input_value("#calRange") == "month"; shot("33_settings"); pg.click("#sClose")
+    pg.set_viewport_size({"width": 1280, "height": 900}); days("month"); pg.click("#calToday"); shot("28_month_wide"); pg.set_viewport_size({"width": 390, "height": 844}); pg.click("[data-sched=list]"); push("Wash the car", "This morning")
     # Auto schedule: all sorted jobs at once, undone in one go; then just one, from inside it
-    pg.click("[data-sched=calendar]"); pg.select_option("#calRange", "1"); pg.click("#calToday"); assert pg.locator(".block").count() == 0
+    pg.click("[data-sched=calendar]"); days("1"); pg.click("#calToday"); assert pg.locator(".block").count() == 0
     pg.click("#autoAll"); assert "Placed" in pg.inner_text("#toastText") and "1 didn't fit" in pg.inner_text("#toastText"); assert "8:30 am" in pg.locator(".block", has_text="Water the plants").inner_text() and "9:00 am, 1½ hours" in pg.locator(".block", has_text="Wash the car").inner_text() and pg.locator(".block", has_text="Sort the shed").count() == 0
     pg.evaluate("scrollTo(0, 0)"); shot("29_auto"); pg.click("#undo"); assert pg.locator(".block").count() == 0
     pg.click("[data-sched=list]"); pg.locator("#planList .words", has_text="Sort the shed").click(); pg.click("#jAuto"); assert pg.input_value("#jStart") == "2026-12-27T08:30" and "today, 8:30 am" in pg.inner_text("#jAutoNote"); shot("30_auto_job"); pg.click("#jStartClear"); pg.click("#jCloseTop")

@@ -163,14 +163,16 @@
   const HOUR = 52, SNAP = 15;   // pixels an hour (the same as --hour in organizer.css); minutes a dragged job jumps by
   let calDay = "", placing = "", first = 6;
   const wide = matchMedia("(min-width: 900px)");
-  const range = () => C.RANGES.includes(read(RANGE)) ? read(RANGE) : wide.matches ? "7" : "1";
+  // chosen: what Settings says. peek: one day opened from the month, until Back to month.
+  let peek = false;
+  const chosen = () => C.RANGES.includes(read(RANGE)) ? read(RANGE) : wide.matches ? "7" : "1", range = () => peek ? "1" : chosen();
   function calendar(now, showing) {
     const on = read(SCHED) === "calendar", today = C.ymd(now), span = range();
     for (const b of document.querySelectorAll("[data-sched]")) b.setAttribute("aria-pressed", String((b.dataset.sched === "calendar") === on));
+    $("calRange").value = chosen(); $("calUp").hidden = !peek;
     $("planList").hidden = on; $("cal").hidden = !on; document.body.classList.toggle("week", on && showing && wide.matches && span !== "1");
     if (!on || !showing) { $("calGrid").replaceChildren(); return; }
     const days = C.daysShown(calDay || today, span), many = days.length > 1, open = jobs.filter(j => !j.done);
-    $("calRange").value = span;
     $("calName").textContent = span === "month" ? C.monthName(calDay || today) : many ? C.dayName(days[0]) + " to " + C.dayName(days[days.length - 1]) : C.dayName(days[0]) + (days[0] === today ? " (today)" : "");
 
     const loose = C.plan(jobs, now).flatMap(s => s.jobs).filter(j => !j.start), pick = open.find(j => j.id === placing);
@@ -204,7 +206,7 @@
     grid.className = "month"; grid.style.gridTemplateColumns = "repeat(7, minmax(0, 1fr))";
     grid.replaceChildren(...days.slice(0, 7).map(d => el("div", { className: "calhead" }, C.dayName(d).slice(0, 3))), ...days.map(d => {
       const time = j => j.start || j.by, list = open.filter(j => time(j).slice(0, 10) === d).sort((a, b) => time(a).localeCompare(time(b)) || C.byPos(a, b));
-      const cell = el("button", { type: "button", className: "monthday" + (d === today ? " today" : "") + (d.slice(0, 7) === shown ? "" : " other"), onclick: () => { calDay = d; write(RANGE, "1"); draw(); scrollTo(0, 0); } },
+      const cell = el("button", { type: "button", className: "monthday" + (d === today ? " today" : "") + (d.slice(0, 7) === shown ? "" : " other"), onclick: () => { calDay = d; peek = true; draw(); scrollTo(0, 0); } },
         el("span", { className: "num" }, String(+d.slice(8))), ...list.slice(0, list.length > MOST ? MOST - 1 : MOST).map(j => el("span", { className: "item" + (j.start ? "" : " deadline") + (j.kind === "must" ? " must" : "") }, j.text)),
         list.length > MOST ? el("span", { className: "more" }, `+${list.length - MOST + 1} more`) : null);
       cell.setAttribute("aria-label", `${C.dayName(d)}, ${list.length} ${list.length === 1 ? "job" : "jobs"}`); return cell;
@@ -237,9 +239,10 @@
   $("trayBtn").onclick = () => tray($("tray").hidden);
   $("placeCancel").onclick = () => { placing = ""; draw(); };
   const turn = n => { calDay = C.turned(calDay || C.ymd(new Date()), range(), n); draw(); };
-  $("calRange").onchange = e => { write(RANGE, e.target.value); draw(); };
+  $("calRange").onchange = e => { peek = false; write(RANGE, e.target.value); draw(); };
+  $("calUp").onclick = () => { peek = false; draw(); };
   $("calBack").onclick = () => turn(-1); $("calNext").onclick = () => turn(1); $("calToday").onclick = () => { calDay = ""; draw(); };
-  for (const b of document.querySelectorAll("[data-sched]")) b.onclick = () => { write(SCHED, b.dataset.sched); placing = ""; draw(); };
+  for (const b of document.querySelectorAll("[data-sched]")) b.onclick = () => { write(SCHED, b.dataset.sched); placing = ""; peek = false; draw(); };
   for (const m of [wide, matchMedia("(min-width: 600px)")]) m.addEventListener("change", () => draw());
 
   // The Add box. What's typed is kept until it's added, even if Chrome closes the page.
