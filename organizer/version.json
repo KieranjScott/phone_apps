@@ -1,5 +1,5 @@
 {
-  "version": "1.30.0",
-  "summary": "Family calendar: with a date it's an event, without one it's a task",
-  "built": "2026-12-27 08:38"
+  "version": "1.30.1",
+  "summary": "Long event names no longer push the pencil, bin and bottom buttons off the screen",
+  "built": "2026-12-27 08:47"
 }

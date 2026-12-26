@@ -16,7 +16,7 @@ with sync_playwright() as p:
         pg.on("pageerror", lambda e: errors.append(str(e))); pg.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
         pg.clock.install(time="2026-12-27T08:20:00+13:00"); pg.goto(f"http://127.0.0.1:{srv.server_port}/organizer/")
         def shot(n):
-            r = pg.evaluate(FITS); assert not r["wide"] and not r["low"], (n, r); assert "null" not in pg.inner_text("body") and "undefined" not in pg.inner_text("body"), n
+            r = pg.evaluate(FITS); assert pg.evaluate("[innerWidth, document.documentElement.scrollWidth]") == [width, width], (n, "wider than the screen"); assert not r["wide"] and not r["low"], (n, r); assert "null" not in pg.inner_text("body") and "undefined" not in pg.inner_text("body"), n
             if shots: pg.screenshot(path=str(shots / f"fam_{n}_{scheme}.png"))
         jobs = lambda: pg.evaluate("JSON.parse(localStorage['organizer.jobs.v1'] || '[]')"); job = lambda t: [j for j in jobs() if j["text"] == t]
         top = lambda: pg.locator("dialog[open]").last
@@ -94,6 +94,18 @@ with sync_playwright() as p:
         pg.click("#famMenu"); act("Help"); assert "The date is the only difference" in top().inner_text() and "List activities" not in top().inner_text(); shot("help"); pg.click("#hClose")
         # A repeating job, once ticked, moves on to its next day
         pg.evaluate("""() => { const a = JSON.parse(localStorage['organizer.jobs.v1']); const j = a.find(x => x.text === 'Pay the plumber'); Object.assign(j, { start: '2026-12-27T09:00', rep: { n: 1, u: 'week', days: [], to: '' } }); localStorage['organizer.jobs.v1'] = JSON.stringify(a); }"""); pg.reload(); pg.click("nav [data-sched=list]"); assert not pg.locator("#planList .name").count(); pg.evaluate("OrganizerStyle.set('original')"); pg.reload(); pg.get_by_label("Done: Pay the plumber").click(); assert job("Pay the plumber")[0]["start"] == "2027-01-03T09:00" and not job("Pay the plumber")[0]["done"]
+        # Very long names never widen the page, so every button stays on the screen
+        keep = pg.evaluate("localStorage['organizer.jobs.v1']"); pg.evaluate("OrganizerStyle.set('family')")
+        pg.evaluate("""() => { const j = (id, text, start, more) => ({ id, text, start, mins: 30, kind: 'must', made: 1, mod: 1, pos: 1, ...more }), long = 'Attach the tracker device to the helmet and then check that it still works', word = 'Averyveryverylongwordwithnospaces_likeawebaddress_thatgoesonandonandon';
+          localStorage['organizer.jobs.v1'] = JSON.stringify([j('a', long, '2026-12-27T09:30'), j('b', word, '2026-12-27T10:00'), j('c', long, '2026-12-28T00:00', { whole: true, until: '2026-12-30', where: word, note: word }), j('d', word, ''), j('e', long, '')]); }"""); pg.reload(); pg.wait_for_timeout(200)
+        def seen(*names):
+            for n in names: r = top().locator(f"[aria-label='{n}'], [title='{n}']").first.bounding_box(); assert r["x"] >= 0 and r["x"] + r["width"] <= width, (n, r)
+        pg.click("#famHomeBtn"); shot("long_home"); assert pg.locator("nav").bounding_box()["width"] <= width and pg.locator("nav #addBtn").is_visible()
+        for i in range(2): pg.locator("#famHome .up").nth(i).click(); seen("Back", "Edit", "Delete"); shot(f"long_view{i}"); act("Edit"); seen("Cancel"); r = top().get_by_role("button", name="Save").bounding_box(); assert r["x"] + r["width"] <= width; shot(f"long_edit{i}"); act("Cancel")
+        pg.click("nav [data-sched=list]"); shot("long_todo"); pg.click("nav #addBtn"); shot("long_add"); pg.click("nav [data-sched=calendar]")
+        for n in ("Agenda", "Day", "3-day", "5-day", "7-day", "Month"): pg.get_by_role("button", name=n, exact=True).click(); shot("long_" + n)
+        pg.locator(".monthday[aria-label^='Sun 27']").click(); pg.wait_for_timeout(300); shot("long_sheet"); act("Close")
+        pg.evaluate("k => { localStorage['organizer.jobs.v1'] = k; }", keep); pg.reload()
         # Back to Original: nothing lost, and everything opens there
         pg.evaluate("OrganizerStyle.set('family')"); pg.reload(); pg.click("#famMenu"); act("Settings"); pg.select_option("#setStyle", "original"); pg.click("#sClose"); assert pg.locator("h1").is_visible() and len(jobs()) == 5 and not pg.locator("#famMenu").is_visible(); pg.click("nav [data-sched=calendar]"); assert pg.locator("#calGrid").is_visible()
         assert not errors, errors; cx.close()
