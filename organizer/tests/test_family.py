@@ -24,10 +24,12 @@ with sync_playwright() as p:
         assert not pg.locator("#famHomeBtn").is_visible() and not pg.locator("#famMenu").is_visible()   # nothing shows in the other styles
         pg.click("#setBtn"); pg.select_option("#setStyle", "family"); pg.wait_for_timeout(300)
         # People, one page each
-        for n in ("Alex", "Sam", "Robin"): pg.get_by_text("+ Add person").click(); top().get_by_label("Name", exact=True).fill(n); act("Save")
-        pg.locator("#famPeople .line", has_text="Robin").click(); shot("person"); top().get_by_label("Name", exact=True).fill("Rob"); top().get_by_label("Colour #d4356b").click(); act("Save")
-        assert pg.evaluate("JSON.parse(localStorage['organizer.people']).list.map(p => p.name + p.colour)")[2] == "Rob#d4356b"; shot("settings"); pg.click("#sClose")
-        pg.reload(); pg.wait_for_timeout(200); assert pg.inner_text("#famTitle") == "Home"; pg.click("#famMenu"); shot("menu"); act("Help"); pg.click("#hClose")
+        for n in ("Alex", "Sam", "Robin"): act("+ Add another"); top().get_by_label("Name", exact=True).fill(n); act("Save")
+        def colour(name): top().locator(".colour").click(); top().get_by_label(name, exact=True).check(); shot("colour_" + name); act("Save")
+        act("Robin"); shot("person"); top().get_by_label("Name", exact=True).fill("Rob"); act("Back"); act("No"); colour("Plum"); assert "Plum" in top().inner_text(); act("Save")
+        assert [p["name"] + p["colour"] for p in pg.evaluate("JSON.parse(localStorage['organizer.people']).list")] == ["Alex#e8622a", "Sam#2fa4bb", "Rob#87114f"]
+        colour("Yellow"); pg.get_by_label("Family name").fill("The Testers"); pg.get_by_label("Family name").press("Tab"); saved = pg.evaluate("JSON.parse(localStorage['organizer.people'])"); assert (saved["all"], saved["name"], len(saved["list"])) == ("#f2c14b", "The Testers", 3); shot("settings"); pg.click("#sClose")
+        pg.reload(); pg.wait_for_timeout(200); assert pg.inner_text("#famTitle") == "Home"; pg.click("#famMenu"); assert "The Testers" in top().inner_text(); shot("menu"); act("Help"); pg.click("#hClose")
         # A new event: next half hour, one hour long; the end moves with the start
         pg.click("nav [data-sched=calendar]"); assert "December" in pg.inner_text("#famTitle"); pg.click("#famAdd"); shot("new")
         act("Save"); assert "description" in top().get_by_role("alert").inner_text()
@@ -43,18 +45,18 @@ with sync_playwright() as p:
         pg.click("#famAdd"); top().get_by_label("Description").fill("Lake trip"); top().locator(".switch").check(); top().get_by_label("Start date").fill("2026-12-29"); top().get_by_label("End date").fill("2026-12-28"); act("Save"); assert "before" in top().get_by_role("alert").inner_text()
         top().get_by_label("End date").fill("2026-12-31"); act("Save"); assert pg.locator(".ev", has_text="Lake trip").count() == 3 and job("Lake trip")[0]["until"] == "2026-12-31"; pg.evaluate("scrollTo(0, 0)"); pg.clock.run_for(7000); shot("agenda")
         # Look at it, then change or delete one of a repeat, or all of it
-        pg.locator(".ev", has_text="Swimming").nth(1).click(); shot("view"); act("Change"); act("Just this one"); assert top().get_by_label("Start date").input_value() == "2027-01-04"; top().get_by_label("Description").fill("Swimming gala"); act("Save")
+        pg.locator(".ev", has_text="Swimming").nth(1).click(); shot("view"); act("Edit"); act("Just this one"); assert top().get_by_label("Start date").input_value() == "2027-01-04"; top().get_by_label("Description").fill("Swimming gala"); act("Save")
         assert pg.locator(".ev", has_text="Swimming").count() == 5 and job("Swimming")[0]["skip"] == ["2027-01-04"] and job("Swimming gala")[0]["rep"] is None
         pg.locator(".ev", has_text="Swimming").nth(2).click(); act("Delete"); act("Just this one"); assert pg.locator(".ev", has_text="Swimming").count() == 4; pg.click("#undo"); assert pg.locator(".ev", has_text="Swimming").count() == 5
         # Leaving with changes asks first
-        pg.locator(".ev", has_text="gala").click(); act("Change"); top().get_by_label("Description").fill("Oops"); act("Cancel"); shot("discard"); act("No"); act("Cancel"); act("Yes"); assert not pg.locator("dialog[open]").count() and not job("Oops")
-        pg.locator(".ev", has_text="gala").click(); act("Change"); act("Cancel"); assert not pg.locator("dialog[open]").count()
+        pg.locator(".ev", has_text="gala").click(); act("Edit"); top().get_by_label("Description").fill("Oops"); act("Cancel"); shot("discard"); act("No"); act("Cancel"); act("Yes"); assert not pg.locator("dialog[open]").count() and not job("Oops")
+        pg.locator(".ev", has_text="gala").click(); act("Edit"); act("Cancel"); assert not pg.locator("dialog[open]").count()
         # One person's events; 3 days and a month
         pg.click("#famWho"); top().get_by_label("Sam").check(); act("Done"); assert not pg.locator(".ev", has_text="Swimming").count() and pg.locator(".ev", has_text="Lake").count() == 3; pg.click("#famWho"); top().get_by_label("All").check(); act("Done")
         pg.get_by_role("button", name="3-day").click(); assert pg.locator(".allday button", has_text="Lake trip").count() == 1 and pg.locator(".block", has_text="Swimming").count() == 1; shot("3day")
         pg.get_by_role("button", name="Month", exact=True).click(); assert pg.locator(".monthday .item", has_text="Lake").count() == 3; shot("month"); pg.get_by_role("button", name="Agenda").click()
         # Jobs still work: added as before, opened in the new page, out of a rough time and into a date
-        pg.click("nav #addBtn"); pg.fill("#box", "Fix the gate\nPay the plumber"); shot("add"); pg.click("#addBtn"); pg.locator("#dumpList .words", has_text="gate").click(); shot("viewjob"); act("Change"); top().get_by_label("Priority").select_option("must"); act("Add a date"); shot("job"); act("Save")
+        pg.click("nav #addBtn"); pg.fill("#box", "Fix the gate\nPay the plumber"); shot("add"); pg.click("#addBtn"); pg.locator("#dumpList .words", has_text="gate").click(); shot("viewjob"); act("Edit"); top().get_by_label("Priority").select_option("must"); act("Add a date"); shot("job"); act("Save")
         j = job("Fix the gate")[0]; assert (j["kind"], j["start"], j["event"]) == ("must", "2026-12-27T08:30", False), j
         pg.click("nav [data-sched=list]"); assert "Swimming" not in pg.inner_text("#planList"); shot("todo"); pg.click("#famHomeBtn"); assert pg.locator("#famHome .up", has_text="Swimming").is_visible() and pg.locator("#famHome .up", has_text="Fix the gate").count() == 2; shot("home")
         # A repeating job, once ticked, moves on to its next day

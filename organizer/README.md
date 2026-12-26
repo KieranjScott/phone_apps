@@ -30,9 +30,9 @@ installed, Chrome treats this page as part of it and says it's already installed
 - ⚙ **Settings** also has a **Page style**: Original, or Compact (on trial), which puts labels beside their boxes and closes the gaps, so more fits on the screen. Text size and button height stay the same. Each device remembers its own.
 - **Page style** also has **Family calendar** (on trial), laid out like the calendar app the family already uses:
   - **Home** shows today's and tomorrow's events, then the jobs to do. The ☰ menu has Settings and Help.
-  - **Calendar** has an agenda, 3 days and a month. **+** or a day's heading makes an event; tap one to look at it, then the pencil to change it.
+  - **Calendar** has an agenda, 3 days and a month. **+** or a day's heading makes an event; tap one to look at it, then **Edit** to change it.
   - An event can be all day, run over several days, repeat, and have people, a place and a note. Changing or deleting a repeating one asks: just this one, or all of them.
-  - People, each with a colour, are added in Settings. The list syncs with everything else.
+  - The family name, the people and their colours, and the colour for All are in Settings. The list syncs with everything else.
   - Events stay out of List, and aren't ticked off. A repeating job, once ticked, moves on to its next day.
   - **Reminders are saved but don't go off yet.** That needs the Google Calendar connection.
 - **?** opens the help. Keep it in step with this file when something changes.

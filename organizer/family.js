@@ -5,7 +5,8 @@
   const C = window.OrganizerCore, TAB = "organizer.familyTab", HOME = "organizer.familyHome", root = document.documentElement;
   const $ = id => document.getElementById(id), el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k != null)); return n; };
   const read = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, write = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
-  const COLOURS = ["#2fa4bb", "#e8622a", "#9b56b3", "#d4356b", "#3b6fd4", "#8a6d3b", "#c79a00", "#5d6d7e"], EVERYONE = "#8bc34a";
+  const COLOURS = [["Orange", "#e8622a"], ["Teal", "#2fa4bb"], ["Purple", "#9b56b3"], ["Yellow", "#f2c14b"], ["Lime", "#a3d45c"], ["Blue", "#3b6fd4"], ["Navy", "#0b3563"], ["Apricot", "#f99a3e"], ["Plum", "#87114f"], ["Cerulean", "#0d7cb8"]];
+  const colourName = c => (COLOURS.find(x => x[1] === c) || ["Other"])[0], everyone = () => app.family().all || COLOURS[4][1];
   // Line drawings made for this app.
   const DRAW = { clock: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3.5 2", repeat: "M5 9h11l-3-3M19 15H8l3 3", who: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M3 19c0-6 12-6 12 0M16 5.5a3 3 0 0 1 0 5.5M18 14c2 .7 3 2.300 3 5", place: "M12 21c5-6 7-8.500 7-11.500a7 7 0 0 0-14 0C5 12.500 7 15 12 21M12 7.500v4M10 9.500h4", bell: "M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10.500 21h3", note: "M5 4h14v16H5zM8.500 9h7M8.500 13h4", more: "M5 7h14M5 12h14M5 17h14M9 5v4M15 10v4M8 15v4",
     home: "M4 11.500 12 5l8 6.500M6.500 10v9.500h11V10", cal: "M4 6h16v14H4zM4 10.500h16M8.500 3.500v4M15.500 3.500v4", list: "M9 7h11M9 12h11M9 17h11M4 7h1M4 12h1M4 17h1", add: "M12 5v14M5 12h14", edit: "M5 19l1-4L16 5l3 3L9 18z", bin: "M5 7h14M10 7V4.500h4V7M7 7l1 13h8l1-13M10.500 11v5M13.500 11v5", menu: "M4 6.500h16M4 12h16M4 17.500h16", today: "M4 6h16v14H4zM4 10h16M8.500 3.500v4M15.500 3.500v4M12 13v4M10 15h4" };
@@ -16,10 +17,10 @@
   const tab = () => { const t = read(TAB); return ["3", "month"].includes(t) ? t : "agenda"; };
 
   const people = j => app.people().filter(p => j.who.includes(p.id));   // none left = everyone
-  const colour = j => people(j).length ? people(j)[0].colour : on() ? EVERYONE : "";
+  const colour = j => people(j).length ? people(j)[0].colour : on() ? everyone() : "";
   const wanted = j => !on() || !only || !people(j).length || j.who.includes(only);
   const dot = c => { const d = el("span", { className: "dot" }); d.style.background = c; return d; };
-  const names = j => people(j).length ? people(j).map(p => el("span", { className: "who" }, dot(p.colour), p.name)) : [el("span", { className: "who" }, dot(EVERYONE), "All")];
+  const names = j => people(j).length ? people(j).map(p => el("span", { className: "who" }, dot(p.colour), p.name)) : [el("span", { className: "who" }, dot(everyone()), "All")];
   const clock = m => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, "0")} ${m % 1440 < 720 ? "a" : "p"}`;
   const long = (d, o) => C.day(d).toLocaleDateString("en-NZ", o);
   const ends = j => C.minutes(j.start) + j.mins;
@@ -29,7 +30,7 @@
   /* Home and the agenda */
   function drawHome(jobs) {
     const today = C.ymd(new Date()), day = (d, name) => { const list = C.eventsOn(jobs, d).filter(e => wanted(e.job)); return [el("h3", {}, name), ...(list.length ? list.map(e => el("button", { type: "button", className: "up", onclick: () => view(e.job, e.day) },
-      el("span", { className: "t" }, times(e)[0] || times(e)[1]), el("span", { className: "dots" }, ...(people(e.job).length ? people(e.job).map(p => dot(p.colour)) : [dot(EVERYONE)])), el("span", { className: "n" }, e.job.text))) : [el("p", { className: "quiet" }, "Nothing on")])]; };
+      el("span", { className: "t" }, times(e)[0] || times(e)[1]), el("span", { className: "dots" }, ...(people(e.job).length ? people(e.job).map(p => dot(p.colour)) : [dot(everyone())])), el("span", { className: "n" }, e.job.text))) : [el("p", { className: "quiet" }, "Nothing on")])]; };
     const todo = C.plan(jobs, new Date()).flatMap(s => s.key === "~~hold" ? [] : s.jobs), MOST = 6;
     const card = (ic, name, go, ...kids) => el("section", { className: "card" }, el("button", { type: "button", className: "cardhead", onclick: go }, el("span", { className: "round" }, icon(ic)), name), ...kids);
     $("famHome").replaceChildren(card("cal", "Upcoming events", () => nav("calendar"), ...day(today, "Today"), ...day(C.plus(today, 1), "Tomorrow")),
@@ -65,7 +66,7 @@
   function ask(text, choices) { const d = popup("ask", el("p", {}, text), el("div", { className: "acts" }, ...choices.map(([name, fn]) => el("button", { type: "button", className: "act", onclick: () => { d.close(); if (fn) fn(); } }, name)))); }
   const ticks = (list, chosen, fn) => el("div", { className: "ticks" }, ...list.map(([v, name, c]) => { const t = el("input", { type: "checkbox", checked: chosen(v), onchange: () => fn(v, t.checked) }); return el("label", {}, c ? dot(c) : null, el("span", {}, name), t); }));
   function whoBox(chosen, done, one) {   // one: choosing whose events to show, so just one
-    const d = popup(), fill = () => { const list = app.people(); d.replaceChildren(...[ticks([["", "All", EVERYONE], ...list.map(p => [p.id, p.name, p.colour])], v => v ? chosen.includes(v) : !chosen.length, (v, yes) => { chosen = !v ? [] : one ? (yes ? [v] : []) : yes ? [...chosen, v] : chosen.filter(x => x !== v); fill(); }),
+    const d = popup(), fill = () => { const list = app.people(); d.replaceChildren(...[ticks([["", "All", everyone()], ...list.map(p => [p.id, p.name, p.colour])], v => v ? chosen.includes(v) : !chosen.length, (v, yes) => { chosen = !v ? [] : one ? (yes ? [v] : []) : yes ? [...chosen, v] : chosen.filter(x => x !== v); fill(); }),
       list.length ? null : el("p", { className: "quiet" }, "Add your family in Settings, from the ☰ menu."), el("div", { className: "acts" }, el("button", { type: "button", className: "act", onclick: () => { d.close(); done(chosen); } }, "Done"))].filter(Boolean)); }; fill();
   }
   function repeatBox(rep, s, done) {
@@ -98,7 +99,7 @@
     const now = new Date(), when = !j.start ? [j.slot ? C.slotName(j.slot, now) : "No date yet"] : j.whole ? [full(d0) + (last > d0 ? " to " + full(last) : ""), "All day"] : [full(d0), clock(C.minutes(j.start)) + (j.mins ? " - " + clock(z) + (last > d0 ? ", " + full(last) : "") : "")];
     const KIND = { must: "Must be done", nice: "Nice to get done", low: "Low priority", hold: "On hold" };
     const which = (what, one, all) => j.rep ? ask(`${what} just this one, or all of them?`, [["Cancel"], ["Just this one", one], ["All of them", all]]) : all();
-    d.append(bar(back(close), j.event ? "View event" : "View job", tool("edit", "Change", () => which("Change", () => { close(); edit(j, d0, true); }, () => { close(); edit(j); })), tool("bin", "Delete", () => which("Delete", () => { close(); app.change(() => app.edit(j, { skip: [...j.skip, d0] }), "Deleted that one"); }, () => { close(); app.change(() => app.remove(j.id), "Deleted"); }))),
+    d.append(bar(back(close), j.event ? "View event" : "View job", el("button", { type: "button", className: "save edit", onclick: () => which("Change", () => { close(); edit(j, d0, true); }, () => { close(); edit(j); }) }, icon("edit"), "Edit"), tool("bin", "Delete", () => which("Delete", () => { close(); app.change(() => app.edit(j, { skip: [...j.skip, d0] }), "Deleted that one"); }, () => { close(); app.change(() => app.remove(j.id), "Deleted"); }))),
       el("p", { className: "name" }, j.text), line("clock", ...when.map(t => el("p", {}, t))), ...(j.rep ? [line("repeat", el("p", {}, C.repName(j.rep, s)))] : []), line("who", el("p", {}, ...names(j))), ...(j.where ? [line("place", el("p", {}, j.where))] : []),
       line("bell", el("p", {}, j.alerts.length ? j.alerts.map(ahead).join(", ") + " before (not switched on yet)" : "Off")), ...(j.note ? [line("note", el("p", {}, j.note))] : []), ...(j.kind || j.by ? [line("more", ...[KIND[j.kind], j.by && "Due by " + C.byName(j.by, now)].filter(Boolean).map(t => el("p", {}, t)))] : []));
     document.body.append(d); d.showModal();
@@ -156,27 +157,37 @@
       d.close(); const { id, mod, pos, made, ...values } = x;
       app.change(() => { if (isNew) app.add(Object.assign(C.job(x.text, now, 0), values)); else if (apart) { app.edit(was, { skip: [...was.skip, day] }); app.add(Object.assign(C.job(x.text, now, 0), values)); } else app.edit(was, values); }, isNew ? "Added" : "Saved");
     }
-    d.append(bar(back(leave, "✕"), (isNew ? "New " : "Change ") + (x.event ? "event" : "job"), el("button", { type: "button", className: "save", onclick: save }, "Save")), text, say, body);
+    d.append(bar(back(leave, "✕"), (isNew ? "New " : "Edit ") + (x.event ? "event" : "job"), el("button", { type: "button", className: "save", onclick: save }, "Save")), text, say, body);
     fill(); document.body.append(d); d.showModal(); grow(text); for (const t of body.querySelectorAll("textarea")) grow(t); if (isNew) text.focus(); else d.querySelector(".tool").focus(); const orig = first();
   }
 
   /* The menu, and the people in Settings: tap one to change them */
   function menu() {
-    const d = popup("menu", el("div", { className: "mtop" }, el("h2", {}, "Our family"), el("p", {}, ...app.people().map(p => { const o = dot(p.colour); o.title = p.name; return o; })), el("button", { type: "button", className: "outline", onclick: () => { d.close(); $("setBtn").click(); } }, "Settings")),
+    const d = popup("menu", el("div", { className: "mtop" }, el("h2", {}, app.family().name || "Our family"), el("p", {}, ...app.people().map(p => { const o = dot(p.colour); o.title = p.name; return o; })), el("button", { type: "button", className: "outline", onclick: () => { d.close(); $("setBtn").click(); } }, "Settings")),
       el("button", { type: "button", className: "line", onclick: () => { d.close(); $("helpBtn").click(); } }, "Help"), el("a", { className: "line", href: "../" }, "Back to Phone Apps"));
     d.onclick = e => { if (e.target === d && e.clientX > d.getBoundingClientRect().right) d.close(); };   // a tap beside it closes it
   }
   function drawPeople() {
-    $("famPeople").replaceChildren(el("h3", {}, "People"), ...app.people().map(p => el("button", { type: "button", className: "line", onclick: () => person(p) }, dot(p.colour), el("span", {}, p.name), el("span", { className: "quiet" }, "›"))), el("button", { type: "button", className: "line", onclick: () => person() }, el("span", { className: "quiet" }, "+ Add person")));
+    const f = app.family(), name = el("input", { value: f.name, maxLength: 40, placeholder: "Our family", onchange: () => app.setPeople({ name: name.value }) }); if ($("famPeople").contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;
+    name.setAttribute("aria-label", "Family name");
+    $("famPeople").replaceChildren(el("label", { className: "famname" }, name, el("small", {}, "Family name")), el("h3", {}, "Family members"), el("div", { className: "pills" }, ...app.people().map(p => el("button", { type: "button", onclick: () => person(p) }, dot(p.colour), el("span", {}, p.name))), el("button", { type: "button", className: "plus", onclick: () => person() }, "+ Add another")),
+      colourRow("Colour for All", everyone(), "Choose a colour for the whole family", c => app.setPeople({ all: c })), el("h3", {}, "This device"));
+  }
+  function colourRow(label, now, title, done) { const b = el("button", { type: "button", className: "line colour", onclick: () => colourBox(title, now, done) }, el("span", {}, label), el("span", { className: "swatch" }, dot(now), colourName(now))); return b; }
+  function colourBox(title, now, done) {
+    let c = now; const list = COLOURS.some(x => x[1] === now) ? COLOURS : [...COLOURS, ["Other", now]];
+    const d = popup("tall", el("p", { className: "title" }, title), el("div", { className: "body ticks" }, ...list.map(([n, v]) => { const r = el("input", { type: "radio", name: "famColour", checked: v === now, onchange: () => { c = v; } }); return el("label", {}, r, dot(v), el("span", {}, n)); })),
+      el("div", { className: "acts" }, el("button", { type: "button", className: "act", onclick: () => d.close() }, "Cancel"), el("button", { type: "button", className: "act", onclick: () => { d.close(); done(c); } }, "Save")));
   }
   function person(p) {
-    const list = app.people(), isNew = !p; let c = p ? p.colour : COLOURS.find(c => !list.some(o => o.colour === c)) || COLOURS[0];
-    const name = el("input", { value: p ? p.name : "", maxLength: 30, placeholder: "Name" }), say = el("p", { className: "warn", role: "alert", hidden: true }), d = el("dialog", { className: "fam page person" }), sw = el("div", { className: "swatches" }); name.setAttribute("aria-label", "Name");
-    const fill = () => sw.replaceChildren(...[...new Set([...COLOURS, c])].map(x => { const b = el("button", { type: "button", onclick: () => { c = x; fill(); } }); b.style.background = x; b.setAttribute("aria-label", "Colour " + x); b.setAttribute("aria-pressed", String(x === c)); return b; })); fill();
-    const save = () => { const n = name.value.trim(); if (!n) { say.textContent = "Enter a name first."; say.hidden = false; name.focus(); return; } d.close(); app.setPeople(isNew ? [...app.people(), { id: C.newId(), name: n, colour: c }] : app.people().map(o => o.id === p.id ? { id: p.id, name: n, colour: c } : o)); };
-    name.onkeydown = e => { if (e.key === "Enter") save(); }; d.onclose = () => d.remove();
-    d.append(bar(back(() => d.close(), "✕"), isNew ? "Add person" : "Change person", el("button", { type: "button", className: "save", onclick: save }, "Save")), say, el("div", { className: "fields" }, el("p", {}, "Name"), name, el("p", {}, "Colour"), sw,
-      isNew ? null : el("button", { type: "button", className: "act", onclick: () => ask(`Remove ${p.name}? Events only for them will show as All.`, [["No"], ["Yes", () => { d.close(); if (only === p.id) only = null; app.setPeople(app.people().filter(o => o.id !== p.id)); }]]) }, "Remove " + p.name)));
+    const list = app.people(), isNew = !p; let c = p ? p.colour : (COLOURS.find(([, v]) => v !== everyone() && !list.some(o => o.colour === v)) || COLOURS[0])[1];
+    const name = el("input", { value: p ? p.name : "", maxLength: 30, placeholder: "Name" }), say = el("p", { className: "warn", role: "alert", hidden: true }), d = el("dialog", { className: "fam page" }), row = el("div"); name.setAttribute("aria-label", "Name");
+    const fill = () => row.replaceChildren(colourRow("Colour", c, "Choose a colour", v => { c = v; fill(); })); fill();
+    const first = name.value + c, leave = () => name.value + c === first ? d.close() : ask("Discard changes to this person?", [["No"], ["Yes", () => d.close()]]);
+    const save = () => { const n = name.value.trim(); if (!n) { say.textContent = "Enter a name first."; say.hidden = false; name.focus(); return; } d.close(); app.setPeople({ list: isNew ? [...app.people(), { id: C.newId(), name: n, colour: c }] : app.people().map(o => o.id === p.id ? { id: p.id, name: n, colour: c } : o) }); };
+    name.onkeydown = e => { if (e.key === "Enter") save(); }; d.onclose = () => d.remove(); d.oncancel = e => { e.preventDefault(); leave(); };
+    d.append(bar(back(leave), isNew ? "Add family member" : "Edit family member", el("button", { type: "button", className: "save", onclick: save }, "Save")), say, el("label", { className: "field" }, el("small", {}, "Name"), name), row,
+      ...(isNew ? [] : [el("p", { className: "remove" }, el("button", { type: "button", onclick: () => ask(`Remove ${p.name}? Events only for them will show as All.`, [["No"], ["Yes", () => { d.close(); if (only === p.id) only = null; app.setPeople({ list: app.people().filter(o => o.id !== p.id) }); }]]) }, "Remove this family member"))]));
     document.body.append(d); d.showModal(); if (isNew) name.focus();
   }
 

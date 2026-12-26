@@ -18,7 +18,7 @@
   }
   function loadDels() { try { return C.cleanDels(JSON.parse(read(DELS))); } catch (e) { return {}; } }
   function loadPeople() { try { return C.cleanPeople(JSON.parse(read(PEOPLE))); } catch (e) { return C.cleanPeople(); } }
-  function setPeople(list) { people = C.cleanPeople({ mod: Math.max(Date.now(), people.mod + 1), list }); write(PEOPLE, JSON.stringify(people)); draw(); Sync.soon(); }
+  function setPeople(v) { people = C.cleanPeople(Object.assign({}, people, v, { mod: Math.max(Date.now(), people.mod + 1) })); write(PEOPLE, JSON.stringify(people)); draw(); Sync.soon(); }
   function save() { warn(write(DELS, JSON.stringify(dels)) && write(KEY, JSON.stringify(jobs)) ? "" : "Error: Chrome couldn't save that. Copy anything important before closing this page."); }
   // Every change goes through here, so every change can be undone.
   // Undo puts back only the jobs that change touched, as others may have arrived from another device since.
@@ -352,7 +352,7 @@
   setInterval(() => { if (!document.hidden && state === "ok") Sync.run(); }, 60e3);
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});   // ask Chrome not to clear the list when space is short
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("../sw.js", { scope: "../" }).catch(() => {});   // the site's own, so updates load fresh
-  F.start({ jobs: () => jobs, people: () => people.list, setPeople, change, edit, draw, hint: hideToast,
+  F.start({ jobs: () => jobs, people: () => people.list, family: () => people, setPeople, change, edit, draw, hint: hideToast,
     add: j => { j.pos = C.endPos(jobs); jobs.push(j); }, remove: id => { jobs = jobs.filter(j => j.id !== id); }, day: () => calDay || C.ymd(new Date()), go: d => { calDay = d; peek = false; draw(); } });
   draw();
   const back = Sync.finish();

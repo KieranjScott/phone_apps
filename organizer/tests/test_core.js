@@ -50,7 +50,7 @@ A.equal(both(D([j("a", now, { text: "x" })]), D([j("a", now, { text: "y" })])).j
 A.equal(both(D([j("a", now)]), D([], { a: now + 5 })).jobs.length, 0);
 let m = both(D([j("a", now + 9)]), D([], { a: now + 5 })); A.equal(m.jobs.length, 1); A.deepEqual(m.dels, {});
 A.deepEqual(both(D([]), D([], { old: now - 400 * 864e5, recent: now })).dels, { recent: now });
-A.deepEqual(C.cleanDoc(null), Object.assign(D([]), { people: { mod: 0, list: [] } })); for (const bad of [{}, [], "x", { app: "organizer", v: 1 }, { app: "organizer", v: 2, jobs: [] }]) A.throws(() => C.cleanDoc(bad));
+A.deepEqual(C.cleanDoc(null), Object.assign(D([]), { people: { name: "", all: "", mod: 0, list: [] } })); for (const bad of [{}, [], "x", { app: "organizer", v: 1 }, { app: "organizer", v: 2, jobs: [] }]) A.throws(() => C.cleanDoc(bad));
 // A list saved before jobs had places keeps its order
 A.deepEqual(C.clean(["z", "m", "a"].map(id => { const x = j(id, 1); delete x.pos; return x; })).map(x => x.id), ["z", "m", "a"]);
 // Durations: none is zero; junk is zero; a device on a version without them can't wipe one
