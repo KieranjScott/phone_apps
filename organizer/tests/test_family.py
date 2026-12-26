@@ -28,6 +28,10 @@ with sync_playwright() as p:
         def colour(name): top().locator(".colour").click(); top().get_by_label(name, exact=True).check(); shot("colour_" + name); act("Save")
         act("Robin"); shot("person"); top().get_by_label("Name", exact=True).fill("Rob"); act("Back"); act("No"); colour("Plum"); assert "Plum" in top().inner_text(); act("Save")
         assert [p["name"] + p["colour"] for p in pg.evaluate("JSON.parse(localStorage['organizer.people']).list")] == ["Alex#e8622a", "Sam#2fa4bb", "Rob#87114f"]
+        # An email address each, if wanted
+        act("Alex"); top().get_by_label("Email", exact=True).fill("alex@example"); act("Save"); assert "email" in top().get_by_role("alert").inner_text(); shot("email_wrong"); top().get_by_label("Email", exact=True).fill(" alex@example.com "); act("Save"); mails = lambda: [q.get("email") for q in pg.evaluate("JSON.parse(localStorage['organizer.people']).list")]
+        assert mails() == ["alex@example.com", None, None] and pg.locator(".pills .ico").count() == 1; act("Alex"); assert top().get_by_label("Email", exact=True).input_value() == "alex@example.com"; shot("email"); top().get_by_label("Email", exact=True).fill("other@example.com"); act("Back"); act("Yes"); assert mails()[0] == "alex@example.com"
+        act("+ Add another"); top().get_by_label("Name", exact=True).fill("Pat"); top().get_by_label("Email", exact=True).fill("pat@example.com"); act("Save"); assert mails()[3] == "pat@example.com"; act("Pat"); act("Remove this family member"); act("Yes"); assert len(mails()) == 3
         colour("Yellow"); pg.get_by_label("Family name").fill("The Testers"); pg.get_by_label("Family name").press("Tab"); saved = pg.evaluate("JSON.parse(localStorage['organizer.people'])"); assert (saved["all"], saved["name"], len(saved["list"])) == ("#f2c14b", "The Testers", 3); shot("settings"); pg.click("#sClose")
         pg.reload(); pg.wait_for_timeout(200); assert pg.inner_text("#famTitle") == "Home"; pg.click("#famMenu"); assert "The Testers" in top().inner_text(); shot("menu"); act("Help"); pg.click("#hClose")
         # A new event: next half hour, one hour long; the end moves with the start

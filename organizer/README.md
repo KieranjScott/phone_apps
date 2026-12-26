@@ -33,7 +33,7 @@ installed, Chrome treats this page as part of it and says it's already installed
   - **Calendar** has an agenda, a day, 3 days, a 5-day and 7-day week, and a month. Swipe sideways to move on or back. **+** or a day's heading makes an event; tap one to look at it, then **Edit** to change it.
   - The month shows up to four events a day, with dots for who they're for; three small dots mean there are more. Tapping a day slides up its list. **Copy** starts a new event with the same details.
   - An event can be all day, run over several days, repeat, and have people, a place and a note. Each part of a repeat, such as **4th** and **Sunday**, is changed by tapping it; the first date moves to fit. Changing or deleting a repeating one asks: just this one, or all of them.
-  - The family name, the people and their colours, and the colour for All are in Settings. The list syncs with everything else.
+  - The family name, the people with their colours and optional email addresses, and the colour for All are in Settings. An envelope marks each person with an address. The addresses are only stored so far; nothing is emailed. The list syncs with everything else.
   - Set a start and an end; the duration is worked out from them. Moving the start moves the end too. A new event or job takes as long as Settings says, half an hour to begin with.
   - The date is the only difference between an event and a task. With one, it's an event on the calendar; without one, it's a task in **To do**, to be ticked off. Removing the date (which also ends any repeat) turns an event into a task. In the other styles, events made in the family calendar stay out of List while they have a date.
   - **Reminders are saved but don't go off yet.** That needs the Google Calendar connection.
@@ -55,7 +55,7 @@ In Chrome on each device. Clearing Chrome's site data deletes that device's copy
 - Google's sign-in lasts about an hour. The app renews it when you come back to the page, or shows **Sign in to sync**. Changes made meanwhile are kept and sent later.
 - It won't sync with a different Google account without asking.
 
-This repo is public: never commit real jobs, including in the tests.
+This repo is public: never commit real jobs, names or email addresses, including in the tests.
 
 The microphone uses Chrome's own speech recognition, which is free but normally sends the sound to Google to turn into words. It's only on while the button shows a square.
 

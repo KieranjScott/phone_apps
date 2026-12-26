@@ -32,10 +32,11 @@
     return { whole, until: whole && isDay(j.until) && j.until > j.start.slice(0, 10) ? j.until : "", rep: start ? cleanRep(j.rep) : null, skip: list(j.skip, isDay, 400), who: list(j.who, x => typeof x === "string" && x.length < 40, 20),
       where: text(j.where), note: text(j.note), alerts: list(j.alerts, x => ALERTS.includes(x), 3).sort((a, b) => a - b), event: j.event === true };
   }
-  // The people events can be for: { mod, name (the family's), all (the colour for everyone), list: [{ id, name, colour }] }. The newest list wins when devices sync.
+  // The people events can be for: { mod, name (the family's), all (the colour for everyone), list: [{ id, name, colour, email (only if given) }] }. The newest list wins when devices sync.
+  const isEmail = s => typeof s === "string" && s.length <= 254 && /^[^\s@<>,;:"()]+@[^\s@<>,;:"()]+\.[^\s@<>,;:"().]{2,}$/.test(s);
   function cleanPeople(p) {
     const seen = new Set(), list = p && Array.isArray(p.list) ? p.list : [];
-    return { name: p && typeof p.name === "string" ? p.name.trim().slice(0, 40) : "", all: p && /^#[0-9a-f]{6}$/.test(p.all) ? p.all : "", mod: p && typeof p.mod === "number" && isFinite(p.mod) && p.mod > 0 ? p.mod : 0, list: list.filter(x => x && typeof x.id === "string" && x.id.length < 40 && typeof x.name === "string" && x.name.trim() && /^#[0-9a-f]{6}$/.test(x.colour) && !seen.has(x.id) && seen.add(x.id)).slice(0, 20).map(x => ({ id: x.id, name: x.name.trim().slice(0, 30), colour: x.colour })) };
+    return { name: p && typeof p.name === "string" ? p.name.trim().slice(0, 40) : "", all: p && /^#[0-9a-f]{6}$/.test(p.all) ? p.all : "", mod: p && typeof p.mod === "number" && isFinite(p.mod) && p.mod > 0 ? p.mod : 0, list: list.filter(x => x && typeof x.id === "string" && x.id.length < 40 && typeof x.name === "string" && x.name.trim() && /^#[0-9a-f]{6}$/.test(x.colour) && !seen.has(x.id) && seen.add(x.id)).slice(0, 20).map(x => ({ id: x.id, name: x.name.trim().slice(0, 30), colour: x.colour, ...(isEmail(x.email) ? { email: x.email } : {}) })) };
   }
 
   // Repeats. rep: { n, u, days, to, last (the last such weekday of the month, not the nth) }: every nth u, until the date in to ("" = no end). u is one of:
@@ -127,7 +128,7 @@
     for (const j of jobs) delete dels[j.id];
     for (const k of Object.keys(dels)) if (dels[k] < now - YEAR) delete dels[k];
     const p = cleanPeople(a.people), q = cleanPeople(b.people);
-    return { jobs, dels: cleanDels(dels), people: q.mod > p.mod || (q.mod === p.mod && JSON.stringify(q) > JSON.stringify(p)) ? q : p };
+    return { jobs, dels: cleanDels(dels), people: q.mod > p.mod || (q.mod === p.mod && fuller(q, p)) ? q : p };
   }
   const sameDoc = (a, b) => JSON.stringify([clean(a.jobs), cleanDels(a.dels), cleanPeople(a.people)]) === JSON.stringify([clean(b.jobs), cleanDels(b.dels), cleanPeople(b.people)]);
 
@@ -295,6 +296,6 @@
     return { starts, missed };
   }
 
-  const api = { UNITS, ALERTS, cleanPeople, startsOn, eventsOn, nextStart, runsOn, every, unitName, repParts, repNow, repStart, LONG, repName, startName, th, day, isDay, newId, nextHalf, live, autoSchedule, dayBlocks, minutes, at, daysShown, turned, monthName, RANGES, plus, ymd, dayName, clock, LENGTHS, lengthName, total, byPos, endPos, cleanDels, cleanDoc, merge, sameDoc, split, job, clean, slots, slotName, byName, past, place, sorted, warning, plan, hint, same, isBy };
+  const api = { UNITS, ALERTS, cleanPeople, isEmail, startsOn, eventsOn, nextStart, runsOn, every, unitName, repParts, repNow, repStart, LONG, repName, startName, th, day, isDay, newId, nextHalf, live, autoSchedule, dayBlocks, minutes, at, daysShown, turned, monthName, RANGES, plus, ymd, dayName, clock, LENGTHS, lengthName, total, byPos, endPos, cleanDels, cleanDoc, merge, sameDoc, split, job, clean, slots, slotName, byName, past, place, sorted, warning, plan, hint, same, isBy };
   if (typeof module !== "undefined") module.exports = api; else root.OrganizerCore = api;
 })(typeof window !== "undefined" ? window : globalThis);
