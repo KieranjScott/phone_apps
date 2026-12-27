@@ -88,17 +88,27 @@ html.gm-has-bar body { padding-bottom: 72px !important; }
 .gm-row { display: flex; gap: 8px; justify-content: flex-end; }
 .gm-msg { margin: 0; min-height: 1.3em; font-size: 15px; font-weight: 700; color: var(--gm-ink); }
 
-/* Game mode: nearly black, over everything on the page */
-#gm-dim { position: fixed; inset: 0; z-index: 2147483100; background: #000; opacity: 0; pointer-events: none; transition: opacity 3s; display: flex; align-items: center; justify-content: center; gap: 40px; touch-action: none; }
-#gm-dim.gm-on { opacity: .97; pointer-events: auto; }
-#gm-dim button { width: 84px; height: 84px; border-radius: 50%; background: #1c1c1c; color: #8a8a8a; display: grid; place-items: center; opacity: 0; transition: opacity .3s; }
-#gm-dim.gm-show button { opacity: 1; }
+/* Game mode: nearly black, over everything on the page. Only the background is see-through, so the message lights up fully. */
+#gm-dim { position: fixed; inset: 0; z-index: 2147483100; background: rgba(0,0,0,0); pointer-events: none; transition: background-color 3s; touch-action: none; user-select: none; }
+#gm-dim.gm-on { background: rgba(0,0,0,.97); pointer-events: auto; }
+#gm-dim.gm-on.gm-show { background: #000; transition-duration: .3s; }
+#gm-dim button { width: 72px; height: 72px; margin-top: 8px; border-radius: 50%; background: #fff; color: #000; display: grid; place-items: center; }
+#gm-dim .gm-track { opacity: 0; }
 
 /* Black screen */
 #gm-black { position: fixed; inset: 0; background: #000; z-index: 2147483300; display: none; touch-action: none; user-select: none; }
-.gm-track { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); width: min(80vw, 320px); height: 52px; border-radius: 26px; background: #161616; border: 1px solid #2e2e2e; opacity: .6; transition: opacity .4s; }
-.gm-track-label { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #6c6c6c; font-weight: 600; font-size: 15px; letter-spacing: .05em; pointer-events: none; }
+
+/* On both: the message that lights up when touched, and the slider */
+.gm-lit { position: absolute; left: 16px; right: 16px; top: 0; bottom: 92px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center;
+  color: #fff; font-size: 18px; line-height: 1.35; opacity: 0; transition: opacity .3s; }
+.gm-lit b { font-size: 24px; }
+.gm-track { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); width: min(80vw, 320px); height: 52px; border-radius: 26px; background: #161616; border: 1px solid #2e2e2e; opacity: .6; transition: opacity .3s; }
+.gm-track-label { position: absolute; inset: 0 0 0 44px; display: flex; align-items: center; justify-content: center; color: #6c6c6c; font-weight: 600; font-size: 15px; pointer-events: none; }
 .gm-knob { position: absolute; left: 4px; top: 4px; width: 44px; height: 44px; border-radius: 50%; background: #3d3d3d; box-shadow: 0 0 0 1px #555 inset; }
+#gm-dim.gm-on.gm-show .gm-lit, #gm-black.gm-show .gm-lit, #gm-dim.gm-on.gm-show .gm-track, #gm-black.gm-show .gm-track { opacity: 1; }
+.gm-show .gm-track { border-color: #fff; }
+.gm-show .gm-track-label { color: #fff; }
+.gm-show .gm-knob { background: #fff; }
 
 /* Bedtime warning: shows over the dimmed and black screens too */
 #gm-bed { position: fixed; left: 50%; top: 14vh; transform: translateX(-50%); z-index: 2147483400; padding: 22px 28px; border-radius: var(--gm-r); background: var(--gm-card); color: var(--gm-ink); border: 2px solid var(--gm-line); font-size: 19px; font-weight: 700; display: grid; justify-items: center; gap: 14px; pointer-events: none; }

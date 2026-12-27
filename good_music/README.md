@@ -3,7 +3,8 @@
 Music on YouTube from the phone, without the endless scrolling. A Firefox add-on, for Firefox on Android (and on a computer).
 Everything it stores stays on the phone, it makes no outside connections and it uses no outside code.
 
-**Version 0.8.1** closes the settings as soon as a style is tapped. Version 0.8.0 was installed on the phone on 27 December 2026, the first
+**Version 0.9.0** lights up a message when a dark screen is touched: that it's dark, for how much longer, and a slider to the PIN.
+Version 0.8.1 closes the settings as soon as a style is tapped; it was installed on 27 December 2026. Version 0.8.0 was installed on the phone on 27 December 2026, the first
 one signed automatically. It changes user from the main screen, with a password for each person,
 makes the settings icons small and plain like the other phone apps, and turns the Classic theme into YouTube style, and fits screens as narrow as 270 (a phone with its display
 size turned up). Version 0.7.0 added signing with a finger after the PIN, and starts the search clock at the first touch. Version 0.6.1 was signed and installed on the phone on 23 December 2026.
@@ -34,7 +35,10 @@ size turned up). Version 0.7.0 added signing with a finger after the PIN, and st
 - Favourites: songs that were searched for and played to the end collect by themselves. Sort by most played, artist, song or
   latest, or type to filter.
 - Game mode: 15 seconds bright, then nearly black until the music ends. Anyone can switch it on; only the PIN switches it off.
-- Black screen: the half-filled circle. Slide to wake.
+  While it's dark, any touch or swipe lights up "Dark mode is on" at full brightness for 6 seconds, with the time left, a pause button and a
+  slider. The rest stays black. Sliding opens the main PIN (then signing), which brightens the picture until the music ends.
+  The time left covers the playlist songs still to come. Autoplay songs aren't chosen yet, so it says how many more there may be.
+- Black screen: the half-filled circle. A touch lights up a similar message. Slide to wake, no PIN.
 - Bedtime: at 9 pm the song finishes and everything closes until 7 am, with clock-face warnings 30, 15 and 5 minutes before.
 
 **Keeping the screen awake, only at saved places**
@@ -100,6 +104,7 @@ The rules and screens pass their tests, but those use a stand-in for YouTube. Th
 - Suggestions are hidden around a song, and the song's title and length are read correctly.
 - The next song starts by itself (autoplay and playlists), including with the screen dimmed.
 - Signing with a finger feels right, on Good Music's own screens and when brightening a dimmed picture.
+- Touching or swiping a dark screen lights up the message, and its time left is right.
 - The search clock waits for the first touch.
 - An hour-long playlist runs without a touch: the screen stays awake, and "Continue watching?" is answered.
 - Other websites and private tabs are caught.

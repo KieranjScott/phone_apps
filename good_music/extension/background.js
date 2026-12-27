@@ -163,7 +163,8 @@ function view() {
   const now = Date.now();
   if (!meta.setup) return { setup: false, now: now };
   const p = cur(), st = stats().st;
-  return { setup: true, now: now, id: p.id, name: p.name, avatar: p.avatar, theme: p.theme, set: p.settings, st: st, near: near, game: p.game,
+  const l = st.k === "playing" && st.src === "list" ? list(st.list) : null;
+  return { setup: true, now: now, ahead: l ? l.songs.slice(st.idx + 1).map(function (v) { return v.secs || 0; }) : [], id: p.id, name: p.name, avatar: p.avatar, theme: p.theme, set: p.settings, st: st, near: near, game: p.game,
     bed: bedNow(), bedOk: p.bedOk > now, canSearch: GM.canSearch(st, p.settings), canStart: GM.canStart(st, p.settings), unlocked: unlocked(),
     lists: p.playlists.map(function (l) { return { id: l.id, name: l.name, n: l.songs.length }; }) };
 }
@@ -302,7 +303,7 @@ async function handle(m, sender) {
     }
     case "bright": {   // brighten a dimmed picture until the music stops
       const r = await tryPin(m.pin);
-      if (r.ok) askSign("bright", "Brighten the picture");
+      if (r.ok) askSign("bright", "Clear dark mode");
       return r;
     }
     case "sign": {   // the PIN only counts once it's been signed for

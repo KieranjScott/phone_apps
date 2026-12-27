@@ -186,6 +186,19 @@ var GM = (function () {
     return { st: idle(), play: null };
   }
 
+  // How long the music has left: {secs, more}. "ahead" is the lengths of the playlist songs still to come. "more" counts songs
+  // that may follow but whose length isn't known. Nothing new starts after bedtime.
+  function musicLeft(left, st, s, ahead, now, bedOk) {
+    let secs = left, more = 0;
+    if (st.src === "list") {
+      for (let i = 0; i < ahead.length; i++) {
+        if (isBed(now + secs * 1000, s) && !bedOk) break;
+        if (ahead[i] > 0) secs += ahead[i]; else more++;
+      }
+    } else if (s.autoplay && (bedOk || !isBed(now + secs * 1000, s))) more = Math.max(0, s.autoplayMax - (st.src === "auto" ? st.auto : 0));
+    return { secs: secs, more: more };
+  }
+
   // ---------- Listening summary ----------
   // days: {"2026-12-22": {total, dark, longest, songs: {id: [plays, title, artist]}}}; run: {secs, at, day}
   function addListening(stats, now, secs, dark) {
@@ -254,7 +267,7 @@ var GM = (function () {
   }
 
   return { DEFAULTS, RANGES, THEMES, ICONS, REASONS, cleanSettings, dayKey, nextTime, isBed, bedWarning, toSecs, countStamps, badWord,
-    checkVideo, tidy, idle, advance, canSearch, canStart, startSearch, searchTouched, startSong, afterSong, addListening, hostOk, pageKind, metres, isNear, clock,
+    checkVideo, tidy, idle, advance, canSearch, canStart, startSearch, searchTouched, startSong, afterSong, musicLeft, addListening, hostOk, pageKind, metres, isNear, clock,
     SIGN_W, SIGN_H, SIGN_DAYS, cleanSign, recentSigns };
 })();
 if (typeof module !== "undefined") module.exports = GM;

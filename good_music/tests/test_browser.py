@@ -31,11 +31,11 @@ def yt(url):
         p.loadVideoById=(n)=>{{id=n;window.loads=(window.loads||0)+1;v.src='/v.webm?'+n;v.play()}};v.src='/v.webm';v.play().catch(()=>{{}});</script></body></html>"""
     return f"<html><head><meta name=viewport content='width=device-width'></head><body style='margin:0;background:#eee'><ytm-mobile-topbar-renderer>YouTube bar</ytm-mobile-topbar-renderer>{''.join(tile(i) for i in SONGS)}<ytm-reel-shelf-renderer>SHORTS</ytm-reel-shelf-renderer></body></html>"
 
-BG = """window.__s={};const L=()=>({f:[],addListener(x){this.f.push(x)}});window.browser={runtime:{getURL:p=>'https://gm.test/'+p,getManifest:()=>({version:'0.8.1'}),onStartup:L(),onInstalled:L(),onMessage:L()},
+BG = """window.__s={};const L=()=>({f:[],addListener(x){this.f.push(x)}});window.browser={runtime:{getURL:p=>'https://gm.test/'+p,getManifest:()=>({version:'0.9.0'}),onStartup:L(),onInstalled:L(),onMessage:L()},
 extension:{isAllowedIncognitoAccess:async()=>false},browserAction:{onClicked:L()},
 storage:{local:{get:async k=>{const o={};for(const x of [].concat(k))if(x in __s)o[x]=JSON.parse(__s[x]);return o},set:async o=>{for(const k in o)__s[k]=JSON.stringify(o[k])},remove:async k=>{for(const x of [].concat(k))delete __s[x]}}},
 tabs:{create:async()=>{},query:async()=>[],update:async(id,o)=>{__tab('update',id,o.url)},remove:async id=>{__tab('remove',id,'')},onCreated:L(),onUpdated:L()}};"""
-PAGE = """window.__awake=0;try{Object.defineProperty(navigator,'wakeLock',{value:{request:async()=>{window.__awake++;return {addEventListener(){},release(){window.__awake--}}}}})}catch(e){}window.browser={runtime:{getManifest:()=>({version:'0.8.1'}),getURL:p=>'https://gm.test/'+p,sendMessage:async m=>JSON.parse(await __send(JSON.stringify(m)))}};"""
+PAGE = """window.__awake=0;try{Object.defineProperty(navigator,'wakeLock',{value:{request:async()=>{window.__awake++;return {addEventListener(){},release(){window.__awake--}}}}})}catch(e){}window.browser={runtime:{getManifest:()=>({version:'0.9.0'}),getURL:p=>'https://gm.test/'+p,sendMessage:async m=>JSON.parse(await __send(JSON.stringify(m)))}};"""
 
 async def main():
     ok = 0
@@ -183,9 +183,18 @@ async def main():
         check("the next song starts by itself with autoplay off", await until(lambda: field(st, "vid", "good0000003"), 10)); await A.wait_for_timeout(1500)
         check("held awake at a saved place", await A.evaluate("window.__awake") == 1); await bg.evaluate("meta.places=[];near=false")
         check("and stays dim", await A.evaluate("!!document.querySelector('#gm-dim.gm-on')"))
-        await A.mouse.click(195, 200); await shot(A, "10_dimmed"); await A.get_by_label("Brighten with the PIN").click(); await A.get_by_label("PIN", exact=True).fill("2468"); await A.get_by_text("OK", exact=True).click(); await A.locator(".gm-pad").wait_for()
+        lit = lambda e="#gm-dim": A.evaluate("e=>getComputedStyle(document.querySelector(e+' .gm-lit')).opacity", e)
+        async def slide(e, part=1):
+            k = await A.locator(e + " .gm-knob").bounding_box(); w = await A.locator(e + " .gm-track").bounding_box(); y = k["y"] + 22
+            await A.mouse.move(k["x"]+22, y); await A.mouse.down(); await A.mouse.move(k["x"]+22+(w["width"]-52)*part, y, steps=6); await A.mouse.up()
+        check("all dark until it's touched", await lit() == "0"); await slide("#gm-dim"); await A.wait_for_timeout(400)
+        check("a swipe only lights it up", await lit() == "1" and not await A.locator(".gm-sheet").count()); txt = await A.locator("#gm-dim").inner_text(); print("    ", txt.split("\n"))
+        check("it says dark mode is on and for how long", "Dark mode is on" in txt and "0:0" in txt and "to go" in txt); check("the rest stays black", await A.evaluate("getComputedStyle(document.querySelector('#gm-dim')).backgroundColor") == "rgb(0, 0, 0)"); await shot(A, "10_dimmed")
+        await slide("#gm-dim", .4); check("half a slide does nothing", not await A.locator(".gm-sheet").count()); await slide("#gm-dim"); await A.get_by_label("PIN", exact=True).fill("2468"); await A.get_by_text("OK", exact=True).click(); await A.locator(".gm-pad").wait_for()
         check("still dim until it's signed for", await A.evaluate("!!document.querySelector('#gm-dim.gm-on')")); await scribble(A); await shot(A, "10a_sign_youtube"); await A.locator(".gm-sheet").get_by_text("Done", exact=True).click(); await A.wait_for_timeout(700)
         check("the PIN brightens it", not await A.evaluate("!!document.querySelector('#gm-dim.gm-on')"))
+        await A.get_by_label("Black screen").click(); await A.wait_for_timeout(500); check("the black screen says so too", await lit("#gm-black") == "1" and "Black screen is on" in await A.locator("#gm-black").inner_text()); await shot(A, "10b_black")
+        await slide("#gm-black"); check("and slides away without a PIN", not await A.locator("#gm-black").is_visible())
         check("the playlist stops at its end", await until(lambda: kind(st, "idle"), 14) and await until(lambda: aio(on_app())))
         d = list((await bgm({"m":"stats"}))["days"].values())[0]
         check(f"listening was counted ({d['total']:.0f}s, {d['dark']:.0f}s dark)", 20 < d["total"] < 45 and 3 < d["dark"] < d["total"])
@@ -273,7 +282,7 @@ async def main():
         await A.locator("nav button", has_text="Search").click(); await A.get_by_label("Song or artist").fill("abc"); await A.locator(".topsearch button").click(); await A.wait_for_url("**/results**"); check("its search box is at the top and works", "search_query=abc" in A.url)
         await bg.evaluate("setSt(GM.idle())"); await A.goto("https://gm.test/app.html"); await A.wait_for_selector(".tool")
         await A.get_by_label("Quick settings").click(); await A.wait_for_timeout(200); await shot(A, "classic_quick"); await A.locator(".cogrow", has_text="PIN settings").click(); check("its cog is inside quick settings and asks for the PIN", await A.get_by_label("PIN", exact=True).is_visible()); await A.get_by_label("Close").click()
-        await A.get_by_label("Quick settings").click(); await A.locator(".cogrow", has_text="Change user").click(); check("changing user is in there too", await A.locator(".user").count() == 2); await A.get_by_label("Close").click()
+        await A.get_by_label("Quick settings").click(); await A.locator(".cogrow", has_text="Change user").click(); await A.locator(".user").first.wait_for(); check("changing user is in there too", await A.locator(".user").count() == 2); await A.get_by_label("Close").click()
         await A.get_by_label("Quick settings").click(); await A.locator(".themes button", has_text="My room").click(); await A.wait_for_timeout(400)
         check("tapping a style changes it and closes the settings", (await bgm({"m":"view"}))["theme"] == "room" and await A.locator(".shade").count() == 0 and await A.locator("header .tool").count() == 2)
         check("everything fits on a 270 wide screen: " + "; ".join(bad), not bad)

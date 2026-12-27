@@ -43,4 +43,10 @@ t("settings are kept sensible", () => { const c = GM.cleanSettings({ searchSecs:
 t("signatures", () => { const ok = [[10, 10, 60, 90, 120, 20]]; assert.equal(GM.cleanSign(ok), ok);
   for (const bad of [null, [], [[5, 5]], [[5, 5, 9, 9]], [[0, 0, 900, 0]], [["a", 1, 200, 1]], [[1, 2, 3]], "x"]) assert.equal(GM.cleanSign(bad), null);
   const day = 86400 * sec; assert.deepEqual(GM.recentSigns([{ t: T - 7.01 * day }, { t: T - 6.9 * day }, { t: T }], T).map((x) => x.t), [T - 6.9 * day, T]); });
+t("music left", () => { const s = GM.cleanSettings({ autoplayMax: 5 }), at = (h, m) => new Date(2026, 11, 22, h, m).getTime(), noon = at(12, 0), L = GM.startSong("a", "list", noon, { idx: 0 });
+  assert.deepEqual(GM.musicLeft(65, L, s, [200, 0, 100], noon, false), { secs: 365, more: 1 });
+  assert.deepEqual(GM.musicLeft(65, GM.startSong("a", "pick", noon), s, [], noon, false), { secs: 65, more: 5 });
+  assert.deepEqual(GM.musicLeft(65, GM.startSong("a", "auto", noon, { auto: 5 }), s, [], noon, false), { secs: 65, more: 0 });
+  assert.deepEqual(GM.musicLeft(120, L, s, [200, 100], at(20, 59), false), { secs: 120, more: 0 }, "bedtime stops it after this song");
+  assert.deepEqual(GM.musicLeft(120, L, s, [200, 100], at(20, 59), true), { secs: 420, more: 0 }); });
 console.log(n + " rule tests passed");

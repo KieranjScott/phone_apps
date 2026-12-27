@@ -37,7 +37,7 @@
     s.append(p); return s;
   }
   const I = { home: "M3 11l9-8 9 8M6 9.500V20h12V9.500", add: "M4 6h12M4 11h8M4 16h6M17 11v9M12.500 15.500h9", game: "M7 8h10a5 5 0 0 1 5 5c0 5-4 5-5.500 2h-9C6 18 2 18 2 13a5 5 0 0 1 5-5zM8 10.500v4M6 12.500h4M16 11.500h.01M18 13.500h.01",
-    black: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 3v18M9 5v14M6 7v10", pause: "M8 5v14M16 5v14", play: "M7 4l13 8-13 8z", lock: "M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3" };
+    black: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 3v18M9 5v14M6 7v10", pause: "M8 5v14M16 5v14", play: "M7 4l13 8-13 8z", moon: "M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z", lock: "M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3" };
   const wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
 
   // ---------- Everything Good Music draws sits in one box, moved into the player when it goes full screen ----------
@@ -264,6 +264,32 @@
     } else if (kind === "watch") { barText.textContent = V.st && V.st.title ? V.st.title + (V.st.artist ? " \u00b7 " + V.st.artist : "") : "Good Music"; bar.classList.remove("gm-hurry"); }
   }
 
+  // ---------- What the two dark screens share: a slider, and how long is left ----------
+  function slider(text, may, touch, done) {   // may(): false ignores the slide, for a touch that only lit the screen up
+    const label = h("div", { class: "gm-track-label", text: text + "  \u203A" }), knob = h("div", { class: "gm-knob" }), track = h("div", { class: "gm-track" }, label, knob);
+    let startX = null, x = 0;
+    const max = function () { return track.clientWidth - knob.offsetWidth - 8; };
+    const put = function (v) { x = Math.max(0, Math.min(max(), v)); knob.style.left = (4 + x) + "px"; label.style.opacity = String(1 - x / max()); };
+    knob.addEventListener("pointerdown", function (e) { e.preventDefault(); if (!may()) return; startX = e.clientX - x; knob.style.transition = "none"; knob.setPointerCapture(e.pointerId); });
+    knob.addEventListener("pointermove", function (e) { if (startX !== null) { put(e.clientX - startX); touch(); } });
+    const end = function () { if (startX === null) return; startX = null; const far = x >= max() * 0.85; knob.style.transition = "left .25s"; put(0); if (far) done(); };
+    knob.addEventListener("pointerup", end); knob.addEventListener("pointercancel", end);
+    return track;
+  }
+  function musicLeft() {   // "3:05 to go, then up to 2 more songs", or "" when it isn't known
+    const v = mainVideo(), st = V.st || {};
+    if (!v || !vid || st.k !== "playing") return "";
+    const left = !adPlaying() && isFinite(v.duration) && v.duration > 0 ? v.duration - v.currentTime : st.secs ? st.secs - farthest : 0;
+    if (left <= 0) return "";
+    const d = GM.musicLeft(left, st, V.set, V.ahead || [], Date.now() + skew, V.bedOk);
+    return GM.clock(d.secs * 1000) + " to go" + (d.more ? ", then up to " + d.more + " more song" + (d.more > 1 ? "s" : "") : "");
+  }
+  function darkText() {   // keeps the messages counting down while they're showing
+    const left = musicLeft();
+    if (dimEl) dimEl.querySelector(".gm-left").textContent = left || "Until the music ends";
+    if (blackEl) blackEl.querySelector(".gm-left").textContent = (isDim() ? "Dark mode is on underneath. " : "") + (left ? "Music: " + left : "");
+  }
+
   // ---------- Black screen with slide to wake ----------
   let blackEl = null, blackT = 0;
   const isBlack = function () { return !!blackEl && blackEl.style.display !== "none"; };
@@ -272,17 +298,12 @@
     blackEl.style.display = "block"; blackEl.gmShow();
   }
   function buildBlack() {
-    const label = h("div", { class: "gm-track-label", text: "slide to wake  \u203A" }), knob = h("div", { class: "gm-knob" }), track = h("div", { class: "gm-track" }, label, knob);
-    blackEl = h("div", { id: "gm-black" }, track); root.append(blackEl);
-    const show = blackEl.gmShow = function () { track.style.opacity = "1"; clearTimeout(blackT); blackT = setTimeout(function () { track.style.opacity = ".6"; }, 4000); };
+    const show = function () { darkText(); blackEl.classList.add("gm-show"); clearTimeout(blackT); blackT = setTimeout(function () { blackEl.classList.remove("gm-show"); }, LIT_MS); };
+    blackEl = h("div", { id: "gm-black" },
+      h("div", { class: "gm-lit" }, icon(I.black, 44), h("b", { text: "Black screen is on" }), h("div", { text: "Until you slide to wake" }), h("div", { class: "gm-left" })),
+      slider("slide to wake", function () { return true; }, show, function () { blackEl.style.display = "none"; }));
+    root.append(blackEl); blackEl.gmShow = show;
     blackEl.addEventListener("pointerdown", function (e) { e.preventDefault(); show(); });
-    let startX = null, x = 0;
-    const max = function () { return track.clientWidth - knob.offsetWidth - 8; };
-    const put = function (v) { x = Math.max(0, Math.min(max(), v)); knob.style.left = (4 + x) + "px"; label.style.opacity = String(1 - x / max()); };
-    knob.addEventListener("pointerdown", function (e) { e.preventDefault(); e.stopPropagation(); show(); startX = e.clientX - x; knob.style.transition = "none"; knob.setPointerCapture(e.pointerId); });
-    knob.addEventListener("pointermove", function (e) { if (startX !== null) { put(e.clientX - startX); show(); } });
-    const end = function () { if (startX === null) return; startX = null; if (x >= max() * 0.85) blackEl.style.display = "none"; knob.style.transition = "left .25s"; put(0); };
-    knob.addEventListener("pointerup", end); knob.addEventListener("pointercancel", end);
     swallow(blackEl);
     const wake = function () { if (document.visibilityState === "visible" && isBlack()) show(); };
     document.addEventListener("visibilitychange", wake); window.addEventListener("pageshow", wake); window.addEventListener("focus", wake);
@@ -293,24 +314,29 @@
     });
   }
 
-  // ---------- Game mode: the picture fades to nearly black after a few seconds ----------
-  let dimEl = null, dimT = 0, brightSecs = 0;
+  // ---------- Game mode (called dark mode on screen): the picture fades to nearly black after a few seconds ----------
+  // Any touch or swipe lights up a message with the time left, a pause button and the slider to the PIN. The rest stays black.
+  const LIT_MS = 6000;
+  let dimEl = null, dimT = 0, dimWasLit = false, brightSecs = 0;
   const isDim = function () { return !!dimEl && dimEl.classList.contains("gm-on"); };
   function setDim(on) {
     if (on === isDim()) return;
     if (!on) { dimEl.classList.remove("gm-on", "gm-show"); return; }
     if (document.fullscreenElement && document.fullscreenElement.tagName === "VIDEO") document.exitFullscreen().catch(function () { });
-    if (!dimEl) {
-      const pause = h("button", { type: "button", "aria-label": "Pause or play" }, icon(I.pause, 44));
-      const bright = h("button", { type: "button", "aria-label": "Brighten with the PIN" }, icon(I.lock, 30));
-      dimEl = h("div", { id: "gm-dim" }, pause, bright); root.append(dimEl);
-      dimEl.addEventListener("click", function () { dimEl.classList.add("gm-show"); clearTimeout(dimT); dimT = setTimeout(function () { dimEl.classList.remove("gm-show"); }, 4000); });
-      const only = function (fn) { return function () { if (dimEl.classList.contains("gm-show")) fn(); }; };
-      pause.addEventListener("click", only(function () { const v = mainVideo(); if (!v) return; if (v.paused) v.play(); else v.pause(); pause.replaceChildren(icon(v.paused ? I.play : I.pause, 44)); }));
-      bright.addEventListener("click", only(function () { pinSheet("Brighten the picture", async function (pin) { return send({ m: "bright", pin: pin }); }); }));
-      swallow(dimEl);
-    }
+    if (!dimEl) buildDim();
     requestAnimationFrame(function () { dimEl.classList.add("gm-on"); });
+  }
+  function buildDim() {
+    const pause = h("button", { type: "button", "aria-label": "Pause or play" }), lit = function () { return dimWasLit; };
+    const face = function () { const v = mainVideo(); pause.replaceChildren(icon(v && v.paused ? I.play : I.pause, 36)); };
+    const show = function () { face(); darkText(); dimEl.classList.add("gm-show"); clearTimeout(dimT); dimT = setTimeout(function () { dimEl.classList.remove("gm-show"); }, LIT_MS); };
+    pause.addEventListener("click", function () { if (!lit()) return; const v = mainVideo(); if (!v) return; if (v.paused) v.play().catch(function () { }); else v.pause(); face(); });
+    dimEl = h("div", { id: "gm-dim" },
+      h("div", { class: "gm-lit" }, icon(I.moon, 44), h("b", { text: "Dark mode is on" }), h("div", { class: "gm-left" }), pause),
+      slider("slide to enter the PIN", lit, show, function () { pinSheet("Clear dark mode", async function (pin) { return send({ m: "bright", pin: pin }); }); }));
+    root.append(dimEl);
+    dimEl.addEventListener("pointerdown", function () { dimWasLit = dimEl.classList.contains("gm-show"); show(); }, true);   // first, so a button that wasn't showing can't be pressed by accident
+    swallow(dimEl);
   }
 
   // ---------- Bedtime warnings: a clock face with the time left shaded in ----------
@@ -440,7 +466,7 @@
     if (checked && started && isFinite(v.duration) && v.duration > 1 && v.currentTime >= v.duration - 0.6) finish();
   }
   setInterval(tick, 250);
-  setInterval(function () { if (V.setup) { drawBar(); bedWarn(); filterTiles(); } }, 1000);
+  setInterval(function () { if (V.setup) { drawBar(); darkText(); bedWarn(); filterTiles(); } }, 1000);
 
   // ---------- Checking in with background.js ----------
   async function beat() {
