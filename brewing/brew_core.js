@@ -1,4 +1,4 @@
-// brew_core.js - reads a Brewfather export and turns it into dated activities. No screen code in here. See README.md.
+// brew_core.js - reads a Brewfather export and turns it into recipes (day numbers only) and batches (real dates). No screen code in here. See README.md.
 (function () {
   "use strict";
   const S = window.BrewSettings;
@@ -323,9 +323,58 @@
     return { acts, report };
   }
 
-  // ---------- Default and adjusted ----------
+  // ---------- Recipes and batches ----------
+  // A recipe knows only day numbers, counted from brew day (day 0). Its brewdate is just a guide, for seeing it on a calendar.
+  // A batch is one brew made from a recipe. Its brewdate is real: move it and every activity moves with it.
+  const isRecipe = (x) => !!x && typeof x.recipe === "object";
+  const savedPart = (r) => copy({ recipe: r.recipe, report: r.report, acts: r.acts });
+  const unsaved = (r) => !r.saved || !same(r.saved, savedPart(r));
+  function saveRecipe(r) { r.saved = savedPart(r); }
+  function discard(r) { Object.assign(r, copy(r.saved)); }
+  // The working version becomes a new recipe; the original goes back to how it was last saved
+  function saveAs(r, name, colour) {
+    const n = Object.assign(copy(r), { id: uid(), name, colour }); n.acts.forEach(a => { a.id = uid(); }); saveRecipe(n);
+    if (r.saved) discard(r);
+    return n;
+  }
+  // The recipe's saved version, on a real date. "def" is what the recipe said, so changes to the batch show against it.
+  function makeBatch(r, name, brewdate, colour) {
+    const acts = r.saved.acts.filter(a => a.adj).map(a => { const x = { id: uid(), key: a.key, src: a.src, flags: [], done: false, def: copy(a.adj), adj: copy(a.adj) }; if (a.src2) x.src2 = a.src2; return x; });
+    return { id: uid(), recipeid: r.id, name, colour, brewdate, acts };
+  }
+  // Brew day is always day 0. If a move has shifted it, count from its new date instead. No activity changes date.
+  function rebase(b) {
+    const a = brewDayAct(b), n = a ? a.adj.day : 0; if (!n) return 0;
+    b.brewdate = addDays(b.brewdate, n); b.acts.forEach(x => { if (x.adj) x.adj.day -= n; });
+    return n;
+  }
+  // Repairs a plan from version 1.1 or earlier, where moving brew day left the rest of the brew behind ("26 days before brew day").
+  // Everything follows brew day, keeping its own day number.
+  function settle(b) {
+    const a = brewDayAct(b), n = a ? a.adj.day : 0; if (!n) return 0;
+    const rest = b.acts.filter(x => x.def && x.adj && !isBrewDay(x));
+    if (rest.filter(x => x.adj.day - x.def.day === n).length * 2 > rest.length) return rebase(b);   // the rest had moved too
+    b.brewdate = addDays(b.brewdate, n); b.acts.forEach(x => { if (isBrewDay(x) && x.adj) x.adj.day -= n; });
+    return n;
+  }
+  // Plans from before version 2 held one kind of brew. Each becomes a recipe and a batch on the same date. Returns what was done, or null.
+  function upgrade(p) {
+    if (!p || typeof p !== "object" || Array.isArray(p.recipes) || !Array.isArray(p.brews)) return null;
+    const fixed = [], batches = [];
+    p.brews.forEach(b => {
+      if (settle(b)) fixed.push(b.name);
+      const done = new Set(b.acts.filter(a => a.done).map(a => a.key)); b.acts.forEach(a => { a.done = false; });
+      saveRecipe(b);
+      const batch = makeBatch(b, b.name, b.brewdate, b.colour); batch.acts.forEach(a => { a.done = done.has(a.key); });
+      batches.push(batch);
+    });
+    p.recipes = p.brews; p.brews = batches; p.batch = null;
+    return { count: batches.length, fixed };
+  }
+
+  // ---------- As worked out, and as changed by you ----------
   // A saved activity is { id, key, src, src2, flags, done, def, adj }. def is Brewfather's version and is never edited;
-  // adj is yours. def is null for one you added. adj is null for one you removed.
+  // adj is yours (in a batch, def is what the recipe said). def is null for one you added. adj is null for one you removed.
   const FIELDS = ["kind", "title", "day", "time", "mins", "notes"];
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const copy = (x) => JSON.parse(JSON.stringify(x));
@@ -357,7 +406,7 @@
     if (!act.adj || !days) return 0;
     const from = act.adj.day, at = act.adj.time;
     const hit = mode === "later" ? brew.acts.filter(a => a.adj && (a === act || a.adj.day > from || (a.adj.day === from && a.adj.time >= at))) : [act];
-    hit.forEach(a => { a.adj.day += days; });
+    hit.forEach(a => { a.adj.day += days; }); rebase(brew);
     return hit.length;
   }
   // Brew day itself, whether it's one entry or one for each stage. Moving it moves the whole brew.
@@ -389,25 +438,36 @@
     const text = (v, max) => typeof v === "string" && v.length <= max;
     const isTime = (v) => typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
     const lines = (v) => Array.isArray(v) && v.every(x => text(x, 2000));
-    if (!p || typeof p !== "object" || !Array.isArray(p.brews) || !Array.isArray(p.events)) bad("the list of brews or personal events is missing");
-    p.brews.forEach((b, i) => {
-      const w = `brew ${i + 1}`;
-      if (!b || !text(b.id, 60) || !text(b.name, 200)) bad(`${w} has no name`);
-      if (!isDate(b.brewdate)) bad(`${w} ("${b.name}") has the brew date ${JSON.stringify(b.brewdate)}, which isn't a date like 2027-01-09`);
-      if (!Number.isInteger(b.colour) || b.colour < 0 || b.colour > 5) bad(`${w} ("${b.name}") has a colour that isn't 0 to 5`);
-      if (!text(b.file, 300) || !lines(b.report) || !Array.isArray(b.acts)) bad(`${w} ("${b.name}") is incomplete`);
-      const r = b.recipe;
-      if (!r || ["style", "defaults", "equipment", "water", "yeast"].some(k => !r[k] || typeof r[k] !== "object") || ["hops", "miscs", "fermentables", "yeasts"].some(k => !Array.isArray(r[k]))) bad(`${w} ("${b.name}") has no usable recipe`);
-      b.acts.forEach((a, n) => {
-        const at = `activity ${n + 1} of "${b.name}"`;
+    try { upgrade(p); } catch (e) { bad(`a brew from an older version can't be read (${e.message})`); }
+    if (!p || typeof p !== "object" || !Array.isArray(p.recipes) || !Array.isArray(p.brews) || !Array.isArray(p.events)) bad("the list of recipes, batches or personal events is missing");
+    const isObj = (x) => !!x && typeof x === "object";
+    const raw = (r, w) => { if (!isObj(r) || ["style", "defaults", "equipment", "water", "yeast"].some(k => !isObj(r[k])) || ["hops", "miscs", "fermentables", "yeasts"].some(k => !Array.isArray(r[k]))) bad(`${w} has no usable recipe`); };
+    const acts = (list, w) => {
+      if (!Array.isArray(list)) bad(`${w} has no activities`);
+      list.forEach((a, n) => {
+        const at = `activity ${n + 1} of ${w}`;
         if (!a || !text(a.id, 60) || !text(a.key, 100) || !text(a.src, 60) || !lines(a.flags) || (!a.def && !a.adj)) bad(`${at} is incomplete`);
         [a.def, a.adj].forEach(x => { if (x && (!KINDS[x.kind] || !text(x.title, 200) || !Number.isInteger(x.day) || Math.abs(x.day) > 3650 || !isTime(x.time) || !Number.isInteger(x.mins) || x.mins < 0 || !lines(x.notes))) bad(`${at} has a value that isn't allowed`); });
       });
+    };
+    const common = (b, what) => {
+      if (!b || !text(b.id, 60) || !text(b.name, 200)) bad(`${what} has no name`);
+      const w = `${what} ("${b.name}")`;
+      if (!isDate(b.brewdate)) bad(`${w} has the brew date ${JSON.stringify(b.brewdate)}, which isn't a date like 2027-01-09`);
+      if (!Number.isInteger(b.colour) || b.colour < 0 || b.colour > 5) bad(`${w} has a colour that isn't 0 to 5`);
+      acts(b.acts, w); return w;
+    };
+    p.recipes.forEach((b, i) => {
+      const w = common(b, `recipe ${i + 1}`);
+      if (!text(b.file, 300) || !lines(b.report)) bad(`${w} is incomplete`);
+      raw(b.recipe, w);
+      if (b.saved) { raw(b.saved.recipe, `${w}, saved version,`); acts(b.saved.acts, `${w}, saved version`); if (!lines(b.saved.report)) bad(`${w}, saved version, is incomplete`); }
     });
+    p.brews.forEach((b, i) => { const w = common(b, `batch ${i + 1}`); if (!text(b.recipeid, 60)) bad(`${w} doesn't say which recipe it came from`); });
     p.events.forEach((e, i) => { if (!e || !text(e.id, 60) || !text(e.title, 200) || !["personal", "work"].includes(e.cat) || !isDate(e.date) || !isTime(e.start) || !isTime(e.end) || !["none", "weekly"].includes(e.repeat) || (e.until && !isDate(e.until))) bad(`personal or work event ${i + 1} has a value that isn't allowed`); });
     return p;
   }
 
   window.BrewCore = { KINDS, addDays, daysBetween, weekday, isDate, localIso, weekStart, nextSaturday, mins, clock, readFile, fermentSteps, writtenDays, kindOf, jobsIn,
-    brewStages, interpret, toSaved, reinterpret, move, isBrewDay, brewDayAct, brewDayDate, shiftBrew, edited, outOfOrder, occurs, clashes, checkPlan, tempUnit, pressUnit, tidy, copy, uid };
+    brewStages, interpret, toSaved, reinterpret, move, isBrewDay, brewDayAct, brewDayDate, shiftBrew, edited, isRecipe, unsaved, saveRecipe, discard, saveAs, makeBatch, settle, upgrade, outOfOrder, occurs, clashes, checkPlan, tempUnit, pressUnit, tidy, copy, uid };
 })();

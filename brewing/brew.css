@@ -50,6 +50,8 @@ input[type=checkbox] { width:22px; height:22px; min-height:0; accent-color:var(-
 .item ul { margin:4px 0 0; padding-left:18px; }
 .small { min-height:32px; padding:0 9px; font-size:.82rem; }
 .pre { white-space:pre-wrap; margin:0; }
+#batches { max-width:760px; }
+.state { margin:0 0 6px; } .state.warn { color:var(--warn); }
 .dayhead { margin:12px 0 2px; font-weight:700; font-size:.88rem; }
 .act { border-left:5px solid var(--brew); }
 .act.done .title { text-decoration:line-through; opacity:.7; }
@@ -64,6 +66,7 @@ details summary { cursor:pointer; color:var(--muted); font-size:.85rem; min-heig
 .layer { gap:8px; }
 .layer[aria-pressed=false] { opacity:.55; text-decoration:line-through; }
 .key { display:inline-block; width:18px; height:14px; border-radius:4px; margin-right:7px; vertical-align:-1px; }
+.key.behind { border:2px solid var(--c1); opacity:.6; }
 .key.def { border:2px dashed var(--c0); } .key.adj { background:var(--c0); }
 .key.per, .chip.per { background:repeating-linear-gradient(135deg, var(--stripe1) 0 6px, var(--stripe2) 6px 12px); }
 .month { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); border:1px solid var(--line); border-radius:12px; overflow:hidden; background:var(--line); gap:1px; }
@@ -78,6 +81,7 @@ details summary { cursor:pointer; color:var(--muted); font-size:.85rem; min-heig
 .chip.adj { background:var(--brew); color:#fff; }
 .chip.def { border:2px dashed var(--brew); background:transparent; }
 .chip.per { color:var(--text); }
+.chip.behind { background:transparent; border:2px solid var(--brew); opacity:.55; }
 .chip.done { opacity:.55; text-decoration:line-through; }
 .chip[draggable=true] { cursor:grab; }
 .week { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:4px; }
@@ -91,7 +95,7 @@ details summary { cursor:pointer; color:var(--muted); font-size:.85rem; min-heig
   .month .cell { min-height:74px; padding:2px 1px; }
   .month .chip { font-size:.64rem; padding:1px 2px; border-width:1px; text-overflow:clip; }
   .week { grid-template-columns:1fr; } .week .cell { min-height:48px; }
-  .bar { gap:6px; }
+  .bar { gap:6px; } .tabs button { padding:0 4px; font-size:.92rem; }
   .layer { font-size:.85rem; padding:0 8px; }
 }
 
@@ -114,8 +118,8 @@ dialog .check { display:flex; gap:8px; align-items:center; margin:0 0 9px; font-
 .filelist button { display:block; width:100%; text-align:left; margin:5px 0; padding:8px 10px; overflow-wrap:anywhere; font-weight:500; }
 .toast { position:fixed; left:50%; bottom:52px; transform:translateX(-50%); background:rgba(20,22,26,.94); color:#fff; padding:10px 14px; border-radius:12px; z-index:9; max-width:calc(100% - 24px); }
 @media (max-width: 799px) {   /* one swipeable row each, so the two sides get the height */
-  #review > .bar { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; margin-bottom:6px; padding:3px; }
-  #review > .bar > * { flex:none; }
-  #review > .bar > select { width:46vw; }
-  #review > .bar button, #calendar > .bar button { font-size:.88rem; padding:0 10px; }
+  #review > .bar, #batches > .bar, .reccal > .bar { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; margin-bottom:6px; padding:3px; }
+  #review > .bar > *, #batches > .bar > *, .reccal > .bar > * { flex:none; }
+  #review > .bar > select, #batches > .bar > select { width:46vw; }
+  #review > .bar button, #batches > .bar button, .reccal > .bar button, #calendar > .bar button { font-size:.88rem; padding:0 10px; }
 }

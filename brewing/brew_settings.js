@@ -13,8 +13,8 @@
     [CAL]: {
       week_start: pick("mon", "Week starts on", { sat: "Saturday", sun: "Sunday", mon: "Monday" }),
       view: hidden(pick("month", "Calendar view", { month: "Month", week: "Week", list: "List" })),
-      show_default: hidden(flag(true, "Show brew plan: default")),
-      show_adjusted: hidden(flag(true, "Show brew plan: adjusted")),
+      show_default: hidden(flag(true, "Show where the recipe had it")),
+      show_adjusted: hidden(flag(true, "Show batches")),
       show_personal: hidden(flag(true, "Show personal and work")),
       move_mode: pick("one", "Moving an activity moves", { one: "Only that activity", later: "That activity and everything after it" })
     },
@@ -53,7 +53,8 @@
       other: num(15, 1, 600, "minutes", "Anything else")
     },
     [WIN]: {
-      tab: hidden(pick("review", "Open screen", { review: "Review", calendar: "Calendar", settings: "Settings" })),
+      tab: hidden(pick("review", "Open screen", { review: "Recipes", batches: "Batches", calendar: "Calendar", settings: "Settings" })),
+      recipe_view: hidden(pick("list", "Recipe view", { list: "List", calendar: "Calendar" })),
       split_wide: hidden(num(50, 20, 80, "%", "Divider position, side by side")),
       split_wide_default: hidden(num(50, 20, 80, "%", "Default divider position, side by side")),
       split_tall: hidden(num(45, 20, 80, "%", "Divider position, stacked")),
