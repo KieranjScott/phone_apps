@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Security: Chrome blocks this page from loading or connecting to anything outside this site, and from running scripts written inside the page. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Training Buddy</title>
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="../manifest.json">
+<link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../github_styles.css">
+<link rel="stylesheet" href="training.css">
+</head>
+<body>
+<header class="topbar">
+  <a href="../" class="back">‹ Home</a>
+  <h1>Training Buddy</h1>
+  <span class="topbtns"><button type="button" class="icon" id="setBtn" aria-haspopup="dialog" aria-label="Settings">⚙</button><button type="button" class="icon help" id="helpBtn" aria-haspopup="dialog" aria-label="Help">?</button></span>
+</header>
+
+<main>
+  <section class="card">
+    <h2>Nothing here yet</h2>
+    <p class="muted">This is the starting layout. The first training feature goes here.</p>
+  </section>
+</main>
+
+<dialog id="help" aria-labelledby="helpTitle">
+  <div class="dhead"><h2 id="helpTitle">Help</h2><button type="button" data-close>Close</button></div>
+  <ul>
+    <li><b>‹ Home</b> goes back to all your phone apps.</li>
+    <li><b>⚙</b> opens this app's settings.</li>
+    <li><b>Version</b>, under the title and at the bottom: tap it to see what changed last.</li>
+  </ul>
+</dialog>
+
+<dialog id="settings" aria-labelledby="setTitle">
+  <div class="dhead"><h2 id="setTitle">Settings</h2><button type="button" data-close>Close</button></div>
+  <p class="muted">The app doesn't save anything yet, so these buttons are off for now.</p>
+  <div class="row">
+    <button type="button" id="exportBtn" disabled>Export</button>
+    <button type="button" id="importBtn" disabled>Import</button>
+    <button type="button" id="deleteBtn" disabled>Delete my data</button>
+  </div>
+  <p><a href="security.html">Security self-assessment by Claude.ai</a></p>
+</dialog>
+
+<script src="app_version.js"></script>
+<script src="../version.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

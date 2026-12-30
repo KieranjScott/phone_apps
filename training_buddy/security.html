@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Security: Chrome blocks this page from loading or connecting to anything outside this site, and from running scripts written inside the page. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Training Buddy: security self-assessment</title>
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="../manifest.json">
+<link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../github_styles.css">
+<link rel="stylesheet" href="training.css">
+</head>
+<body>
+<header class="topbar">
+  <a href="./" class="back">‹ Back</a>
+  <h1>Security</h1>
+  <span class="topbtns"></span>
+</header>
+<main>
+  <h2>Security self-assessment by Claude.ai</h2>
+  <p><b>This is a self-assessment by the Claude AI that wrote the code, not an independent check.</b> It covers Training Buddy only. The <a href="../security/">shared overview</a> covers the phone apps as a group.</p>
+  <nav class="card" aria-label="Contents">
+    <h2>Contents</h2>
+    <ol>
+      <li><a href="#code">Where the code is kept</a></li>
+      <li><a href="#source">Language and where the code comes from</a></li>
+      <li><a href="#data">What data is kept, and where</a></li>
+      <li><a href="#network">Outside connections</a></li>
+      <li><a href="#approvals">Approval records</a></li>
+    </ol>
+  </nav>
+  <section class="card" id="code"><h2>1. Where the code is kept</h2>
+    <p>In the public GitHub repository <code>KieranjScott/phone_apps</code>, folder <code>training_buddy</code>. GitHub Pages serves those same files to Chrome over HTTPS. There is no build step and no server-side code.</p></section>
+  <section class="card" id="source"><h2>2. Language and where the code comes from</h2>
+    <p>HTML, CSS and JavaScript, written for this project by Claude at the owner's direction. It also uses two of the repository's own shared files, <code>github_styles.css</code> and <code>version.js</code>. No outside code or libraries.</p></section>
+  <section class="card" id="data"><h2>3. What data is kept, and where</h2>
+    <p>None. The app has no typing boxes and saves nothing. This section must be updated in the same change that first saves anything.</p></section>
+  <section class="card" id="network"><h2>4. Outside connections</h2>
+    <p>None. The page connects only to its own site, to load its files and to check <code>version.json</code> for a newer version. This content security policy makes Chrome block anything else, including scripts written inside the page:</p>
+    <pre>default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'</pre></section>
+  <section class="card" id="approvals"><h2>5. Approval records</h2>
+    <p>None. Nothing in this app has needed one.</p></section>
+</main>
+<script src="app_version.js"></script>
+<script src="../version.js"></script>
+</body>
+</html>
