@@ -12,7 +12,7 @@ input[type=checkbox], input[type=radio] { width: 22px; height: 22px; margin: 0; 
 .topbar a, .tools { flex: 0 0 92px; }
 .tools { display: flex; gap: 4px; }
 .icon { width: 44px; padding: 0; font-size: 1.2rem; }
-.topbar a { line-height: 44px; }
+.topbar a { line-height: 44px; text-decoration: none; }
 h1 { font-size: 1.3rem; margin: 0; text-align: center; }
 h2 { font-size: 1.05rem; margin: 22px 0 4px; }
 nav { display: flex; gap: 8px; margin: 10px 0 16px; }

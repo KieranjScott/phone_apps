@@ -5,7 +5,7 @@
 // tools/bump_version.py updates the number below and version.json before each commit.
 (function () {
   "use strict";
-  const LOADED = {"version": "1.81.1", "built": "2026-12-27 11:46", "summary": "GitHub Styles now also covers date and time boxes"};
+  const LOADED = {"version": "1.81.2", "built": "2026-12-31 12:46", "summary": "Links in text are blue and underlined in every app"};
   // An app with its own version number (e.g. ebike_charge_timer/app_version.js, loaded just before this file)
   // shows and checks its own version and version.json instead of the site's.
   const APP = window.APP_VERSION || null;
@@ -86,7 +86,7 @@
       f.dataset.update = "1";
       f.textContent = `Version ${CUR.version} · ${when(CUR.built)} · `;
       const a = document.createElement("a"); a.href = "#"; a.textContent = `Update to ${v.version}`;
-      a.style.cssText = "color:#1d4ed8;font-weight:600;";
+      a.style.cssText = "color:var(--link-text,var(--accent,var(--blue,LinkText)));font-weight:600;text-decoration:underline;";
       a.onclick = (e) => { e.preventDefault(); update(v); };
       f.append(a);
     });

@@ -1,10 +1,9 @@
 /* Compact page style: loaded after Bootstrap's stylesheet and organizer.css, only when it's chosen in Settings.
    Bootstrap draws the controls. This file sets the tighter spacing (same text size, buttons still 44px high) and
    undoes the few Bootstrap rules that clash with the Organizer's own names. */
-:root { --tap: 44px; --gap: 4px; --label: 92px; --line: var(--bs-border-color); --muted: var(--bs-secondary-color); }
+:root { --tap: 44px; --gap: 4px; --label: 92px; --line: var(--bs-border-color); --muted: var(--bs-secondary-color); --link-text: var(--bs-link-color); }
 body { padding: 4px 6px 70px; background: var(--bs-body-bg); color: var(--bs-body-color); line-height: 1.3; }
 p { margin: 0 0 4px; }
-a { text-decoration: none; }
 label { line-height: 1.2; }
 
 /* Controls */
