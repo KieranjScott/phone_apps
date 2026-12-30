@@ -406,4 +406,5 @@
       tick() { if (el.open && !tickT && !working) tickT = setTimeout(() => { tickT = 0; if (el.open && !working && !loading) rebuild(true); }, 1200); }   // the scan is still filling in senders
     };
   };
+  window.GmailBrowse.htmlText = htmlText;   // audio mode reads emails out with it
 })();

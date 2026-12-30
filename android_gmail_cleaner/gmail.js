@@ -103,10 +103,10 @@
       },
       async profile() { const p = await call("profile", 1, true); return String(p && p.emailAddress || "").toLowerCase(); },
       // Every matching email's ID, latest first. onPage(soFar) after each 500; it returns false to stop early.
-      async list(q, urgent, onPage, everywhere) {
+      async list(q, urgent, onPage, everywhere, label) {   // label: just the emails in that folder
         const ids = []; let page = "";
         do {
-          const p = new URLSearchParams({ q, maxResults: "500", fields: "messages/id,nextPageToken" }); if (page) p.set("pageToken", page); if (!everywhere && this.folder && this.folder !== "ALL" && !/(^|\s)in:trash\b/.test(q)) p.set("labelIds", this.folder);   // only the folder being worked on
+          const p = new URLSearchParams({ q, maxResults: "500", fields: "messages/id,nextPageToken" }); if (page) p.set("pageToken", page); if (label) p.set("labelIds", label); else if (!everywhere && this.folder && this.folder !== "ALL" && !/(^|\s)in:trash\b/.test(q)) p.set("labelIds", this.folder);   // only the folder being worked on
           const r = await call("messages?" + p, 5, urgent);
           for (const m of (r && r.messages) || []) if (typeof m.id === "string" && /^[0-9a-zA-Z]+$/.test(m.id)) ids.push(m.id);
           page = (r && typeof r.nextPageToken === "string" && r.nextPageToken) || "";
@@ -128,7 +128,7 @@
       async addLabel(name) { const l = await call("labels", 5, true, { name, labelListVisibility: "labelShow", messageListVisibility: "show" }); if (!l || !/^[\w-]{1,100}$/.test(l.id)) throw new Error("Gmail didn't make the folder. Try again."); return { id: l.id, name: String(l.name).slice(0, 200) }; },
       // Move emails between folders: put one label on and take another off.
       async move(ids, add, off) { for (let i = 0; i < ids.length; i += 1000) await call("messages/batchModify", 50, true, Object.assign({ ids: ids.slice(i, i + 1000) }, add.length && { addLabelIds: add }, off.length && { removeLabelIds: off })); },
-      // One whole email, only when you open it. It isn't saved, attached files are named but not fetched, and it stays unread.
+      // One whole email, only when you open it or ask to hear more of it. It isn't saved, attached files are named but not fetched, and it stays unread.
       async full(id, addr) { const r = await call("messages/" + id + "?format=full&fields=id,labelIds,payload", 20, true); return r && Object.assign(Core.readBody(r.payload), { boxes: Array.isArray(r.labelIds) ? r.labelIds : [], unsub: Core.unsubHeader(r.payload), check: Core.senderCheck(r.payload, addr), one: Core.oneTap(r.payload), signedLink: Core.signedLink(r.payload, Core.senderCheck(r.payload, addr)) }); },
       // For the background safety check: the email's text is read for its links and then let go. It waits its turn behind everything else.
       async links(id) { const r = await call("messages/" + id + "?format=full&fields=id,payload", 20, false); return r ? Core.readBody(r.payload) : null; },

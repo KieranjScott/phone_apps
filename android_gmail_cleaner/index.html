@@ -48,7 +48,7 @@
   .badge.prot { border-color:var(--ok); color:var(--ok); margin-right:4px; }
   .badge.flag { border-color:var(--warn-text); color:var(--warn-text); background:var(--warn-bg); margin-right:4px; }
   .item .n { flex:none; font-size:1.2rem; font-weight:700; text-align:right; font-variant-numeric:tabular-nums; } .item .n small { display:block; font-size:.72rem; font-weight:400; color:var(--muted); }
-  #goRow { position:relative; margin-top:8px; flex-wrap:nowrap; } #browseBtn { flex:3; } #moreBtn { flex:1; } #moreMenu { position:absolute; right:0; top:calc(100% + 4px); z-index:25; min-width:190px; background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:0 6px 24px rgba(0,0,0,.22); overflow:hidden; } #moreMenu button { display:block; width:100%; min-height:50px; padding:0 16px; border:0; background:none; color:var(--text); font:inherit; text-align:left; } #moreMenu button + button { border-top:1px solid var(--line); }
+  #goRow { position:relative; margin-top:8px; flex-wrap:nowrap; } #browseBtn { flex:2; } #rapidBtn { flex:2; } #moreBtn { flex:1.2; } #goRow .btn { padding:0 6px; } #moreMenu { position:absolute; right:0; top:calc(100% + 4px); z-index:25; min-width:190px; background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:0 6px 24px rgba(0,0,0,.22); overflow:hidden; } #moreMenu button { display:block; width:100%; min-height:50px; padding:0 16px; border:0; background:none; color:var(--text); font:inherit; text-align:left; } #moreMenu button + button { border-top:1px solid var(--line); }
   .chips { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; } .chip { min-height:40px; border-radius:20px; padding:0 12px; border:1px solid var(--line); background:var(--bg); color:var(--text); font:inherit; font-size:.9rem; }
   .bar { height:6px; border-radius:3px; background:var(--line); overflow:hidden; margin:6px 0; } .bar i { display:block; height:100%; width:0; background:var(--accent); }
   #player { position:fixed; left:0; right:0; bottom:0; z-index:20; background:var(--card); border:2px solid var(--accent); border-bottom:0; border-radius:16px 16px 0 0; max-width:564px; margin:0 auto; box-shadow:0 -4px 18px rgba(0,0,0,.18); padding:8px 12px calc(10px + env(safe-area-inset-bottom)); }
@@ -88,6 +88,19 @@
   #bpHead { flex:none; background:var(--card); display:flex; align-items:center; gap:4px; padding:4px 14px; border-bottom:1px solid var(--line); } #bpHead label { display:flex; align-items:center; gap:8px; min-height:44px; padding:0 6px; } #bpHead .btn { min-width:44px; min-height:44px; padding:0 8px; } #bpPos { flex:1; text-align:center; }
   #bpInfo { display:grid; grid-template-columns:auto 1fr; gap:5px 12px; margin:0; padding-bottom:12px; border-bottom:1px solid var(--line); font-size:.92rem; } #bpInfo dt { color:var(--muted); } #bpInfo dd { margin:0; min-width:0; max-height:6em; overflow-y:auto; } #bpBody { white-space:pre-wrap; margin:14px 0; line-height:1.55; } .bFile { display:inline-block; border:1px solid var(--line); border-radius:8px; padding:2px 8px; margin:0 6px 4px 0; font-size:.85rem; } #bpWeb, #bpUnsub .alt { color:var(--accent); font-weight:600; } #bpUnsub .btn { width:100%; text-decoration:none; } #bpUnsub p { margin:6px 0 0; } #bpUnsub .chk { margin:0 0 10px; font-size:.92rem; } .chk b { display:block; } .chk.good b { color:var(--ok); } .chk.bad { background:var(--warn-bg); color:var(--warn-text); border-radius:10px; padding:10px 12px; } .chk.bad b { color:var(--bad); } #bpUnsub .row { margin-top:10px; } #bpUnsub .row .btn { padding:0 6px; width:auto; } #bpUnsub .ask { font-weight:600; } .checks { list-style:none; padding:0; margin:14px 0 0; } .checks li { display:flex; gap:8px; font-size:.9rem; } .checks .i { flex:none; width:1.1em; text-align:center; font-weight:700; color:var(--muted); } .checks .good .i { color:var(--ok); } .checks .bad .i { color:var(--bad); }
   .fold summary { min-height:48px; display:flex; align-items:center; justify-content:space-between; font-weight:600; cursor:pointer; list-style:none; } .fold summary::-webkit-details-marker { display:none; } .fold summary::after { content:""; width:9px; height:9px; margin:0 8px; border:solid var(--accent); border-width:0 3px 3px 0; transform:translateY(-3px) rotate(45deg); } .fold[open] summary::after { transform:translateY(3px) rotate(-135deg); }
+  /* Rapid delete: everything but the emails is put away, and the buttons float over them. */
+  body.rapid .topbar, body.rapid #main > section, body.rapid #pageName { display:none; } body.rapid #browse .topbar { display:flex; } body.rapid.nobar { padding-bottom:300px; }
+  #rapidBar { position:sticky; top:0; z-index:15; margin:-12px -14px 8px; padding:6px 10px; background:var(--card); border-bottom:1px solid var(--line); } #rapidBar .top { display:flex; align-items:center; gap:8px; } #rapidBar .g { flex:1; min-width:0; text-align:center; line-height:1.25; } #rapidBar .g b, #rapidBar .g span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #rapidBar .g span { color:var(--muted); font-size:.82rem; }
+  #rapidBar .btn { flex:none; min-height:44px; } #rapidLine { display:flex; align-items:center; gap:10px; min-height:40px; font-size:.9rem; } #rapidSay { flex:1; min-width:0; } #rapidUndo { margin:0; }
+  body.rapid #list .item { margin-bottom:4px; padding:8px 10px; }
+  #rapidPad { position:fixed; z-index:16; right:max(10px, calc(50vw - 270px)); bottom:calc(14px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:10px; width:132px; } #rapidPad .btn { flex-direction:column; min-height:58px; padding:4px; line-height:1.2; box-shadow:0 2px 10px rgba(0,0,0,.3); } #rapidPad .btn:disabled { opacity:1; color:var(--muted); border-color:var(--line); background:var(--card); } #rapidPad small { font-weight:400; font-size:.76rem; }
+  #rapidTwo { border-width:2px; } #rapidOne { margin-top:12px; background:var(--bad); border-color:var(--bad); color:var(--card); }
+  /* The folder tree. Chevrons follow the standard (1.6): closed is quiet, open is bright green, and open folders get a guide line. */
+  #treeBox { --chev:20px; --line-in:13px; --line-pad:10px; }
+  .tRow { display:flex; align-items:center; gap:6px; width:100%; min-height:52px; padding:4px 0; border:0; background:none; color:inherit; font:inherit; text-align:left; } button.tRow { cursor:pointer; } .tRow:focus-visible { outline:2px solid var(--accent); }
+  .tRow .chev { flex:none; width:var(--chev); height:var(--chev); border-radius:4px; } .tRow .chev path { fill:var(--muted); } button.tRow:hover .chev { background:var(--line); } button.tRow:hover .chev:not(.on) path { fill:var(--text); } .tRow .chev.on path { fill:#00FF00; stroke:#000; stroke-width:1; }
+  .tRow .g { flex:1; min-width:0; overflow-wrap:anywhere; } .tRow .n { flex:none; text-align:right; font-variant-numeric:tabular-nums; font-size:.86rem; line-height:1.35; } .tRow .n span { display:block; color:var(--muted); }
+  .tKids { margin-left:var(--line-in); padding-left:var(--line-pad); border-left:1px solid var(--line); } .tKids.last { border-left:2px solid #00FF00; } .tKids.quiet { margin-left:0; border-left:0; }
   .fold .line { display:flex; align-items:center; gap:8px; border-top:1px solid var(--line); min-height:48px; } .fold .line span { flex:1; min-width:0; overflow-wrap:anywhere; } .fold .line button { border:0; background:none; min-height:48px; min-width:48px; padding:0 8px; color:var(--bad); font:inherit; font-weight:600; }
   #bpUnsub .alt { display:block; padding:12px 0 2px; }
   @media (min-width:900px) { #bMain, #browse.reading #bMain { display:flex; flex:0 0 44%; border-right:1px solid var(--line); } #bPrev, #browse.reading #bPrev { display:flex; } #bpMail, #bpStay { padding-left:28px; padding-right:28px; } #bpBar .btn { flex:0 1 160px; } #bpSheet { right:auto; width:min(480px, calc(100% - 16px)); } #browse:not(.reading) #bPrev > * { display:none; } #browse:not(.reading) #bPrev::before { content:"Pick an email to read it here."; display:block; padding:80px 0; text-align:center; color:var(--muted); } #bpBack { display:none !important; } #bpBody { max-width:70ch; } }
@@ -117,6 +130,10 @@
 </section>
 
 <main id="main" hidden>
+  <div id="rapidBar" hidden>
+    <div class="top"><button class="btn" id="rapidEnd">✕ Exit</button><div class="g"><b id="rapidWho"></b><span id="rapidNum"></span></div><button class="btn" id="rapidNext">Next ›</button></div>
+    <div id="rapidLine" hidden><span id="rapidSay" role="status"></span><button class="link" id="rapidUndo">Undo</button></div>
+  </div>
   <h2 class="pageName" id="pageName">List by sender</h2>
   <section class="card">
     <div class="row" style="align-items:center"><div style="flex:3"><b id="total"></b><div class="muted" id="scanText"></div></div><button class="btn" id="scanBtn"></button></div>
@@ -124,8 +141,8 @@
     <p id="safeLine" class="muted" role="status" style="margin:8px 0 0" hidden></p>
     <p id="syncLine" class="muted" style="margin:8px 0 0" hidden></p>
     <div class="bar" id="scanBar" hidden><i></i></div>
-    <div class="row" id="goRow"><button class="btn main" id="browseBtn">Browse and filter emails</button><button class="btn" id="moreBtn" aria-haspopup="true" aria-expanded="false" aria-controls="moreMenu">More ▾</button>
-      <div id="moreMenu" hidden><button id="progBtn">Progress</button><button id="markBtn">Set aside</button><button id="histBtn">History</button></div></div>
+    <div class="row" id="goRow"><button class="btn main" id="browseBtn">Browse and filter</button><button class="btn" id="rapidBtn">⚡ Rapid delete</button><button class="btn" id="moreBtn" aria-haspopup="true" aria-expanded="false" aria-controls="moreMenu">More ▾</button>
+      <div id="moreMenu" hidden><button id="treeBtn">Folders</button><button id="progBtn">Progress</button><button id="markBtn">Set aside</button><button id="histBtn">History</button></div></div>
     <div class="row"><label class="f">Rank by<select id="rank"></select></label><label class="f">Filter<button class="btn" id="filterBtn" aria-expanded="false" style="width:100%"></button></label></div>
     <button id="flagBtn" class="chip" aria-haspopup="dialog" style="margin-top:8px" hidden></button>
     <div class="chips" id="fNow" hidden></div>
@@ -139,6 +156,12 @@
   <div id="list"></div>
   <button class="btn" id="more" style="width:100%" hidden>Show more</button>
 </main>
+
+<div id="rapidPad" hidden>
+  <button class="btn" id="rapidAside">Set aside</button>
+  <button class="btn bad" id="rapidTwo">Bin: 2 step<small>asks first</small></button>
+  <button class="btn" id="rapidOne">⚡ Bin: 1 step<small>straight away</small></button>
+</div>
 
 <div id="player" hidden><div>
   <div id="pHead"><span id="pNames"><span id="pLabel">Audio mode</span><span id="pTitle"></span></span><span id="pState" role="status"></span></div>
@@ -186,6 +209,14 @@
     <div id="bpDone" role="status" hidden></div>
     <div id="bpBar"><button class="btn main" id="bpGo" aria-controls="bpSheet" aria-expanded="false">Unsubscribe or block</button><button class="btn" id="bpMove">Move</button><button class="btn" id="bpProt" aria-pressed="false">Protect</button><button class="btn bad" id="bpBin1">Bin this one</button><button class="btn bad" id="bpBinAll"></button></div>
   </div>
+</dialog>
+
+<dialog id="tree"><h2>Folders</h2>
+  <p class="muted" id="treeSay" role="status"></p>
+  <label class="f" id="treeBy" hidden>Order by<select id="treeSort"><option value="size">Most megabytes</option><option value="count">Most emails</option><option value="name">Name, A to Z</option></select></label>
+  <div id="treeBox"></div>
+  <p class="muted" id="treeNote" hidden>A folder's figures include the folders inside it. Percentages are of all your email. An email that's in two folders is in both their figures, but counts once in the totals above them. Sizes are estimates. Spam, the Bin and drafts aren't counted.</p>
+  <div class="row"><button class="btn" id="treeAgain">Count again</button><button class="btn main" data-close>Close</button></div>
 </dialog>
 
 <dialog id="settings"><h2>Settings</h2>
@@ -299,10 +330,11 @@
 </dialog>
 
 <dialog id="help"><h2>How to use</h2>
-  <p>Senders are listed with the biggest first. Tap one to see its emails, and an email to read it. Tap the ear at the top for <b>audio mode</b>: it reads each sender out, then listens for these commands.</p>
+  <p>Senders are listed with the biggest first. Tap one to see its emails, and an email to read it. Tap the ear at the top for <b>audio mode</b>: it reads each sender out, rings a short bell, then waits for one of these commands.</p>
   <ul>
     <li><b>Bin all</b>: bins everything from that sender, after you say yes.</li>
     <li><b>Open</b>: goes through that sender's emails one at a time. Then <b>bin</b>, <b>next</b>, <b>previous</b>, <b>back</b>.</li>
+    <li><b>More</b>: only the sender and subject are read out at first. Say <b>more</b> to hear the date and the email itself, a piece at a time, or a sender's size and latest subjects.</li>
     <li><b>Undo</b>: brings back the last thing binned, and again for the one before. To bring back any lot from the last 30 days, use <b>History</b>, under <b>More</b>: search by sender, subject, word or date, then tick whole lots or single emails. <b>Repeat</b>: says it again. <b>Stop</b>: turns voice off.</li>
     <li><b>Set aside</b> a sender, from their page, or say it: <b>park</b> (for the laptop) and <b>hold</b> (no processing needed) take it off the list and protect it from being binned. <b>Partly processed</b> labels it, and <b>current target</b> puts it at the top. <b>Clear mark</b> undoes any of them. <b>More</b>, then <b>Set aside</b>, shows them all and saves the list as a file.</li>
     <li><b>Progress</b>, under <b>More</b>: how many emails and senders you have left, and what you've cleared each day. <b>Email report</b> fills in an email to your saved address, and you tap Send.</li>
@@ -312,7 +344,7 @@
     <li><b>Rank by size</b>, <b>unread</b>, <b>newest</b>, <b>oldest</b>, <b>name</b> or <b>number</b>.</li>
     <li><b>Only unread</b>, <b>only promotions</b>, <b>older than a year</b>, <b>clear filter</b>. With a filter on, the first item is everything that matches, from all senders, so you can bin the lot.</li>
   </ul>
-  <p><b>Browse and filter emails</b>, or say <b>browse</b>: filter by sender, domain, subject, date, attachments and read or not, rank them, and tap the arrows button to reverse the order. Tap an email there, or in a sender's list, to read it, or tick several and bin them together. In Keywords, put "quote marks" around a phrase, and a minus in front of a word to leave it out.</p>
+  <p><b>Browse and filter</b>, or say <b>browse</b>: filter by sender, domain, subject, date, attachments and read or not, rank them, and tap the arrows button to reverse the order. Tap an email there, or in a sender's list, to read it, or tick several and bin them together. In Keywords, put "quote marks" around a phrase, and a minus in front of a word to leave it out.</p>
   <p>The filters there work like a spreadsheet's. Tap one to get a list with tick boxes. <b>Deselect all</b> then tick just the ones you want, or type part of a name to pick everything that matches. Blanks are at the end of the list. Each filter only lists what the others leave. <b>Matches only</b> hides everything else; turn it off to see all your emails with the matches marked.</p>
   <p>Reading an email there doesn't mark it as read. It's shown as plain text with no pictures, so the sender can't tell you've opened it, and it isn't saved.</p>
   <p><b>Flagged</b> emails have a phrase from your grey list in the subject. Open one to see which, highlighted, with a line for each if there are several. Tap the flagged button, on the main page, a sender's page or Browse, to show all, only flagged, or hide flagged. It also lists each of your flags with a tick box, so you can choose which ones count. Emails with a dangerous link are on that list too. Hidden emails aren't listed or binned. Whatever you pick there, binning an email with a phrase from your grey list always asks first.</p>
@@ -329,10 +361,17 @@
   <p><b>Folder to work on</b> is in Settings. It starts as your Inbox, so archived emails and other folders are left alone. Changing it needs a PIN that you choose, so it can't happen by accident. Progress is counted separately for each folder. An open email shows which folder it's in.</p>
   <p><b>Show all folders</b>, on a sender's page or the Browse screen, also lists matching emails kept in other folders, each with a coloured tag. Those can be read but not binned or moved from there. <b>Bin all</b> only bins from the folder you're working on, and leaves anything that's also saved in a folder.</p>
   <p><b>Move</b>, on an open email, takes it out of the folder you're working on and puts it in another. Your last 20 folders are at the top. <b>New folder</b> only makes the folder: then move the email there, add a folder inside it, or pick a different one.</p>
+  <p><b>Rapid delete</b> clears the screen down to one sender's emails. When you've dealt with them, the next sender comes up by itself.</p>
+  <ul>
+    <li><b>Bin: 1 step</b> bins everything from that sender with one tap, without asking. Flagged and protected emails, and any also saved in a folder, are kept. <b>Undo</b>, at the top, brings them back.</li>
+    <li><b>Bin: 2 step</b> does the same, but asks you first.</li>
+    <li><b>Set aside</b> marks the sender. <b>Next</b> leaves their emails alone and moves on. Tap an email to read it. <b>Exit</b> brings the other buttons back.</li>
+  </ul>
+  <p><b>Folders</b>, under <b>More</b>, shows every folder in your Gmail, not just the one you're working on, with its number of emails, its size, and its share of all your email. Tap a folder to open or close the ones inside it. It's only for looking: nothing can be binned from there.</p>
   <p>Sizes are estimates: Gmail is asked which emails are over certain sizes, and up to 600 of the largest are then looked up exactly.</p>
   <p><b>Sync</b> keeps your never-touch lists, marks, progress and history the same on your phone and laptop, through a hidden folder in your Google Drive that only this app can open. Each device does its own first scan.</p>
   <p><b>Audio mode</b> is the ear at the top, beside Settings. Tap it and the app reads out senders and emails, listens for your answers, and shows its controls at the bottom. The blue outline is the one it's reading. Tap the ear again to turn it off.</p>
-  <p>It listens only after it finishes talking. Tap <b>Stop voice</b> to cut it short.</p>
+  <p>The <b>bell</b> means it's your turn: speak once it has faded. It stays on the same email until you say something or tap a button. To cut it short, <b>tap anywhere that isn't a button</b> while it's talking. It stops, rings the bell and listens. If you say nothing for a while it stops listening and shows <b>Tap to talk</b>: tap to carry on where you were. <b>Stop voice</b> turns talking and listening off.</p>
   <p>Binned emails go to Gmail's Bin, where Google keeps them for 30 days. This app can't permanently delete emails, or send any.</p>
   <p>To keep the scan quick, the app asks Gmail for all of a sender's emails at once. Gmail's search can occasionally include a very similar address, so before a <b>Bin all</b> it checks up to 40 of them and takes out any that don't belong.</p>
   <button class="btn main" data-close style="width:100%">Close</button>
@@ -498,9 +537,10 @@
         if (isProt(id)) t.append(mk("span", "badge prot", "🛡 Protected")); if (risky.has(id)) t.append(mk("span", "badge flag", "⚠ Dangerous link")); if (isFlag(id)) t.append(mk("span", "badge flag", "⚑ Flagged")); const sb = mk("b"); sb.append(m ? (isFlag(id) ? marked(m.subject) : m.subject) : "…"); t.append(sb, mk("span", "s", m ? (group === ALL ? m.name + " · " : "") + C.when(m.date) : ""), mk("span", "p", m ? m.preview : ""));
         b.append(t); b.onclick = () => { if (busy) return; pos = from + i; lookAt = id; run("browse"); }; box.append(b);
       });
+      if (rapid && emails.length > 25) box.append(mk("p", "muted", "The latest 25 of " + num(emails.length) + " are shown. Binning takes them all."));
       $("more").hidden = true;
     }
-    drawPlayer(g); if (Browse) Browse.tick();
+    drawPlayer(g); drawRapid(); if (Browse) Browse.tick();
   }
   function drawName() { $("upLink").textContent = level === "groups" ? "‹ Home" : "‹ Back"; const from = level !== "groups" && group !== ALL; $("pageName").textContent = level === "groups" ? "List by sender" : from ? "" : "Emails that match"; if (from) $("pageName").append(mk("span", "pre", "Emails from "), names.get(group) || group || "unknown sender"); }
   function drawNow() {   // the filters that are on, and the sender you've opened, each with a cross to take it off
@@ -510,6 +550,27 @@
     b.textContent = ""; b.hidden = !L.length; if (L.length) b.append(mk("span", "muted", "Filters:"));
     L.forEach(([t, go]) => { const c = mk("button", "chip", t + "  ✕"); c.setAttribute("aria-label", "Remove filter " + t); c.disabled = busy; c.onclick = go; b.append(c); });
   }
+  // ---------- rapid delete: one sender's emails fill the screen, and binning them brings up the next sender's ----------
+  let rapid = null;   // { seen: senders dealt with, order: the list when this one came up, at: when it came up, say: what just happened }
+  const rapidPick = () => { const G = groups().filter(x => x.addr !== ALL && !rapid.seen.has(x.addr)), i = rapid.order.indexOf(group); return rapid.order.slice(i + 1).map(a => G.find(x => x.addr === a)).find(Boolean) || G[0]; };   // the next one down, then any skipped above
+  function rapidShow(a) {
+    rapid.seen.add(a); rapid.order = groups().map(x => x.addr); rapid.at = Date.now(); group = cur = a; emails = idsOf(a); pos = 0; level = "emails"; scrollTo(0, 0); setTimeout(draw, 750);
+    const mine = rapid; need(emails.slice(0, 25)).then(() => { draw(); if (rapid !== mine || group !== a) return; const n = rapidPick(); return n && need(idsOf(n.addr).slice(0, 10)); }).catch(e => { if (rapid === mine) problem(e); });   // and get the next sender's ready
+  }
+  function rapidOn() {
+    if (busy || !mail) return; voiceOff(); audio = false; const G = groups().filter(x => x.addr !== ALL), first = level === "emails" && group !== ALL ? group : (G[0] || {}).addr;
+    if (first === undefined) return tell(scan ? "Still looking for senders. Try again in a moment." : "There are no senders to go through.");
+    rapid = { seen: new Set(), order: [], at: 0, say: "" }; rapidShow(first); draw();
+  }
+  function rapidOff(why) { rapid = null; asking = null; level = "groups"; cur = ""; scrollTo(0, 0); draw(); if (why) tell(why); }
+  function drawRapid() {
+    const on = !!rapid && level === "emails"; document.body.classList.toggle("rapid", on); $("rapidBar").hidden = !on; $("rapidPad").hidden = !on || !!asking; if (!on) return;
+    const m = groups().find(x => x.addr === group), wait = busy || Date.now() - rapid.at < 700;   // a moment's pause, so a double tap can't bin the next sender too
+    $("rapidWho").textContent = names.get(group) || group || "Unknown sender"; $("rapidNum").textContent = C.plural(emails.length, "email") + (m && sized ? " · " + C.mb(m.size) : "");
+    $("rapidSay").textContent = busy && !asking ? "Working…" : rapid.say; $("rapidUndo").hidden = !undo.length; $("rapidLine").hidden = !undo.length && !$("rapidSay").textContent;
+    ["rapidOne", "rapidTwo", "rapidAside", "rapidNext", "rapidUndo", "rapidEnd"].forEach(x => { $(x).disabled = x === "rapidEnd" ? busy : wait; });
+  }
+
   let audio = false;
   function drawPlayer(g) {
     const e = level === "emails", m = e && meta.get(emails[pos]);
@@ -525,7 +586,7 @@
     $("binRow").hidden = !e; $("allBtn").hidden = $("holdBtn").hidden = !e; $("everyBtn").hidden = !e || group === ALL || mail.demo || folder() === "ALL"; $("undoBtn").hidden = !undo.length; $("quick").hidden = !e && !undo.length; $("markBtn").textContent = "Set aside" + (cfg.marks.length ? " (" + cfg.marks.length + ")" : ""); $("allBtn").textContent = e ? "Bin all " + emails.length.toLocaleString("en-NZ") : "Bin all"; $("undoBtn").disabled = !undo.length;
     document.querySelectorAll("#player [data-cmd], #quick [data-cmd]").forEach(b => { if (b.id !== "undoBtn") b.disabled = busy; });
   }
-  V.onstate = s => { $("pState").textContent = !voiceOn ? "" : { speaking: "Speaking", listening: "Listening", idle: "" }[s]; $("player").classList.toggle("listening", s === "listening"); };
+  V.onstate = s => { $("pState").textContent = !voiceOn ? "" : { speaking: cfg.listen && V.canListen ? "Tap to talk" : "Speaking", listening: "Listening", idle: waiting ? "Tap to talk" : "" }[s]; talking = s === "speaking"; $("player").classList.toggle("listening", s === "listening"); };
 
   // ---------- the background safety check ----------
   // Once the scan is done, every email's links and sender are checked against Google's list, a few at a time: each sender's newest
@@ -623,26 +684,46 @@
   // Says (and shows) where we are. Everything that moves ends up here.
   let step = 0;
   async function go(before) {
-    const me = ++step; asking = null; draw(); if (!mail) return; let t = before ? before + " " : "";
+    if (rapid && mail) {   // nothing is read out; when this sender is done with, the next one comes up by itself
+      ++step; asking = null; told = null; rapid.say = before || ""; cache = null; if (level === "emails" && !emails.length) level = "groups";
+      if (level === "groups") { const n = rapidPick(); if (!n) { rapidOff((before ? before + " " : "") + "That was the last sender."); return ready(); } rapidShow(n.addr); }
+      return ready();
+    }
+    const me = ++step; asking = null; told = null; draw(); if (!mail) return; let t = before ? before + " " : "";
     try {
       if (level === "groups") {
         const g = now();
         if (!g) t += scan ? "Still looking for senders." : "There are no more senders here.";
         else {
-          cur = g.addr; const few = idsOf(g.addr).slice(0, 3); if (voiceOn) await need(few); if (me !== step) return;
-          t += (g.addr === ALL ? "Everything " + C.filterLabel(filter) + ". " + C.plural(g.count, "email") + " from " + C.plural(g.senders, "sender") : (markOf(g.addr) ? C.MARKS[markOf(g.addr)].name + ". " : "") + C.sayable(g.name, 60) + ". " + C.plural(g.count, "email") + ", " + (g.unread === g.count ? "all unread" : g.unread ? g.unread + " unread" : "all opened")) + ". " + (sizeText(g) ? sizeText(g).replace(/^[au]/, c => c.toUpperCase()).replace(" MB", " megabytes").replace(" GB", " gigabytes").replace("%", " percent") + ". " : "") + (g.flags ? num(g.flags) + " flagged. " : "");
-          const subj = [...new Set(few.map(id => meta.get(id)).filter(Boolean).map(m => C.sayable(m.subject, 70)))];
-          if (subj.length) t += "Latest: " + subj.join(". ") + ". ";
+          cur = g.addr;
+          t += (g.addr === ALL ? "Everything " + C.filterLabel(filter) + ". " + C.plural(g.count, "email") + " from " + C.plural(g.senders, "sender") : (markOf(g.addr) ? C.MARKS[markOf(g.addr)].name + ". " : "") + C.sayable(g.name, 60) + ". " + C.plural(g.count, "email") + ", " + (g.unread === g.count ? "all unread" : g.unread ? g.unread + " unread" : "all opened")) + ". " + (cfg.rank === "size" ? saySize(g) : "") + (g.flags ? num(g.flags) + " flagged. " : "");
         }
       } else if (!emails.length) { level = "groups"; return go((before ? before + " " : "") + "That's all of them."); }
       else {
         const id = emails[pos]; await need([id]); if (me !== step) return;
         const m = meta.get(id); if (!m || emails[pos] !== id || (group !== ALL && owner.get(id) !== group)) { emails = emails.filter(x => x !== id); if (pos >= emails.length) pos = Math.max(0, emails.length - 1); return go(before); }
-        t += (isFlag(id) ? "Flagged. " : "") + (group === ALL ? "From " + C.sayable(m.name, 40) + ", " : "") + C.when(m.date) + ". " + C.sayable(m.subject, 120) + ". " + C.sayable(m.preview, 200);
+        t += (isFlag(id) ? "Flagged. " : "") + C.sayable(m.name || m.addr, 40) + ". " + (C.sayable(m.subject, 120) || "No subject") + ".";   // short: "more" reads the rest
         need(emails.slice(pos + 1, pos + 6)).then(draw, () => {});   // get the next few ready
       }
       ready(); if (voiceOn && await V.say(t, cfg.rate) && me === step) listen();
     } catch (e) { if (me === step) problem(e); }
+  }
+  const saySize = g => sizeText(g) ? sizeText(g).replace(/^[au]/, c => c.toUpperCase()).replace(" MB", " megabytes").replace(" GB", " gigabytes").replace("%", " percent") + ". " : "";
+  let told = null;   // the email being read out with "more", and how far it has got
+  async function sayMore() {
+    if (level === "groups") {   // a sender: how much room they take, and their latest subjects
+      const g = now(); if (!g) return go(); const few = idsOf(g.addr).slice(0, 3), me = step; await need(few); if (me !== step) return;
+      const subj = [...new Set(few.map(id => meta.get(id)).filter(Boolean).map(m => C.sayable(m.subject, 70)))];
+      return speak(saySize(g) + (subj.length ? "Latest: " + subj.join(". ") + "." : "") || "There's nothing more to say about this one.");
+    }
+    const id = emails[pos], m = meta.get(id); if (!m) return go();
+    if (!told || told.id !== id) {
+      const me = step, r = await mail.full(id, m.addr); if (me !== step) return;
+      told = { id, at: 0, text: C.tidyBody(r ? r.text || GmailBrowse.htmlText(r.html) : "") || m.preview || "" };
+      if (!told.text) return speak("This email has no text.");
+    } else if (!told.at) return speak("That's the end of it.");
+    const first = !told.at, p = C.piece(told.text, told.at, 350); told.at = p.next;
+    return speak((first ? C.when(m.date) + ". " : "") + C.sayable(p.text) + (p.next ? " … There's more." : " … That's the end."));
   }
   async function speak(t) { const me = ++step; ready(); if (!voiceOn) { if (!asking) tell(t); return; } if (await V.say(t, cfg.rate) && me === step) listen(); }
 
@@ -720,7 +801,7 @@
     }
     const u = undo[undo.length - 1]; return { n, rule, note, undo: n && u !== before ? u : null };
   }
-  async function askAll() {
+  async function askAll(quick) {   // quick: one tap, so no question. Flagged emails, protected ones and those saved in a folder always stay
     const inside = level === "emails", a = inside ? group : (now() || {}).addr; if (a === undefined) return;
     let list = inside ? emails.slice() : idsOf(a); if (!list.length) return;
     if (a !== ALL) {
@@ -732,12 +813,13 @@
     if (pn && !list.length) return speak("These emails are protected, so they weren't binned.");
     list = list.filter(id => !isFiled(id)); const saved = was - list.length;
     if (saved && !list.length) return speak("These emails are also saved in a folder, so they weren't binned. Open one to bin it by itself.");
-    if (!voiceOn && list.some(isFlag)) {   // by touch: pick which flags to bin too, in the same pop-up as the yes
+    if (!voiceOn && !quick && list.some(isFlag)) {   // by touch: pick which flags to bin too, in the same pop-up as the yes
       const r = await askFlags(list, [saved ? C.plural(saved, "email") + " also saved in a folder will stay." : "", pn ? C.plural(pn, "protected email") + " will stay." : ""].filter(Boolean).join(" ")); return r ? bin(r.list, true, r.over) : go("Left alone.");
     }
     const had = list.length; list = list.filter(id => !isFlag(id)); const left = had - list.length;
     if (left && !list.length) return speak((left === 1 ? "The only email here is flagged" : "All " + num(left) + " emails here are flagged") + ", so go through them one at a time.");
     if (!list.length) return go();
+    if (quick) return bin(list, true, null, [left && C.plural(left, "flagged email") + " kept.", saved && C.plural(saved, "email") + " also saved in a folder kept.", pn && C.plural(pn, "protected email") + " kept."].filter(Boolean).join(" "));
     const who = a === ALL ? "matching your filter" : "from " + C.sayable(names.get(a) || a, 60);
     asking = { list, text: "Bin " + (list.length === 1 ? "1 email " : "all " + list.length.toLocaleString("en-NZ") + " emails ") + who + "?" + (left ? " " + C.plural(left, "flagged email") + " will stay for you to check." : "") + (saved ? " " + C.plural(saved, "email") + " also saved in a folder will stay." : "") + (pn ? " " + C.plural(pn, "protected email") + " will stay." : "") };
     return speak(asking.text + (voiceOn ? " Yes or no?" : ""));
@@ -747,9 +829,9 @@
     if (!voiceOn) { const r = await askFlags([id]); return r ? bin(r.list) : go("Left alone."); }
     asking = { list: [id], one: true, text: "This email is flagged for " + greyOf(id).join(" and ") + ". Bin it anyway?" }; return speak(asking.text + " Yes or no?");
   }
-  async function bin(list, all, over) {
+  async function bin(list, all, over, kept) {
     const n = await binSome(list, all, false, "", false, over); if (!n) { await dropSafe(); return go("That's protected, so it wasn't binned."); }
-    if (all) { level = "groups"; return go("Binned " + num(n) + "."); }
+    if (all) { level = "groups"; return go("Binned " + num(n) + (rapid ? " from " + (names.get(group) || group) : "") + "." + (kept ? " " + kept : "")); }
     return go("Binned.");
   }
   // Every bin goes through here. all: leave flagged emails, apart from those in over. lot: record as one lot in the history, with this filter. Returns how many were binned.
@@ -784,7 +866,8 @@
     undo = undo.filter(u => !u.lot || Date.now() - u.lot < KEEP);
     const u = undo[undo.length - 1]; if (!u) return speak("There's nothing to undo.");
     const back = await bringBack(u);
-    if (level === "emails") { const at = emails[pos]; emails = idsOf(group); pos = back.length === 1 && emails.includes(back[0]) ? emails.indexOf(back[0]) : Math.max(0, emails.indexOf(at)); }
+    if (rapid) { const o = back.length ? owner.get(back[0]) : undefined; cache = null; if (o !== undefined) { rapid.seen.delete(group); rapidShow(o); } }   // the one on screen comes round again
+    else if (level === "emails") { const at = emails[pos]; emails = idsOf(group); pos = back.length === 1 && emails.includes(back[0]) ? emails.indexOf(back[0]) : Math.max(0, emails.indexOf(at)); }
     else if (back.length) { const o = owner.get(back[0]); if (cur !== ALL && o !== undefined) cur = o; }
     return go("Brought back " + C.plural(back.length, "email") + ".");
   }
@@ -806,11 +889,13 @@
   const ready = () => { busy = false; draw(); };
   let lookAt = "";   // the email tapped in a sender's list, to open on the Browse screen
   async function run(c) {
-    if (busy || !mail) return; busy = true; const me = ++turn; V.hush(); step++; draw();
+    if (busy || !mail) return; busy = true; waiting = false; const me = ++turn; V.hush(); step++; draw();
     try {
       if (asking) { const a = asking; if (c === "yes") { asking = null; draw(); return void await bin(a.list, !a.one); } if (c !== "stop") { asking = null; return void await go(c === "no" ? "Left alone." : ""); } asking = null; }
       const [k, v] = c.split(":");
       if (k === "stop") voiceOff();
+      else if (c === "more") await sayMore();
+      else if (c === "binNow") await askAll(true);   // only the rapid delete button
       else if (k === "binAll" || (c === "bin" && level === "groups")) await askAll();
       else if (c === "bin") await binOne(emails[pos]);
       else if (c === "undo") await unbin();
@@ -838,25 +923,40 @@
       else if (c === "progress") await speak(progressText());
       else if (k === "rank") await setRank(v);
       else if (k === "filter") await setFilter(v === "off" ? {} : Object.assign({}, filter, v === "flag" ? { flag: true } : v === "unread" ? { unread: true } : C.TYPES[v] ? { type: v } : { age: v }));
-      else if (c === "help") await speak(level === "groups" ? "Say bin all, open, next, previous, undo, park, hold, partly processed, current target, never touch, progress, repeat, or stop. You can also say rank by size, rank by unread, or only promotions, or older than a year." : "Say bin, next, previous, bin all, undo, back, or stop.");
+      else if (c === "help") await speak(level === "groups" ? "Say more, bin all, open, next, previous, undo, park, hold, partly processed, current target, never touch, progress, repeat, or stop. You can also say rank by size, rank by unread, or only promotions, or older than a year." : "Say more to hear the email, bin, next, previous, bin all, undo, back, or stop.");
       else await go();
     } catch (e) { problem(e); } finally { if (me === turn) ready(); }
   }
-  function listen() {
+  let waiting = false, talking = false, missed = 0;   // waiting: it gave up listening, and stays put until a tap
+  const stayOn = async () => { if (wake) return; try { wake = await navigator.wakeLock.request("screen"); } catch (e) {} if (wake && (!voiceOn || waiting)) sleepy(); };
+  const sleepy = () => { if (wake) { wake.release().catch(() => {}); wake = null; } };
+  // Your turn: the bell, then it listens. Nothing moves on until you say so or tap a button.
+  async function listen() {
     if (!voiceOn) return;
     if (!cfg.listen || !V.canListen) return;
+    waiting = false; stayOn(); const me = step; if (!await V.chime() || me !== step || !voiceOn) return;
     V.listen(said => {
       if (!voiceOn) return; const c = said.map(C.command).find(Boolean);
       if (asking && c !== "yes" && c !== "no" && c !== "stop") return void speak("Please say yes or no. " + asking.text);
       if (asking && c === "yes" && C.command(said[0]) !== "yes") return void speak("I wasn't sure. " + asking.text + " Yes or no?");   // only the top guess counts for a yes
-      if (c) run(c); else speak("I heard " + C.sayable(said[0], 40) + ". Say help for the commands.");
+      if (c) { missed = 0; run(c); } else speak("I heard " + C.sayable(said[0], 40) + "." + (missed++ ? "" : " Say help for the commands."));
     }, why => {
-      if (why === "quiet") { voiceOff(); tell("Voice stopped, as nothing was said for a while. Tap Start voice to carry on."); }
-      else tell(why === "mic" ? "Chrome can't use the microphone. Allow it in Chrome's site settings, or use the buttons." : why === "network" ? "Listening needs an internet connection. The buttons still work." : "This browser can't listen. The buttons still work.");
+      waiting = true; sleepy(); V.onstate("idle");
+      if (why !== "quiet") tell(why === "mic" ? "Chrome can't use the microphone. Allow it in Chrome's site settings, or use the buttons." : why === "network" ? "Listening needs an internet connection. The buttons still work." : "This browser can't listen. The buttons still work.");
     });
   }
-  async function voiceStart() { voiceOn = true; asking = null; try { wake = await navigator.wakeLock.request("screen"); } catch (e) {} go(); }
-  function voiceOff() { voiceOn = false; step++; V.hush(); if (wake) { wake.release().catch(() => {}); wake = null; } draw(); }
+  function voiceStart() {
+    voiceOn = true; waiting = false; missed = 0; asking = null; V.ready(); stayOn(); go();
+    if (!cfg.listen) tell("Listening is off, so it only reads out. To talk back, turn on Listen for spoken commands in Settings.");
+  }
+  function voiceOff() { voiceOn = waiting = false; step++; V.hush(); sleepy(); draw(); }
+  // Tap to talk: while it's reading out, or has given up listening, a tap anywhere but a button stops it and it listens.
+  // The list counts as anywhere then, as it fills the screen. While it's listening, taps on the list work as usual.
+  document.addEventListener("click", e => {
+    if (!voiceOn || !(talking || waiting) || !cfg.listen || !V.canListen || document.querySelector("dialog[open]")) return;
+    const on = e.target.closest("button, a, input, select, label, summary"); if (on && !on.closest("#list")) return;
+    e.preventDefault(); e.stopPropagation(); step++; V.hush(); listen();
+  }, true);
   document.addEventListener("visibilitychange", () => { if (document.hidden && voiceOn) voiceOff(); });
 
   // ---------- progress: where you started, a line of counts for each day, and every lot binned. Kept until this site's data is cleared ----------
@@ -883,7 +983,7 @@
   // Active time: voice is running, or the screen was touched in the last minute, with the app in front.
   let touched = 0, ticked = Date.now();
   ["pointerdown", "keydown", "scroll"].forEach(t => addEventListener(t, () => { touched = Date.now(); }, { passive: true, capture: true }));
-  setInterval(() => { const t = Date.now(), gap = Math.min(20, (t - ticked) / 1000); ticked = t; if (mail && !document.hidden && (voiceOn || t - touched < 60e3)) tally("active", gap); }, 10e3);
+  setInterval(() => { const t = Date.now(), gap = Math.min(20, (t - ticked) / 1000); ticked = t; if (mail && !document.hidden && ((voiceOn && !waiting) || t - touched < 60e3)) tally("active", gap); }, 10e3);
   function note() {   // today's totals, as they stand now
     if (!mail || !scanned) return;
     const d = days(), r = C.dayRow(d.days, C.dayKey(Date.now()), folder()), who = new Set(ids.map(id => owner.get(id)));
@@ -1155,7 +1255,7 @@
     $("signIn").disabled = !Auth.validId(cfg.clientId);
   }
   function showMain() { $("start").hidden = true; $("earBtn").hidden = $("main").hidden = false; draw(); }
-  function reset() { stopScan(); voiceOff(); wipe(); filter = {}; fset = null; level = "groups"; cur = ""; seen = new Set(); past = []; emails = []; asking = null; cache = null; }
+  function reset() { stopScan(); voiceOff(); wipe(); filter = {}; fset = null; level = "groups"; cur = ""; seen = new Set(); past = []; emails = []; asking = null; cache = null; rapid = null; document.body.classList.remove("rapid"); $("rapidBar").hidden = $("rapidPad").hidden = true; }
   async function begin() {
     const box = live();
     try {
@@ -1197,7 +1297,7 @@
     async history(a) { const L = everyOf(a), last = L[L.length - 1]; if (last) await need([last]); const m = meta.get(last); return { n: L.length, first: m ? m.date : 0 }; },
     isFiled, folderId: folder, hasFolders: () => !!mail && !mail.demo, tags, folders, pickFolder, moveOne,
     async undo(u) { if (u.move) return u.move(); return undo.includes(u) ? (await bringBack(u)).length : 0; },
-    closed() { if (level === "emails") { const at = emails[pos]; emails = idsOf(group); pos = Math.max(0, emails.indexOf(at)); if (!emails.length) level = "groups"; } if (mail) changed(); }   // back to the sender you were on
+    closed() { if (level === "emails") { const at = emails[pos]; emails = idsOf(group); pos = Math.max(0, emails.indexOf(at)); if (!emails.length) level = "groups"; } if (mail) changed(); if (rapid && level === "groups") go(); }   // back to the sender you were on
   });
   $("everyBtn").onclick = () => { if (busy || level !== "emails" || group === ALL) return; voiceOff(); Browse.show({ sender: group, all: true }); };   // everything from this sender, whichever folder it's in
   $("browseBtn").onclick = () => run("browse");
@@ -1229,6 +1329,44 @@
     const names = new Map((labels && labels.of === mail ? labels : []).filter(l => !isProtLabel(l)).map(l => [l.id, l.name])), L = (list || []).filter(x => x === "INBOX" || names.has(x)).sort((a, b) => (b === "INBOX") - (a === "INBOX"));
     return L.length ? L.map(x => ({ name: x === "INBOX" ? "Inbox" : names.get(x), colour: C.tagColour(x) })) : [{ name: "Archived", colour: "#57534e" }];
   }
+  // ---------- the folder tree: how many emails and megabytes are in each folder. It only looks; nothing can be binned from it ----------
+  let tree = null, treeRun = 0, treeLast = "";   // tree: { of, root, at }
+  const treeOpen = new Set();
+  async function countFolders() {
+    const me = ++treeRun, box = mail, alive = () => me === treeRun && mail === box && $("tree").open, say = t => { if (alive()) $("treeSay").textContent = t; };
+    tree = null; drawTree(); say("Counting all your email…");
+    try {
+      const q = "-in:chats -in:drafts", all = await box.list(q, true, n => { say("Counting all your email… " + num(n)); return alive(); }, true); if (!alive()) return;
+      const L = box.demo ? [INBOX] : [INBOX, { id: "SENT", name: "Sent" }].concat((await folders()).filter(l => !isProtLabel(l))), lists = new Map(); if (!alive()) return;
+      for (const [i, l] of L.entries()) { say("Looking in folder " + (i + 1) + " of " + L.length + "…"); lists.set(l.id, box.demo ? all : await box.list(q, true, alive, true, l.id)); if (!alive()) return; }
+      const big = new Map(); say("Working out sizes…");
+      for (const [over, typical] of C.WIDE.slice(1)) { const top = await box.list(q + " larger:" + over, true, alive, true); if (!alive()) return; top.forEach(id => big.set(id, typical)); if (!top.length) break; }
+      tree = { of: box, root: C.folderTree(all, L, lists, id => exact.get(id) || big.get(id) || C.WIDE[0][1]), at: Date.now() }; drawTree();
+    } catch (e) { if (!alive()) return; if (e.signIn) { $("tree").close(); problem(e); } else { say("Couldn't count the folders. " + e.message); $("treeAgain").disabled = false; } }
+  }
+  function drawTree() {
+    const box = $("treeBox"), R = tree && tree.root, by = $("treeSort").value; box.textContent = ""; $("treeBy").hidden = $("treeNote").hidden = !R; $("treeAgain").disabled = !R; if (!R) return;
+    $("treeSay").textContent = "Counted at " + new Date(tree.at).toLocaleTimeString("en-NZ", { hour: "numeric", minute: "2-digit" }) + ". Tap a folder to open or close it.";
+    const order = (a, b) => (by === "name" ? 0 : b[by] - a[by]) || a.name.localeCompare(b.name, "en", { numeric: true });
+    const add = (n, into, top) => {
+      const kids = n.kids.length > 0, open = kids && (top ? !treeOpen.has("*shut") : treeOpen.has(n.id)), r = mk(kids ? "button" : "div", "tRow"), g = mk("span", "g", n.name), f = mk("span", "n", C.plural(n.count, "email") + (n.count ? " · " + C.pct(n.count, R.count) : ""));
+      if (top) g.style.fontWeight = 700; if (n.count) f.append(mk("span", "", C.mb(n.size) + " · " + C.pct(n.size, R.size)));
+      const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 20 20"); s.setAttribute("class", "chev" + (open && !top ? " on" : "")); s.setAttribute("aria-hidden", "true");
+      if (kids) { const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", !open ? "M7 5l7 5-7 5z" : top ? "M5 7h10l-5 7z" : "M2 5h16l-8 12z"); s.append(p); }
+      r.append(s, g, f); into.append(r); if (!kids) return;
+      r.type = "button"; r.dataset.id = n.id; r.setAttribute("aria-expanded", String(open));
+      r.onclick = () => { const k = top ? "*shut" : n.id; if (treeOpen.has(k)) treeOpen.delete(k); else { treeOpen.delete(k); treeOpen.add(k); } drawTree(); const x = [...box.querySelectorAll("button")].find(b => b.dataset.id === n.id); if (x) x.focus({ preventScroll: true }); };
+      if (open) { const d = mk("div", "tKids" + (top ? " quiet" : n.id === treeLast ? " last" : "")); into.append(d); [...n.kids].sort(order).forEach(k => add(k, d)); }
+    };
+    // the green guide line is on the folder opened last that can be seen
+    const seen = new Set(); (function look(n) { n.kids.forEach(k => { if (k.kids.length && treeOpen.has(k.id)) { seen.add(k.id); look(k); } }); })(R); treeLast = [...treeOpen].filter(x => seen.has(x)).pop() || "";
+    add(R, box, true);
+  }
+  $("rapidBtn").onclick = rapidOn; $("rapidEnd").onclick = () => rapidOff(); $("rapidUndo").onclick = () => run("undo");
+  $("rapidOne").onclick = () => run("binNow"); $("rapidTwo").onclick = () => run("binAll"); $("rapidAside").onclick = () => run("mark:ask"); $("rapidNext").onclick = () => run("back");   // leaving a sender brings up the next
+  $("treeBtn").onclick = () => { voiceOff(); $("tree").showModal(); if (tree && tree.of === mail) drawTree(); else countFolders(); };
+  $("treeAgain").onclick = countFolders; $("treeSort").onchange = drawTree; $("tree").addEventListener("close", () => { treeRun++; });
+
   // ---------- moving an email to a folder ----------
   let mvPick = null, mvDone = null;
   function pickFolder(done) { mvPick = null; mvDone = done; $("mvFind").value = $("mvMsg").textContent = ""; $("mvNew").hidden = true; $("mvList").textContent = "Getting your folders…"; $("move").showModal(); drawMove(); folders().then(drawMove, e => { $("mvList").textContent = "Couldn't get your folders. " + e.message; }); }

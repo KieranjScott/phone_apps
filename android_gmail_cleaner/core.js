@@ -314,6 +314,12 @@
     if (max && t.length > max) t = t.slice(0, max).replace(/\s+\S*$/, "") + "…";
     return t;
   };
+  // The next piece of a long text to read out, from letter number at, ending at a sentence or a word. next is 0 at the end.
+  Core.piece = function (text, at, max) {
+    const t = String(text || "").slice(at); if (t.length <= max) return { text: t.trim(), next: 0 };
+    const head = t.slice(0, max), stop = [...head.matchAll(/[.!?](?=\s)|\n/g)].map(m => m.index + 1).filter(i => i > max / 2).pop(), cut = stop || head.lastIndexOf(" ") + 1 || max;
+    return { text: head.slice(0, cut).trim(), next: at + cut };
+  };
   Core.when = function (ms, now) {
     if (!ms) return "";
     const d = new Date(ms), n = new Date(now || Date.now());
@@ -330,6 +336,22 @@
   // Asking Gmail for every email's exact size would be slow, so emails are put in size bands with a few quick searches,
   // and only the biggest are looked up exactly. [over this many bytes, best guess for an email in the band]
   Core.BANDS = [[0, 8e3], [15e3, 25e3], [40e3, 62e3], [1e5, 15e4], [25e4, 4e5], [6e5, 9e5], [15e5, 25e5]];
+  // For the folder tree, which covers all your email: the bands above, with more at the top, where the megabytes are.
+  Core.WIDE = Core.BANDS.slice(0, -1).concat([[15e5, 22e5], [3e6, 42e5], [6e6, 78e5], [1e7, 125e5], [16e6, 2e7]]);
+  // Folders inside folders, as Gmail shows them: "Money/2027" goes inside "Money" if there is one. lists: folder id -> its emails.
+  // Each folder's figures include the folders inside it, and an email in several folders is counted once in the totals above them.
+  Core.folderTree = function (all, folders, lists, size) {
+    const node = (id, name, own) => ({ id, name, own, kids: [] }), here = new Set(all), got = id => (lists.get(id) || []).filter(x => here.has(x));
+    const root = node("*", "All email", all), by = new Map(), filed = new Set();
+    const L = folders.map(f => { const n = node(f.id, f.name, got(f.id)); n.path = f.name; n.own.forEach(x => filed.add(x)); by.set(f.name, n); return n; });
+    L.forEach(n => {
+      let up = null; const p = n.path.split("/"); for (let i = p.length - 1; i > 0 && !up; i--) { up = by.get(p.slice(0, i).join("/")); if (up === n) up = null; if (up) n.name = p.slice(i).join("/"); }
+      (up || root).kids.push(n);
+    });
+    const rest = all.filter(x => !filed.has(x)); if (rest.length) root.kids.push(node("-", "Archived, not in a folder", rest));
+    (function add(n) { const s = new Set(n.own); n.kids.forEach(k => add(k).forEach(x => s.add(x))); n.count = s.size; n.size = 0; s.forEach(x => { n.size += size(x); }); return s; })(root);
+    return root;
+  };
   Core.mb = function (b) {
     const m = (b || 0) / 1e6;
     return m >= 1000 ? (m / 1000).toFixed(1) + " GB" : m >= 10 ? Math.round(m) + " MB" : m >= 0.1 ? m.toFixed(1) + " MB" : "under 0.1 MB";
@@ -389,6 +411,7 @@
     ["prev", /^(previous|previous one|go back one|last one|back one)$/],
     ["open", /^(open|open it|open them|go in|one by one|one at a time|show me|read them)$/],
     ["back", /^(back|go back|close|senders|back to senders|go back to senders)$/],
+    ["more", /^(more|read more|tell me more|say more|more please|keep reading|read it|read it out|read this|read the email|details|more details)$/],
     ["repeat", /^(repeat|again|say again|say that again|repeat that|pardon|what)$/],
     ["undo", /^(undo|undo that|bring it back|bring them back|put it back|put them back)$/],
     ["never", /^(never touch|never touch this|never touch them|never touch this sender|protect|protect this|protect this sender|protect them)$/],
