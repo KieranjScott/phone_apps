@@ -117,6 +117,13 @@ body[data-theme=blueprint] .go, body[data-theme=blueprint] .round, body[data-the
 .signed { padding: 14px 0; border-top: 1px solid color-mix(in srgb, var(--gm-sub) 40%, transparent); } .signed:first-child { border-top: 0; padding-top: 0; }
 .signed svg { display: block; width: 200px; max-width: 100%; margin: 6px 0; }
 
+/* Votes, where to search, and the autoplay slider */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { min-height: 44px; padding: 6px 14px; border: 2px solid var(--gm-sub); border-radius: min(22px, var(--gm-r)); font-size: 15px; font-weight: 700; } .chip[aria-pressed=true] { background: var(--gm-main); border-color: var(--gm-main); color: var(--gm-onmain); }
+.face-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 6px 14px; text-align: left; font-weight: 700; border: 2px solid var(--gm-sub); border-radius: min(26px, var(--gm-r)); } .face-row svg { flex: none; } .face-row[aria-pressed=true] { background: var(--gm-main); border-color: var(--gm-main); color: var(--gm-onmain); }
+.small.voted { color: var(--gm-main); }
+input[type=range] { width: 100%; height: 44px; accent-color: var(--gm-main); } .ends { display: flex; justify-content: space-between; gap: 12px; font-weight: 400; font-size: 15px; } .ends span:last-child { text-align: right; } #mix { display: block; margin-top: 6px; font-weight: 400; font-size: 15px; color: var(--gm-sub); }
+
 /* Narrow screens: a phone with its display size turned up can be as little as 270 wide */
 @media (max-width: 350px) {
   #app { padding: 6px 10px 84px; }
@@ -140,7 +147,7 @@ body[data-theme=classic] #app > .btn { display: block; width: calc(100% - 24px);
 body[data-theme=classic] #app .card > .raven, body[data-theme=classic] .dots { display: none; }
 body[data-theme=classic] .btn { min-height: 44px; padding: 8px 18px; border-radius: 22px; background: #f1f1f1; color: #0f0f0f; font-weight: 500; }
 body[data-theme=classic] .btn.quiet { background: #272727; color: #f1f1f1; border: 0; }
-body[data-theme=classic] input:not([type=file]), body[data-theme=classic] select { background: #222; border: 1px solid #3f3f3f; border-radius: 22px; min-height: 44px; padding: 8px 16px; }
+body[data-theme=classic] input:not([type=file], [type=range]), body[data-theme=classic] select { background: #222; border: 1px solid #3f3f3f; border-radius: 22px; min-height: 44px; padding: 8px 16px; }
 body[data-theme=classic] select option { background: #222; color: #f1f1f1; }
 body[data-theme=classic] .disc { width: 80px; height: 45px; border-radius: 8px; background: linear-gradient(135deg, var(--dot, #555), #272727); }
 body[data-theme=classic] .go { background: none; color: #f1f1f1; }
@@ -151,3 +158,4 @@ body[data-theme=classic] nav button { min-height: 52px; border-radius: 0; color:
 body[data-theme=classic] nav button[aria-current=page] { background: none; font-weight: 700; } body[data-theme=classic] nav button[aria-current=page] path { stroke-width: 3; }
 .topsearch { display: flex; } .topsearch button { width: 48px; flex: none; display: grid; place-items: center; background: #333; color: #f1f1f1; border: 1px solid #3f3f3f; border-left: 0; border-radius: 0 22px 22px 0; }
 body[data-theme=classic] .topsearch input { flex: 1; min-width: 0; border-radius: 22px 0 0 22px; }
+body[data-theme=classic] .chip { min-height: 40px; background: #272727; border-color: #272727; border-radius: 8px; font-weight: 500; font-size: 14px; } body[data-theme=classic] .chip[aria-pressed=true] { background: #f1f1f1; border-color: #f1f1f1; color: #0f0f0f; }

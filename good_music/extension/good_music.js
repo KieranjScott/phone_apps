@@ -105,6 +105,7 @@
     const el = document.getElementById("movie_player") || document.querySelector(".html5-video-player");
     return el ? el.wrappedJSObject || el : null;
   }
+  function fromAlbum(url, id) { return url.searchParams.get("v") === id && /^OLAK5uy_/.test(url.searchParams.get("list") || ""); }   // YouTube's own album lists start this way
   function playerInfo() {
     try {
       const r = player().getPlayerResponse(), d = r && r.videoDetails;
@@ -113,7 +114,7 @@
       try { handle = (/\/(@[^/?]+)/.exec(decodeURIComponent(r.microformat.playerMicroformatRenderer.ownerProfileUrl)) || [])[1] || ""; } catch (e) { }
       const secs = +d.lengthSeconds || 0;
       return { id: String(d.videoId), title: String(d.title || ""), author: String(d.author || ""), channelId: String(d.channelId || ""), handle: handle,
-        secs: secs, live: !!d.isLive, stamps: GM.countStamps(String(d.shortDescription || ""), secs), chapters: 0 };
+        secs: secs, live: !!d.isLive, album: fromAlbum(new URL(location.href), String(d.videoId)), stamps: GM.countStamps(String(d.shortDescription || ""), secs), chapters: 0 };
     } catch (e) { return null; }
   }
   function infoFromPage(v) {   // a rougher version for when the player won't say
@@ -121,7 +122,7 @@
     const c = document.querySelector("ytm-slim-owner-renderer a[href*='/@'], ytd-video-owner-renderer a[href*='/@'], a[href^='/@']");
     return { id: vid, title: (t && t.textContent.trim()) || document.title.replace(/ - YouTube$/, ""), author: c ? c.textContent.trim().split("\n")[0] : "",
       handle: c ? (/\/(@[^/?]+)/.exec(decodeURIComponent(c.getAttribute("href"))) || [])[1] || "" : "",
-      secs: v && isFinite(v.duration) ? v.duration : 0, live: !!v && v.duration === Infinity, stamps: 0, chapters: 0 };
+      secs: v && isFinite(v.duration) ? v.duration : 0, live: !!v && v.duration === Infinity, album: fromAlbum(new URL(location.href), vid), stamps: 0, chapters: 0 };
   }
 
   // ---------- Ads: quieter, faster, skipped ----------
@@ -160,7 +161,7 @@
       if (/^\s*live\s*$/i.test(b.textContent)) live = true;
     });
     const c = el.querySelector('a[href*="/@"]'), hm = c && /\/(@[^/?]+)/.exec(decodeURIComponent(c.getAttribute("href")));
-    return { id: id, secs: secs, live: live, handle: hm ? hm[1] : "", mix: /^RD/.test(u.searchParams.get("list") || ""),
+    return { id: id, secs: secs, live: live, album: fromAlbum(u, id), handle: hm ? hm[1] : "", mix: /^RD/.test(u.searchParams.get("list") || ""),
       title: text(el, "h3, h4, #video-title, .media-item-headline, [class*='metadata-view-model'] [class*='title']") || a.getAttribute("aria-label") || "",
       author: text(el, "ytd-channel-name, .ytm-badge-and-byline-item-byline, [class*='byline'], [class*='metadata-row']").split("\n")[0].trim() };
   }
@@ -215,6 +216,15 @@
       const r = await send({ m: "listNew", name: inp.value }); if (r.id) add(r.id); else note(r.error);
     })));
   }
+  async function voteSheet() {
+    const v = playerInfo() || infoFromPage(mainVideo()), id = v.id;
+    V = Object.assign(V, await send({ m: "view" }));
+    const s = sheet("What do you think of it?"), now = (V.st && V.st.vid === id && V.votes) || { others: [] };
+    const go = async function (n) { const r = await send({ m: "vote", v: v, n: n }); s.close(); if (r.error) { note(r.error); return; } if (V.st && V.st.vid === id) V.votes = r; note(n === null ? "Vote taken back." : "Vote saved."); drawBar(); };
+    GM.FACES.forEach(function (f) { const b = h("button", { type: "button", class: "gm-btn gm-face-row" + (now.mine === f[0] ? "" : " gm-plain"), "aria-pressed": String(now.mine === f[0]), on: { click: function () { go(f[0]); } } }, icon(f[2], 32), h("span", { text: f[1] })); s.box.append(b); });
+    now.others.forEach(function (o) { s.box.append(h("p", { class: "gm-msg", text: o[0] + ": " + GM.FACES.find(function (f) { return f[0] === o[1]; })[1] })); });
+    s.box.append(h("div", { class: "gm-row" }, btn("Cancel", s.close, "gm-plain"), now.mine !== undefined ? btn("Take my vote back", function () { go(null); }, "gm-plain") : null));
+  }
   function pinSheet(title, act) {
     const s = sheet(title), inp = h("input", { type: "password", inputmode: "numeric", autocomplete: "off", maxlength: 8, "aria-label": "PIN" }), msg = h("p", { class: "gm-msg", role: "alert" });
     const go = async function () {
@@ -242,12 +252,14 @@
   function goHome() { leaving = true; send({ m: "app" }); }
   function drawBar() {
     const kind = !V.setup ? "" : GM.pageKind(location.href).kind;
-    const want = kind === "watch" || kind === "browse" ? kind + (V.game ? "g" : "") : "";
+    const mine = V.votes && V.st && V.st.vid === vid ? V.votes.mine : undefined, face = GM.FACES.find(function (f) { return f[0] === mine; });
+    const want = kind === "watch" || kind === "browse" ? kind + (V.game ? "g" : "") + (kind === "watch" && face ? mine : "") : "";
     if (want !== barKind) {
       barKind = want; barBtns.textContent = ""; bar.remove();
       if (want) root.append(bar);
       if (kind === "watch") {
-        barBtns.append(barButton("Add this song to a playlist", I.add, function () { addSheet(playerInfo() || infoFromPage(mainVideo())); }));
+        const vb = barButton(face ? "Your vote: " + face[1] : "Vote on this song", (face || GM.FACES[1])[2], voteSheet); if (face) vb.className = "gm-voted";
+        barBtns.append(vb, barButton("Add this song to a playlist", I.add, function () { addSheet(playerInfo() || infoFromPage(mainVideo())); }));
         if (!V.game) barBtns.append(barButton("Game mode: dim the picture", I.game, async function () {
           V = Object.assign(V, await send({ m: "gameOn" })); note("Game mode is on. The PIN switches it off."); drawBar();
         }));

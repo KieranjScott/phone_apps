@@ -117,3 +117,9 @@ html.gm-has-bar body { padding-bottom: 72px !important; }
 
 /* The box for signing after the PIN */
 .gm-pad { display: block; width: 100%; height: auto; border: 2px dashed var(--gm-sub); border-radius: min(16px, var(--gm-r)); color: var(--gm-ink); touch-action: none; user-select: none; cursor: crosshair; }
+
+/* Voting */
+.gm-face-row { display: flex; align-items: center; gap: 14px; text-align: left; } .gm-face-row svg { flex: none; }
+#gm-bar-btns button.gm-voted { color: var(--gm-main); }
+@media (max-width: 380px) { #gm-bar { padding-left: 12px; } #gm-bar-btns { gap: 0; } #gm-bar-btns button { width: 40px; } }
+@media (max-width: 300px) { #gm-bar { padding-left: 8px; gap: 2px; } #gm-bar-btns button { width: 36px; } #gm-bar-text { font-size: 13px; } }

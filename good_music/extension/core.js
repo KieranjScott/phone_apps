@@ -8,12 +8,15 @@ var GM = (function () {
     searchSecs: 60,        // time to find a song
     failWaitSecs: 150,     // wait after a search with nothing picked
     maxMins: 6,            // longest video allowed (0 = any length)
+    albums: true,          // whole albums can be longer than maxMins
+    albumWords: "full album, complete album, entire album, whole album, full ep",
     compilation: true,     // block compilations
     chapterSecs: 30,       // blocked when the average chapter is this short or shorter
     words: "compilation, mix, megamix, mashup, shorts, nonstop, playlist",
     slop: true,            // hide channels on the AI slop list
     allow: [],             // channels allowed even if they are on the list: [{key, name}]
     autoplay: true, autoplayMax: 5,
+    together: 0,           // how much autoplay comes from songs we both like: 0 = all YouTube's choice, 100 = nothing else
     gameDefault: false, gameDelay: 15,
     bedtime: true, bedAt: "21:00", wakeAt: "07:00",
     youtubeOnly: true, noPrivate: true,
@@ -21,7 +24,7 @@ var GM = (function () {
   };
   // [lowest, highest] for each number, so a typing slip can't lock everything up.
   const RANGES = { searchSecs: [15, 1800], failWaitSecs: [0, 3600], maxMins: [0, 600], chapterSecs: [5, 600],
-    autoplayMax: [0, 100], gameDelay: [0, 600] };
+    autoplayMax: [0, 100], together: [0, 100], gameDelay: [0, 600] };
   const THEMES = ["blossom", "blueprint", "classic", "starry", "summer", "neon", "lofi", "concert", "vampire", "armageddon", "room"];
   const ICONS = ["panda", "axolotl", "cat", "frog", "capybara", "fox", "bunny", "raven", "octopus", "butterfly", "mushroom",
     "note", "moon", "planet", "cloud", "strawberry", "bubbletea", "vinyl", "guitar", "skate"];
@@ -99,10 +102,12 @@ var GM = (function () {
     if (v.handle) k.push(v.handle.toLowerCase());
     return k;
   }
+  // A whole album: opened from an album on YouTube, or the title says so ("Full Album").
+  function isAlbum(v, s) { return !!v.album || !!badWord(v.title, s.albumWords); }
   // Returns "" when a video is fine, or a short reason. isSlop(key) says whether a channel is on the list.
   function checkVideo(v, s, isSlop) {
     if (v.live) return "live";
-    if (s.maxMins > 0 && v.secs > s.maxMins * 60) return "long";
+    if (s.maxMins > 0 && v.secs > s.maxMins * 60 && !(s.albums && isAlbum(v, s))) return "long";
     if (s.compilation) {
       if (badWord(v.title, s.words)) return "compilation";
       const n = Math.max(v.chapters || 0, v.stamps || 0);
@@ -129,6 +134,15 @@ var GM = (function () {
     if (m) { a = m[1].trim(); t = m[2].trim(); }
     return { title: t || title || "Unknown song", artist: a || "Unknown artist" };
   }
+
+  // ---------- Votes: one per person for each song ----------
+  const EYES = "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9 10h.01M15 10h.01";
+  const FACES = [[2, "Love it", EYES + "M7.500 13a4.500 4.500 0 0 0 9 0z"], [1, "Like it", EYES + "M8.500 14.500q3.500 3 7 0"], [0, "Meh", EYES + "M8.500 15h7"],
+    [-1, "Don't like it much", EYES + "M8.500 16q3.500-3 7 0"], [-2, "Don't like it at all", EYES + "M8 17a4 4 0 0 1 8 0zM7.500 7.500l2.500 1.200M16.500 7.500L14 8.700"]];
+  const votesOf = function (rec) { return Object.keys(rec.v).map(function (k) { return rec.v[k]; }); };
+  function score(rec) { return votesOf(rec).reduce(function (a, b) { return a + b; }, 0); }
+  // "We both like it": at least two people voted it up, and nobody voted it down.
+  function bothLike(rec) { const v = votesOf(rec); return v.filter(function (n) { return n > 0; }).length >= 2 && !v.some(function (n) { return n < 0; }); }
 
   // ---------- Where things are up to: idle, searching, waiting or playing ----------
   // idle      nothing going on; a search or a song can be started
@@ -163,8 +177,11 @@ var GM = (function () {
   function startSong(vid, src, now, extra) {
     return Object.assign({ k: "playing", vid: vid, src: src, endsAt: now + 45000, free: false, n: 0, pos: 0, chain: [vid] }, extra || {});
   }
+  // Is autoplay song number n+1 one of ours? Spreads them evenly: at 50, every second song.
+  function ourTurn(n, together) { return Math.floor((n + 1) * together / 100) > Math.floor(n * together / 100); }
+  // "ours" is the songs we both like, already shuffled.
   // What comes after a finished song. Returns {st, play} where play is the next song, or null.
-  function afterSong(st, s, now, playlist, candidates, isSlop) {
+  function afterSong(st, s, now, playlist, candidates, isSlop, ours) {
     if (isBed(now, s) && !(st.bedOk > now)) return { st: idle(), play: null };
     if (st.src === "list") {
       const i = st.idx + 1;
@@ -177,8 +194,10 @@ var GM = (function () {
     const n = st.src === "auto" ? st.auto : 0;
     if (!s.autoplay || n >= s.autoplayMax) return { st: idle(), play: null };
     const chain = st.chain || [];
-    for (let i = 0; i < candidates.length; i++) {
-      const v = candidates[i];
+    const own = s.together > 0 ? ours || [] : [], theirs = s.together >= 100 ? [] : candidates;
+    const line = ourTurn(n, s.together) ? own.concat(theirs) : theirs.concat(own);   // the other kind steps in if one runs out
+    for (let i = 0; i < line.length; i++) {
+      const v = line[i];
       if (!v.id || !v.secs || chain.indexOf(v.id) >= 0 || checkVideo(v, s, isSlop)) continue;
       const t = tidy(v.title, v.author);
       return { play: Object.assign({}, v, t), st: startSong(v.id, "auto", now, { auto: n + 1, free: true, title: t.title, artist: t.artist, bright: st.bright, n: st.n + 1, chain: chain.concat(v.id).slice(-30) }) };
@@ -268,6 +287,6 @@ var GM = (function () {
 
   return { DEFAULTS, RANGES, THEMES, ICONS, REASONS, cleanSettings, dayKey, nextTime, isBed, bedWarning, toSecs, countStamps, badWord,
     checkVideo, tidy, idle, advance, canSearch, canStart, startSearch, searchTouched, startSong, afterSong, musicLeft, addListening, hostOk, pageKind, metres, isNear, clock,
-    SIGN_W, SIGN_H, SIGN_DAYS, cleanSign, recentSigns };
+    SIGN_W, SIGN_H, SIGN_DAYS, cleanSign, recentSigns, FACES, score, bothLike, ourTurn };
 })();
 if (typeof module !== "undefined") module.exports = GM;

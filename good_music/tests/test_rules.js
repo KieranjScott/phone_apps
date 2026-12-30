@@ -5,6 +5,11 @@ let n = 0; const t = (name, f) => { f(); n++; };
 const v = (o) => Object.assign({ id: "abcdefghijk", title: "Artist - Song", author: "Artist", secs: 200, stamps: 0, chapters: 0 }, o);
 t("normal song", () => assert.equal(GM.checkVideo(v(), S, no), ""));
 t("long", () => { assert.equal(GM.checkVideo(v({ secs: 361 }), S, no), "long"); assert.equal(GM.checkVideo(v({ secs: 360 }), S, no), ""); });
+t("albums", () => { const a = v({ title: "Band - Record [Full Album]", secs: 3000, stamps: 12 }), off = GM.cleanSettings({ albums: false });
+  assert.equal(GM.checkVideo(a, S, no), ""); assert.equal(GM.checkVideo(a, off, no), "long"); assert.equal(GM.checkVideo(v({ secs: 500, album: true }), S, no), ""); assert.equal(GM.checkVideo(v({ secs: 500, album: true }), off, no), "long");
+  assert.equal(GM.checkVideo(v({ title: "Song (Album Version)", secs: 500 }), S, no), "long"); assert.equal(GM.checkVideo(v({ title: "Fullalbums", secs: 500 }), S, no), "long");
+  assert.equal(GM.checkVideo(v({ title: "Summer Mix Full Album", secs: 3000 }), S, no), "compilation"); assert.equal(GM.checkVideo(Object.assign({}, a, { stamps: 100 }), S, no), "compilation"); assert.equal(GM.checkVideo(Object.assign({}, a, { live: true }), S, no), "live");
+  assert.equal(GM.checkVideo(v({ title: "Band - Record Disco Completo", secs: 3000 }), GM.cleanSettings({ albumWords: "disco completo" }), no), ""); });
 t("chapters 30s average", () => { assert.equal(GM.checkVideo(v({ secs: 360, stamps: 12 }), S, no), "compilation"); assert.equal(GM.checkVideo(v({ secs: 360, stamps: 11 }), S, no), ""); assert.equal(GM.checkVideo(v({ secs: 50, stamps: 2 }), S, no), ""); });
 t("words", () => { for (const x of ["Summer Mix 2026", "TikTok Compilation", "Best songs #shorts"]) assert.equal(GM.checkVideo(v({ title: x }), S, no), "compilation", x);
   for (const x of ["Song (Radio Mix)", "Remix of Song", "Mixed Feelings", "Song (Original Mix)"]) assert.equal(GM.checkVideo(v({ title: x }), S, no), "", x); });
@@ -28,6 +33,14 @@ t("autoplay: five then stop, skipping bad ones", () => {
 t("autoplay off", () => assert.equal(GM.afterSong(GM.startSong("a", "pick", T), GM.cleanSettings({ autoplay: false }), T, null, [v()], no).play, null));
 t("playlist plays through with autoplay off", () => { const L = { songs: ["s1", "s2", "s3"].map((id) => ({ id, title: id, artist: "", secs: 100 })) }, off = GM.cleanSettings({ autoplay: false }); let st = GM.startSong("s1", "list", T, { list: "l", idx: 0 }), h = [];
   for (;;) { const r = GM.afterSong(st, off, T, L, [v()], no); st = r.st; if (!r.play) break; h.push(r.play.id); } assert.deepEqual(h, ["s2", "s3"]); });
+t("votes", () => { const b = (...n) => GM.bothLike({ v: Object.assign({}, n) });
+  assert.ok(b(2, 1)); assert.ok(b(1, 1, 0)); assert.ok(!b(2)); assert.ok(!b(2, 0)); assert.ok(!b(2, 2, -1)); assert.ok(!b()); assert.equal(GM.score({ v: { a: 2, b: -1 } }), 1); });
+t("autoplay slider", () => {
+  const turns = (p) => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter((n) => GM.ourTurn(n, p)).length; for (const p of [0, 10, 30, 50, 70, 100]) assert.equal(turns(p), p / 10);
+  const run = (together, own, tube) => { const s = GM.cleanSettings({ together, autoplayMax: 4 }); let st = GM.startSong("first1", "pick", T), h = []; for (;;) { const r = GM.afterSong(st, s, T, null, tube, no, own); st = r.st; if (!r.play) break; h.push(r.play.id); } return h.join(); };
+  const own = ["own001", "own002", "own003"].map((id) => v({ id })), tube = ["tube01", "tube02", "tube03", "tube04"].map((id) => v({ id }));
+  assert.equal(run(0, own, tube), "tube01,tube02,tube03,tube04"); assert.equal(run(50, own, tube), "tube01,own001,tube02,own002"); assert.equal(run(100, own, tube), "own001,own002,own003", "nothing else gets in");
+  assert.equal(run(50, [], tube), "tube01,tube02,tube03,tube04"); assert.equal(run(50, own, []), "own001,own002,own003"); assert.equal(run(0, own, []), ""); assert.equal(run(100, [v({ id: "own009", secs: 999 })], tube), "", "the other checks still apply"); });
 t("bedtime", () => { const at = (hh, m) => new Date(2026, 11, 22, hh, m, 0).getTime();
   assert.equal(GM.isBed(at(20, 59), S), false); assert.equal(GM.isBed(at(21, 0), S), true); assert.equal(GM.isBed(at(3, 0), S), true); assert.equal(GM.isBed(at(7, 0), S), false);
   assert.equal(GM.bedWarning(at(20, 30), S), 30); assert.equal(GM.bedWarning(at(20, 45), S), 15); assert.equal(GM.bedWarning(at(20, 55), S), 5); assert.equal(GM.bedWarning(at(20, 40), S), 0); assert.equal(GM.bedWarning(at(21, 30), S), 0);

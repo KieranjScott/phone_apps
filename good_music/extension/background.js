@@ -8,6 +8,7 @@ let P = {};                      // profile id -> {id, name, avatar, theme, sett
 let S = {};                      // profile id -> {st, days, run}
 let LOG = {};                    // profile id -> [{t, what, a}]
 let SIGNS = [];                  // who used the PIN, shared by all profiles: [{t, why, who, s: strokes, did: [what was changed]}]
+let RATES = {};                  // votes, shared by all profiles: song id -> {title, artist, secs, album, v: {profile id: 2 to -2}}
 let pending = null;              // the PIN was right and a signature is due: {act, why, until}
 let session = null;              // the signature that changes made now belong to
 let slop = new Set();
@@ -23,7 +24,8 @@ browser.runtime.onInstalled.addListener(function (d) {
 });
 
 const ready = (async function load() {
-  const got = await store.get(["meta", "signs"]);
+  const got = await store.get(["meta", "signs", "rates"]);
+  RATES = got.rates || {};
   SIGNS = GM.recentSigns(got.signs || [], Date.now()); if (got.signs && SIGNS.length !== got.signs.length) saveSigns();
   meta = got.meta || { setup: false, pin: null, fails: 0, lockedUntil: 0, current: "", ids: [] };
   for (const id of meta.ids) {
@@ -67,6 +69,7 @@ const saveMeta = function () { return store.set({ meta: meta }); };
 const saveP = function (id) { id = id || meta.current; return store.set({ ["p:" + id]: P[id] }); };
 const saveS = function (id) { id = id || meta.current; return store.set({ ["s:" + id]: S[id] }); };
 const saveSigns = function () { return store.set({ signs: SIGNS }); };
+const saveRates = function () { return store.set({ rates: RATES }); };
 const isSlop = function (k) { return slop.has(k); };
 function log(what, a) {
   const id = meta.current, L = LOG[id];
@@ -166,7 +169,31 @@ function view() {
   const l = st.k === "playing" && st.src === "list" ? list(st.list) : null;
   return { setup: true, now: now, ahead: l ? l.songs.slice(st.idx + 1).map(function (v) { return v.secs || 0; }) : [], id: p.id, name: p.name, avatar: p.avatar, theme: p.theme, set: p.settings, st: st, near: near, game: p.game,
     bed: bedNow(), bedOk: p.bedOk > now, canSearch: GM.canSearch(st, p.settings), canStart: GM.canStart(st, p.settings), unlocked: unlocked(),
-    lists: p.playlists.map(function (l) { return { id: l.id, name: l.name, n: l.songs.length }; }) };
+    lists: p.playlists.map(function (l) { return { id: l.id, name: l.name, n: l.songs.length }; }), votes: st.k === "playing" ? votes(st.vid) : { others: [] } };
+}
+// What everyone thinks of a song: {mine, others: [[name, vote]]}
+function votes(vid) {
+  const v = RATES[vid] ? RATES[vid].v : {};
+  return { mine: v[meta.current], others: meta.ids.filter(function (id) { return id !== meta.current && v[id] !== undefined; }).map(function (id) { return [P[id].name, v[id]]; }) };
+}
+const best = function (a, b) { return GM.score(RATES[b]) - GM.score(RATES[a]) || RATES[a].title.localeCompare(RATES[b].title); };
+// Songs to search within: "lists" (own playlists), "played", "rated" or "both"
+function songs(scope) {
+  const p = cur(), out = {}, add = function (id, s) { if (!out[id]) out[id] = { id: id, title: s.title, artist: s.artist, secs: s.secs || 0 }; };
+  if (scope === "lists") p.playlists.forEach(function (l) { l.songs.forEach(function (s) { add(s.id, s); }); });
+  if (scope === "played") {
+    Object.keys(p.favs).sort(function (a, b) { return p.favs[b].last - p.favs[a].last; }).forEach(function (id) { add(id, p.favs[id]); });
+    const d = stats().days;
+    Object.keys(d).sort().reverse().forEach(function (k) { for (const id in d[k].songs) add(id, { title: d[k].songs[id][1], artist: d[k].songs[id][2] }); });
+  }
+  if (scope === "rated" || scope === "both") Object.keys(RATES).filter(function (id) { return scope === "rated" || GM.bothLike(RATES[id]); }).sort(best).forEach(function (id) { add(id, RATES[id]); });
+  return Object.keys(out).map(function (id) { return Object.assign(out[id], { votes: votes(id) }); });
+}
+function own(vid) { return ["played", "lists", "rated"].reduce(function (f, k) { return f || songs(k).find(function (s) { return s.id === vid; }); }, null); }
+function ours() {   // songs we both like, in a random order, for autoplay
+  const L = Object.keys(RATES).filter(function (id) { return GM.bothLike(RATES[id]); }).map(function (id) { const r = RATES[id]; return { id: id, title: r.artist + " - " + r.title, author: r.artist, secs: r.secs, album: r.album }; });
+  for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)), t = L[i]; L[i] = L[j]; L[j] = t; }
+  return L;
 }
 const toApp = function (tabId) { browser.tabs.update(tabId, { url: APP }).catch(function () { }); return { go: "app" }; };
 const watchUrl = function (vid, pos) { return "https://m.youtube.com/watch?v=" + encodeURIComponent(vid) + (pos > 5 ? "&t=" + Math.floor(pos) + "s" : ""); };
@@ -225,7 +252,7 @@ function details(m, tabId) {
     if (st.src === "pick" || st.src === "auto") { st.title = t.title; st.artist = t.artist; }
     st.secs = v.secs;
     st.endsAt = Math.max(st.endsAt, now + 45000);
-    if (!st.logged) { st.logged = true; log({ pick: "Picked", fav: "From favourites", list: "From a playlist", auto: "Autoplay" }[st.src], st.title + " by " + st.artist); }
+    if (!st.logged) { st.logged = true; log({ pick: "Picked", fav: "From saved music", list: "From a playlist", auto: "Autoplay" }[st.src], st.title + " by " + st.artist); }
     saveS();
     return {};
   }
@@ -252,7 +279,7 @@ function finished(m, tabId) {
     c[0]++;
     saveP();
   }
-  const r = GM.afterSong(Object.assign({}, st, { bedOk: p.bedOk }), p.settings, now, st.src === "list" ? list(st.list) : null, m.candidates || [], isSlop);
+  const r = GM.afterSong(Object.assign({}, st, { bedOk: p.bedOk }), p.settings, now, st.src === "list" ? list(st.list) : null, m.candidates || [], isSlop, ours());
   setSt(r.st); upNext = r.play ? r.st : null;
   if (r.play) return { play: r.play.id, title: r.st.title };
   if (!p.settings.limits && !bedNow()) return { stay: true };
@@ -261,9 +288,9 @@ function finished(m, tabId) {
 let upNext = null;   // the song that comes next, in case the music was stopped to let the phone lock
 const takeToast = function () { const t = toast; toast = ""; return t; };
 
-const SETTING = { limits: "search limits", searchSecs: "time to find a song (seconds)", failWaitSecs: "wait when nothing's picked (seconds)", maxMins: "longest video (minutes)",
+const SETTING = { limits: "search limits", searchSecs: "time to find a song (seconds)", failWaitSecs: "wait when nothing's picked (seconds)", maxMins: "longest video (minutes)", albums: "albums can be any length", albumWords: "album words",
   compilation: "block compilations", chapterSecs: "shortest average chapter (seconds)", words: "compilation words", slop: "AI slop filter", autoplay: "autoplay",
-  autoplayMax: "songs that can autoplay", gameDefault: "game mode on to start with", gameDelay: "bright time (seconds)", bedtime: "bedtime cutoff", bedAt: "music stops at",
+  autoplayMax: "songs that can autoplay", together: "autoplay from songs we both like (percent)", gameDefault: "game mode on to start with", gameDelay: "bright time (seconds)", bedtime: "bedtime cutoff", bedAt: "music stops at",
   wakeAt: "opens again at", youtubeOnly: "YouTube only", noPrivate: "close private tabs", chime: "ad chime" };
 const NEED_PIN = ["set", "profileAdd", "profileDel", "profileName", "pwClear", "newPin", "bedOk", "clear", "allow", "theLog", "places", "placeAdd", "placeDel", "signs"];
 async function handle(m, sender) {
@@ -338,7 +365,7 @@ async function handle(m, sender) {
         const l = list(m.list); v = l && l.songs[m.idx || 0];
         if (!v) return view();
         extra = { list: l.id, idx: m.idx || 0 };
-      } else { v = p.favs[m.vid]; if (!v) return view(); v = Object.assign({ id: m.vid }, v); }
+      } else { v = own(m.vid); if (!v) return view(); }
       setSt(GM.startSong(v.id, m.list ? "list" : "fav", now, Object.assign({ title: v.title, artist: v.artist }, extra)));
       browser.tabs.update(tabId, { url: watchUrl(v.id) });
       return {};
@@ -374,6 +401,17 @@ async function handle(m, sender) {
       const l = list(m.id), to = m.idx + m.by;
       if (l && l.songs[m.idx] && to >= 0 && to < l.songs.length) { l.songs.splice(to, 0, l.songs.splice(m.idx, 1)[0]); await saveP(); }
       return {};
+    }
+    case "songs": return songs(m.scope);
+    case "vote": {   // n is 2 (love it) to -2 (don't like it at all), or null to take the vote back
+      const v = m.v || {}, has = GM.FACES.find(function (f) { return f[0] === m.n; });
+      if (!validId(v.id) || (!has && m.n !== null)) return { error: "That vote couldn't be saved." };
+      const t = v.author === undefined ? song(v) : song(Object.assign({}, v, GM.tidy(v.title, v.author))), rec = RATES[v.id] || (RATES[v.id] = { title: t.title, artist: t.artist, secs: t.secs, album: !!v.album, v: {} });
+      if (!rec.secs) rec.secs = t.secs;
+      if (has) rec.v[p.id] = m.n; else delete rec.v[p.id];
+      if (!Object.keys(rec.v).length) delete RATES[v.id];
+      await saveRates(); log(has ? "Voted \u201c" + has[1] + "\u201d" : "Vote taken back", rec.title);
+      return votes(v.id);
     }
     case "favDel": delete p.favs[m.vid]; p.dropped = p.dropped || {}; p.dropped[m.vid] = 1; await saveP(); return {};
 
@@ -425,6 +463,8 @@ async function handle(m, sender) {
       if (m.id === meta.current || !P[m.id]) return { error: "Change to another profile first." };
       act("Profile deleted", P[m.id].name);
       meta.ids = meta.ids.filter(function (x) { return x !== m.id; }); delete P[m.id]; delete S[m.id]; delete LOG[m.id];
+      for (const id in RATES) { delete RATES[id].v[m.id]; if (!Object.keys(RATES[id].v).length) delete RATES[id]; }
+      await saveRates();
       await saveMeta(); await store.remove(["p:" + m.id, "s:" + m.id, "l:" + m.id]); return {};
     case "newPin": if (!(await makePin(m.pin))) return { error: "The PIN needs 4 to 8 numbers." }; await saveMeta(); act("PIN changed"); return {};
     case "places": return { places: (meta.places || []).map(function (x) { return x.name; }), radius: RADIUS };

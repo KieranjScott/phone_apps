@@ -3,7 +3,7 @@
 Music on YouTube from the phone, without the endless scrolling. A Firefox add-on, for Firefox on Android (and on a computer).
 Everything it stores stays on the phone, it makes no outside connections and it uses no outside code.
 
-**Version 0.9.0** lights up a message when a dark screen is touched: that it's dark, for how much longer, and a slider to the PIN.
+**Version 0.10.0** adds votes, searching within your own songs and a slider for what autoplay picks, and lets whole albums past the longest video limit, as a PIN setting. Version 0.9.0 lights up a message when a dark screen is touched: that it's dark, for how much longer, and a slider to the PIN.
 Version 0.8.1 closes the settings as soon as a style is tapped; it was installed on 27 December 2026. Version 0.8.0 was installed on the phone on 27 December 2026, the first
 one signed automatically. It changes user from the main screen, with a password for each person,
 makes the settings icons small and plain like the other phone apps, and turns the Classic theme into YouTube style, and fits screens as narrow as 270 (a phone with its display
@@ -24,13 +24,26 @@ size turned up). Version 0.7.0 added signing with a finger after the PIN, and st
   and skipping ahead or speeding up doesn't work.
 - Playlists and favourites work during a wait.
 
+- The buttons under the search box choose where to look: all of YouTube, your playlists, songs played before (favourites and the last
+  60 days), rated songs, or songs you both like. All but the first work during a wait, and don't use up search time.
+
+**Votes**
+- Tap the face while a song plays, or in a song list: Love it, Like it, Meh, Don't like it much, Don't like it at all. No PIN. Each person has
+  one vote for each song and can change it or take it back. Everyone can see everyone's votes. They stay on this phone.
+- "We both like" means at least two people voted it up and nobody voted it down.
+- A low vote doesn't block a song or stop YouTube suggesting it.
+
 **What can't be played**
-- Videos over 6 minutes, live streams, and compilations: a word such as "compilation" or "mix" in the title (a single song's
+- Videos over 6 minutes, unless they're whole albums (**Albums can be any length** in the PIN settings, on to start with), live streams, and compilations: a word such as "compilation" or "mix" in the title (a single song's
   "Radio Mix" is fine), or 3 or more timestamps in the description averaging 30 seconds or less each.
+- An album is one opened from an album on YouTube, or with words such as "full album" in the title (the words are a setting too).
+  The other checks still apply to it. It counts as one song, so searching stays closed until it ends, and bedtime waits for its end.
 - Channels on the AI slop list. Single channels can be allowed in Settings.
 
 **Playing**
 - Autoplay: up to 5 songs from YouTube's suggestions, each passing the same checks. Then the music stops.
+  A slider in the PIN settings sets how many of them are songs you both like, from none (as it starts) to nothing else. At halfway it's
+  every second song. They're picked at random without repeats. If one kind runs out, the other fills in, except at the far right, where the music stops.
 - Playlists: named, editable, and play right through even with autoplay off. Stored with song, artist and video link.
 - Favourites: songs that were searched for and played to the end collect by themselves. Sort by most played, artist, song or
   latest, or type to filter.
@@ -46,7 +59,7 @@ size turned up). Version 0.7.0 added signing with a finger after the PIN, and st
   Places are added in the PIN settings while standing there ("Add where I am now"), and are shared by all profiles.
 - Anywhere else, the music stops after a song if nobody has touched the phone for 2 minutes, so a lost phone locks. Firefox keeps
   the screen on by itself while a video plays, so stopping the music is the only way. The longest it can stay open untouched
-  is the rest of the song (6 minutes at most) plus the phone's own screen timeout.
+  is the rest of the song (6 minutes at most, or the rest of a whole album) plus the phone's own screen timeout.
 - Up to 50 m extra is allowed for the phone's position being rough. If the position is unknown or very rough, it counts as away.
 
 **Profiles**: three to start with, more can be added. Each has its own playlists, favourites, listening summary, log, settings,
@@ -111,6 +124,7 @@ The rules and screens pass their tests, but those use a stand-in for YouTube. Th
 - Away from saved places, the phone locks after the music stops. At home, the saved place is recognised indoors.
 
 ## Known gaps
+- A full album whose title doesn't say so still counts as too long. Anyone can put "full album" in a title, so other long videos can get through.
 - Good Music can't stop itself being switched off in Firefox's extensions menu.
 - A song added to a playlist from the search results is checked by title, length and channel only. Its description is checked when
   it plays, and it's skipped if it turns out to be a compilation.

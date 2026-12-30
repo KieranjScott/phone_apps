@@ -21,6 +21,7 @@
     heart: "M12 20C2 13 4 5 8.500 5 11 5 12 7.500 12 7.500S13 5 15.500 5C20 5 22 13 12 20z", bars: "M5 19v-7M12 19V5M19 19v-10", quick: "M4 8h9M19 8h1M4 16h1M11 16h9M16 8m-2.500 0a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0M8 16m-2.500 0a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0",
     play: "M8 5l11 7-11 7z", up: "M12 19V5M6 11l6-6 6 6", drop: "M5 9l7 7 7-7", key: "M8 9a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM11 11l9-7M16 7l3 4",
     down: "M12 5v14M6 13l6 6 6-6", bin: "M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13", add: "M12 5v14M5 12h14", back: "M15 5l-7 7 7 7", pen: "M4 20l1-5L16 4l4 4L9 19z", close: "M6 6l12 12M18 6L6 18" };
+  GM.FACES.forEach(function (f) { D["face" + f[0]] = f[2]; });
   function ic(k, size) {
     const NS = "http://www.w3.org/2000/svg", s = document.createElementNS(NS, "svg"), p = document.createElementNS(NS, "path");
     s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("width", size || 26); s.setAttribute("height", size || 26); s.setAttribute("aria-hidden", "true");
@@ -134,17 +135,18 @@
     s.el.addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target.tagName === "INPUT") go(); });
   }
   function nav() { return h("nav", { "aria-label": "Screens" }, TABS.map(function (t) { return h("button", { type: "button", "aria-current": tab === t[0] ? "page" : null, onclick: function () { tab = t[0]; open = ""; draw(); scrollTo(0, 0); } }, ic(t[2]), h("span", { text: t[1] })); })); }
-  let topBox = null;
+  let topBox = null, drawing = 0;
   let live = null;   // called every second to move countdowns on
   async function draw() {
-    paint(); live = null;
+    paint(); live = null; const mine = ++drawing;
     if (!V.setup) return setup();
     if (page === "settings") return settings();
     if (V.bed && tab !== "listening") return night();
     topBox = null;
     const body = await { search: search, playlists: playlists, favourites: favourites, listening: listening }[tab]();
+    if (mine !== drawing) return;   // something newer has been asked for since
     const top = head(TABS.find(function (t) { return t[0] === tab; })[1], V.name);
-    if (topBox) top.querySelector(".who").replaceChildren(topBox);
+    if (topBox && tab === "search") top.querySelector(".who").replaceChildren(topBox);
     $app.replaceChildren.apply($app, [top].concat(body, [nav()]));
   }
   function night() {
@@ -153,12 +155,37 @@
   }
   function time(hm) { const a = hm.split(":"), hh = +a[0]; return (hh % 12 || 12) + (a[1] === "00" ? "" : ":" + a[1]) + (hh < 12 ? " am" : " pm"); }
 
+  // ---------- Votes ----------
+  const faceName = function (n) { return GM.FACES.find(function (f) { return f[0] === n; })[1]; };
+  function voteOn(s, then) {
+    const go = async function (n) { const r = await send({ m: "vote", v: { id: s.id, title: s.title, artist: s.artist, secs: s.secs }, n: n }); box.close(); if (r.error) note(r.error); else then(); };
+    const box = sheet("What do you think of it?", [h("p", { text: s.title + ", " + s.artist })].concat(GM.FACES.map(function (f) { const me = s.votes.mine === f[0]; return h("button", { type: "button", class: "face-row", "aria-pressed": String(me), onclick: function () { go(f[0]); } }, ic("face" + f[0], 32), h("span", { text: f[1] })); }),
+      s.votes.mine !== undefined ? btn("Take my vote back", function () { go(null); }, "quiet") : null).filter(Boolean));
+  }
+  function voteBtn(s, then) { const n = s.votes.mine, b = small(n === undefined ? "Vote on " + s.title : "Your vote on " + s.title + ": " + faceName(n), "face" + (n === undefined ? 1 : n), function () { voteOn(s, then); }); if (n !== undefined) b.classList.add("voted"); return b; }
+
   // ---------- Search ----------
+  // Where to look: all of YouTube, or only within songs already known here. Those can be searched during a wait too.
+  const SCOPES = [["all", "All of YouTube"], ["lists", "Playlists"], ["played", "Played before"], ["rated", "Rated"], ["both", "We both like"]];
+  const NONE = { lists: "No songs in your playlists yet.", played: "Nothing played yet.", rated: "No votes yet. Tap the face while a song plays.", both: "Nothing yet. Songs show here once two people have voted them up and nobody has voted them down." };
+  let scope = "all", typed = "";
+  function scopeRow(only) { return h("div", { class: "chips", role: "group", "aria-label": "Where to search" }, SCOPES.slice(only ? 1 : 0).map(function (s) { return h("button", { type: "button", class: "chip", "aria-pressed": String((only && scope === "all" ? "lists" : scope) === s[0]), text: s[1], onclick: function () { scope = s[0]; draw(); } }); })); }
+  async function within(where, q) {   // the songs, narrowed down as you type
+    const L = await send({ m: "songs", scope: where }), box = h("div", {});
+    const fill = function () {
+      const words = q.value.toLowerCase().split(/\s+/).filter(Boolean), hit = L.filter(function (s) { const t = (s.title + " " + s.artist).toLowerCase(); return words.every(function (w) { return t.indexOf(w) >= 0; }); });
+      box.replaceChildren.apply(box, hit.slice(0, 200).map(function (s) {
+        return h("div", { class: "song" }, small("Play " + s.title, "play", function () { playNow({ vid: s.id }); }), h("div", { class: "grow" }, h("b", { text: s.title }), h("span", { text: s.artist }), s.votes.others.length ? h("span", { text: s.votes.others.map(function (o) { return o[0] + ": " + faceName(o[1]); }).join(", ") }) : null), voteBtn(s, draw), small("Add to a playlist", "add", function () { addTo(s); }));
+      }).concat(hit.length ? [] : h("p", { class: "soft", text: L.length ? "Nothing matches that." : NONE[where] })));
+    };
+    q.addEventListener("input", fill); fill();
+    return h("div", { class: "card" }, box);
+  }
   function searchBox() {
-    const q = h("input", { type: "text", placeholder: V.theme === "classic" ? "Search" : "Song or artist", "aria-label": "Song or artist", enterkeyhint: "search" });
-    const go = function () { if (q.value.trim()) send({ m: "search", q: q.value }); else q.focus(); };
+    const q = h("input", { type: "text", placeholder: V.theme === "classic" ? "Search" : "Song or artist", "aria-label": "Song or artist", enterkeyhint: "search", value: typed, oninput: function () { typed = q.value; } });
+    const go = function () { if (scope !== "all") return; if (q.value.trim()) { send({ m: "search", q: q.value }); typed = ""; } else q.focus(); };
     q.addEventListener("keydown", function (e) { if (e.key === "Enter") go(); });
-    return [q, btn("Search", go, "wide"), V.set.limits ? h("p", { class: "soft", text: "You'll have " + waitName(V.set.searchSecs) + " to pick a song, from when you first touch the results. What you pick is what you hear, right to the end." }) : null];
+    return [q, btn("Search", go, "wide"), V.set.limits && scope === "all" ? h("p", { class: "soft", text: "You'll have " + waitName(V.set.searchSecs) + " to pick a song, from when you first touch the results. What you pick is what you hear, right to the end." }) : null];
   }
   function ring(mood, until, total, words, kids) {
     const n = h("p", { class: "count" }), r = h("div", { class: "ring" }, raven(mood));
@@ -167,15 +194,19 @@
     return h("div", { class: "card mid speed" }, r, n, h("h2", { text: words }), h("div", { class: "wrap" }, kids));
   }
   const other = function () { return [btn("Playlists", function () { tab = "playlists"; draw(); }, "quiet"), btn("Favourites", function () { tab = "favourites"; draw(); }, "quiet")]; };
-  function search() {
+  async function search() {
     const st = V.st;
-    if (V.set.limits && st.k === "waiting") return [ring("cross", function () { return V.st.until || 0; }, V.set.failWaitSecs * 1000, "No song picked in time", other()), h("p", { class: "card soft mid", text: "Search opens again when the ring runs out. You can play your playlists and favourites while you wait." })];
+    if (V.set.limits && st.k === "waiting") {
+      const q = searchBox()[0]; q.placeholder = "Find a song";
+      return [ring("cross", function () { return V.st.until || 0; }, V.set.failWaitSecs * 1000, "No song picked in time", other()), h("div", { class: "card" }, h("p", { class: "soft mid", text: "YouTube opens again when the ring runs out. You can play your own songs while you wait." }), q, scopeRow(true)), await within(scope === "all" ? "lists" : scope, q)];
+    }
     if (V.set.limits && st.k === "searching" && !st.fresh) return [ring("wide", function () { return V.st.until || 0; }, V.set.searchSecs * 1000, "Still time to pick a song", [btn("Back to the results", function () { send({ m: "back" }); })])];
     if (V.set.limits && st.k === "playing" && !st.free) return [ring("wide", function () { return V.st.endsAt || 0; }, Math.max(60, st.secs || 240) * 1000, (st.title || "Your song") + " isn't finished", [btn("Back to the song", function () { send({ m: "back" }); })]),
       h("p", { class: "card soft mid", text: "You can start something new once the song's time is up." })];
     const box = searchBox(), top = V.theme === "classic";   // YouTube style has the box in the top row
     if (top) topBox = h("div", { class: "topsearch" }, box[0], h("button", { type: "button", "aria-label": "Search", title: "Search", onclick: function () { box[1].click(); } }, ic("search", 22)));
-    return [top ? (box[2] ? h("div", { class: "card" }, box[2]) : null) : h("div", { class: "card" }, raven("wide"), h("h2", { class: "mid", text: "What would you like to hear?" }), box),
+    const local = scope === "all" ? null : await within(scope, box[0]);
+    return [top ? h("div", { class: "card" }, scopeRow(), box[2]) : h("div", { class: "card" }, raven("wide"), h("h2", { class: "mid", text: "What would you like to hear?" }), box[0], local ? null : box[1], scopeRow(), box[2]), local,
       st.k === "playing" ? h("div", { class: "card row" }, h("div", { class: "grow" }, h("b", { text: st.title || "Your song" }), h("span", { class: "soft", text: "Was playing" })), btn("Back to it", function () { send({ m: "back" }); }, "quiet")) : null].filter(Boolean);
   }
 
@@ -205,7 +236,8 @@
   // ---------- Favourites ----------
   let sort = "plays", filter = "";
   async function favourites() {
-    const F = (await send({ m: "lists" })).favs, ids = Object.keys(F), box = h("div", {});
+    const F = (await send({ m: "lists" })).favs, ids = Object.keys(F), VS = {}; (await send({ m: "songs", scope: "played" })).forEach(function (s) { VS[s.id] = s; });
+    const  box = h("div", {});
     if (!ids.length) return [h("div", { class: "card mid" }, raven("wide"), h("h2", { text: "No favourites yet" }), h("p", { class: "soft", text: "Songs you search for and play to the end collect here by themselves." }))];
     const fill = function () {
       const f = filter.toLowerCase(), by = { plays: function (a, b) { return F[b].plays - F[a].plays || F[b].last - F[a].last; }, last: function (a, b) { return F[b].last - F[a].last; },
@@ -214,7 +246,7 @@
       box.replaceChildren.apply(box, show.length ? show.map(function (i) {
         const s = F[i];
         return h("div", { class: "song" }, small("Play " + s.title, "play", function () { playNow({ vid: i }); }), h("div", { class: "grow" }, h("b", { text: s.title }), h("span", { text: s.artist + ", played " + (s.plays === 1 ? "once" : s.plays + " times") })),
-          small("Add to a playlist", "add", function () { addTo(Object.assign({ id: i }, s)); }), small("Remove from favourites", "bin", function () { sure("Remove " + s.title + "?", "It won't be added again by itself.", "Remove", async function () { await send({ m: "favDel", vid: i }); draw(); }); }));
+          voteBtn(VS[i], draw), small("Add to a playlist", "add", function () { addTo(Object.assign({ id: i }, s)); }), small("Remove from favourites", "bin", function () { sure("Remove " + s.title + "?", "It won't be added again by itself.", "Remove", async function () { await send({ m: "favDel", vid: i }); draw(); }); }));
       }) : [h("p", { class: "soft", text: "Nothing matches that." })]);
     };
     fill();
@@ -282,9 +314,11 @@
       add("Searching", "You have " + waitName(x.searchSecs) + " to pick a song. If you don't, searching closes for " + waitName(x.failWaitSecs) + ". The clock starts when you first touch the results.");
       add("Picking", "What you pick is what you hear. Searching opens again when the song finishes. Leaving early doesn't help: you still wait out the rest of the song.");
     }
-    add("What can't be played", [x.maxMins ? "Videos over " + x.maxMins + " minutes" : "", x.compilation ? "compilations of short clips" : "", x.slop ? "channels known for AI-made videos" : "", "live streams"].filter(Boolean).join(", ") + ". Shorts are always hidden.");
-    add("Autoplay", x.autoplay ? "After your song, up to " + x.autoplayMax + " more can play by themselves. Then the music stops until you choose again." : "The music stops after each song, unless it's a playlist.");
+    add("What can't be played", [x.maxMins ? "Videos over " + x.maxMins + " minutes" + (x.albums ? " that aren't whole albums" : "") : "", x.compilation ? "compilations of short clips" : "", x.slop ? "channels known for AI-made videos" : "", "live streams"].filter(Boolean).join(", ") + ". Shorts are always hidden.");
+    add("Autoplay", x.autoplay ? "After your song, up to " + x.autoplayMax + " more can play by themselves. Then the music stops until you choose again." + (x.together ? " " + mixName(x.together) : "") : "The music stops after each song, unless it's a playlist.");
     add("Playlists", "Play right through by themselves, even during a wait. Add songs with the add button on search results or on the song that's playing.");
+    add("Votes", "Tap the face while a song plays, or in a song list, and choose from \u201cLove it\u201d to \u201cDon't like it at all\u201d. Everyone has their own vote, everyone can see them, and you can change yours any time. A low vote doesn't block a song.");
+    add("Where to search", "The buttons under the search box keep a search inside your playlists, songs played before, rated songs, or songs we both like. Those work during a wait too.");
     add("Favourites", "Songs you search for and play to the end collect there by themselves.");
     add("Game mode", "The picture goes dark after " + x.gameDelay + " seconds and the music carries on. Tap for a pause button. The PIN switches it off.");
     add("Black screen", "The half-filled circle turns the screen black while the music plays. Slide to wake it.");
@@ -294,8 +328,9 @@
   }
 
   // ---------- PIN settings ----------
+  function mixName(n) { return n <= 0 ? "Whatever YouTube suggests." : n >= 100 ? "Only songs two people have voted up and nobody has voted down. When they run out, the music stops." : "About " + n / 10 + " in 10 songs are ones we both like. The rest are YouTube's suggestions."; }
   async function settings() {
-    page = "settings"; live = null;
+    page = "settings"; live = null; drawing++;
     const P = await send({ m: "profiles" });
     if (P.error) { page = ""; return draw(); }
     const S = V.set, W = await send({ m: "places" });
@@ -315,11 +350,12 @@
           p.current ? null : small("Delete " + p.name, "bin", function () { sure("Delete " + p.name + "?", "Their playlists, favourites, log and settings are deleted for good.", "Delete", async function () { await send({ m: "profileDel", id: p.id }); gone(); }); }));
       })), btn("Add a profile", function () { ask("Add a profile", "Name", "", async function (n) { const r = await send({ m: "profileAdd", name: n }); if (r.error) return r; gone(); }, "Add"); }, "quiet"), h("p", { class: "soft", text: "Everything below is for " + V.name + "'s profile only." })]),
       card("Searching", [on("limits", "Search limits", "The search time, the waits and finishing each song."), num("searchSecs", "Time to find a song", "Seconds"), num("failWaitSecs", "Wait when nothing's picked", "Minutes", 60)]),
-      card("What can be played", [num("maxMins", "Longest video", "Minutes. 0 means any length."), on("compilation", "Block compilations", "Long videos made of short clips."), num("chapterSecs", "Shortest average chapter", "Seconds. Videos with chapters this short, on average, are blocked."),
+      card("What can be played", [num("maxMins", "Longest video", "Minutes. 0 means any length."), on("albums", "Albums can be any length", "The longest video limit doesn't apply to whole albums. An album counts as one song, so searching stays closed until it ends."),
+        h("label", { class: "f" }, "Words that mean an album", h("input", { type: "text", value: S.albumWords, onchange: function (e) { put({ albumWords: e.target.value }); } })), on("compilation", "Block compilations", "Long videos made of short clips."), num("chapterSecs", "Shortest average chapter", "Seconds. Videos with chapters this short, on average, are blocked."),
         h("label", { class: "f" }, "Words that mean a compilation", h("input", { type: "text", value: S.words, onchange: function (e) { put({ words: e.target.value }); } })), on("slop", "AI slop filter", "Hides channels on a community list of AI-made videos (AiSList, copied 22 December 2026)."),
         S.allow.length ? h("div", {}, S.allow.map(function (a) { return h("div", { class: "song" }, h("div", { class: "grow" }, h("b", { text: a.name })), small("Stop allowing " + a.name, "bin", async function () { V = await send({ m: "allow", key: a.key, del: true }); settings(); })); })) : null,
         btn("Allow a channel", function () { ask("Allow a channel", "The channel's @name", "@", async function (k) { const r = await send({ m: "allow", key: k }); if (r.error) return r; V = r; settings(); }, "Allow"); }, "quiet")].filter(Boolean)),
-      card("Autoplay", [on("autoplay", "Autoplay", "Carry on with songs YouTube suggests."), num("autoplayMax", "Songs that can autoplay", "Then the music stops until something is picked.")]),
+      card("Autoplay", [on("autoplay", "Autoplay", "Carry on with songs YouTube suggests."), num("autoplayMax", "Songs that can autoplay", "Then the music stops until something is picked."), h("label", { class: "f" }, "What autoplay picks", h("input", { type: "range", min: 0, max: 100, step: 10, value: S.together, "aria-label": "What autoplay picks", "aria-valuetext": mixName(S.together), oninput: function (e) { document.getElementById("mix").textContent = mixName(+e.target.value); }, onchange: function (e) { put({ together: +e.target.value }); } }), h("span", { class: "ends" }, h("span", { text: "Anything" }), h("span", { text: "Only songs we both like" })), h("small", { id: "mix", text: mixName(S.together) }))]),
       card("Game mode", [on("gameDefault", "On to start with", "Game mode's normal position for this profile."), num("gameDelay", "Bright time", "Seconds before the picture dims.")]),
       card("Keeping the screen awake", [h("p", { class: "soft", text: "With a playlist, autoplay or game mode, Good Music stops the phone locking between songs, but only within " + W.radius + " metres of a place saved here. Anywhere else the music stops after a song if nobody has touched the phone for 2 minutes, so the phone locks as normal if it's lost. Places are shared by all profiles and stay on this phone." }),
         W.places.length ? h("div", {}, W.places.map(function (n, i) { return h("div", { class: "song" }, h("div", { class: "grow" }, h("b", { text: n })), small("Remove " + n, "bin", function () { sure("Remove " + n + "?", "The phone will lock as normal there.", "Remove", async function () { await send({ m: "placeDel", idx: i }); settings(); }); })); })) : h("p", { text: "No places yet, so the phone is left to lock everywhere. Add home first." }),
