@@ -90,7 +90,7 @@
   .fold summary { min-height:48px; display:flex; align-items:center; justify-content:space-between; font-weight:600; cursor:pointer; list-style:none; } .fold summary::-webkit-details-marker { display:none; } .fold summary::after { content:""; width:9px; height:9px; margin:0 8px; border:solid var(--accent); border-width:0 3px 3px 0; transform:translateY(-3px) rotate(45deg); } .fold[open] summary::after { transform:translateY(3px) rotate(-135deg); }
   /* Rapid delete: everything but the emails is put away, and the buttons float over them. */
   body.rapid .topbar, body.rapid #main > section, body.rapid #pageName { display:none; } body.rapid #browse .topbar { display:flex; } body.rapid.nobar { padding-bottom:300px; }
-  #rapidBar { position:sticky; top:0; z-index:15; margin:-12px -14px 8px; padding:6px 10px; background:var(--card); border-bottom:1px solid var(--line); } #rapidBar .top { display:flex; align-items:center; gap:8px; } #rapidBar .g { flex:1; min-width:0; text-align:center; line-height:1.25; } #rapidBar .g b, #rapidBar .g span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #rapidBar .g span { color:var(--muted); font-size:.82rem; }
+  #rapidBar { position:sticky; top:0; z-index:15; margin:-12px -14px 8px; padding:6px 10px; background:var(--card); border-bottom:1px solid var(--line); } #rapidBar .top { display:flex; align-items:center; gap:8px; } #rapidBar .g { flex:1; min-width:0; text-align:center; line-height:1.25; } #rapidFrom { margin-top:6px; line-height:1.3; overflow-wrap:anywhere; }   /* the whole address, on a second line if it needs one */
   #rapidBar .btn { flex:none; min-height:44px; } #rapidLine { display:flex; align-items:center; gap:10px; min-height:40px; font-size:.9rem; } #rapidSay { flex:1; min-width:0; } #rapidUndo { margin:0; }
   body.rapid #list .item { margin-bottom:4px; padding:8px 10px; }
   #rapidPad { position:fixed; z-index:16; right:max(10px, calc(50vw - 270px)); bottom:calc(14px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:10px; width:132px; } #rapidPad .btn { flex-direction:column; min-height:58px; padding:4px; line-height:1.2; box-shadow:0 2px 10px rgba(0,0,0,.3); } #rapidPad .btn:disabled { opacity:1; color:var(--muted); border-color:var(--line); background:var(--card); } #rapidPad small { font-weight:400; font-size:.76rem; }
@@ -131,7 +131,8 @@
 
 <main id="main" hidden>
   <div id="rapidBar" hidden>
-    <div class="top"><button class="btn" id="rapidEnd">✕ Exit</button><div class="g"><b id="rapidWho"></b><span id="rapidNum"></span></div><button class="btn" id="rapidNext">Next ›</button></div>
+    <div class="top"><button class="btn" id="rapidEnd">✕ Exit</button><div class="g"><b id="rapidNum"></b></div><button class="btn" id="rapidNext">Next ›</button></div>
+    <div id="rapidFrom"><span class="pre">Emails from </span><b id="rapidWho"></b></div>
     <div id="rapidLine" hidden><span id="rapidSay" role="status"></span><button class="link" id="rapidUndo">Undo</button></div>
   </div>
   <h2 class="pageName" id="pageName">List by sender</h2>
@@ -361,7 +362,7 @@
   <p><b>Folder to work on</b> is in Settings. It starts as your Inbox, so archived emails and other folders are left alone. Changing it needs a PIN that you choose, so it can't happen by accident. Progress is counted separately for each folder. An open email shows which folder it's in.</p>
   <p><b>Show all folders</b>, on a sender's page or the Browse screen, also lists matching emails kept in other folders, each with a coloured tag. Those can be read but not binned or moved from there. <b>Bin all</b> only bins from the folder you're working on, and leaves anything that's also saved in a folder.</p>
   <p><b>Move</b>, on an open email, takes it out of the folder you're working on and puts it in another. Your last 20 folders are at the top. <b>New folder</b> only makes the folder: then move the email there, add a folder inside it, or pick a different one.</p>
-  <p><b>Rapid delete</b> clears the screen down to one sender's emails. When you've dealt with them, the next sender comes up by itself.</p>
+  <p><b>Rapid delete</b> clears the screen down to one sender's emails, with their full email address at the top. When you've dealt with them, the next sender comes up by itself.</p>
   <ul>
     <li><b>Bin: 1 step</b> bins everything from that sender with one tap, without asking. Flagged and protected emails, and any also saved in a folder, are kept. <b>Undo</b>, at the top, brings them back.</li>
     <li><b>Bin: 2 step</b> does the same, but asks you first.</li>
@@ -566,7 +567,7 @@
   function drawRapid() {
     const on = !!rapid && level === "emails"; document.body.classList.toggle("rapid", on); $("rapidBar").hidden = !on; $("rapidPad").hidden = !on || !!asking; if (!on) return;
     const m = groups().find(x => x.addr === group), wait = busy || Date.now() - rapid.at < 700;   // a moment's pause, so a double tap can't bin the next sender too
-    $("rapidWho").textContent = names.get(group) || group || "Unknown sender"; $("rapidNum").textContent = C.plural(emails.length, "email") + (m && sized ? " · " + C.mb(m.size) : "");
+    $("rapidWho").textContent = group || "unknown sender"; $("rapidNum").textContent = C.plural(emails.length, "email") + (m && sized ? " · " + C.mb(m.size) : "");
     $("rapidSay").textContent = busy && !asking ? "Working…" : rapid.say; $("rapidUndo").hidden = !undo.length; $("rapidLine").hidden = !undo.length && !$("rapidSay").textContent;
     ["rapidOne", "rapidTwo", "rapidAside", "rapidNext", "rapidUndo", "rapidEnd"].forEach(x => { $(x).disabled = x === "rapidEnd" ? busy : wait; });
   }
@@ -831,7 +832,7 @@
   }
   async function bin(list, all, over, kept) {
     const n = await binSome(list, all, false, "", false, over); if (!n) { await dropSafe(); return go("That's protected, so it wasn't binned."); }
-    if (all) { level = "groups"; return go("Binned " + num(n) + (rapid ? " from " + (names.get(group) || group) : "") + "." + (kept ? " " + kept : "")); }
+    if (all) { level = "groups"; return go("Binned " + num(n) + (rapid ? " from " + (group || "unknown sender") : "") + "." + (kept ? " " + kept : "")); }
     return go("Binned.");
   }
   // Every bin goes through here. all: leave flagged emails, apart from those in over. lot: record as one lot in the history, with this filter. Returns how many were binned.
