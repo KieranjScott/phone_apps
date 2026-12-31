@@ -35,7 +35,7 @@
   .btn { display:inline-flex; align-items:center; justify-content:center; min-height:48px; padding:0 14px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--text); font:inherit; font-weight:600; }
   .btn.main { background:var(--accent); color:var(--accent-text); border-color:var(--accent); } .btn.bad { color:var(--bad); border-color:var(--bad); }
   .btn:disabled { opacity:.45; } .row { display:flex; gap:8px; flex-wrap:wrap; } .row > * { flex:1 1 0; }
-  input[type=text], select { width:100%; min-height:48px; padding:0 10px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--text); font:inherit; }
+  input[type=text], input[type=number], select { width:100%; min-height:48px; padding:0 10px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--text); font:inherit; }
   label.f { display:block; margin-top:10px; font-size:.85rem; color:var(--muted); } label.f > * { margin-top:4px; }
   label.sw { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:48px; } label.sw input { width:24px; height:24px; accent-color:var(--accent); flex:none; }
   [hidden] { display:none !important; }
@@ -87,15 +87,23 @@
   .bSug { display:flex; width:100%; align-items:center; gap:10px; min-height:48px; padding:4px 6px; border:0; border-bottom:1px solid var(--line); background:none; color:var(--text); font:inherit; font-size:.92rem; text-align:left; } .bSug .g { flex:1; min-width:0; } .bSug b, .bSug .s { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .bSug .s { color:var(--muted); font-size:.8rem; }
   #bpHead { flex:none; background:var(--card); display:flex; align-items:center; gap:4px; padding:4px 14px; border-bottom:1px solid var(--line); } #bpHead label { display:flex; align-items:center; gap:8px; min-height:44px; padding:0 6px; } #bpHead .btn { min-width:44px; min-height:44px; padding:0 8px; } #bpPos { flex:1; text-align:center; }
   #bpInfo { display:grid; grid-template-columns:auto 1fr; gap:5px 12px; margin:0; padding-bottom:12px; border-bottom:1px solid var(--line); font-size:.92rem; } #bpInfo dt { color:var(--muted); } #bpInfo dd { margin:0; min-width:0; max-height:6em; overflow-y:auto; } #bpBody { white-space:pre-wrap; margin:14px 0; line-height:1.55; } .bFile { display:inline-block; border:1px solid var(--line); border-radius:8px; padding:2px 8px; margin:0 6px 4px 0; font-size:.85rem; } #bpWeb, #bpUnsub .alt { color:var(--accent); font-weight:600; } #bpUnsub .btn { width:100%; text-decoration:none; } #bpUnsub p { margin:6px 0 0; } #bpUnsub .chk { margin:0 0 10px; font-size:.92rem; } .chk b { display:block; } .chk.good b { color:var(--ok); } .chk.bad { background:var(--warn-bg); color:var(--warn-text); border-radius:10px; padding:10px 12px; } .chk.bad b { color:var(--bad); } #bpUnsub .row { margin-top:10px; } #bpUnsub .row .btn { padding:0 6px; width:auto; } #bpUnsub .ask { font-weight:600; } .checks { list-style:none; padding:0; margin:14px 0 0; } .checks li { display:flex; gap:8px; font-size:.9rem; } .checks .i { flex:none; width:1.1em; text-align:center; font-weight:700; color:var(--muted); } .checks .good .i { color:var(--ok); } .checks .bad .i { color:var(--bad); }
+  /* Settings headings: chevron, then name. Closed is quiet; open is bright green, with a guide line down the left (standard 1.6). */
+  .sect { --chev:16px; --gap:10px; --open:#00ff00; } .sect > summary { display:flex; align-items:center; gap:var(--gap); min-height:44px; font-weight:600; cursor:pointer; list-style:none; } .sect > summary::-webkit-details-marker { display:none; }
+  .sect > summary::before { content:"▶"; flex:none; width:var(--chev); text-align:center; font-size:.8rem; color:var(--muted); } .sect[open] > summary::before { content:"▼"; font-size:1.1rem; color:var(--open); -webkit-text-stroke:2px #000; paint-order:stroke fill; }
+  .sect > .in { margin:0 0 10px calc(var(--chev) / 2); padding-left:calc(var(--chev) / 2 + var(--gap)); border-left:1px solid var(--line); } .sect.last > .in { border-left:2px solid var(--open); } .sect > .in > :first-child { margin-top:0; }
+  /* An "i" at the far right of each setting opens the owner's note about it: faint when it's empty, solid when something is written in it. */
+  .noted { display:flex; align-items:flex-end; gap:4px; } .noted > :first-child { flex:1; min-width:0; } .noted > label.sw { gap:8px; }
+  .noteBtn { flex:none; width:44px; height:48px; margin-right:-10px; padding:0; border:0; background:none; color:var(--muted); display:inline-flex; align-items:center; justify-content:center; cursor:pointer; opacity:.45; } .noteBtn.full { color:var(--accent); opacity:1; } .noteBtn.full circle { fill:currentColor; } .noteBtn.full path { stroke:var(--accent-text); }
+  #noteIn { display:block; width:100%; min-height:9em; padding:10px; border:1px solid var(--line); border-radius:10px; background:var(--bg); color:var(--text); font:inherit; resize:vertical; margin-bottom:10px; }
   .fold summary { min-height:48px; display:flex; align-items:center; justify-content:space-between; font-weight:600; cursor:pointer; list-style:none; } .fold summary::-webkit-details-marker { display:none; } .fold summary::after { content:""; width:9px; height:9px; margin:0 8px; border:solid var(--accent); border-width:0 3px 3px 0; transform:translateY(-3px) rotate(45deg); } .fold[open] summary::after { transform:translateY(3px) rotate(-135deg); }
   /* Rapid delete: everything but the emails is put away, and the buttons float over them. */
   body.rapid .topbar, body.rapid #main > section, body.rapid #pageName { display:none; } body.rapid #browse .topbar { display:flex; } body.rapid.nobar { padding-bottom:300px; }
   #rapidBar { position:sticky; top:0; z-index:15; margin:-12px -14px 8px; padding:6px 10px; background:var(--card); border-bottom:1px solid var(--line); } #rapidBar .top { display:flex; align-items:center; gap:8px; } #rapidBar .g { flex:1; min-width:0; text-align:center; line-height:1.25; } #rapidFrom { margin-top:6px; line-height:1.3; overflow-wrap:anywhere; }   /* the whole address, on a second line if it needs one */
   #rapidBar .btn { flex:none; min-height:44px; } 
   /* What just happened, over the emails for a moment, so nothing on the page moves. Taps go through it. */
-  #rapidFlash { position:absolute; top:calc(100% + 8px); left:14px; right:14px; padding:12px 14px; border-radius:12px; background:var(--text); color:var(--bg); font-weight:600; text-align:center; overflow-wrap:anywhere; box-shadow:0 4px 16px rgba(0,0,0,.3); pointer-events:none; opacity:0; visibility:hidden; transition:opacity .2s, visibility .2s; } #rapidFlash.on { opacity:1; visibility:visible; }
+  #rapidFlash { position:absolute; top:calc(100% + 8px); left:14px; right:14px; padding:12px 14px; border-radius:12px; background:var(--text); color:var(--bg); font-weight:600; text-align:center; overflow-wrap:anywhere; box-shadow:0 4px 16px rgba(0,0,0,.3); pointer-events:none; opacity:0; visibility:hidden; transition:opacity .1s, visibility .1s; } #rapidFlash.on { opacity:1; visibility:visible; }
   body.rapid #list .item { margin-bottom:4px; padding:8px 10px; }
-  #rapidPad { position:fixed; z-index:16; right:max(10px, calc(50vw - 270px)); bottom:calc(14px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:10px; width:132px; } #rapidPad .btn { flex-direction:column; min-height:58px; padding:4px; line-height:1.2; box-shadow:0 2px 10px rgba(0,0,0,.3); } #rapidPad .btn:disabled { opacity:1; color:var(--muted); border-color:var(--line); background:var(--card); } #rapidPad small { font-weight:400; font-size:.76rem; }
+  #rapidPad { position:fixed; z-index:16; right:max(10px, calc(50vw - 270px)); bottom:calc(14px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:10px; width:152px; } #rapidPad .btn { white-space:nowrap; flex-direction:column; min-height:58px; padding:4px; line-height:1.2; box-shadow:0 2px 10px rgba(0,0,0,.3); } #rapidPad .btn:disabled { opacity:1; color:var(--muted); border-color:var(--line); background:var(--card); } #rapidPad small { font-weight:400; font-size:.76rem; }
   #rapidTwo { border-width:2px; } #rapidOne { margin-top:12px; background:var(--bad); border-color:var(--bad); color:var(--card); }
   /* The folder tree. Chevrons follow the standard (1.6): closed is quiet, open is bright green, and open folders get a guide line. */
   #treeBox { --chev:20px; --line-in:13px; --line-pad:10px; }
@@ -162,14 +170,14 @@
 
 <div id="rapidPad" hidden>
   <button class="btn" id="rapidAside">Set aside</button>
-  <button class="btn bad" id="rapidTwo">Bin: 2 step<small>asks first</small></button>
-  <button class="btn" id="rapidOne">⚡ Bin: 1 step<small>straight away</small></button>
+  <button class="btn bad" id="rapidTwo">Delete: 2 step<small>asks first</small></button>
+  <button class="btn" id="rapidOne">⚡ Delete: 1 step<small>straight away</small></button>
 </div>
 
 <div id="player" hidden><div>
   <div id="pHead"><span id="pNames"><span id="pLabel">Audio mode</span><span id="pTitle"></span></span><span id="pState" role="status"></span></div>
   <div id="pText"></div>
-  <div class="row" id="ask" hidden><button class="btn bad big" data-cmd="yes">Yes, bin them</button><button class="btn big" data-cmd="no">No</button></div>
+  <div class="row" id="ask" hidden><button class="btn bad big" data-cmd="yes" id="yesBtn">Yes, bin them</button><button class="btn big" data-cmd="no">No</button></div>
   <div id="ctl">
     <button class="btn main big" id="voiceBtn" style="width:100%"></button>
     <div class="row"><button class="btn" data-cmd="prev">‹ Prev</button><button class="btn" id="openBtn" data-cmd="open">Open</button><button class="btn" data-cmd="next">Next ›</button></div>
@@ -223,41 +231,56 @@
 </dialog>
 
 <dialog id="settings"><h2>Settings</h2>
-  <h3>Folder to work on</h3>
-  <div class="row" style="align-items:center;flex-wrap:nowrap"><b id="fdNow" style="flex:2;overflow-wrap:anywhere"></b><button class="btn" id="fdChange">🔒 Change</button></div>
-  <label class="sw">Listen for spoken commands<input type="checkbox" id="sListen"></label>
-  <label class="f">Reading speed<select id="sRate"><option value="0.85">Slower</option><option value="1">Normal</option><option value="1.2">Faster</option><option value="1.45">Fastest</option></select></label>
-  <h3>Never touch these senders</h3>
-  <div class="row" style="flex-wrap:nowrap"><input type="text" class="skipIn" placeholder="mum@example.com or bnz.co.nz" autocapitalize="none" autocomplete="off" spellcheck="false" inputmode="email" aria-label="Address or domain" style="flex:3"><button class="btn skipAdd">Add</button></div>
+  <details class="sect"><summary>Folder to work on</summary><div class="in">
+  <div class="row" data-note="folder" data-name="Folder to work on" style="align-items:center;flex-wrap:nowrap"><b id="fdNow" style="flex:2;overflow-wrap:anywhere"></b><button class="btn" id="fdChange">🔒 Change</button></div>
+  </div></details>
+  <details class="sect"><summary>Rapid delete</summary><div class="in">
+  <label class="f" data-note="flash" data-name="Delete message time">Shortest time the delete message shows, in seconds<input type="number" id="sFlash" inputmode="decimal" min="0.1" max="10" step="0.1"></label>
+  <p class="muted" id="flashText" role="status"></p>
+  </div></details>
+  <details class="sect"><summary>Audio mode</summary><div class="in">
+  <label class="sw" data-note="listen" data-name="Listen for spoken commands">Listen for spoken commands<input type="checkbox" id="sListen"></label>
+  <label class="f" data-note="rate" data-name="Reading speed">Reading speed<select id="sRate"><option value="0.85">Slower</option><option value="1">Normal</option><option value="1.2">Faster</option><option value="1.45">Fastest</option></select></label>
+  </div></details>
+  <details class="sect"><summary>Never touch these senders</summary><div class="in">
+  <div class="row" data-note="skip" data-name="Never touch these senders" style="flex-wrap:nowrap"><input type="text" class="skipIn" placeholder="mum@example.com or bnz.co.nz" autocapitalize="none" autocomplete="off" spellcheck="false" inputmode="email" aria-label="Address or domain" style="flex:3"><button class="btn skipAdd">Add</button></div>
   <div class="skipList"></div><button class="btn banks" style="width:100%">Add the main NZ banks</button>
-  <h3>Never touch these subjects</h3>
+  </div></details>
+  <details class="sect"><summary>Never touch these subjects</summary><div class="in">
   <p class="muted">Any email with one of these words or phrases in its subject is left out and can't be binned here, whoever sent it.</p>
-  <div class="row" style="flex-wrap:nowrap"><input type="text" class="phrIn" placeholder="tax return" autocapitalize="none" autocomplete="off" aria-label="Subject phrase" style="flex:3"><button class="btn phrAdd">Add</button></div>
+  <div class="row" data-note="phrases" data-name="Never touch these subjects" style="flex-wrap:nowrap"><input type="text" class="phrIn" placeholder="tax return" autocapitalize="none" autocomplete="off" aria-label="Subject phrase" style="flex:3"><button class="btn phrAdd">Add</button></div>
   <div class="phrList"></div>
-  <h3>Grey list: check one by one</h3>
+  </div></details>
+  <details class="sect"><summary>Grey list: check one by one</summary><div class="in">
   <p class="muted">Emails with one of these in the subject are flagged. You're asked before any of them are binned, and they're kept unless you say so.</p>
-  <div class="row" style="flex-wrap:nowrap"><input type="text" class="greyIn" placeholder="invoice" autocapitalize="none" autocomplete="off" aria-label="Grey list phrase" style="flex:3"><button class="btn greyAdd">Add</button></div>
+  <div class="row" data-note="grey" data-name="Grey list" style="flex-wrap:nowrap"><input type="text" class="greyIn" placeholder="invoice" autocapitalize="none" autocomplete="off" aria-label="Grey list phrase" style="flex:3"><button class="btn greyAdd">Add</button></div>
   <div class="greyList"></div>
-  <label class="f">Email reports to<input type="text" id="sReport" inputmode="email" autocapitalize="none" autocomplete="email" spellcheck="false"></label>
-  <h3>Sync</h3>
-  <label class="sw">Sync between my devices<input type="checkbox" id="sSync"></label>
-  <p class="muted" id="syncText" role="status"></p>
-  <button class="btn" id="syncDel" style="width:100%">Delete the synced copy</button>
-  <h3>Blocked senders</h3>
-  <label class="sw">Block in Gmail too, with a filter<input type="checkbox" id="sRules"></label>
+  </div></details>
+  <details class="sect"><summary>Blocked senders</summary><div class="in">
+  <label class="sw" data-note="rules" data-name="Block in Gmail too">Block in Gmail too, with a filter<input type="checkbox" id="sRules"></label>
   <p class="muted" id="rulesText" role="status"></p>
+  </div></details>
+  <details class="sect"><summary>Safety checks</summary><div class="in">
   <h3>Google's list of dangerous sites</h3>
   <p class="muted">Optional. Checks every link in an email, and the sender's own site, when you open it. In your Google Cloud project, turn on the <b>Safe Browsing API</b>, then under Credentials create an API key, limit it to that API, and paste it here.</p>
-  <label class="f">Safe Browsing key<input type="text" id="sSite" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
-  <label class="sw">Check all emails in the background<input type="checkbox" id="sGuard"></label>
+  <label class="f" data-note="sitekey" data-name="Safe Browsing key">Safe Browsing key<input type="text" id="sSite" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+  <label class="sw" data-note="guard" data-name="Check all emails in the background">Check all emails in the background<input type="checkbox" id="sGuard"></label>
   <p class="muted">Needs the key above. Starts after the scan and can take an hour or more the first time. It only runs while this app is open, waits for Wi-Fi, and carries on where it left off.</p>
   <h3>New web addresses</h3>
-  <label class="sw">Check how old a sender's web address is<input type="checkbox" id="sAge"></label>
+  <label class="sw" data-note="age" data-name="Check how old a web address is">Check how old a sender's web address is<input type="checkbox" id="sAge"></label>
   <p class="muted">Off until you switch it on, because it asks an outside service. When you open an email, the sender's web address, such as example.com, goes to rdap.org, which passes it to the public register for that address. Nothing else about you or the email is sent.</p>
-  <h3>Google</h3>
-  <label class="f">Client ID<input type="text" id="sId" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="…apps.googleusercontent.com"></label>
+  </div></details>
+  <details class="sect"><summary>Reports and sync</summary><div class="in">
+  <label class="f" data-note="report" data-name="Email reports to">Email reports to<input type="text" id="sReport" inputmode="email" autocapitalize="none" autocomplete="email" spellcheck="false"></label>
+  <label class="sw" data-note="sync" data-name="Sync between my devices">Sync between my devices<input type="checkbox" id="sSync"></label>
+  <p class="muted" id="syncText" role="status"></p>
+  <button class="btn" id="syncDel" style="width:100%">Delete the synced copy</button>
+  </div></details>
+  <details class="sect"><summary>Google sign-in</summary><div class="in">
+  <label class="f" data-note="clientid" data-name="Client ID">Client ID<input type="text" id="sId" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="…apps.googleusercontent.com"></label>
   <p class="muted" style="margin-top:6px">Address to give Google when making the ID: <code id="redir"></code></p>
   <button class="btn bad" id="forget" style="width:100%">Sign out and clear this phone's copy</button>
+  </div></details>
   <button class="btn main" data-close style="width:100%;margin-top:10px">Done</button>
 </dialog>
 
@@ -320,6 +343,8 @@
   <div class="row" style="margin-top:10px;position:sticky;bottom:-16px;background:var(--card);padding:8px 0"><button class="btn main" id="hRestore">Restore</button><button class="btn" data-close>Close</button></div>
 </dialog>
 
+<dialog id="noteBox" aria-labelledby="noteFor"><h2 id="noteFor"></h2><textarea id="noteIn" maxlength="4000" aria-label="Note" placeholder="What was decided, why, and what the options were"></textarea><button class="btn main" data-close style="width:100%">Done</button></dialog>
+
 <dialog id="mailTo"><h2>Where should reports go?</h2><p class="muted">Saved on this phone. You can change it in Settings.</p><input type="text" id="mailIn" inputmode="email" autocapitalize="none" autocomplete="email" spellcheck="false" aria-label="Email address"><p class="muted" id="mailBad" role="alert"></p><div class="row"><button class="btn main" id="mailOk">Save and email</button><button class="btn" data-close>Cancel</button></div></dialog>
 
 <dialog id="mark"><h2>Set aside or label <span id="markWho"></span></h2><div id="markPick"></div><button class="btn" data-close style="width:100%">Cancel</button></dialog>
@@ -361,13 +386,14 @@
   </ul>
   <p>With a Google key in Settings, the app also checks every email in the background after the scan, and marks any with a dangerous link. The scan doesn't wait for it. It looks at each email's sites; opening an email checks the exact pages too.</p>
   <p>The checks show who is behind a link, not whether they're honest. A tick means no problem was found, not that it's certainly safe. The dangerous-site check covers every link in the email and the sender's own site. It uses Google Safe Browsing, which can miss sites or be wrong. You can also switch on a check of how old the sender's web address is, in Settings: scams often use one that's only weeks old.</p>
+  <p><b>Settings</b> opens as a list of headings. Tap one to open it, and again to close it. The <b>i</b> at the right of each setting opens a note, for writing down what you decided and why. It's faint when the note is empty and solid when there's something in it. Notes stay on this device.</p>
   <p><b>Folder to work on</b> is in Settings. It starts as your Inbox, so archived emails and other folders are left alone. Changing it needs a PIN that you choose, so it can't happen by accident. Progress is counted separately for each folder. An open email shows which folder it's in.</p>
   <p><b>Show all folders</b>, on a sender's page or the Browse screen, also lists matching emails kept in other folders, each with a coloured tag. Those can be read but not binned or moved from there. <b>Bin all</b> only bins from the folder you're working on, and leaves anything that's also saved in a folder.</p>
   <p><b>Move</b>, on an open email, takes it out of the folder you're working on and puts it in another. Your last 20 folders are at the top. <b>New folder</b> only makes the folder: then move the email there, add a folder inside it, or pick a different one.</p>
   <p><b>Rapid delete</b> clears the screen down to one sender's emails, with their full email address at the top. When you've dealt with them, the next sender comes up by itself.</p>
   <ul>
-    <li><b>Bin: 1 step</b> bins everything from that sender with one tap, without asking. Flagged and protected emails, and any also saved in a folder, are kept. A message shows for a moment to say what was deleted. To bring them back, tap <b>Exit</b>, then <b>Undo</b>.</li>
-    <li><b>Bin: 2 step</b> does the same, but asks you first.</li>
+    <li><b>Delete: 1 step</b> moves everything from that sender to Gmail's Bin with one tap, without asking. Flagged and protected emails, and any also saved in a folder, are kept. A message shows from when you tap until the emails are deleted. You can change the shortest time it shows under <b>Rapid delete</b> in Settings. To bring them back, tap <b>Exit</b>, then <b>Undo</b>.</li>
+    <li><b>Delete: 2 step</b> does the same, but asks you first.</li>
     <li><b>Set aside</b> marks the sender. <b>Next</b> leaves their emails alone and moves on. Tap an email to read it. <b>Exit</b> brings the other buttons back.</li>
   </ul>
   <p><b>Folders</b>, under <b>More</b>, shows every folder in your Gmail, not just the one you're working on, with its number of emails, its size, and its share of all your email. Tap a folder to open or close the ones inside it. It's only for looking: nothing can be binned from there.</p>
@@ -540,7 +566,7 @@
         if (isProt(id)) t.append(mk("span", "badge prot", "🛡 Protected")); if (risky.has(id)) t.append(mk("span", "badge flag", "⚠ Dangerous link")); if (isFlag(id)) t.append(mk("span", "badge flag", "⚑ Flagged")); const sb = mk("b"); sb.append(m ? (isFlag(id) ? marked(m.subject) : m.subject) : "…"); t.append(sb, mk("span", "s", m ? (group === ALL ? m.name + " · " : "") + C.when(m.date) : ""), mk("span", "p", m ? m.preview : ""));
         b.append(t); b.onclick = () => { if (busy) return; pos = from + i; lookAt = id; run("browse"); }; box.append(b);
       });
-      if (rapid && emails.length > 25) box.append(mk("p", "muted", "The latest 25 of " + num(emails.length) + " are shown. Binning takes them all."));
+      if (rapid && emails.length > 25) box.append(mk("p", "muted", "The latest 25 of " + num(emails.length) + " are shown. Deleting takes them all."));
       $("more").hidden = true;
     }
     drawPlayer(g); drawRapid(); if (Browse) Browse.tick();
@@ -565,10 +591,11 @@
     if (first === undefined) return tell(scan ? "Still looking for senders. Try again in a moment." : "There are no senders to go through.");
     rapid = { seen: new Set(), order: [], at: 0 }; rapidShow(first); draw();
   }
-  let flashT = 0, holding = false;   // hold: stays up until the work is done, then goes
+  const FLASH = { was: 0.3, min: 0.1, max: 10 }, flashSecs = () => cfg.flashSecs >= FLASH.min && cfg.flashSecs <= FLASH.max ? cfg.flashSecs : FLASH.was;   // seconds, set in Settings
+  let flashT = 0, holding = false, flashAt = 0;   // hold: stays up until the work is done
   function flash(t, hold) {
-    clearTimeout(flashT); holding = !!hold; const f = $("rapidFlash"); if (t) f.textContent = t; f.classList.toggle("on", !!t);   // the words stay put while it fades
-    if (t && !hold) flashT = setTimeout(() => flash(""), Math.max(1500, t.length * 45));
+    clearTimeout(flashT); if (!holding) flashAt = Date.now(); holding = !!hold; const f = $("rapidFlash"); if (t) f.textContent = t; f.classList.toggle("on", !!t);   // the words stay put while it fades
+    if (t && !hold) flashT = setTimeout(() => flash(""), / kept\.$|wasn't/.test(t) ? 2500 : Math.max(0, flashAt + flashSecs() * 1000 - Date.now()));   // the set time counts from the tap, so a slow delete's message goes as soon as it's done. Long enough to read, if some emails were kept back
   }
   const deleting = n => "Deleting " + C.plural(n, "email") + " from " + (group || "unknown sender") + ".";
   function rapidOff(why) { flash(""); rapid = null; asking = null; level = "groups"; cur = ""; scrollTo(0, 0); draw(); if (why) tell(why); }
@@ -588,7 +615,7 @@
     if (info) $("pText").append(mk("span", "one", "From: " + (m.name === m.addr ? "" : m.name + " · ") + (m.addr || "no address given")), mk("span", "one", "Date: " + (m.date ? new Date(m.date).toLocaleString("en-NZ", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : "")), mk("span", "", m.preview));
     const open = audio || !!asking; $("player").hidden = !open; document.body.classList.toggle("nobar", !open);   // out of the way until the ear is tapped; a yes-or-no question always shows
     $("pLabel").textContent = audio ? "Audio mode" : "Please confirm"; $("earBtn").setAttribute("aria-pressed", String(audio)); $("earBtn").disabled = !audio && !g;
-    $("ask").hidden = !asking; $("ask").firstElementChild.textContent = asking && asking.one ? "Yes, bin it" : "Yes, bin them"; $("ctl").hidden = !!asking;
+    $("ask").hidden = !asking; $("ask").firstElementChild.textContent = asking && asking.one ? "Yes, bin it" : rapid ? "Yes, delete them" : "Yes, bin them"; $("ctl").hidden = !!asking;
     $("voiceBtn").textContent = voiceOn ? "■ Stop voice" : "▶ Start voice"; $("voiceBtn").disabled = !voiceOn && !g;
     $("openBtn").textContent = e ? "Back" : "Open"; $("openBtn").dataset.cmd = e ? "back" : "open";
     $("binRow").hidden = !e; $("allBtn").hidden = $("holdBtn").hidden = !e; $("everyBtn").hidden = !e || group === ALL || mail.demo || folder() === "ALL"; $("undoBtn").hidden = !undo.length; $("quick").hidden = !e && !undo.length; $("markBtn").textContent = "Set aside" + (cfg.marks.length ? " (" + cfg.marks.length + ")" : ""); $("allBtn").textContent = e ? "Bin all " + emails.length.toLocaleString("en-NZ") : "Bin all"; $("undoBtn").disabled = !undo.length;
@@ -785,12 +812,12 @@
     function show() {
       const box = $("faList"), top = box.scrollTop, n = going().length; box.textContent = $("faText").textContent = "";
       if (one) {
-        const m = meta.get(list[0]); $("faTitle").textContent = "This email is flagged"; if (m) $("faText").append(marked(m.subject)); $("faNote").textContent = "On your grey list: " + K.join(", ") + "."; $("faNo").textContent = "Keep it"; $("faYes").textContent = "Bin it anyway"; return;
+        const m = meta.get(list[0]); $("faTitle").textContent = "This email is flagged"; if (m) $("faText").append(marked(m.subject)); $("faNote").textContent = "On your grey list: " + K.join(", ") + "."; $("faNo").textContent = "Keep it"; $("faYes").textContent = (rapid ? "Delete" : "Bin") + " it anyway"; return;
       }
-      $("faTitle").textContent = F.length === list.length ? "All " + num(F.length) + " emails are flagged" : num(F.length) + " of these " + num(list.length) + " emails " + (F.length === 1 ? "is" : "are") + " flagged"; $("faText").textContent = "Flagged emails are kept. To bin them too, tick their flag.";
+      $("faTitle").textContent = F.length === list.length ? "All " + num(F.length) + " emails are flagged" : num(F.length) + " of these " + num(list.length) + " emails " + (F.length === 1 ? "is" : "are") + " flagged"; $("faText").textContent = "Flagged emails are kept. To " + (rapid ? "delete" : "bin") + " them too, tick their flag.";
       const row = (name, k, count) => { const l = mk("label", "auRow"), c = mk("input"), g = mk("span", "g"), yes = k.every(x => on.has(x)); c.type = "checkbox"; c.checked = yes; c.indeterminate = !yes && k.some(x => on.has(x)); c.onchange = () => { k.forEach(x => c.checked ? on.add(x) : on.delete(x)); show(); }; g.append(name); l.append(c, g, mk("span", "n", C.plural(count, "email"))); box.append(l); };
       if (K.length > 1) row(mk("b", "", "All flags"), K, F.length); K.forEach(k => row(mk("mark", "", k), [k], N.get(k))); box.scrollTop = top;
-      $("faNote").textContent = [two ? "An email with more than one flag is binned only if all its flags are ticked." : "", extra || ""].filter(Boolean).join(" "); $("faNo").textContent = "Cancel"; $("faYes").disabled = !n; $("faYes").textContent = !n ? "Nothing to bin" : "Bin " + num(n) + (n < list.length ? ", keep " + num(list.length - n) : "");
+      $("faNote").textContent = [two ? "An email with more than one flag is " + (rapid ? "deleted" : "binned") + " only if all its flags are ticked." : "", extra || ""].filter(Boolean).join(" "); $("faNo").textContent = "Cancel"; $("faYes").disabled = !n; $("faYes").textContent = !n ? "Nothing to " + (rapid ? "delete" : "bin") : (rapid ? "Delete " : "Bin ") + num(n) + (n < list.length ? ", keep " + num(list.length - n) : "");
     }
     $("faYes").disabled = false; show(); $("faNo").onclick = () => d.close(); $("faYes").onclick = () => { const L = one ? list : going(); out = { list: L, over: new Set(L.filter(id => of.has(id))) }; d.close(); };
     return new Promise(ok => { d.onclose = () => ok(out); d.showModal(); });
@@ -829,7 +856,7 @@
     if (!list.length) return go();
     if (quick) return bin(list, true, null, [left && C.plural(left, "flagged email") + " kept.", saved && C.plural(saved, "email") + " also saved in a folder kept.", pn && C.plural(pn, "protected email") + " kept."].filter(Boolean).join(" "));
     const who = a === ALL ? "matching your filter" : "from " + C.sayable(names.get(a) || a, 60);
-    asking = { list, text: "Bin " + (list.length === 1 ? "1 email " : "all " + list.length.toLocaleString("en-NZ") + " emails ") + who + "?" + (left ? " " + C.plural(left, "flagged email") + " will stay for you to check." : "") + (saved ? " " + C.plural(saved, "email") + " also saved in a folder will stay." : "") + (pn ? " " + C.plural(pn, "protected email") + " will stay." : "") };
+    asking = { list, text: (rapid ? "Delete " : "Bin ") + (list.length === 1 ? "1 email " : "all " + list.length.toLocaleString("en-NZ") + " emails ") + who + "?" + (left ? " " + C.plural(left, "flagged email") + " will stay for you to check." : "") + (saved ? " " + C.plural(saved, "email") + " also saved in a folder will stay." : "") + (pn ? " " + C.plural(pn, "protected email") + " will stay." : "") };
     return speak(asking.text + (voiceOn ? " Yes or no?" : ""));
   }
   async function binOne(id) {   // a flagged one is checked first
@@ -839,7 +866,7 @@
   }
   async function bin(list, all, over, kept) {
     if (rapid && all) flash(deleting(list.length), true);
-    const n = await binSome(list, all, false, "", false, over); if (!n) { await dropSafe(); return go("That's protected, so it wasn't binned."); }
+    const n = await binSome(list, all, false, "", false, over); if (!n) { await dropSafe(); return go("That's protected, so it wasn't " + (rapid ? "deleted." : "binned.")); }
     if (all) { level = "groups"; return go((rapid ? deleting(n) : "Binned " + num(n) + ".") + (kept ? " " + kept : "")); }
     return go("Binned.");
   }
@@ -1324,7 +1351,24 @@
   $("markMail").onclick = () => email1("Gmail senders set aside " + new Date().toLocaleDateString("en-NZ"), markLines);
   $("mailOk").onclick = () => { const v = $("mailIn").value.trim(); if (!C.parseFrom(v).addr) { $("mailBad").textContent = "That doesn't look like an email address."; return; } cfg.report = v; cfg.reportT = Date.now(); saveCfg(); syncSoon(); $("mailTo").close(); if (afterMail) afterMail(); };
   $("helpBtn").onclick = () => $("help").showModal();
-  $("setBtn").onclick = () => { $("sListen").checked = cfg.listen; $("sRate").value = String(cfg.rate); $("sId").value = cfg.clientId; $("sSite").value = cfg.siteKey || ""; $("sAge").checked = !!cfg.ageOn; $("sGuard").checked = cfg.guardOn !== false; $("sReport").value = cfg.report; $("sSync").checked = cfg.sync; drawRules(); drawSync(); $("redir").textContent = Auth.redirect(); drawSkip(); $("settings").showModal(); };
+  // Settings opens as a list of headings, all closed.
+  const sects = [...document.querySelectorAll("#settings .sect")];
+  sects.forEach(d => { d.addEventListener("toggle", () => { if (d.open) { sects.forEach(x => x.classList.toggle("last", x === d)); d.scrollIntoView({ block: "nearest" }); } else d.classList.remove("last"); }); });
+  // Notes: the owner's own words about one setting. They save however the box is closed, and stay on this device.
+  let noting = null; if (!cfg.notes || typeof cfg.notes !== "object") cfg.notes = {};
+  const drawNotes = () => document.querySelectorAll("#settings .noteBtn").forEach(b => { const full = !!cfg.notes[b.dataset.key]; b.classList.toggle("full", full); b.setAttribute("aria-label", "Note about " + b.dataset.name + (full ? "" : ", empty")); });
+  document.querySelectorAll("#settings [data-note]").forEach(x => {
+    const w = mk("div", "noted"), b = mk("button", "noteBtn"), svg = (n, o) => { const e = document.createElementNS("http://www.w3.org/2000/svg", n); Object.entries(o).forEach(([k, v]) => e.setAttribute(k, v)); return e; };
+    b.type = "button"; b.dataset.key = x.dataset.note; b.dataset.name = x.dataset.name;
+    const g = svg("svg", { viewBox: "0 0 24 24", width: 22, height: 22, fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "aria-hidden": "true" }); g.append(svg("circle", { cx: 12, cy: 12, r: 10 }), svg("path", { d: "M12 11v6M12 7.2v.1" })); b.append(g);
+    b.onclick = () => { noting = b.dataset.key; $("noteFor").textContent = b.dataset.name; $("noteIn").value = cfg.notes[noting] || ""; $("noteBox").showModal(); };
+    x.replaceWith(w); w.append(x, b);
+  });
+  $("noteBox").addEventListener("close", () => { const t = $("noteIn").value.trim(); if (t) cfg.notes[noting] = t; else delete cfg.notes[noting]; saveCfg(); drawNotes(); });
+  drawNotes();
+  const flashNote = bad => { $("flashText").textContent = bad || "From 0.1 to 10. It shows from when you tap, and stays until the emails are deleted if that takes longer. If any emails were kept back, the message stays at least 2.5 seconds so you can read it."; };
+  $("sFlash").onchange = e => { const v = Math.round(+e.target.value * 10) / 10; if (!(v >= FLASH.min && v <= FLASH.max)) { flashNote("Not saved: type a number from 0.1 to 10. It's still " + flashSecs() + "."); e.target.value = flashSecs(); return; } cfg.flashSecs = v; e.target.value = v; saveCfg(); flashNote(); };
+  $("setBtn").onclick = () => { sects.forEach(d => { d.open = false; }); $("sFlash").value = flashSecs(); flashNote(); $("sListen").checked = cfg.listen; $("sRate").value = String(cfg.rate); $("sId").value = cfg.clientId; $("sSite").value = cfg.siteKey || ""; $("sAge").checked = !!cfg.ageOn; $("sGuard").checked = cfg.guardOn !== false; $("sReport").value = cfg.report; $("sSync").checked = cfg.sync; drawRules(); drawSync(); $("redir").textContent = Auth.redirect(); drawSkip(); $("settings").showModal(); };
   $("sListen").onchange = e => { cfg.listen = e.target.checked; saveCfg(); }; $("sRate").onchange = e => { cfg.rate = +e.target.value; saveCfg(); };
   // ---------- which folder to work on. The PIN is there to stop an accidental change, not to keep anyone out ----------
   let labels = null;
@@ -1371,7 +1415,8 @@
     add(R, box, true);
   }
   $("rapidBtn").onclick = rapidOn; $("rapidEnd").onclick = () => rapidOff();
-  $("rapidOne").onclick = () => run("binNow"); $("rapidTwo").onclick = () => run("binAll"); $("rapidAside").onclick = () => run("mark:ask"); $("rapidNext").onclick = () => run("back");   // leaving a sender brings up the next
+  $("rapidOne").onclick = () => { if (busy || !mail) return; flash(deleting(emails.length), true); run("binNow"); };   // the message shows from the tap
+  $("rapidTwo").onclick = () => run("binAll"); $("rapidAside").onclick = () => run("mark:ask"); $("rapidNext").onclick = () => run("back");   // leaving a sender brings up the next
   $("treeBtn").onclick = () => { voiceOff(); $("tree").showModal(); if (tree && tree.of === mail) drawTree(); else countFolders(); };
   $("treeAgain").onclick = countFolders; $("treeSort").onchange = drawTree; $("tree").addEventListener("close", () => { treeRun++; });
 
