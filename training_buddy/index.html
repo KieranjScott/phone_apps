@@ -32,23 +32,34 @@
   <ul>
     <li><b>‹ Home</b> goes back to all your phone apps.</li>
     <li><b>⚙</b> opens this app's settings.</li>
+    <li><b>Gemini API key</b>, in Settings: paste your free key from Google AI Studio. It saves when you press Enter or leave the box, and it's only kept in Chrome on this phone. To remove it, empty the box. Nothing uses it yet: the app can't connect to Gemini until that part is built.</li>
+    <li><b>Delete my data</b>, in Settings: removes everything this app has saved, which is only the key so far. Keep your own copy of the key in Google Password Manager.</li>
     <li><b>Version</b>, under the title and at the bottom: tap it to see what changed last.</li>
   </ul>
 </dialog>
 
 <dialog id="settings" aria-labelledby="setTitle">
   <div class="dhead"><h2 id="setTitle">Settings</h2><button type="button" data-close>Close</button></div>
-  <p class="muted">The app doesn't save anything yet, so these buttons are off for now.</p>
+  <label for="geminiKey"><b>Gemini API key</b></label>
+  <input type="password" id="geminiKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="paste your key" aria-describedby="geminiState">
+  <p class="muted" id="geminiState" role="status"></p>
+  <p><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Get a free key from Google AI Studio</a></p>
+  <p class="muted">Export and Import are off because there are no settings to export yet. The key is never exported.</p>
   <div class="row">
     <button type="button" id="exportBtn" disabled>Export</button>
     <button type="button" id="importBtn" disabled>Import</button>
     <button type="button" id="deleteBtn" disabled>Delete my data</button>
+  </div>
+  <div class="ask" id="deleteAsk" hidden>
+    <p>Delete the saved Gemini API key from this phone? It can't be backed up or undone here, so keep your own copy first.</p>
+    <div class="row"><button type="button" id="deleteYes">Delete</button> <button type="button" id="deleteNo">Cancel</button></div>
   </div>
   <p><a href="security.html">Security self-assessment by Claude.ai</a></p>
 </dialog>
 
 <script src="app_version.js"></script>
 <script src="../version.js"></script>
+<script src="gemini_key.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

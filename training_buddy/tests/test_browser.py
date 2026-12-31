@@ -41,7 +41,22 @@ with sync_playwright() as p:
             pg.click("#help [data-close]"); assert not pg.locator("#help").is_visible()
             pg.click("#setBtn"); assert pg.locator("#settings").is_visible(); shot("settings")
             assert pg.locator("#exportBtn, #importBtn, #deleteBtn").evaluate_all("l => l.length === 3 && l.every(b => b.disabled)")
-            pg.click("#settings a"); pg.wait_for_url("**/security.html"); assert fits(); shot("security")
+            # Gemini API key: a made-up one, saved on Enter or on leaving the box, never shown in full
+            key, field, state = "TEST-not-a-real-key_1234.wxyz", pg.locator("#geminiKey"), pg.locator("#geminiState")
+            saved = lambda: pg.evaluate("localStorage.getItem('trainingBuddy.geminiKey')")
+            assert field.get_attribute("type") == "password" and state.inner_text() == "No key saved."
+            field.fill("  " + key + " "); assert saved() is None; field.press("Enter")
+            assert saved() == key and "ending in wxyz" in state.inner_text(); shot("key_saved")
+            field.fill("too short"); field.press("Tab")
+            assert saved() == key and "Not saved" in state.inner_text() and "still saved" in state.inner_text()
+            pg.click("#settings [data-close]"); pg.reload(); pg.click("#setBtn"); assert field.input_value() == key
+            field.fill(key + "2"); pg.click("#settings [data-close]"); assert saved() == key + "2"
+            pg.click("#setBtn"); field.fill(""); field.press("Enter"); assert saved() is None
+            field.fill(key); field.press("Enter"); pg.click("#deleteBtn"); assert saved() == key; shot("delete_ask")
+            pg.click("#deleteNo"); assert saved() == key and not pg.locator("#deleteAsk").is_visible()
+            pg.click("#deleteBtn"); pg.click("#deleteYes"); assert saved() is None and pg.locator("#deleteBtn").is_disabled()
+            assert fits()
+            pg.click('#settings a[href="security.html"]'); pg.wait_for_url("**/security.html"); assert fits(); shot("security")
             assert "self-assessment by the Claude AI" in pg.locator("main p").first.inner_text()
             pg.click(".back"); pg.wait_for_url("**/training_buddy/"); pg.click(".back"); pg.wait_for_url(SITE)
             tile = pg.locator("#grid [data-app=training_buddy]"); assert tile.count() == 1; shot("home")

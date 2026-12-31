@@ -17,6 +17,9 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
 .dhead h2 { margin: 0; }
 dialog .row { margin-bottom: 12px; }
 dialog p a { display: inline-flex; align-items: center; min-height: var(--tap); }
+#geminiKey { display: block; width: 100%; min-height: var(--tap); margin: 4px 0 8px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); color: var(--text); font: inherit; }
+.ask { padding: 12px 12px 0; margin-bottom: 12px; border: 1px solid var(--line); border-radius: var(--r); }
+#settings a { text-decoration: underline; }
 ul, ol { margin: 0; padding-left: 20px; }
 li { margin: 8px 0; }
 pre { margin: 0; padding: 8px; border-radius: var(--r); background: var(--soft); font-size: 0.8rem; white-space: pre-wrap; overflow-wrap: anywhere; }

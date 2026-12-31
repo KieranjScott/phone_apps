@@ -37,12 +37,18 @@
   <section class="card" id="source"><h2>2. Language and where the code comes from</h2>
     <p>HTML, CSS and JavaScript, written for this project by Claude at the owner's direction. It also uses two of the repository's own shared files, <code>github_styles.css</code> and <code>version.js</code>. No outside code or libraries.</p></section>
   <section class="card" id="data"><h2>3. What data is kept, and where</h2>
-    <p>None. The app has no typing boxes and saves nothing. This section must be updated in the same change that first saves anything.</p></section>
+    <p>One thing: the owner's own Gemini API key, if he pastes it into Settings.</p>
+    <ul>
+      <li><b>Where:</b> Chrome's storage on the phone (<code>trainingBuddy.geminiKey</code>). It is not encrypted by the app, which relies on the phone's own lock.</li>
+      <li><b>Never:</b> in the code, the public repository or an export. The box hides it, and only its last four characters are shown.</li>
+      <li><b>Who can read it:</b> Chrome shares storage between pages on the same site, so the other phone apps served from this address could technically read it. They are all in the same repository, and none of them does.</li>
+      <li><b>Removing it:</b> empty the box, use Delete my data, or clear Chrome's site data.</li>
+    </ul></section>
   <section class="card" id="network"><h2>4. Outside connections</h2>
-    <p>None. The page connects only to its own site, to load its files and to check <code>version.json</code> for a newer version. This content security policy makes Chrome block anything else, including scripts written inside the page:</p>
+    <p>None. The Gemini API key is stored but not sent anywhere, because Chrome still blocks this page from reaching Google. Settings has an ordinary link to Google AI Studio, which opens in its own tab only when tapped and is given nothing from this app. The page connects only to its own site, to load its files and to check <code>version.json</code> for a newer version. This content security policy makes Chrome block anything else, including scripts written inside the page:</p>
     <pre>default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'</pre></section>
   <section class="card" id="approvals"><h2>5. Approval records</h2>
-    <p>None. Nothing in this app has needed one.</p></section>
+    <p>None yet. Connecting to the Gemini API will need the owner's approval, recorded here before it is switched on.</p></section>
 </main>
 <script src="app_version.js"></script>
 <script src="../version.js"></script>
