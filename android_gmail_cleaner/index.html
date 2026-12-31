@@ -91,7 +91,9 @@
   /* Rapid delete: everything but the emails is put away, and the buttons float over them. */
   body.rapid .topbar, body.rapid #main > section, body.rapid #pageName { display:none; } body.rapid #browse .topbar { display:flex; } body.rapid.nobar { padding-bottom:300px; }
   #rapidBar { position:sticky; top:0; z-index:15; margin:-12px -14px 8px; padding:6px 10px; background:var(--card); border-bottom:1px solid var(--line); } #rapidBar .top { display:flex; align-items:center; gap:8px; } #rapidBar .g { flex:1; min-width:0; text-align:center; line-height:1.25; } #rapidFrom { margin-top:6px; line-height:1.3; overflow-wrap:anywhere; }   /* the whole address, on a second line if it needs one */
-  #rapidBar .btn { flex:none; min-height:44px; } #rapidLine { display:flex; align-items:center; gap:10px; min-height:40px; font-size:.9rem; } #rapidSay { flex:1; min-width:0; } #rapidUndo { margin:0; }
+  #rapidBar .btn { flex:none; min-height:44px; } 
+  /* What just happened, over the emails for a moment, so nothing on the page moves. Taps go through it. */
+  #rapidFlash { position:absolute; top:calc(100% + 8px); left:14px; right:14px; padding:12px 14px; border-radius:12px; background:var(--text); color:var(--bg); font-weight:600; text-align:center; overflow-wrap:anywhere; box-shadow:0 4px 16px rgba(0,0,0,.3); pointer-events:none; opacity:0; visibility:hidden; transition:opacity .2s, visibility .2s; } #rapidFlash.on { opacity:1; visibility:visible; }
   body.rapid #list .item { margin-bottom:4px; padding:8px 10px; }
   #rapidPad { position:fixed; z-index:16; right:max(10px, calc(50vw - 270px)); bottom:calc(14px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:10px; width:132px; } #rapidPad .btn { flex-direction:column; min-height:58px; padding:4px; line-height:1.2; box-shadow:0 2px 10px rgba(0,0,0,.3); } #rapidPad .btn:disabled { opacity:1; color:var(--muted); border-color:var(--line); background:var(--card); } #rapidPad small { font-weight:400; font-size:.76rem; }
   #rapidTwo { border-width:2px; } #rapidOne { margin-top:12px; background:var(--bad); border-color:var(--bad); color:var(--card); }
@@ -133,7 +135,7 @@
   <div id="rapidBar" hidden>
     <div class="top"><button class="btn" id="rapidEnd">✕ Exit</button><div class="g"><b id="rapidNum"></b></div><button class="btn" id="rapidNext">Next ›</button></div>
     <div id="rapidFrom"><span class="pre">Emails from </span><b id="rapidWho"></b></div>
-    <div id="rapidLine" hidden><span id="rapidSay" role="status"></span><button class="link" id="rapidUndo">Undo</button></div>
+    <div id="rapidFlash" role="status"></div>
   </div>
   <h2 class="pageName" id="pageName">List by sender</h2>
   <section class="card">
@@ -364,7 +366,7 @@
   <p><b>Move</b>, on an open email, takes it out of the folder you're working on and puts it in another. Your last 20 folders are at the top. <b>New folder</b> only makes the folder: then move the email there, add a folder inside it, or pick a different one.</p>
   <p><b>Rapid delete</b> clears the screen down to one sender's emails, with their full email address at the top. When you've dealt with them, the next sender comes up by itself.</p>
   <ul>
-    <li><b>Bin: 1 step</b> bins everything from that sender with one tap, without asking. Flagged and protected emails, and any also saved in a folder, are kept. <b>Undo</b>, at the top, brings them back.</li>
+    <li><b>Bin: 1 step</b> bins everything from that sender with one tap, without asking. Flagged and protected emails, and any also saved in a folder, are kept. A message shows for a moment to say what was deleted. To bring them back, tap <b>Exit</b>, then <b>Undo</b>.</li>
     <li><b>Bin: 2 step</b> does the same, but asks you first.</li>
     <li><b>Set aside</b> marks the sender. <b>Next</b> leaves their emails alone and moves on. Tap an email to read it. <b>Exit</b> brings the other buttons back.</li>
   </ul>
@@ -552,7 +554,7 @@
     L.forEach(([t, go]) => { const c = mk("button", "chip", t + "  ✕"); c.setAttribute("aria-label", "Remove filter " + t); c.disabled = busy; c.onclick = go; b.append(c); });
   }
   // ---------- rapid delete: one sender's emails fill the screen, and binning them brings up the next sender's ----------
-  let rapid = null;   // { seen: senders dealt with, order: the list when this one came up, at: when it came up, say: what just happened }
+  let rapid = null;   // { seen: senders dealt with, order: the list when this one came up, at: when it came up }
   const rapidPick = () => { const G = groups().filter(x => x.addr !== ALL && !rapid.seen.has(x.addr)), i = rapid.order.indexOf(group); return rapid.order.slice(i + 1).map(a => G.find(x => x.addr === a)).find(Boolean) || G[0]; };   // the next one down, then any skipped above
   function rapidShow(a) {
     rapid.seen.add(a); rapid.order = groups().map(x => x.addr); rapid.at = Date.now(); group = cur = a; emails = idsOf(a); pos = 0; level = "emails"; scrollTo(0, 0); setTimeout(draw, 750);
@@ -561,15 +563,20 @@
   function rapidOn() {
     if (busy || !mail) return; voiceOff(); audio = false; const G = groups().filter(x => x.addr !== ALL), first = level === "emails" && group !== ALL ? group : (G[0] || {}).addr;
     if (first === undefined) return tell(scan ? "Still looking for senders. Try again in a moment." : "There are no senders to go through.");
-    rapid = { seen: new Set(), order: [], at: 0, say: "" }; rapidShow(first); draw();
+    rapid = { seen: new Set(), order: [], at: 0 }; rapidShow(first); draw();
   }
-  function rapidOff(why) { rapid = null; asking = null; level = "groups"; cur = ""; scrollTo(0, 0); draw(); if (why) tell(why); }
+  let flashT = 0, holding = false;   // hold: stays up until the work is done, then goes
+  function flash(t, hold) {
+    clearTimeout(flashT); holding = !!hold; const f = $("rapidFlash"); if (t) f.textContent = t; f.classList.toggle("on", !!t);   // the words stay put while it fades
+    if (t && !hold) flashT = setTimeout(() => flash(""), Math.max(1500, t.length * 45));
+  }
+  const deleting = n => "Deleting " + C.plural(n, "email") + " from " + (group || "unknown sender") + ".";
+  function rapidOff(why) { flash(""); rapid = null; asking = null; level = "groups"; cur = ""; scrollTo(0, 0); draw(); if (why) tell(why); }
   function drawRapid() {
     const on = !!rapid && level === "emails"; document.body.classList.toggle("rapid", on); $("rapidBar").hidden = !on; $("rapidPad").hidden = !on || !!asking; if (!on) return;
     const m = groups().find(x => x.addr === group), wait = busy || Date.now() - rapid.at < 700;   // a moment's pause, so a double tap can't bin the next sender too
     $("rapidWho").textContent = group || "unknown sender"; $("rapidNum").textContent = C.plural(emails.length, "email") + (m && sized ? " · " + C.mb(m.size) : "");
-    $("rapidSay").textContent = busy && !asking ? "Working…" : rapid.say; $("rapidUndo").hidden = !undo.length; $("rapidLine").hidden = !undo.length && !$("rapidSay").textContent;
-    ["rapidOne", "rapidTwo", "rapidAside", "rapidNext", "rapidUndo", "rapidEnd"].forEach(x => { $(x).disabled = x === "rapidEnd" ? busy : wait; });
+    ["rapidOne", "rapidTwo", "rapidAside", "rapidNext", "rapidEnd"].forEach(x => { $(x).disabled = x === "rapidEnd" ? busy : wait; });
   }
 
   let audio = false;
@@ -686,7 +693,7 @@
   let step = 0;
   async function go(before) {
     if (rapid && mail) {   // nothing is read out; when this sender is done with, the next one comes up by itself
-      ++step; asking = null; told = null; rapid.say = before || ""; cache = null; if (level === "emails" && !emails.length) level = "groups";
+      ++step; asking = null; told = null; flash(before || ""); cache = null; if (level === "emails" && !emails.length) level = "groups";
       if (level === "groups") { const n = rapidPick(); if (!n) { rapidOff((before ? before + " " : "") + "That was the last sender."); return ready(); } rapidShow(n.addr); }
       return ready();
     }
@@ -831,8 +838,9 @@
     asking = { list: [id], one: true, text: "This email is flagged for " + greyOf(id).join(" and ") + ". Bin it anyway?" }; return speak(asking.text + " Yes or no?");
   }
   async function bin(list, all, over, kept) {
+    if (rapid && all) flash(deleting(list.length), true);
     const n = await binSome(list, all, false, "", false, over); if (!n) { await dropSafe(); return go("That's protected, so it wasn't binned."); }
-    if (all) { level = "groups"; return go("Binned " + num(n) + (rapid ? " from " + (group || "unknown sender") : "") + "." + (kept ? " " + kept : "")); }
+    if (all) { level = "groups"; return go((rapid ? deleting(n) : "Binned " + num(n) + ".") + (kept ? " " + kept : "")); }
     return go("Binned.");
   }
   // Every bin goes through here. all: leave flagged emails, apart from those in over. lot: record as one lot in the history, with this filter. Returns how many were binned.
@@ -867,8 +875,7 @@
     undo = undo.filter(u => !u.lot || Date.now() - u.lot < KEEP);
     const u = undo[undo.length - 1]; if (!u) return speak("There's nothing to undo.");
     const back = await bringBack(u);
-    if (rapid) { const o = back.length ? owner.get(back[0]) : undefined; cache = null; if (o !== undefined) { rapid.seen.delete(group); rapidShow(o); } }   // the one on screen comes round again
-    else if (level === "emails") { const at = emails[pos]; emails = idsOf(group); pos = back.length === 1 && emails.includes(back[0]) ? emails.indexOf(back[0]) : Math.max(0, emails.indexOf(at)); }
+    if (level === "emails") { const at = emails[pos]; emails = idsOf(group); pos = back.length === 1 && emails.includes(back[0]) ? emails.indexOf(back[0]) : Math.max(0, emails.indexOf(at)); }
     else if (back.length) { const o = owner.get(back[0]); if (cur !== ALL && o !== undefined) cur = o; }
     return go("Brought back " + C.plural(back.length, "email") + ".");
   }
@@ -887,7 +894,7 @@
 
   // ---------- commands, the same for voice and buttons ----------
   let turn = 0;   // buttons are off only while something is being fetched, not while it's talking
-  const ready = () => { busy = false; draw(); };
+  const ready = () => { busy = false; if (holding) flash(""); draw(); };
   let lookAt = "";   // the email tapped in a sender's list, to open on the Browse screen
   async function run(c) {
     if (busy || !mail) return; busy = true; waiting = false; const me = ++turn; V.hush(); step++; draw();
@@ -1363,7 +1370,7 @@
     const seen = new Set(); (function look(n) { n.kids.forEach(k => { if (k.kids.length && treeOpen.has(k.id)) { seen.add(k.id); look(k); } }); })(R); treeLast = [...treeOpen].filter(x => seen.has(x)).pop() || "";
     add(R, box, true);
   }
-  $("rapidBtn").onclick = rapidOn; $("rapidEnd").onclick = () => rapidOff(); $("rapidUndo").onclick = () => run("undo");
+  $("rapidBtn").onclick = rapidOn; $("rapidEnd").onclick = () => rapidOff();
   $("rapidOne").onclick = () => run("binNow"); $("rapidTwo").onclick = () => run("binAll"); $("rapidAside").onclick = () => run("mark:ask"); $("rapidNext").onclick = () => run("back");   // leaving a sender brings up the next
   $("treeBtn").onclick = () => { voiceOff(); $("tree").showModal(); if (tree && tree.of === mail) drawTree(); else countFolders(); };
   $("treeAgain").onclick = countFolders; $("treeSort").onchange = drawTree; $("tree").addEventListener("close", () => { treeRun++; });

@@ -134,18 +134,22 @@ with sync_playwright() as p:
     pg.evaluate("localStorage.removeItem('androidGmailCleaner.days')"); pg.evaluate("()=>{const k='androidGmailCleaner.days';localStorage[k]=JSON.stringify(window.KEEPDAYS)}")
     # rapid delete: one sender at a time, one-step and two-step bins, and the next sender comes up by itself
     who = lambda w: until(f"document.querySelector('#rapidWho').textContent==={json.dumps(w)} && !document.querySelector('#rapidOne').disabled"); inbin = lambda: sum(m["trash"] for m in box)
-    says = lambda w: until(f"document.querySelector('#rapidSay').textContent==={json.dumps(w)}")
+    says = lambda w: until(f"document.querySelector('#rapidFlash.on')?.textContent==={json.dumps(w)}")
+    def undone(n):   # Undo is on the normal screen: leave Rapid delete, undo, and go back in at the first sender
+        pg.click("#rapidEnd"); pg.click("#undoBtn"); until(f"document.querySelector('#msg').textContent.includes('Brought back {n} email')||document.querySelector('#undoBtn').offsetHeight===0"); assert inbin() == 0
+        pg.evaluate("document.querySelector('#msg').hidden=true"); pg.click("#rapidBtn"); who("club@ride.nz")
     pg.click("#rapidBtn"); who("club@ride.nz"); assert pg.is_hidden("#moreBtn") and pg.is_hidden("#earBtn") and txt("#rapidNum").startswith("30 emails"); until("document.querySelectorAll('#list .item').length===25&&!document.querySelector('#list').innerText.includes('…')"); shot("41_rapid")
     # a very long address is shown whole: it wraps, and isn't cut short or pushed off the side
     assert pg.evaluate("""() => { const w = document.querySelector('#rapidWho'); w.textContent = 'a-very-long-sender-name-that-keeps-going@notifications.marketing.example-company.co.nz';
       const r = w.getBoundingClientRect(), f = document.querySelector('#rapidFrom'), ok = r.left >= 0 && r.right <= innerWidth && f.scrollWidth <= f.clientWidth && getComputedStyle(f).textOverflow !== 'ellipsis'; return ok; }"""); shot("41b_long")
     pg.evaluate("document.querySelector('#rapidWho').textContent = 'club@ride.nz'")
     pg.click("#rapidTwo"); pg.wait_for_selector("#ask:not([hidden])"); assert pg.is_hidden("#rapidPad") and inbin() == 0; shot("42_two"); pg.click("#ask [data-cmd=no]"); says("Left alone."); who("club@ride.nz")
-    pg.dblclick("#rapidOne"); says("Binned 30 from club@ride.nz."); who("x.club@ride.nz"); assert inbin() == 30; shot("43_next"); pg.click("#rapidUndo"); who("club@ride.nz"); assert inbin() == 0
-    pg.click("#rapidNext"); who("x.club@ride.nz"); assert inbin() == 0; pg.click("#rapidTwo"); pg.click("#ask [data-cmd=yes]"); who("solo@one.nz"); assert inbin() == 5; pg.click("#rapidUndo"); who("x.club@ride.nz"); assert inbin() == 0
-    pg.click("#rapidNext"); who("solo@one.nz"); pg.click("#rapidNext"); until("document.querySelector('#rapidBar').hidden"); assert "That was the last sender" in txt("#msg") and pg.is_visible("#moreBtn") and inbin() == 0
+    top = lambda: pg.evaluate("document.querySelector('#list .item').getBoundingClientRect().top"); gone = lambda: until("getComputedStyle(document.querySelector('#rapidFlash')).visibility==='hidden'")
+    gone(); pg.dblclick("#rapidOne"); says("Deleting 30 emails from club@ride.nz."); who("x.club@ride.nz"); assert inbin() == 30 and "Undo" not in txt("#rapidBar"); shot("43_next"); y = top(); gone(); assert top() == y, "the page moved"; shot("43b_gone"); undone(30)
+    pg.click("#rapidNext"); who("x.club@ride.nz"); assert inbin() == 0; pg.click("#rapidTwo"); pg.click("#ask [data-cmd=yes]"); says("Deleting 5 emails from x.club@ride.nz."); who("solo@one.nz"); assert inbin() == 5; undone(5)
+    pg.click("#rapidNext"); who("x.club@ride.nz"); pg.click("#rapidNext"); who("solo@one.nz"); pg.click("#rapidNext"); until("document.querySelector('#rapidBar').hidden"); assert "That was the last sender" in txt("#msg") and pg.is_visible("#moreBtn") and inbin() == 0
     # rapid delete keeps a flagged email
-    pg.evaluate("document.querySelector('#msg').hidden=true"); pg.click("#setBtn"); pg.fill("#settings .greyIn", "Ride 3"); pg.click("#settings .greyAdd"); pg.click("#settings [data-close]"); pg.click("#rapidBtn"); who("club@ride.nz"); pg.click("#rapidOne"); says("Binned 29 from club@ride.nz. 1 flagged email kept."); who("x.club@ride.nz"); assert inbin() == 29; pg.click("#rapidUndo"); who("club@ride.nz"); assert inbin() == 0; pg.click("#rapidEnd"); until("document.querySelector('#rapidBar').hidden")
+    pg.evaluate("document.querySelector('#msg').hidden=true"); pg.click("#setBtn"); pg.fill("#settings .greyIn", "Ride 3"); pg.click("#settings .greyAdd"); pg.click("#settings [data-close]"); pg.click("#rapidBtn"); who("club@ride.nz"); pg.click("#rapidOne"); says("Deleting 29 emails from club@ride.nz. 1 flagged email kept."); who("x.club@ride.nz"); assert inbin() == 29; undone(29); pg.click("#rapidEnd"); until("document.querySelector('#rapidBar').hidden")
     pg.click("#setBtn"); pg.click("#settings .greyList summary"); pg.click("#settings .greyList .line button"); pg.click("#settings .greyList .line button"); pg.click("#settings [data-close]"); until("!document.querySelector('#list').innerText.includes('flagged')")
     pg.evaluate("localStorage.removeItem('androidGmailCleaner.days')"); pg.evaluate("()=>{const k='androidGmailCleaner.days';localStorage[k]=JSON.stringify(window.KEEPDAYS)}")
     # the folder tree covers every folder
