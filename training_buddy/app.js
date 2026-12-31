@@ -1,10 +1,10 @@
-// Training Buddy: the three pages (documents, new from photo, one document) and the Help and Settings windows.
-// The page showing is kept in the address (#new, #doc=...), so the phone's own Back button works too.
+// Training Buddy: the pages (references, one reference, new from photo, one page) and the Help and Settings windows.
+// The page showing is kept in the address (#new, #new=reference, #ref=..., #doc=...), so the phone's own Back button works too.
 (function () {
   "use strict";
   const $ = (id) => document.getElementById(id);
   const SITE = "training_buddy", UNDO_MS = 6000;
-  let doc = null, photos = [], reading = null, photoUrl = "", toastTimer = 0, visit = 0;
+  let doc = null, ref = null, editing = null, refs = [], photos = [], reading = null, photoUrl = "", toastTimer = 0, visit = 0;
   const stamp = () => new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()).replace(/-/g, "");
   const when = (iso) => new Date(iso).toLocaleDateString("en-NZ", { day: "numeric", month: "short", year: "numeric" });
 
@@ -15,42 +15,103 @@
   }
   const problem = (e, what) => say(`${what}: ${(e && e.message) || "Chrome's storage is full or blocked"}.`.replace(/\.\.$/, "."));
 
+  const link = (kind, id) => `#${kind}=${encodeURIComponent(id)}`;
+  const known = (id) => refs.some((r) => r.id === id);   // a page whose reference was deleted counts as having none
+  const count = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
+
   // ---- Moving between pages ----
   async function route() {
-    const mine = ++visit, h = location.hash, id = h.startsWith("#doc=") ? decodeURIComponent(h.slice(5)) : "";
+    const mine = ++visit, [, kind = "", raw = ""] = /^#(\w+)=?(.*)$/.exec(location.hash) || [];
+    let id = ""; try { id = decodeURIComponent(raw); } catch (e) { /* a broken address opens the first page */ }
     if (reading) reading.abort();
     PagePhoto.clear(); $("photoMsg").textContent = "";
-    let found = null;
-    try { if (id) found = await TrainingDocs.get(id); } catch (e) { problem(e, "Couldn't open it"); }
+    let d = null, r = null, all = [];
+    try {
+      all = await TrainingDocs.refs();
+      if (kind === "doc" && id) d = await TrainingDocs.get(id);
+      if (kind === "ref" && id) r = await TrainingDocs.getRef(id);
+    } catch (e) { problem(e, "Couldn't open it"); }
     if (mine !== visit) return;
-    doc = found || null;
-    if (id && !doc) { location.replace("#"); return; }
-    const page = doc ? "docPage" : h === "#new" ? "newPage" : "listPage";
-    ["listPage", "newPage", "docPage"].forEach((p) => { $(p).hidden = p !== page; });
-    $("title").textContent = page === "docPage" ? "Training document" : page === "newPage" ? "New from photo" : "Training Buddy";
+    refs = all; doc = d || null; ref = r || null;
+    if ((kind === "doc" && !doc) || (kind === "ref" && !ref)) { location.replace("#"); return; }
+    const page = doc ? "docPage" : ref ? "refPage" : kind === "new" ? "newPage" : "listPage";
+    ["listPage", "refPage", "newPage", "docPage"].forEach((p) => { $(p).hidden = p !== page; });
+    $("title").textContent = { docPage: "Page", refPage: "Reference", newPage: "New from photo", listPage: "Training Buddy" }[page];
     $("back").textContent = page === "listPage" ? "‹ Home" : "‹ Back";
-    $("back").href = page === "listPage" ? "../" : "#";
-    if (doc) showDoc(); else if (page === "listPage") showList();
+    const up = page === "docPage" ? doc.ref : page === "newPage" ? id : "";
+    $("back").href = page === "listPage" ? "../" : known(up) ? link("ref", up) : "#";
+    if (page === "newPage") pickRef($("newRefPick"), id);
+    if (doc) showDoc(); else if (ref) showRef(); else if (page === "listPage") showList();
     scrollTo(0, 0);
   }
-
-  // ---- The list of documents ----
-  async function showList() {
-    let all; try { all = await TrainingDocs.list(); } catch (e) { problem(e, "Couldn't read your documents"); return; }
-    $("docList").hidden = !all.length; $("empty").hidden = !!all.length;
-    $("docList").replaceChildren(...all.map((d) => {
-      const li = document.createElement("li"), a = document.createElement("a"), s = document.createElement("span");
-      a.href = "#doc=" + encodeURIComponent(d.id); a.textContent = d.title || "Untitled page"; s.className = "muted";
-      s.textContent = `${d.page ? `Page ${d.page} · ` : ""}${d.items.length} ${d.items.length === 1 ? "question" : "questions"} · ${when(d.created)}${d.checked ? "" : " · Not checked"}`;
-      li.append(a, s); return li;
-    }));
+  // Shows whichever list is open again, after something changed
+  async function refresh() {
+    try { refs = await TrainingDocs.refs(); } catch (e) { problem(e, "Couldn't read your references"); return; }
+    if (!$("listPage").hidden) showList(); else if (!$("refPage").hidden) showRef();
   }
+  function pickRef(select, id) {
+    select.replaceChildren(new Option("No reference", ""), ...refs.map((r) => new Option(r.title, r.id)));
+    select.value = known(id) ? id : "";
+  }
+
+  // ---- References and their pages ----
+  function row(href, name, detail) {
+    const li = document.createElement("li"), a = document.createElement("a"), s = document.createElement("span");
+    a.href = href; a.textContent = name; s.className = "muted"; s.textContent = detail; li.append(a, s); return li;
+  }
+  const pageRow = (d) => row(link("doc", d.id), d.title || "Untitled page",
+    `${d.page ? `Page ${d.page} · ` : ""}${count(d.items.length, "question")} · ${when(d.created)}${d.checked ? "" : " · Not checked"}`);
+  function fill(id, rows) { $(id).hidden = !rows.length; $(id).replaceChildren(...rows); }
+
+  async function showList() {
+    const mine = visit;
+    let all; try { all = await TrainingDocs.list(); } catch (e) { problem(e, "Couldn't read your pages"); return; }
+    if (mine !== visit) return;
+    const loose = all.filter((d) => !known(d.ref));
+    fill("refList", refs.map((r) => row(link("ref", r.id), r.title, `${r.type} · ${count(all.filter((d) => d.ref === r.id).length, "page")}`)));
+    fill("docList", loose.map(pageRow));
+    $("looseHead").hidden = !loose.length; $("empty").hidden = !!(refs.length || all.length);
+  }
+  async function showRef() {
+    const mine = visit, r = ref;
+    let all; try { all = await TrainingDocs.list(); } catch (e) { problem(e, "Couldn't read your pages"); return; }
+    if (mine !== visit) return;
+    $("refTitle").textContent = r.title; $("addPage").href = link("new", r.id);
+    $("refFacts").replaceChildren(...[["Type", r.type], ["Author", r.author], ["Edition or year", r.edition], ["Where it's kept", r.kept], ["Notes", r.notes]].filter(([, v]) => v)
+      .flatMap(([k, v]) => { const t = document.createElement("dt"), d = document.createElement("dd"); t.textContent = k; d.textContent = v; return [t, d]; }));
+    const pages = all.filter((d) => d.ref === r.id).sort(TrainingDocs.byPage);
+    fill("pageList", pages.map(pageRow)); $("noPages").hidden = !!pages.length;
+  }
+  const FIELDS = { title: "rTitle", type: "rType", author: "rAuthor", edition: "rEdition", kept: "rKept", notes: "rNotes" };
+  $("rType").append(...TrainingDocs.TYPES.map((t) => new Option(t)));
+  function openForm(r) {
+    editing = r; $("refFormTitle").textContent = r ? "Edit reference" : "New reference"; $("refMsg").textContent = "";
+    for (const k in FIELDS) $(FIELDS[k]).value = r ? r[k] : k === "type" ? "Book" : "";
+    $("refForm").showModal();
+  }
+  $("newRef").onclick = () => openForm(null);
+  $("editRef").onclick = () => openForm(ref);
+  $("refFields").onsubmit = async (e) => {
+    e.preventDefault();
+    const was = editing, r = { id: was ? was.id : crypto.randomUUID(), created: was ? was.created : new Date().toISOString() };
+    for (const k in FIELDS) r[k] = $(FIELDS[k]).value.trim();
+    if (!r.title) { $("refMsg").textContent = "Give it a title first."; $("rTitle").focus(); return; }
+    try { await TrainingDocs.putRef(r); } catch (x) { $("refMsg").textContent = "Not saved: Chrome's storage is full or blocked."; return; }
+    $("refForm").close();
+    if (was) { ref = r; refresh(); } else location.hash = link("ref", r.id);
+  };
+  $("deleteRef").onclick = async () => {
+    const r = ref;
+    try { await TrainingDocs.removeRef(r.id); } catch (e) { problem(e, "Not deleted"); return; }
+    location.hash = "";
+    say("Reference deleted. Its pages are kept.", async () => { try { await TrainingDocs.putRef(r); } catch (e) { problem(e, "Not put back"); } refresh(); });
+  };
 
   // ---- New from photo ----
   PagePhoto.init((p) => { photos = p; $("readBox").hidden = !p.length; $("readBtn").textContent = p.length > 1 ? "Read both pages" : "Read this page"; }, (m) => { $("photoMsg").textContent = m; });
-  function busy(on) { $("readBtn").hidden = on; $("cancelBtn").hidden = !on; PagePhoto.lock(on); }
+  function busy(on) { $("readBtn").hidden = on; $("cancelBtn").hidden = !on; PagePhoto.lock(on); $("newRefPick").disabled = on; }
   $("readBtn").onclick = async () => {
-    const mine = reading = new AbortController(), todo = photos.slice(), both = todo.length > 1, saved = [];
+    const mine = reading = new AbortController(), todo = photos.slice(), into = $("newRefPick").value, both = todo.length > 1, saved = [];
     let msg = "", dropped = 0;
     busy(true);
     try {
@@ -58,7 +119,7 @@
         $("photoMsg").textContent = both ? `Reading the ${saved.length ? "right" : "left"} page. Each can take up to a minute.` : "Reading the page. This can take up to a minute.";
         const r = await Gemini.readPage(pic, mine.signal);
         // Saved at once as "Not checked", so nothing is lost if the app closes before you've been through it
-        const d = { id: crypto.randomUUID(), title: r.title, page: r.page, created: new Date().toISOString(), checked: false, items: r.items, photo: pic };
+        const d = { id: crypto.randomUUID(), title: r.title, page: r.page, ref: into, created: new Date().toISOString(), checked: false, items: r.items, photo: pic };
         if (mine.signal.aborted) throw new DOMException("Cancelled", "AbortError");
         try { await TrainingDocs.put(d); } catch (e) { throw new Error("The page was read, but it couldn't be saved. Free up some space on the phone, then try again."); }
         saved.push(d.id); dropped += r.dropped;
@@ -66,7 +127,7 @@
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
       const left = dropped ? `${dropped} incomplete or extra ${dropped === 1 ? "item was" : "items were"} left out.` : "";
       if (both || left) say([both ? "Both pages saved." : "", left].filter(Boolean).join(" "));
-      if (!mine.signal.aborted) location.replace(both ? "#" : "#doc=" + saved[0]);
+      if (!mine.signal.aborted) location.replace(!both ? link("doc", saved[0]) : into ? link("ref", into) : "#");
     } catch (e) {
       msg = e.name === "AbortError" ? "" : e.message;
       // The left page is already saved, so only the right one is left to try again
@@ -81,7 +142,7 @@
   function grow(t) { t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; }
   function showDoc() {
     const d = doc;
-    $("docTitle").value = d.title; $("docPageNo").value = d.page || ""; $("checkNote").hidden = d.checked;
+    $("docTitle").value = d.title; $("docPageNo").value = d.page || ""; $("checkNote").hidden = d.checked; pickRef($("docRef"), d.ref);
     $("items").replaceChildren(...d.items.map((it, n) => {
       const box = document.createElement("section"), head = document.createElement("div"), h = document.createElement("h2"), del = document.createElement("button");
       box.className = "card item"; head.className = "dhead"; h.textContent = String(n + 1);
@@ -103,6 +164,7 @@
   }
   $("docTitle").onchange = () => { doc.title = $("docTitle").value.trim() || "Untitled page"; $("docTitle").value = doc.title; keep(doc); };
   $("docPageNo").onchange = () => { doc.page = $("docPageNo").value.trim(); $("docPageNo").value = doc.page; keep(doc); };
+  $("docRef").onchange = () => { doc.ref = $("docRef").value; $("back").href = doc.ref ? link("ref", doc.ref) : "#"; keep(doc); };
   $("addItem").onclick = () => {
     doc.items.push({ point: "", question: "", answer: "" }); keep(doc); showDoc();
     $("items").lastElementChild.querySelector("textarea").focus();
@@ -112,13 +174,13 @@
     if (left >= 0) { say(`Item ${left + 1} needs a question and an answer. Fill it in or delete it.`); $("items").children[left].scrollIntoView({ block: "center" }); return; }
     if (!d.items.length) { say("Add at least one question first."); return; }
     const was = d.checked; d.checked = true;
-    try { await TrainingDocs.put(d); location.hash = ""; } catch (e) { d.checked = was; problem(e, "Not saved"); }
+    try { await TrainingDocs.put(d); location.hash = known(d.ref) ? link("ref", d.ref) : ""; } catch (e) { d.checked = was; problem(e, "Not saved"); }
   };
   $("deleteDoc").onclick = async () => {
     const d = doc;
     try { await TrainingDocs.remove(d.id); } catch (e) { problem(e, "Not deleted"); return; }
-    location.hash = "";
-    say("Document deleted.", async () => { await keep(d); if (!$("listPage").hidden) showList(); });
+    location.hash = known(d.ref) ? link("ref", d.ref) : "";
+    say("Page deleted.", async () => { await keep(d); refresh(); });
   };
   $("original").onclick = () => { photoUrl = URL.createObjectURL(doc.photo); $("bigPhoto").src = photoUrl; $("photoView").showModal(); };
   $("photoView").addEventListener("close", () => { $("bigPhoto").removeAttribute("src"); $("bigPhoto").classList.remove("big"); URL.revokeObjectURL(photoUrl); });
@@ -159,16 +221,16 @@
   $("restoreBtn").onclick = attempt(async () => {
     const f = await PhoneFiles.pickOpen(".json"); if (!f) return;
     const r = await TrainingDocs.restore(await f.file.text());
-    tell(`${r.added} added. ${r.skipped} already here, left as they were.`); if (!$("listPage").hidden) showList();
+    tell(`${count(r.refs, "reference")} and ${count(r.added, "page")} added. ${count(r.skipped, "page")} already here, left as they were.`); refresh();
   });
   $("deleteBtn").onclick = () => { $("deleteAsk").hidden = false; $("deleteNo").focus(); };
   $("deleteNo").onclick = () => { $("deleteAsk").hidden = true; };
   $("deleteYes").onclick = attempt(async () => {
     if (reading) reading.abort();
     await TrainingDocs.clear();
-    if (GeminiKey.set("") || Gemini.setModel("")) throw new Error("Your documents are deleted, but not the key: Chrome's storage is blocked. Check Chrome's site settings for this page.");
+    if (GeminiKey.set("") || Gemini.setModel("")) throw new Error("Your references and pages are deleted, but not the key: Chrome's storage is blocked. Check Chrome's site settings for this page.");
     $("toast").hidden = true; showSettings(); tell("Everything this app had saved is deleted.");
-    if (location.hash) location.hash = ""; else showList();
+    if (location.hash) location.hash = ""; else refresh();
   });
 
   addEventListener("hashchange", route);

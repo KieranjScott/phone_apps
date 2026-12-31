@@ -60,3 +60,8 @@ textarea { display: block; resize: none; overflow: hidden; }
 .sect[open] > summary::before { content: "▼"; font-size: 1.1rem; color: var(--open); -webkit-text-stroke: 2px #000; paint-order: stroke fill; transform: none; }
 .sect > .in { margin: 0 0 10px calc(var(--chev) / 2); padding-left: calc(var(--chev) / 2 + var(--gap)); border-left: 1px solid var(--line); }
 .in .ask { margin-top: 12px; }
+/* References */
+#listPage h2 { margin-top: 16px; font-size: 1rem; }
+select { width: 100%; } label > select { margin-top: 4px; font-weight: 400; }
+#refTitle { overflow-wrap: anywhere; }
+dl { margin: 0 0 12px; } dt { color: var(--muted); font-size: 0.85rem; } dd { margin: 0 0 6px; white-space: pre-line; overflow-wrap: anywhere; }

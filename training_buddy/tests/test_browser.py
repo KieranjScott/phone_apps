@@ -21,6 +21,48 @@ GOOD = {"candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": "
     {"point": "x", "question": "No answer here", "answer": ""},
     {"point": "Ice floats because it is less dense than liquid water. " * 4, "question": "Why does ice float?", "answer": EVIL}]})}]}}]}
 
+def upgrade(b):
+    """Storage made by version 1.4.0 (one store, database version 1) must open with its pages intact."""
+    ctx = b.new_context(); pg = ctx.new_page(); pg.goto(SITE + "training_buddy/security.html")
+    pg.evaluate("""() => new Promise((res, rej) => { const o = indexedDB.open('trainingBuddy', 1); o.onerror = rej; o.onupgradeneeded = () => o.result.createObjectStore('documents', { keyPath: 'id' });
+      o.onsuccess = () => { const t = o.result.transaction('documents', 'readwrite'); t.objectStore('documents').put({ id: 'old', title: 'Old page', page: '7', created: '2026-12-31T06:00:00.000Z', checked: true, items: [{ point: 'p', question: 'q', answer: 'a' }], photo: new Blob(['x'], { type: 'image/jpeg' }) });
+        t.oncomplete = () => { o.result.close(); res(); }; }; })""")
+    pg.goto(SITE + "training_buddy/"); expect(pg.locator("#docList li")).to_contain_text("Page 7 · 1 question")
+    pg.click("#docList a"); expect(pg.locator("#docTitle")).to_have_value("Old page"); assert pg.evaluate("TrainingDocs.refs()") == []
+    ctx.close()
+
+def references(pg, tmp, docs, shot, fits):
+    """Pages kept under a reference. Starts with one page that has none, as saved by version 1.4.0."""
+    refs = lambda: pg.evaluate("TrainingDocs.refs()")
+    pg.evaluate("TrainingDocs.list().then(l => { delete l[0].ref; return TrainingDocs.put(l[0]); })"); pg.reload(); pg.wait_for_selector("#docList li")
+    assert pg.locator("#looseHead").is_visible() and not pg.locator("#refList").is_visible()
+    pg.click("#newRef"); pg.click("#refFields [type=submit]"); assert "title first" in pg.locator("#refMsg").inner_text() and refs() == []
+    pg.fill("#rTitle", "How to Brew " + EVIL); pg.fill("#rAuthor", "John Palmer"); pg.fill("#rKept", "Garage shelf"); shot("ref_form"); pg.click("#refFields [type=submit]")
+    pg.wait_for_selector("#refPage:not([hidden])"); assert pg.locator("#refTitle").inner_text() == "How to Brew " + EVIL and pg.locator("#noPages").is_visible() and pg.locator("#refFacts dt").count() == 3
+    rid = refs()[0]["id"]
+    # Add a page is already set to this reference
+    pg.click("#addPage"); pg.wait_for_selector("#newPage:not([hidden])")
+    with pg.expect_file_chooser() as fc: pg.click("#pickBtn")
+    fc.value.set_files(str(tmp / "page.png")); pg.wait_for_selector("#still:not([hidden])"); pg.click("#cropBtn"); pg.wait_for_selector("#readBtn:visible"); assert pg.locator("#newRefPick").input_value() == rid and fits(); shot("read_ref")
+    pg.evaluate("k => localStorage.setItem('trainingBuddy.geminiKey', k)", KEY)
+    pg.click("#readBtn"); pg.wait_for_selector("#docPage:not([hidden])"); assert pg.locator("#docRef").input_value() == rid
+    pg.click("#back"); pg.wait_for_selector("#pageList li"); assert pg.locator("#pageList li").count() == 1
+    # Move the loose page in, then check the page order
+    pg.click("#back"); pg.wait_for_selector("#docList li"); shot("home_refs"); assert "Book · 1 page" in pg.locator("#refList li").inner_text()
+    pg.click("#docList a"); pg.wait_for_selector("#docPage:not([hidden])"); pg.select_option("#docRef", rid); pg.fill("#docPageNo", "9"); pg.press("#docPageNo", "Tab"); pg.click("#back")
+    expect(pg.locator("#pageList li")).to_have_count(2); assert "Page 9 " in pg.locator("#pageList li").first.inner_text() and fits(); shot("ref_page")
+    order = pg.evaluate("['', '10', 'xii', '9', 'A-1', 'iv', 'ix', '100'].map((page, i) => ({ page, created: String(i) })).sort(TrainingDocs.byPage).map(d => d.page)"); assert order == ["iv", "ix", "xii", "9", "10", "100", "A-1", ""], order
+    # Editing keeps the pages, deleting keeps them too, and Undo puts it all back
+    pg.click("#editRef"); assert pg.locator("#rAuthor").input_value() == "John Palmer"; pg.fill("#rTitle", "How to Brew"); pg.click("#refFields [type=submit]"); expect(pg.locator("#refTitle")).to_have_text("How to Brew"); assert refs()[0]["id"] == rid
+    pg.click("#deleteRef"); expect(pg.locator("#docList li")).to_have_count(2); assert refs() == []
+    pg.click("#undo"); expect(pg.locator("#refList li")).to_have_count(1); assert "2 pages" in pg.locator("#refList li").inner_text() and not pg.locator("#docList").is_visible()
+    # A backup brings references back with their pages; a damaged one changes nothing
+    saved = json.loads(pg.evaluate("TrainingDocs.backup()")); assert saved["version"] == 2 and len(saved["references"]) == 1 and KEY not in json.dumps(saved)
+    pg.evaluate("TrainingDocs.clear()"); bad = json.loads(json.dumps(saved)); bad["references"][0]["type"] = "Evil"
+    assert "damaged" in pg.evaluate("t => TrainingDocs.restore(t).then(() => 'ok', e => e.message)", json.dumps(bad)) and docs() == []
+    assert pg.evaluate("t => TrainingDocs.restore(t)", json.dumps(saved)) == {"refs": 1, "added": 2, "skipped": 0} and [d["ref"] for d in docs()] == [rid, rid]
+    pg.evaluate("TrainingDocs.clear()"); pg.goto(SITE + "training_buddy/"); pg.reload(); pg.wait_for_selector("#empty:not([hidden])")
+
 def spread(b, pg, tmp, sent, reply, docs, shot, fits):
     """An open book photographed at an angle: straightened, split down the fold, read as two pages."""
     pic = tmp / "book.png"; big = b.new_page(viewport={"width": 1600, "height": 1200})
@@ -83,7 +125,7 @@ def features(b, tmp, scheme, width):
     ctx.route(GOOGLE + "**", google)
     shot = lambda n: SHOTS and pg.screenshot(path=str(SHOTS / f"{n}_{scheme}_{width}.png"))
     fits = lambda: pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    docs = lambda: pg.evaluate("TrainingDocs.list().then(l => l.map(d => ({title: d.title, page: d.page, checked: d.checked, items: d.items, photo: d.photo.size, type: d.photo.type})))")
+    docs = lambda: pg.evaluate("TrainingDocs.list().then(l => l.map(d => ({title: d.title, page: d.page, ref: d.ref, checked: d.checked, items: d.items, photo: d.photo.size, type: d.photo.type})))")
     msg = pg.locator("#photoMsg")
     pg.goto(SITE + "training_buddy/"); pg.wait_for_selector("#empty"); shot("list_empty")
     pg.add_init_script("delete window.showDirectoryPicker; delete window.showSaveFilePicker; delete window.showOpenFilePicker"); pg.reload()
@@ -140,18 +182,19 @@ def features(b, tmp, scheme, width):
     def restore(path, want):
         with pg.expect_file_chooser() as fc: pg.click("#restoreBtn")
         fc.value.set_files(str(path)); expect(pg.locator("#setMsg")).to_contain_text(want)
-    restore(f, "0 added. 1 already here"); broken = tmp / "broken.json"; broken.write_text(f.read_text().replace("data:image/jpeg", "data:text/html")); restore(broken, "is damaged")
+    restore(f, "0 references and 0 pages added. 1 page already here"); broken = tmp / "broken.json"; broken.write_text(f.read_text().replace("data:image/jpeg", "data:text/html")); restore(broken, "is damaged")
     shot("settings_open"); pg.click("#settings [data-close]")
     pg.click("#docList a"); pg.click("#deleteDoc"); pg.wait_for_selector("#empty:not([hidden])"); assert docs() == []; pg.click("#undo"); pg.wait_for_selector("#docList li")
     settings(3); pg.click("#deleteBtn"); shot("delete_ask"); pg.click("#deleteYes"); expect(pg.locator("#setMsg")).to_contain_text("is deleted")
     assert docs() == [] and pg.evaluate("localStorage.getItem('trainingBuddy.geminiKey')") is None
-    pg.click("#settings [data-close]"); settings(1); restore(f, "1 added"); assert docs()[0]["items"][0]["answer"] == "100 degrees C" and docs()[0]["photo"] == d["photo"]
+    pg.click("#settings [data-close]"); settings(1); restore(f, "0 references and 1 page added"); assert docs()[0]["items"][0]["answer"] == "100 degrees C" and docs()[0]["photo"] == d["photo"]
     pg.click("#settings [data-close]")
     # Camera (Chrome's pretend one): take, retake goes back to the camera, leaving the page turns it off
     pg.click("text=New from photo"); pg.click("#camBtn"); pg.wait_for_selector("#shutter:not([hidden])"); expect(pg.locator("#video")).not_to_have_js_property("videoWidth", 0); shot("camera")
     pg.click("#shutter"); pg.wait_for_selector("#still:not([hidden])"); assert pg.locator("#cropBtn").is_visible(); assert pg.evaluate("video.srcObject === null")
     pg.click("#cropRetake"); pg.wait_for_selector("#shutter:not([hidden])"); pg.evaluate("window.t = video.srcObject.getTracks()[0]")
     pg.click("#back"); pg.wait_for_selector("#listPage:not([hidden])"); assert pg.evaluate("t.readyState") == "ended"
+    references(pg, tmp, docs, shot, fits)
     spread(b, pg, tmp, sent, reply, docs, shot, fits)
     # Chrome itself blocks every other outside address
     assert pg.evaluate("fetch('https://example.com/').then(() => 'let through', () => 'blocked')") == "blocked"
@@ -160,6 +203,7 @@ def features(b, tmp, scheme, width):
 
 with sync_playwright() as p:
     b = p.chromium.launch(channel="chrome", args=["--no-sandbox", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"])
+    upgrade(b)
     for look in (("light", 360), ("dark", 412)):
         with tempfile.TemporaryDirectory() as t: features(b, pathlib.Path(t), *look)
     for scheme in ("light", "dark"):

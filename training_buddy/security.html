@@ -39,10 +39,11 @@
   <section class="card" id="data"><h2>3. What data is kept, and where</h2>
     <p>Everything is in Chrome's storage on the phone. The app doesn't encrypt it, and relies on the phone's own lock.</p>
     <ul>
-      <li><b>Training documents</b> (database <code>trainingBuddy</code>): titles, questions, answers, key points page numbers and the cropped picture of each page. The rest of the photo isn't kept. Pages are redrawn when cropped, which removes hidden details such as where the photo was taken.</li>
+      <li><b>References</b> (database <code>trainingBuddy</code>): title, type, author, edition, where the original is kept, and notes. These are never sent anywhere.</li>
+      <li><b>Pages</b> (the same database): titles, questions, answers, key points page numbers and the cropped picture of each page. The rest of the photo isn't kept. Pages are redrawn when cropped, which removes hidden details such as where the photo was taken.</li>
       <li><b>The owner's own Gemini API key</b> (<code>trainingBuddy.geminiKey</code>): never in the code, the public repository, an export or a backup. The box hides it, and only its last four characters are shown.</li>
       <li><b>The Gemini model name</b> (<code>trainingBuddy.model</code>), the last flash setting, and the save folder shared with the other phone apps.</li>
-      <li><b>Files the owner saves:</b> a settings file with the model name only, and a backup with the documents and their photos.</li>
+      <li><b>Files the owner saves:</b> a settings file with the model name only, and a backup with the references, pages and their pictures.</li>
       <li><b>Who can read it:</b> Chrome shares storage between pages on the same site, so the other phone apps served from this address could technically read it. They are all in the same repository, and none of them does.</li>
       <li><b>Removing it:</b> Delete my data in Settings, or clear Chrome's site data. Saved files, and anything already sent to Google, are not affected.</li>
     </ul></section>

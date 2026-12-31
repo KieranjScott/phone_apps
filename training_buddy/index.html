@@ -23,8 +23,19 @@
 <main>
   <div id="listPage">
     <a class="btn primary wide" href="#new">New from photo</a>
-    <p class="muted" id="empty" hidden>Photograph a page you want to learn, and it becomes questions and answers.</p>
+    <button type="button" class="wide" id="newRef">New reference</button>
+    <p class="muted" id="empty" hidden>A reference is where your pages come from, such as a book. Add one, then photograph its pages to turn them into questions and answers.</p>
+    <ul class="list" id="refList" hidden></ul>
+    <h2 id="looseHead" hidden>Pages with no reference</h2>
     <ul class="list" id="docList" hidden></ul>
+  </div>
+
+  <div id="refPage" hidden>
+    <section class="card"><h2 id="refTitle"></h2><dl id="refFacts"></dl>
+      <div class="row"><button type="button" id="editRef">Edit</button><button type="button" id="deleteRef">Delete reference</button></div></section>
+    <a class="btn primary wide" id="addPage">Add a page</a>
+    <p class="muted" id="noPages" hidden>No pages yet.</p>
+    <ul class="list" id="pageList" hidden></ul>
   </div>
 
   <div id="newPage" hidden>
@@ -48,6 +59,7 @@
       <div class="row gap"><button type="button" id="cropRetake">Retake</button><button type="button" class="primary" id="cropBtn">Crop</button></div>
     </div>
     <div id="readBox" hidden>
+    <label>Reference<select id="newRefPick"></select></label>
     <p class="warn">No work or private pages. The photo goes to Google, which can use it, and people there may read it.</p>
     <button type="button" class="primary wide" id="readBtn">Read this page</button>
     <button type="button" class="wide" id="cancelBtn" hidden>Cancel</button>
@@ -58,8 +70,9 @@
   <div id="docPage" hidden>
     <p class="warn" id="checkNote">Check each answer against the original, then tap Save. Gemini can get things wrong.</p>
     <label>Title<input type="text" id="docTitle" maxlength="120"></label>
+    <label>Reference<select id="docRef"></select></label>
     <label>Page number<input type="text" id="docPageNo" maxlength="12" autocomplete="off" placeholder="None found"></label>
-    <div class="row gap"><button type="button" id="original">View original</button><button type="button" id="deleteDoc">Delete document</button></div>
+    <div class="row gap"><button type="button" id="original">View original</button><button type="button" id="deleteDoc">Delete page</button></div>
     <div id="items"></div>
     <button type="button" class="wide" id="addItem">Add a question</button>
     <button type="button" class="primary wide" id="saveDoc">Save</button>
@@ -67,6 +80,20 @@
 </main>
 
 <div id="toast" role="status" hidden><span id="toastText"></span><button type="button" id="undo">Undo</button></div>
+
+<dialog id="refForm" aria-labelledby="refFormTitle">
+  <form id="refFields" novalidate>
+    <div class="dhead"><h2 id="refFormTitle">New reference</h2><button type="button" data-close>Cancel</button></div>
+    <label>Title<input type="text" id="rTitle" maxlength="200" autocomplete="off"></label>
+    <label>Type<select id="rType"></select></label>
+    <label>Author<input type="text" id="rAuthor" maxlength="300" autocomplete="off"></label>
+    <label>Edition or year<input type="text" id="rEdition" maxlength="300" autocomplete="off"></label>
+    <label>Where it's kept<input type="text" id="rKept" maxlength="300" autocomplete="off" placeholder="shelf, folder or web address"></label>
+    <label>Notes<textarea id="rNotes" rows="3" maxlength="5000"></textarea></label>
+    <p id="refMsg" role="status"></p>
+    <button type="submit" class="primary wide">Save</button>
+  </form>
+</dialog>
 
 <dialog id="photoView" aria-label="Original photo">
   <div class="dhead"><h2>Original</h2><button type="button" data-close>Close</button></div>
@@ -76,17 +103,18 @@
 <dialog id="help" aria-labelledby="helpTitle">
   <div class="dhead"><h2 id="helpTitle">Help</h2><button type="button" data-close>Close</button></div>
   <ul>
+    <li><b>References</b>: a reference is where pages come from, such as a book. Add one with <b>New reference</b>, open it, then tap <b>Add a page</b>. Pages are listed in page number order. To move a page, open it and change its reference.</li>
     <li><b>New from photo</b>: take a photo of a page with <b>Start camera</b>, or pick one with <b>Use a photo</b>. Use good light, and tap the camera picture to focus.</li>
     <li><b>Crop</b>: drag the four corners onto the page's corners. A magnified view shows what's under your finger, and moving slowly gives finer control. The page is cut out and straightened. It can't flatten a curved page, so press the book open.</li>
     <li><b>Two pages</b>: for an open book. Drag the two middle points onto the fold, and it becomes a left and a right page, each saved separately. <b>Rotate</b> turns a sideways photo. <b>Adjust</b> goes back to the corners.</li>
     <li><b>Retake</b> goes back to whichever you used last.</li>
     <li><b>Read this page</b> sends the cropped page to Google's Gemini, which writes the questions and answers. Nothing is sent until you tap it. It needs your key in Settings.</li>
     <li><b>What not to photograph</b>: work, private or personal pages. On the free service Google can use what you send to improve its products, and people there may read it.</li>
-    <li><b>Checking</b>: compare each question, answer and key point with the original and correct anything that's wrong. A change is kept when you leave the box. <b>Save</b> marks the document as checked.</li>
+    <li><b>Checking</b>: compare each question, answer and key point with the original and correct anything that's wrong. A change is kept when you leave the box. <b>Save</b> marks the page as checked.</li>
     <li><b>Page number</b>: Gemini fills this in if it can see one printed on the page. Check it, or type it yourself.</li>
     <li><b>View original</b> shows the cropped page. The rest of the photo isn't kept. Tap it to make it bigger or smaller.</li>
-    <li><b>Delete</b> happens straight away. <b>Undo</b> shows for a few seconds.</li>
-    <li><b>Back up</b>, in Settings: documents are kept only in Chrome on this phone, so clearing Chrome's site data deletes them. Save a backup file now and then. Restoring adds what's missing and never replaces a document that's already here.</li>
+    <li><b>Delete</b> happens straight away. <b>Undo</b> shows for a few seconds. Deleting a reference keeps its pages, under Pages with no reference.</li>
+    <li><b>Back up</b>, in Settings: references and pages are kept only in Chrome on this phone, so clearing Chrome's site data deletes them. Save a backup file now and then. Restoring adds what's missing and never replaces anything that's already here.</li>
     <li><b>Gemini model</b>, in Settings: leave this alone unless Google stops offering the model.</li>
     <li><b>Version</b>, under the title and at the bottom: tap it to see what changed last.</li>
   </ul>
@@ -103,7 +131,7 @@
     <input type="text" id="geminiModel" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="modelState">
     <p class="muted" id="modelState" role="status"></p>
   </div></details>
-  <details class="sect"><summary>Training documents</summary><div class="in">
+  <details class="sect"><summary>References and pages</summary><div class="in">
     <div class="row"><button type="button" id="backupBtn">Back up</button><button type="button" id="restoreBtn">Restore</button></div>
   </div></details>
   <details class="sect"><summary>Settings file</summary><div class="in">
@@ -114,7 +142,7 @@
     <p><a href="security.html">Security self-assessment by Claude.ai</a></p>
     <button type="button" id="deleteBtn">Delete my data</button>
     <div class="ask" id="deleteAsk" hidden>
-      <p>Delete every training document, its photo and your Gemini key from this phone? This can't be undone.</p>
+      <p>Delete every reference, every page and its picture, and your Gemini key from this phone? This can't be undone.</p>
       <div class="row"><button type="button" id="backupFirst">Back up first</button><button type="button" id="deleteYes">Delete</button><button type="button" id="deleteNo">Cancel</button></div>
     </div>
   </div></details>
