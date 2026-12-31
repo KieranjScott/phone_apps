@@ -374,9 +374,9 @@
   }
 
   // ---------- Playing a song ----------
-  let checked = false, finishing = false, farthest = 0, started = false, sinceNew = 0, secs = 0, checkTries = 0;
+  let checked = false, finishing = false, farthest = 0, started = false, secs = 0, checkTries = 0;
   function newVideo(id) {
-    vid = id; checked = false; finishing = false; farthest = 0; started = false; sinceNew = 0; checkTries = 0;
+    vid = id; checked = false; finishing = false; farthest = 0; started = false; checkTries = 0;
     const t = document.getElementById("gm-tap"); if (t) t.remove();
   }
   document.addEventListener("seeking", function (e) {   // no skipping ahead to end the song early
@@ -443,14 +443,13 @@
     const now = Date.now(), gap = Math.min(2, (now - lastTick) / 1000); lastTick = now;
     if (!V.setup || leaving || !vid || GM.pageKind(location.href).kind !== "watch") return;
     const v = mainVideo(), ad = adPlaying();
-    sinceNew += gap;
     if (!v) return;
     const playing = !v.paused && !v.ended && v.readyState > 2;
     if (!checked && checkTries >= 0) {
       const i = playerInfo(); checkTries++;
       const d = i && i.id === vid ? i : checkTries > 32 && !ad && v.duration > 0 ? infoFromPage(v) : null;
       if (d && (d.secs || d.live)) {
-        checked = true; started = false; farthest = 0; sinceNew = 0;   // the right video is loaded: start counting now
+        checked = true; started = false; farthest = 0;   // the right video is loaded: start counting now
         const r = await send({ m: "details", v: d, candidates: candidates() });
         if (r.go) { leaving = true; v.pause(); return; }
         if (r.play || r.skipped) { v.pause(); next(r); return; }
@@ -470,10 +469,7 @@
         if ((V.st && V.st.n > 0) || brightSecs >= V.set.gameDelay) setDim(true);
       } else setDim(false);
     } else {
-      stillThere();
-      if (!started && sinceNew > 5 && !document.getElementById("gm-tap")) {   // Firefox wouldn't let it start by itself
-        root.append(h("button", { id: "gm-tap", type: "button", text: "Tap to play", on: { click: function () { v.play().catch(function () { }); } } }));
-      }
+      stillThere();   // if Firefox won't let a song start by itself, YouTube's own play button starts it
     }
     if (checked && started && isFinite(v.duration) && v.duration > 1 && v.currentTime >= v.duration - 0.6) finish();
   }

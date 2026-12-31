@@ -3,7 +3,7 @@
 Music on YouTube from the phone, without the endless scrolling. A Firefox add-on, for Firefox on Android (and on a computer).
 Everything it stores stays on the phone, it makes no outside connections and it uses no outside code.
 
-**Version 0.10.0** adds votes, searching within your own songs and a slider for what autoplay picks, and lets whole albums past the longest video limit, as a PIN setting. Version 0.9.0 lights up a message when a dark screen is touched: that it's dark, for how much longer, and a slider to the PIN.
+**Version 0.10.1** drops the large "Tap to play" button; YouTube's own play button starts a song that doesn't start by itself. Version 0.10.0 adds votes, searching within your own songs and a slider for what autoplay picks, and lets whole albums past the longest video limit, as a PIN setting. Version 0.9.0 lights up a message when a dark screen is touched: that it's dark, for how much longer, and a slider to the PIN.
 Version 0.8.1 closes the settings as soon as a style is tapped; it was installed on 27 December 2026. Version 0.8.0 was installed on the phone on 27 December 2026, the first
 one signed automatically. It changes user from the main screen, with a password for each person,
 makes the settings icons small and plain like the other phone apps, and turns the Classic theme into YouTube style, and fits screens as narrow as 270 (a phone with its display
@@ -95,7 +95,7 @@ whenever a push to `main` changes `extension/manifest.json`, so raise the versio
    it → allow it to **access browser tabs** (needed for YouTube only and for closing
    private tabs) and **access your location** (needed for the saved places).
 5. Settings → Extensions → Good Music → switch on **Run in private browsing**. Without it, private tabs can't be closed.
-6. Settings → Site permissions → Autoplay → **Allow audio and video**. Without it, songs may need a tap to start.
+6. Settings → Site permissions → Autoplay → **Allow audio and video**. Without it, songs may need a tap on YouTube's own play button to start.
 7. Open YouTube. Good Music asks for the names and a PIN. Write the PIN down: if it's forgotten, the add-on has to be removed, and
    that deletes the playlists and everything else.
 
