@@ -1,5 +1,5 @@
 {
-  "version": "1.4.15",
-  "summary": "Training Buddy entry now mentions the saved Gemini API key",
-  "built": "2026-12-31 13:31"
+  "version": "1.4.16",
+  "summary": "Training Buddy entry now covers sending photos to Google's Gemini",
+  "built": "2026-12-31 19:11"
 }

@@ -1,5 +1,5 @@
 // Training Buddy: keeps the owner's Gemini API key in Chrome's storage on this phone.
-// The key is never written into the code, never exported and, for now, never sent anywhere.
+// The key is never written into the code, never exported, and sent only to Google's Gemini service (see gemini.js).
 (function () {
   "use strict";
   const KEY = "trainingBuddy.geminiKey";

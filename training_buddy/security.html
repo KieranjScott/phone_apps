@@ -35,20 +35,36 @@
   <section class="card" id="code"><h2>1. Where the code is kept</h2>
     <p>In the public GitHub repository <code>KieranjScott/phone_apps</code>, folder <code>training_buddy</code>. GitHub Pages serves those same files to Chrome over HTTPS. There is no build step and no server-side code.</p></section>
   <section class="card" id="source"><h2>2. Language and where the code comes from</h2>
-    <p>HTML, CSS and JavaScript, written for this project by Claude at the owner's direction. It also uses two of the repository's own shared files, <code>github_styles.css</code> and <code>version.js</code>. No outside code or libraries.</p></section>
+    <p>HTML, CSS and JavaScript, written for this project by Claude at the owner's direction. It also uses the repository's own shared files <code>github_styles.css</code>, <code>version.js</code>, <code>files.js</code> and <code>camera.js</code>. No outside code or libraries.</p></section>
   <section class="card" id="data"><h2>3. What data is kept, and where</h2>
-    <p>One thing: the owner's own Gemini API key, if he pastes it into Settings.</p>
+    <p>Everything is in Chrome's storage on the phone. The app doesn't encrypt it, and relies on the phone's own lock.</p>
     <ul>
-      <li><b>Where:</b> Chrome's storage on the phone (<code>trainingBuddy.geminiKey</code>). It is not encrypted by the app, which relies on the phone's own lock.</li>
-      <li><b>Never:</b> in the code, the public repository or an export. The box hides it, and only its last four characters are shown.</li>
+      <li><b>Training documents</b> (database <code>trainingBuddy</code>): titles, questions, answers, key points and the photo of each page. Photos are redrawn before use, which removes hidden details such as the location they were taken.</li>
+      <li><b>The owner's own Gemini API key</b> (<code>trainingBuddy.geminiKey</code>): never in the code, the public repository, an export or a backup. The box hides it, and only its last four characters are shown.</li>
+      <li><b>The Gemini model name</b> (<code>trainingBuddy.model</code>), the last flash setting, and the save folder shared with the other phone apps.</li>
+      <li><b>Files the owner saves:</b> a settings file with the model name only, and a backup with the documents and their photos.</li>
       <li><b>Who can read it:</b> Chrome shares storage between pages on the same site, so the other phone apps served from this address could technically read it. They are all in the same repository, and none of them does.</li>
-      <li><b>Removing it:</b> empty the box, use Delete my data, or clear Chrome's site data.</li>
+      <li><b>Removing it:</b> Delete my data in Settings, or clear Chrome's site data. Saved files, and anything already sent to Google, are not affected.</li>
     </ul></section>
   <section class="card" id="network"><h2>4. Outside connections</h2>
-    <p>None. The Gemini API key is stored but not sent anywhere, because Chrome still blocks this page from reaching Google. Settings has an ordinary link to Google AI Studio, which opens in its own tab only when tapped and is given nothing from this app. The page connects only to its own site, to load its files and to check <code>version.json</code> for a newer version. This content security policy makes Chrome block anything else, including scripts written inside the page:</p>
-    <pre>default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'</pre></section>
+    <p>One: Google's Gemini API, at <code>https://generativelanguage.googleapis.com</code>.</p>
+    <ul>
+      <li><b>When:</b> only when the owner taps Read this page. One tap sends one photo.</li>
+      <li><b>What is sent:</b> the photo, fixed instructions and the API key, over HTTPS. The key goes in a request header, not in the address.</li>
+      <li><b>What comes back:</b> text only, shown as plain text. It is never run as code, its length is limited, and incomplete items are left out.</li>
+      <li><b>Risk:</b> on the free service, Google can use what is sent to improve its products and human reviewers may read it. The app warns beside the button not to send work or private pages, but it can't check what is in a photo.</li>
+    </ul>
+    <p>Settings also has an ordinary link to Google AI Studio, which opens in its own tab only when tapped and is given nothing from this app. Otherwise the page connects only to its own site. This content security policy makes Chrome block anything else, including scripts written inside the page:</p>
+    <pre>default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://generativelanguage.googleapis.com; font-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'</pre></section>
   <section class="card" id="approvals"><h2>5. Approval records</h2>
-    <p>None yet. Connecting to the Gemini API will need the owner's approval, recorded here before it is switched on.</p></section>
+    <h2>Connecting to Google's Gemini API</h2>
+    <ul>
+      <li><b>Approved by:</b> Kieran Scott, the owner.</li>
+      <li><b>First approval:</b> 31 December 2026.</li>
+      <li><b>Second approval:</b> 31 December 2026.</li>
+      <li><b>Purpose:</b> to turn photos of study pages into questions and answers.</li>
+      <li><b>Conditions:</b> only photos the owner chooses to send, only when he taps the button, and no work or private pages. Any other use of Gemini, such as marking answers, needs its own approval.</li>
+    </ul></section>
 </main>
 <script src="app_version.js"></script>
 <script src="../version.js"></script>

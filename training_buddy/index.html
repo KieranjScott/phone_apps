@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!-- Security: Chrome blocks this page from loading or connecting to anything outside this site, and from running scripts written inside the page. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<!-- Security: Chrome blocks this page from connecting to anything outside this site except Google's Gemini service (approval record in security.html), and from running scripts written inside the page. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://generativelanguage.googleapis.com; font-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Training Buddy</title>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)">
@@ -15,51 +15,104 @@
 </head>
 <body>
 <header class="topbar">
-  <a href="../" class="back">‹ Home</a>
-  <h1>Training Buddy</h1>
+  <a href="../" class="back" id="back">‹ Home</a>
+  <h1 id="title">Training Buddy</h1>
   <span class="topbtns"><button type="button" class="icon" id="setBtn" aria-haspopup="dialog" aria-label="Settings">⚙</button><button type="button" class="icon help" id="helpBtn" aria-haspopup="dialog" aria-label="Help">?</button></span>
 </header>
 
 <main>
-  <section class="card">
-    <h2>Nothing here yet</h2>
-    <p class="muted">This is the starting layout. The first training feature goes here.</p>
-  </section>
+  <div id="listPage">
+    <a class="btn primary wide" href="#new">New from photo</a>
+    <p class="muted" id="empty" hidden>Photograph a page you want to learn, and it becomes questions and answers.</p>
+    <ul class="list" id="docList" hidden></ul>
+  </div>
+
+  <div id="newPage" hidden>
+    <div id="photoBox">
+      <video id="video" playsinline muted hidden></video>
+      <img id="still" alt="Your photo of the page" hidden>
+      <div id="startBtns"><button type="button" id="camBtn">Start camera</button><button type="button" id="pickBtn">Use a photo</button></div>
+      <button type="button" id="retake" hidden>Retake</button>
+      <button type="button" id="torch" aria-pressed="false" hidden>Flash</button>
+      <button type="button" id="shutter" aria-label="Take photo" hidden></button>
+    </div>
+    <input type="file" id="pick" accept="image/*" hidden>
+    <p class="warn">No work or private pages. The photo goes to Google, which can use it, and people there may read it.</p>
+    <button type="button" class="primary wide" id="readBtn" disabled>Read this page</button>
+    <button type="button" class="wide" id="cancelBtn" hidden>Cancel</button>
+    <p id="photoMsg" role="status"></p>
+  </div>
+
+  <div id="docPage" hidden>
+    <p class="warn" id="checkNote">Check each answer against the original, then tap Save. Gemini can get things wrong.</p>
+    <label>Title<input type="text" id="docTitle" maxlength="120"></label>
+    <div class="row gap"><button type="button" id="original">View original</button><button type="button" id="deleteDoc">Delete document</button></div>
+    <div id="items"></div>
+    <button type="button" class="wide" id="addItem">Add a question</button>
+    <button type="button" class="primary wide" id="saveDoc">Save</button>
+  </div>
 </main>
+
+<div id="toast" role="status" hidden><span id="toastText"></span><button type="button" id="undo">Undo</button></div>
+
+<dialog id="photoView" aria-label="Original photo">
+  <div class="dhead"><h2>Original</h2><button type="button" data-close>Close</button></div>
+  <div class="scroll"><img id="bigPhoto" alt="Original photo of the page"></div>
+</dialog>
 
 <dialog id="help" aria-labelledby="helpTitle">
   <div class="dhead"><h2 id="helpTitle">Help</h2><button type="button" data-close>Close</button></div>
   <ul>
-    <li><b>‹ Home</b> goes back to all your phone apps.</li>
-    <li><b>⚙</b> opens this app's settings.</li>
-    <li><b>Gemini API key</b>, in Settings: paste your free key from Google AI Studio. It saves when you press Enter or leave the box, and it's only kept in Chrome on this phone. To remove it, empty the box. Nothing uses it yet: the app can't connect to Gemini until that part is built.</li>
-    <li><b>Delete my data</b>, in Settings: removes everything this app has saved, which is only the key so far. Keep your own copy of the key in Google Password Manager.</li>
+    <li><b>New from photo</b>: take a photo of a page with <b>Start camera</b>, or pick one with <b>Use a photo</b>. Fill the square with the page, in good light. Tap the picture to focus.</li>
+    <li><b>Retake</b> goes back to whichever you used last.</li>
+    <li><b>Read this page</b> sends the photo to Google's Gemini, which writes the questions and answers. Nothing is sent until you tap it. It needs your key in Settings.</li>
+    <li><b>What not to photograph</b>: work, private or personal pages. On the free service Google can use what you send to improve its products, and people there may read it.</li>
+    <li><b>Checking</b>: compare each question, answer and key point with the original and correct anything that's wrong. A change is kept when you leave the box. <b>Save</b> marks the document as checked.</li>
+    <li><b>View original</b> shows your photo. Tap it to make it bigger or smaller.</li>
+    <li><b>Delete</b> happens straight away. <b>Undo</b> shows for a few seconds.</li>
+    <li><b>Back up</b>, in Settings: documents are kept only in Chrome on this phone, so clearing Chrome's site data deletes them. Save a backup file now and then. Restoring adds what's missing and never replaces a document that's already here.</li>
+    <li><b>Gemini model</b>, in Settings: leave this alone unless Google stops offering the model.</li>
     <li><b>Version</b>, under the title and at the bottom: tap it to see what changed last.</li>
   </ul>
 </dialog>
 
 <dialog id="settings" aria-labelledby="setTitle">
   <div class="dhead"><h2 id="setTitle">Settings</h2><button type="button" data-close>Close</button></div>
-  <label for="geminiKey"><b>Gemini API key</b></label>
-  <input type="password" id="geminiKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="paste your key" aria-describedby="geminiState">
-  <p class="muted" id="geminiState" role="status"></p>
-  <p><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Get a free key from Google AI Studio</a></p>
-  <p class="muted">Export and Import are off because there are no settings to export yet. The key is never exported.</p>
-  <div class="row">
-    <button type="button" id="exportBtn" disabled>Export</button>
-    <button type="button" id="importBtn" disabled>Import</button>
-    <button type="button" id="deleteBtn" disabled>Delete my data</button>
-  </div>
-  <div class="ask" id="deleteAsk" hidden>
-    <p>Delete the saved Gemini API key from this phone? It can't be backed up or undone here, so keep your own copy first.</p>
-    <div class="row"><button type="button" id="deleteYes">Delete</button> <button type="button" id="deleteNo">Cancel</button></div>
-  </div>
-  <p><a href="security.html">Security self-assessment by Claude.ai</a></p>
+  <details class="sect"><summary>Gemini</summary><div class="in">
+    <label for="geminiKey">API key</label>
+    <input type="password" id="geminiKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="paste your key" aria-describedby="geminiState">
+    <p class="muted" id="geminiState" role="status"></p>
+    <p><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Get a free key from Google AI Studio</a></p>
+    <label for="geminiModel">Model</label>
+    <input type="text" id="geminiModel" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="modelState">
+    <p class="muted" id="modelState" role="status"></p>
+  </div></details>
+  <details class="sect"><summary>Training documents</summary><div class="in">
+    <div class="row"><button type="button" id="backupBtn">Back up</button><button type="button" id="restoreBtn">Restore</button></div>
+  </div></details>
+  <details class="sect"><summary>Settings file</summary><div class="in">
+    <p class="muted">Your key is never exported.</p>
+    <div class="row"><button type="button" id="exportBtn">Export</button><button type="button" id="importBtn">Import</button></div>
+  </div></details>
+  <details class="sect"><summary>Security and my data</summary><div class="in">
+    <p><a href="security.html">Security self-assessment by Claude.ai</a></p>
+    <button type="button" id="deleteBtn">Delete my data</button>
+    <div class="ask" id="deleteAsk" hidden>
+      <p>Delete every training document, its photo and your Gemini key from this phone? This can't be undone.</p>
+      <div class="row"><button type="button" id="backupFirst">Back up first</button><button type="button" id="deleteYes">Delete</button><button type="button" id="deleteNo">Cancel</button></div>
+    </div>
+  </div></details>
+  <p id="setMsg" role="status"></p>
 </dialog>
 
 <script src="app_version.js"></script>
 <script src="../version.js"></script>
+<script src="../files.js"></script>
+<script src="../camera.js"></script>
 <script src="gemini_key.js"></script>
+<script src="gemini.js"></script>
+<script src="docs_store.js"></script>
+<script src="photo.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
