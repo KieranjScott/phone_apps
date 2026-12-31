@@ -39,21 +39,25 @@
   <section class="card" id="data"><h2>3. What data is kept, and where</h2>
     <p>Everything is in Chrome's storage on the phone. The app doesn't encrypt it, and relies on the phone's own lock.</p>
     <ul>
-      <li><b>References</b> (database <code>trainingBuddy</code>): title, type, author, edition, where the original is kept, and notes. These are never sent anywhere.</li>
-      <li><b>Pages</b> (the same database): titles, questions, answers, key points page numbers and the cropped picture of each page. The rest of the photo isn't kept. Pages are redrawn when cropped, which removes hidden details such as where the photo was taken.</li>
+      <li><b>In the database <code>trainingBuddy</code>:</b> references (title, author, where the original is kept, notes), pages (their words, the cropped picture, page number and chapter), PDFs the owner chose, questions with their progress, and a record of every answer given. The rest of a photo isn't kept, and pages are redrawn when cropped, which removes hidden details such as where the photo was taken.</li>
       <li><b>The owner's own Gemini API key</b> (<code>trainingBuddy.geminiKey</code>): never in the code, the public repository, an export or a backup. The box hides it, and only its last four characters are shown.</li>
-      <li><b>The Gemini model name</b> (<code>trainingBuddy.model</code>), the last flash setting, and the save folder shared with the other phone apps.</li>
-      <li><b>Files the owner saves:</b> a settings file with the model name only, and a backup with the references, pages and their pictures.</li>
+      <li><b>Settings</b> (<code>trainingBuddy.model</code>, <code>.practice</code>, <code>.clock</code>, <code>.lastBackup</code>): the Gemini model, practice choices, how far Fast forward has moved the training clock, and the date of the last backup. Also the last flash setting and the save folder, which are shared with the other phone apps.</li>
+      <li><b>Files the owner saves:</b> a settings file with the model and practice settings, and a backup with everything in the database. Neither holds the key.</li>
       <li><b>Who can read it:</b> Chrome shares storage between pages on the same site, so the other phone apps served from this address could technically read it. They are all in the same repository, and none of them does.</li>
       <li><b>Removing it:</b> Delete my data in Settings, or clear Chrome's site data. Saved files, and anything already sent to Google, are not affected.</li>
     </ul></section>
   <section class="card" id="network"><h2>4. Outside connections</h2>
-    <p>One: Google's Gemini API, at <code>https://generativelanguage.googleapis.com</code>.</p>
+    <p>The app itself connects to one outside service: Google's Gemini API, at <code>https://generativelanguage.googleapis.com</code>. Audio practice also uses Chrome's own speech recognition.</p>
     <ul>
-      <li><b>When:</b> only when the owner taps Read this page or Read both pages. That sends the one or two pages cropped from the photo, each in its own request. Cropping happens on the phone.</li>
-      <li><b>What is sent:</b> the cropped page, fixed instructions and the API key, over HTTPS. The key goes in a request header, not in the address.</li>
-      <li><b>What comes back:</b> text only, shown as plain text. It is never run as code, its length is limited, and incomplete items are left out.</li>
-      <li><b>Risk:</b> on the free service, Google can use what is sent to improve its products and human reviewers may read it. The app warns beside the button not to send work or private pages, but it can't check what is in a photo.</li>
+      <li><b>Reading a photo:</b> sends the cropped page, when Read this page or Read both pages is tapped.</li>
+      <li><b>Reading a PDF:</b> sends the whole PDF, when Read these pages is tapped.</li>
+      <li><b>Making training points:</b> sends the page's saved words and the questions already accepted for it, or its picture if it has no words saved, when the button is tapped.</li>
+      <li><b>Rewording a question:</b> sends that question, its answer and key point, when Reword or split is tapped.</li>
+      <li><b>Marking:</b> in typed or audio review, sends the question, the right answer, the key point and the answer given. This happens for each answer the app can't match itself, without another tap. Choosing Exact wording in Settings turns it off.</li>
+      <li><b>With every request:</b> fixed instructions and the API key, over HTTPS. The key goes in a request header, not in the address.</li>
+      <li><b>Voice:</b> questions are read out with a voice stored on the phone where there is one. Answers are turned into words by Chrome's speech recognition, which normally sends the sound to Google. The microphone is used only during audio practice, and Chrome asks for permission first. The app keeps the words, not the sound.</li>
+      <li><b>What comes back:</b> text only, shown as plain text. It is never run as code, its length is limited, and incomplete items are left out. New questions aren't used until the owner accepts them.</li>
+      <li><b>Risk:</b> on the free service, Google can use what is sent to improve its products and human reviewers may read it. The app warns against sending work or private pages, but it can't check what is in them.</li>
     </ul>
     <p>Settings also has an ordinary link to Google AI Studio, which opens in its own tab only when tapped and is given nothing from this app. Otherwise the page connects only to its own site. This content security policy makes Chrome block anything else, including scripts written inside the page:</p>
     <pre>default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://generativelanguage.googleapis.com; font-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'</pre></section>
@@ -65,6 +69,13 @@
       <li><b>Second approval:</b> 31 December 2026.</li>
       <li><b>Purpose:</b> to turn photos of study pages into questions and answers.</li>
       <li><b>Conditions:</b> only photos the owner chooses to send, only when he taps the button, and no work or private pages. Any other use of Gemini, such as marking answers, needs its own approval.</li>
+    </ul>
+    <h2>Sending PDFs, page text and answers to Gemini, and using the microphone</h2>
+    <ul>
+      <li><b>Approved by:</b> Kieran Scott, the owner, 1 January 2027, in writing.</li>
+      <li><b>How:</b> one instruction covering every step already described in the Training Buddy concept document, to be built, tested and published without waiting for more approvals. It stands in place of the usual two steps, and applies to Training Buddy only.</li>
+      <li><b>What he had been told:</b> that page text, answers and probably his voice would go to Google, that the free service can use what is sent, and that people there may read it.</li>
+      <li><b>Conditions:</b> no code downloaded from the internet, and no work or private pages. None was downloaded: everything here is the app's own code or built into Chrome.</li>
     </ul></section>
 </main>
 <script src="app_version.js"></script>

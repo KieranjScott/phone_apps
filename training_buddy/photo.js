@@ -19,7 +19,7 @@
     $("results").hidden = $("adjust").hidden = !pages.length;
     if (!live) $("torch").hidden = true;
     if (crop) draw();
-    changed(pages.slice());
+    changed(pages.slice(), live || !!photo);
   }
   function dropPages() { urls.forEach((u) => URL.revokeObjectURL(u)); urls = []; pages = []; $("results").replaceChildren(); }
   function stop() { turn++; if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; $("video").srcObject = null; }

@@ -22,9 +22,11 @@
 
 <main>
   <div id="listPage">
-    <a class="btn primary wide" href="#new">New from photo</a>
+    <a class="btn primary wide" id="goPractice" href="#learn" hidden>Practise</a>
+    <a class="btn wide" id="goNew" href="#new">Add a page</a>
     <button type="button" class="wide" id="newRef">New reference</button>
-    <p class="muted" id="empty" hidden>A reference is where your pages come from, such as a book. Add one, then photograph its pages to turn them into questions and answers.</p>
+    <div class="warn" id="remind" hidden><p>It's been a month or more since your last backup.</p><button type="button" id="remindBtn">Back up now</button></div>
+    <p class="muted" id="empty" hidden>A reference is where your pages come from, such as a book. Add one, then add its pages and turn them into questions and answers to practise.</p>
     <ul class="list" id="refList" hidden></ul>
     <h2 id="looseHead" hidden>Pages with no reference</h2>
     <ul class="list" id="docList" hidden></ul>
@@ -33,7 +35,10 @@
   <div id="refPage" hidden>
     <section class="card"><h2 id="refTitle"></h2><dl id="refFacts"></dl>
       <div class="row"><button type="button" id="editRef">Edit</button><button type="button" id="deleteRef">Delete reference</button></div></section>
-    <a class="btn primary wide" id="addPage">Add a page</a>
+    <a class="btn primary wide" id="refPractice" hidden>Practise</a>
+    <a class="btn wide" id="addPage">Add a page</a>
+    <button type="button" class="wide" id="makeAll" hidden></button>
+    <p id="refState" role="status"></p>
     <p class="muted" id="noPages" hidden>No pages yet.</p>
     <ul class="list" id="pageList" hidden></ul>
   </div>
@@ -53,6 +58,17 @@
       <button type="button" id="shutter" aria-label="Take photo" hidden></button>
     </div>
     <input type="file" id="pick" accept="image/*" hidden>
+    <div id="otherWays"><p class="muted">Or add pages from something else:</p><div class="row gap"><button type="button" id="pdfBtn">Use a PDF</button><button type="button" id="pasteBtn">Paste text</button></div></div>
+    <div id="pdfBox" hidden>
+      <p id="pdfName"></p>
+      <div class="row gap"><label>From page<input type="number" id="pdfFrom" min="1" value="1" inputmode="numeric"></label><label>To page<input type="number" id="pdfTo" min="1" value="1" inputmode="numeric"></label></div>
+      <p class="muted">Count from the PDF's first page, up to 10 pages at a time. The whole PDF is sent.</p>
+    </div>
+    <div id="pasteBox" hidden>
+      <label>Title<input type="text" id="pasteTitle" maxlength="120" autocomplete="off"></label>
+      <label>Web address, if it has one<input type="text" id="pasteFrom" maxlength="2000" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <label>Text<textarea id="pasteText" class="tall" rows="8" maxlength="60000"></textarea></label>
+    </div>
     <div id="cropBtns" hidden>
       <p class="muted">Drag the corners onto the page's corners.</p>
       <div class="row gap"><button type="button" id="oneBtn" aria-pressed="true">One page</button><button type="button" id="twoBtn" aria-pressed="false">Two pages</button><button type="button" id="rotateBtn">Rotate</button></div>
@@ -60,22 +76,69 @@
     </div>
     <div id="readBox" hidden>
     <label>Reference<select id="newRefPick"></select></label>
-    <p class="warn">No work or private pages. The photo goes to Google, which can use it, and people there may read it.</p>
+    <p class="warn" id="sendWarn">No work or private pages. What you send goes to Google, which can use it, and people there may read it.</p>
     <button type="button" class="primary wide" id="readBtn">Read this page</button>
     <button type="button" class="wide" id="cancelBtn" hidden>Cancel</button>
+    <button type="button" class="wide" id="startOver">Start over</button>
     </div>
     <p id="photoMsg" role="status"></p>
   </div>
 
   <div id="docPage" hidden>
-    <p class="warn" id="checkNote">Check each answer against the original, then tap Save. Gemini can get things wrong.</p>
     <label>Title<input type="text" id="docTitle" maxlength="120"></label>
     <label>Reference<select id="docRef"></select></label>
-    <label>Page number<input type="text" id="docPageNo" maxlength="12" autocomplete="off" placeholder="None found"></label>
+    <div class="pair"><label>Page number<input type="text" id="docPageNo" maxlength="12" autocomplete="off" placeholder="None found"></label>
+    <label>Chapter<input type="text" id="docChapter" maxlength="120" autocomplete="off"></label></div>
+    <p id="docFrom" hidden></p>
     <div class="row gap"><button type="button" id="original">View original</button><button type="button" id="deleteDoc">Delete page</button></div>
+    <details class="sect" id="textSect"><summary>Page text</summary><div class="in"><textarea id="docText" class="tall" rows="12" maxlength="60000" aria-label="Page text"></textarea></div></details>
+    <p class="warn" id="makeWarn">Making points sends this page to Google's Gemini. No work or private pages.</p>
+    <button type="button" class="wide" id="makeBtn">Make training points</button>
+    <p id="makeState" role="status"></p>
+    <p class="warn" id="checkNote">Check each new question against the original, then accept it. Gemini can get things wrong.</p>
     <div id="items"></div>
     <button type="button" class="wide" id="addItem">Add a question</button>
-    <button type="button" class="primary wide" id="saveDoc">Save</button>
+    <button type="button" class="primary wide" id="saveDoc">Accept all</button>
+  </div>
+
+  <div id="practicePage" hidden>
+    <div id="pSetup">
+      <label>Learn from<select id="pFrom"></select></label>
+      <label>Topic or chapter<select id="pGroup"></select></label>
+      <label>Questions<select id="pMix"></select></label>
+      <label>How<select id="pHow"></select></label>
+      <p class="muted" id="pCounts" role="status"></p>
+      <p class="warn" id="pWarn" hidden></p>
+      <div class="row two"><button type="button" id="pTrain">Train</button><button type="button" class="primary" id="pReview">Review</button></div>
+    </div>
+    <div id="pSession" hidden>
+      <div class="row two seg"><button type="button" id="sTrain">Train</button><button type="button" id="sReview">Review</button></div>
+      <section class="card" id="pCard">
+        <p class="muted" id="pWhere"></p>
+        <div class="row" id="pLevel"><b id="pLevelName" role="status"></b><button type="button" id="pEasier">Easier</button><button type="button" id="pHarder">Harder</button></div>
+        <p id="pQ"></p>
+        <div id="pOptions" hidden></div>
+        <form id="pTyped" hidden><textarea id="pInput" rows="2" maxlength="2000" aria-label="Your answer"></textarea><button type="submit" class="primary">Check</button></form>
+        <button type="button" class="wide" id="pFlip">Show answer</button>
+        <button type="button" id="pDunno">I don't know</button>
+        <p id="pState" role="status"></p>
+        <p id="pMark" role="status"></p><p id="pSaid"></p><p id="pAnswer"></p><p id="pPoint"></p><p id="pNote"></p>
+        <p class="muted" id="pAsk"></p>
+        <div class="row" id="pMarks"><button type="button" id="m_wrong">Wrong</button><button type="button" id="m_partly">Partly</button><button type="button" id="m_right">Right</button></div>
+        <div class="warn" id="pMissed"><p>You've missed this one several times. It may be badly worded, or cover too much.</p><button type="button" id="pReword">Reword or split</button></div>
+        <button type="button" class="primary wide" id="pNext">Next</button>
+        <a id="pOpen">Open its page</a>
+      </section>
+      <section class="card" id="pNothing"><p id="pNoText"></p><div class="row"><button type="button" id="nForward">Fast forward</button><button type="button" id="nNew">New question</button><button type="button" id="nAgain">Start again</button><button type="button" id="nOld">Use existing questions</button><button type="button" id="nReview">Review</button></div></section>
+      <p id="pVoice" role="status"></p>
+      <div class="row"><button type="button" id="pPause">Pause</button><button type="button" id="pNew">New question</button><button type="button" id="pFinish">Finish</button></div>
+    </div>
+    <div id="pSummary" hidden>
+      <p id="pScore"></p>
+      <h2 id="pWorkHead">To work on</h2>
+      <ul class="list" id="pWork"></ul>
+      <button type="button" class="primary wide" id="pDone">Done</button>
+    </div>
   </div>
 </main>
 
@@ -103,18 +166,24 @@
 <dialog id="help" aria-labelledby="helpTitle">
   <div class="dhead"><h2 id="helpTitle">Help</h2><button type="button" data-close>Close</button></div>
   <ul>
-    <li><b>References</b>: a reference is where pages come from, such as a book. Add one with <b>New reference</b>, open it, then tap <b>Add a page</b>. Pages are listed in page number order. To move a page, open it and change its reference.</li>
-    <li><b>New from photo</b>: take a photo of a page with <b>Start camera</b>, or pick one with <b>Use a photo</b>. Use good light, and tap the camera picture to focus.</li>
-    <li><b>Crop</b>: drag the four corners onto the page's corners. A magnified view shows what's under your finger, and moving slowly gives finer control. The page is cut out and straightened. It can't flatten a curved page, so press the book open.</li>
-    <li><b>Two pages</b>: for an open book. Drag the two middle points onto the fold, and it becomes a left and a right page, each saved separately. <b>Rotate</b> turns a sideways photo. <b>Adjust</b> goes back to the corners.</li>
-    <li><b>Retake</b> goes back to whichever you used last.</li>
-    <li><b>Read this page</b> sends the cropped page to Google's Gemini, which writes the questions and answers. Nothing is sent until you tap it. It needs your key in Settings.</li>
-    <li><b>What not to photograph</b>: work, private or personal pages. On the free service Google can use what you send to improve its products, and people there may read it.</li>
-    <li><b>Checking</b>: compare each question, answer and key point with the original and correct anything that's wrong. A change is kept when you leave the box. <b>Save</b> marks the page as checked.</li>
-    <li><b>Page number</b>: Gemini fills this in if it can see one printed on the page. Check it, or type it yourself.</li>
-    <li><b>View original</b> shows the cropped page. The rest of the photo isn't kept. Tap it to make it bigger or smaller.</li>
-    <li><b>Delete</b> happens straight away. <b>Undo</b> shows for a few seconds. Deleting a reference keeps its pages, under Pages with no reference.</li>
-    <li><b>Back up</b>, in Settings: references and pages are kept only in Chrome on this phone, so clearing Chrome's site data deletes them. Save a backup file now and then. Restoring adds what's missing and never replaces anything that's already here.</li>
+    <li><b>The idea</b>: add pages, turn them into training points, then practise. Whatever you find hard comes back more often.</li>
+    <li><b>References</b>: a reference is where pages come from, such as a book. Open it, then tap <b>Add a page</b>. Pages are listed in page number order. To move a page, open it and change its reference.</li>
+    <li><b>Photos</b>: take one with <b>Start camera</b>, or pick one with <b>Use a photo</b>. Drag the corners onto the page's corners and tap <b>Crop</b>. A magnified view shows what's under your finger, and moving slowly gives finer control. It can't flatten a curved page, so press the book open.</li>
+    <li><b>Two pages</b>: for an open book. Drag the two middle points onto the fold, and it becomes a left and a right page. <b>Rotate</b> turns a sideways photo. <b>Adjust</b> goes back to the corners. The rest of the photo isn't kept.</li>
+    <li><b>PDFs</b>: choose up to 10 pages at a time, up to 20 MB. The PDF is kept so you can open it again.</li>
+    <li><b>Web pages</b>: copy the words from the web page, then use <b>Paste text</b>. The app can't open other sites itself.</li>
+    <li><b>Page text</b>: reading a page saves its words, which you can correct. Google may refuse to copy out a published page. Points can still be made from its picture.</li>
+    <li><b>Make training points</b>: Gemini writes the questions. Doing it again replaces the ones you haven't accepted and keeps the ones you have.</li>
+    <li><b>Checking</b>: compare each question with the original and correct it, then <b>Accept</b> it. Only accepted questions are used in practice. Changes are kept when you leave a box.</li>
+    <li><b>Train and Review</b>: Train shows you points. Review asks about them. Switch at any time and it keeps your place.</li>
+    <li><b>New questions</b> come in only when you ask for one, or if you choose <b>New questions only</b>.</li>
+    <li><b>Levels</b>: a wrong answer makes a question Hard. Two right answers in a row make it one level easier. Change the level yourself with <b>Easier</b> and <b>Harder</b>, before or after answering.</li>
+    <li><b>Fast forward</b>: when nothing is due, it skips time ahead to the next question.</li>
+    <li><b>Marks</b>: change any mark with <b>Wrong</b>, <b>Partly</b> or <b>Right</b>. If Gemini can't be reached, mark it yourself.</li>
+    <li><b>Audio</b>: it reads aloud and listens. You can say: repeat, next, pause, stop, easier, harder, I don't know, new question, fast forward, train, or review. After a mark, say right, partly or wrong to change it. It pauses if the screen turns off.</li>
+    <li><b>What not to use</b>: work, private or personal pages. On the free service Google can use what you send to improve its products, and people there may read it. That includes answers sent for marking.</li>
+    <li><b>Delete</b> happens straight away. <b>Undo</b> shows for a few seconds. Deleting a reference keeps its pages.</li>
+    <li><b>Back up</b>, in Settings: everything is kept only in Chrome on this phone, so clearing Chrome's site data deletes it. Restoring adds what's missing and never replaces anything that's already here.</li>
     <li><b>Gemini model</b>, in Settings: leave this alone unless Google stops offering the model.</li>
     <li><b>Version</b>, under the title and at the bottom: tap it to see what changed last.</li>
   </ul>
@@ -131,7 +200,16 @@
     <input type="text" id="geminiModel" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="modelState">
     <p class="muted" id="modelState" role="status"></p>
   </div></details>
+  <details class="sect"><summary>Practice</summary><div class="in">
+    <label>Marking<select id="set_strict"><option value="idea">Getting the idea</option><option value="words">Key words needed</option><option value="exact">Exact wording</option></select></label>
+    <label>Audio training reads<select id="set_reads"><option value="both">Points and questions</option><option value="points">Points only</option></select></label>
+    <p class="muted">How long until a question comes back:</p>
+    <div class="pair"><label>Hard, minutes<input type="number" id="set_hard" min="1" max="1440" inputmode="numeric"></label><label>Medium, days<input type="number" id="set_medium" min="1" max="365" inputmode="numeric"></label>
+    <label>Easy, days<input type="number" id="set_easy" min="1" max="365" inputmode="numeric"></label><label>Known, days<input type="number" id="set_known" min="1" max="365" inputmode="numeric"></label></div>
+    <p class="muted" id="practiceState" role="status"></p>
+  </div></details>
   <details class="sect"><summary>References and pages</summary><div class="in">
+    <p class="muted" id="backupState"></p>
     <div class="row"><button type="button" id="backupBtn">Back up</button><button type="button" id="restoreBtn">Restore</button></div>
   </div></details>
   <details class="sect"><summary>Settings file</summary><div class="in">
@@ -142,7 +220,7 @@
     <p><a href="security.html">Security self-assessment by Claude.ai</a></p>
     <button type="button" id="deleteBtn">Delete my data</button>
     <div class="ask" id="deleteAsk" hidden>
-      <p>Delete every reference, every page and its picture, and your Gemini key from this phone? This can't be undone.</p>
+      <p>Delete every reference, page and question, all your progress, and your Gemini key from this phone? This can't be undone.</p>
       <div class="row"><button type="button" id="backupFirst">Back up first</button><button type="button" id="deleteYes">Delete</button><button type="button" id="deleteNo">Cancel</button></div>
     </div>
   </div></details>
@@ -154,10 +232,13 @@
 <script src="../files.js"></script>
 <script src="../camera.js"></script>
 <script src="gemini_key.js"></script>
+<script src="learn.js"></script>
 <script src="gemini.js"></script>
 <script src="docs_store.js"></script>
 <script src="straighten.js"></script>
 <script src="photo.js"></script>
+<script src="voice.js"></script>
+<script src="practice.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
