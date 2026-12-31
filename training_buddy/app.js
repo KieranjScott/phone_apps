@@ -4,7 +4,7 @@
   "use strict";
   const $ = (id) => document.getElementById(id);
   const SITE = "training_buddy", UNDO_MS = 6000;
-  let doc = null, photo = null, reading = null, photoUrl = "", toastTimer = 0, visit = 0;
+  let doc = null, photos = [], reading = null, photoUrl = "", toastTimer = 0, visit = 0;
   const stamp = () => new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()).replace(/-/g, "");
   const when = (iso) => new Date(iso).toLocaleDateString("en-NZ", { day: "numeric", month: "short", year: "numeric" });
 
@@ -41,29 +41,37 @@
     $("docList").replaceChildren(...all.map((d) => {
       const li = document.createElement("li"), a = document.createElement("a"), s = document.createElement("span");
       a.href = "#doc=" + encodeURIComponent(d.id); a.textContent = d.title || "Untitled page"; s.className = "muted";
-      s.textContent = `${d.items.length} ${d.items.length === 1 ? "question" : "questions"} · ${when(d.created)}${d.checked ? "" : " · Not checked"}`;
+      s.textContent = `${d.page ? `Page ${d.page} · ` : ""}${d.items.length} ${d.items.length === 1 ? "question" : "questions"} · ${when(d.created)}${d.checked ? "" : " · Not checked"}`;
       li.append(a, s); return li;
     }));
   }
 
   // ---- New from photo ----
-  PagePhoto.init((p) => { photo = p; $("readBtn").disabled = !p || !!reading; }, (m) => { $("photoMsg").textContent = m; });
-  function busy(on) { $("readBtn").hidden = on; $("cancelBtn").hidden = !on; $("readBtn").disabled = !photo; PagePhoto.lock(on); }
+  PagePhoto.init((p) => { photos = p; $("readBox").hidden = !p.length; $("readBtn").textContent = p.length > 1 ? "Read both pages" : "Read this page"; }, (m) => { $("photoMsg").textContent = m; });
+  function busy(on) { $("readBtn").hidden = on; $("cancelBtn").hidden = !on; PagePhoto.lock(on); }
   $("readBtn").onclick = async () => {
-    const mine = reading = new AbortController(), pic = photo;
-    busy(true); $("photoMsg").textContent = "Reading the page. This can take up to a minute.";
-    let msg = "";
+    const mine = reading = new AbortController(), todo = photos.slice(), both = todo.length > 1, saved = [];
+    let msg = "", dropped = 0;
+    busy(true);
     try {
-      const r = await Gemini.readPage(pic, mine.signal);
-      // Saved at once as "Not checked", so nothing is lost if the app closes before you've been through it
-      const d = { id: crypto.randomUUID(), title: r.title, created: new Date().toISOString(), checked: false, items: r.items, photo: pic };
-      if (mine.signal.aborted) throw new DOMException("Cancelled", "AbortError");
-      try { await TrainingDocs.put(d); } catch (e) { throw new Error("The page was read, but it couldn't be saved. Free up some space on the phone, then try again."); }
+      for (const pic of todo) {
+        $("photoMsg").textContent = both ? `Reading the ${saved.length ? "right" : "left"} page. Each can take up to a minute.` : "Reading the page. This can take up to a minute.";
+        const r = await Gemini.readPage(pic, mine.signal);
+        // Saved at once as "Not checked", so nothing is lost if the app closes before you've been through it
+        const d = { id: crypto.randomUUID(), title: r.title, page: r.page, created: new Date().toISOString(), checked: false, items: r.items, photo: pic };
+        if (mine.signal.aborted) throw new DOMException("Cancelled", "AbortError");
+        try { await TrainingDocs.put(d); } catch (e) { throw new Error("The page was read, but it couldn't be saved. Free up some space on the phone, then try again."); }
+        saved.push(d.id); dropped += r.dropped;
+      }
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-      if (r.dropped) say(`${r.dropped} incomplete or extra ${r.dropped === 1 ? "item was" : "items were"} left out.`);
-      if (!mine.signal.aborted) location.replace("#doc=" + d.id);
-    } catch (e) { msg = e.name === "AbortError" ? "" : e.message; }
-    finally { if (reading === mine) { reading = null; busy(false); $("photoMsg").textContent = msg; } }
+      const left = dropped ? `${dropped} incomplete or extra ${dropped === 1 ? "item was" : "items were"} left out.` : "";
+      if (both || left) say([both ? "Both pages saved." : "", left].filter(Boolean).join(" "));
+      if (!mine.signal.aborted) location.replace(both ? "#" : "#doc=" + saved[0]);
+    } catch (e) {
+      msg = e.name === "AbortError" ? "" : e.message;
+      // The left page is already saved, so only the right one is left to try again
+      if (saved.length && !$("newPage").hidden) { PagePhoto.setPages(todo.slice(saved.length)); msg = `The left page is saved. The right page wasn't read. ${msg}`.trim(); }
+    } finally { if (reading === mine) { reading = null; busy(false); $("photoMsg").textContent = msg; } }
   };
   $("cancelBtn").onclick = () => { if (reading) reading.abort(); };
 
@@ -73,7 +81,7 @@
   function grow(t) { t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; }
   function showDoc() {
     const d = doc;
-    $("docTitle").value = d.title; $("checkNote").hidden = d.checked;
+    $("docTitle").value = d.title; $("docPageNo").value = d.page || ""; $("checkNote").hidden = d.checked;
     $("items").replaceChildren(...d.items.map((it, n) => {
       const box = document.createElement("section"), head = document.createElement("div"), h = document.createElement("h2"), del = document.createElement("button");
       box.className = "card item"; head.className = "dhead"; h.textContent = String(n + 1);
@@ -94,6 +102,7 @@
     document.querySelectorAll("#items textarea").forEach(grow);
   }
   $("docTitle").onchange = () => { doc.title = $("docTitle").value.trim() || "Untitled page"; $("docTitle").value = doc.title; keep(doc); };
+  $("docPageNo").onchange = () => { doc.page = $("docPageNo").value.trim(); $("docPageNo").value = doc.page; keep(doc); };
   $("addItem").onclick = () => {
     doc.items.push({ point: "", question: "", answer: "" }); keep(doc); showDoc();
     $("items").lastElementChild.querySelector("textarea").focus();

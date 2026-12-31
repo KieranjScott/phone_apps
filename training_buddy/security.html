@@ -39,7 +39,7 @@
   <section class="card" id="data"><h2>3. What data is kept, and where</h2>
     <p>Everything is in Chrome's storage on the phone. The app doesn't encrypt it, and relies on the phone's own lock.</p>
     <ul>
-      <li><b>Training documents</b> (database <code>trainingBuddy</code>): titles, questions, answers, key points and the photo of each page. Photos are redrawn before use, which removes hidden details such as the location they were taken.</li>
+      <li><b>Training documents</b> (database <code>trainingBuddy</code>): titles, questions, answers, key points page numbers and the cropped picture of each page. The rest of the photo isn't kept. Pages are redrawn when cropped, which removes hidden details such as where the photo was taken.</li>
       <li><b>The owner's own Gemini API key</b> (<code>trainingBuddy.geminiKey</code>): never in the code, the public repository, an export or a backup. The box hides it, and only its last four characters are shown.</li>
       <li><b>The Gemini model name</b> (<code>trainingBuddy.model</code>), the last flash setting, and the save folder shared with the other phone apps.</li>
       <li><b>Files the owner saves:</b> a settings file with the model name only, and a backup with the documents and their photos.</li>
@@ -49,8 +49,8 @@
   <section class="card" id="network"><h2>4. Outside connections</h2>
     <p>One: Google's Gemini API, at <code>https://generativelanguage.googleapis.com</code>.</p>
     <ul>
-      <li><b>When:</b> only when the owner taps Read this page. One tap sends one photo.</li>
-      <li><b>What is sent:</b> the photo, fixed instructions and the API key, over HTTPS. The key goes in a request header, not in the address.</li>
+      <li><b>When:</b> only when the owner taps Read this page or Read both pages. That sends the one or two pages cropped from the photo, each in its own request. Cropping happens on the phone.</li>
+      <li><b>What is sent:</b> the cropped page, fixed instructions and the API key, over HTTPS. The key goes in a request header, not in the address.</li>
       <li><b>What comes back:</b> text only, shown as plain text. It is never run as code, its length is limited, and incomplete items are left out.</li>
       <li><b>Risk:</b> on the free service, Google can use what is sent to improve its products and human reviewers may read it. The app warns beside the button not to send work or private pages, but it can't check what is in a photo.</li>
     </ul>

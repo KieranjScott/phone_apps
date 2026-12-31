@@ -16,10 +16,59 @@ VERSION = json.loads((ROOT / "training_buddy/version.json").read_text())["versio
 GOOGLE = "https://generativelanguage.googleapis.com/"
 KEY = "TEST-not-a-real-key_1234.wxyz"
 EVIL = "<img src=x onerror=alert(1)>"
-GOOD = {"candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": "thinking", "thought": True}, {"text": json.dumps({"title": "Water " + EVIL, "junk": 1, "items": [
+GOOD = {"candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": "thinking", "thought": True}, {"text": json.dumps({"title": "Water " + EVIL, "page_number": "Page 42", "junk": 1, "items": [
     {"point": "Water boils at 100 C at sea level.", "question": "At what temperature does water boil at sea level?", "answer": "100 C"},
     {"point": "x", "question": "No answer here", "answer": ""},
     {"point": "Ice floats because it is less dense than liquid water. " * 4, "question": "Why does ice float?", "answer": EVIL}]})}]}}]}
+
+def spread(b, pg, tmp, sent, reply, docs, shot, fits):
+    """An open book photographed at an angle: straightened, split down the fold, read as two pages."""
+    pic = tmp / "book.png"; big = b.new_page(viewport={"width": 1600, "height": 1200})
+    # Corners of the book in the photo, and of the fold. The left page is red and the right page blue
+    big.set_content("""<body style="margin:0;background:#0a0"><svg width="1600" height="1200"><path fill="#f00" d="M200 200L800 100L800 1100L100 1000Z"/><path fill="#00f" d="M800 100L1400 200L1500 1000L800 1100Z"/></svg>""")
+    big.screenshot(path=str(pic)); big.close()
+    n0 = len(docs())
+    pg.evaluate("k => localStorage.setItem('trainingBuddy.geminiKey', k)", KEY)
+    pg.click("text=New from photo")
+    with pg.expect_file_chooser() as fc: pg.click("#pickBtn")
+    fc.value.set_files(str(pic)); pg.wait_for_selector("#still:not([hidden])")
+    box = pg.locator("#photoBox").bounding_box(); k = (box["width"] - 44) / 1600; oy = (box["height"] - 1200 * k) / 2
+    at = lambda x, y: (box["x"] + 22 + x * k, box["y"] + oy + y * k)
+    pg.click("#twoBtn"); assert pg.locator("#corners button:visible").count() == 6
+    def drag(i, x, y, tries=8):
+        for _ in range(tries):   # slow movement is geared down, so keep going until it's there, as a person would
+            c = pg.locator("#corners button").nth(i).bounding_box(); cx, cy = c["x"] + 22, c["y"] + 22; tx, ty = at(x, y)
+            if abs(cx - tx) < 0.6 and abs(cy - ty) < 0.6: return
+            pg.mouse.move(cx, cy); pg.mouse.down(); pg.mouse.move(tx, ty, steps=2); assert pg.locator("#loupe").is_visible()
+            if i == 5 and _ == 0: shot("dragging")
+            pg.mouse.up(); assert not pg.locator("#loupe").is_visible()
+        raise AssertionError(f"corner {i} never got there")
+    for i, (x, y) in enumerate([(200, 200), (1400, 200), (1500, 1000), (100, 1000), (800, 100), (800, 1100)]): drag(i, x, y)
+    # A corner can't be dragged across the fold
+    before = pg.locator("#cropLines path").last.get_attribute("d"); c = pg.locator("#corners button").nth(0).bounding_box()
+    pg.mouse.move(c["x"] + 22, c["y"] + 22); pg.mouse.down(); pg.mouse.move(*at(1300, 900)); pg.mouse.up(); assert pg.locator("#cropLines path").last.get_attribute("d") == before
+    pg.click("#cropBtn"); pg.wait_for_selector("#readBtn:visible"); assert pg.locator("#readBtn").inner_text() == "Read both pages" and fits(); shot("two_pages")
+    # Each page is flat: its own colour right into every corner, and no green background
+    seen = pg.evaluate("""async () => { const out = []; for (const i of document.querySelectorAll('#results img')) { await i.decode(); const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight;
+      const g = c.getContext('2d'); g.drawImage(i, 0, 0); const e = 14; out.push([[e, e], [c.width - e, e], [c.width - e, c.height - e], [e, c.height - e]].map(p => [...g.getImageData(...p, 1, 1).data].slice(0, 3))); } return out; }""")
+    for px, main, other in ((seen[0], 0, 2), (seen[1], 2, 0)): assert all(p[main] > 200 and p[other] < 60 and p[1] < 60 for p in px), seen
+    pg.click("#adjust"); assert pg.locator("#cropLines path").last.get_attribute("d") == before; pg.click("#cropBtn"); pg.wait_for_selector("#readBtn:visible")
+    # If the right page fails, the left is kept and only the right is tried again
+    m = len(sent)
+    pg.evaluate("""() => { const real = Gemini.readPage; let n = 0; Gemini.readPage = (...a) => ++n === 2 ? Promise.reject(new Error('Test problem.')) : real(...a); }""")
+    pg.click("#readBtn"); expect(pg.locator("#photoMsg")).to_contain_text("The left page is saved. The right page wasn't read. Test problem.")
+    assert len(docs()) == n0 + 1 and pg.locator("#results img").count() == 1 and pg.locator("#readBtn").inner_text() == "Read this page"
+    pg.click("#readBtn"); pg.wait_for_selector("#docPage:not([hidden])"); assert len(docs()) == n0 + 2 and len(sent) == m + 2
+    pg.click("#back"); pg.wait_for_selector("#listPage:not([hidden])")
+    # Both in one go, after a quarter turn four times brings the corners back where they were
+    pg.click("text=New from photo")
+    with pg.expect_file_chooser() as fc: pg.click("#pickBtn")
+    fc.value.set_files(str(pic)); pg.wait_for_selector("#still:not([hidden])"); start = pg.locator("#cropLines path").last.get_attribute("d")
+    pg.click("#rotateBtn"); assert pg.locator("#cropLines path").last.get_attribute("d") != start
+    for _ in range(3): pg.click("#rotateBtn")
+    assert pg.locator("#cropLines path").last.get_attribute("d") == start
+    pg.click("#twoBtn"); pg.click("#cropBtn"); pg.wait_for_selector("#readBtn:visible"); pg.click("#readBtn"); pg.wait_for_selector("#listPage:not([hidden])")
+    expect(pg.locator("#toastText")).to_contain_text("Both pages saved."); assert len(docs()) == n0 + 4
 
 def features(b, tmp, scheme, width):
     """The photo step, with Google faked: nothing here leaves this computer."""
@@ -34,7 +83,7 @@ def features(b, tmp, scheme, width):
     ctx.route(GOOGLE + "**", google)
     shot = lambda n: SHOTS and pg.screenshot(path=str(SHOTS / f"{n}_{scheme}_{width}.png"))
     fits = lambda: pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    docs = lambda: pg.evaluate("TrainingDocs.list().then(l => l.map(d => ({title: d.title, checked: d.checked, items: d.items, photo: d.photo.size, type: d.photo.type})))")
+    docs = lambda: pg.evaluate("TrainingDocs.list().then(l => l.map(d => ({title: d.title, page: d.page, checked: d.checked, items: d.items, photo: d.photo.size, type: d.photo.type})))")
     msg = pg.locator("#photoMsg")
     pg.goto(SITE + "training_buddy/"); pg.wait_for_selector("#empty"); shot("list_empty")
     pg.add_init_script("delete window.showDirectoryPicker; delete window.showSaveFilePicker; delete window.showOpenFilePicker"); pg.reload()
@@ -42,13 +91,15 @@ def features(b, tmp, scheme, width):
     # Photo from the gallery, shrunk, and nothing sent until the button is tapped
     pg.click("text=New from photo"); pg.wait_for_selector("#newPage:not([hidden])"); assert pg.locator("#title").inner_text() == "New from photo"
     pb = pg.locator("#photoBox").bounding_box(); assert abs(pb["width"] - pb["height"]) < 1 and fits(); shot("new")
-    assert pg.locator("#readBtn").is_disabled()
+    assert not pg.locator("#readBtn").is_visible()
     pic = tmp / "page.png"
     big = b.new_page(viewport={"width": 1500, "height": 3000}); big.set_content("<h1 style='font-size:90px'>Water boils at 100 C</h1>"); big.screenshot(path=str(pic)); big.close()
     def choose():
-        with pg.expect_file_chooser() as fc: pg.click("#pickBtn" if pg.locator("#pickBtn").is_visible() else "#retake")
+        with pg.expect_file_chooser() as fc: pg.click("#pickBtn")
         fc.value.set_files(str(pic)); pg.wait_for_selector("#still:not([hidden])")
-    choose(); assert pg.locator("#still").evaluate("i => i.decode().then(() => i.naturalHeight)") == 2400; shot("photo")
+    crop = lambda: (pg.click("#cropBtn"), pg.wait_for_selector("#readBtn:visible"))
+    choose(); assert not pg.locator("#readBtn").is_visible(); shot("photo"); crop()
+    assert pg.locator("#results img").evaluate("i => i.decode().then(() => [i.naturalWidth, i.naturalHeight])") == [1200, 2400]; shot("cropped")
     pg.click("#readBtn"); expect(pg.locator("#photoMsg")).to_contain_text("no Gemini API key"); assert not sent
     pg.evaluate("k => localStorage.setItem('trainingBuddy.geminiKey', k)", KEY)
 
@@ -57,7 +108,7 @@ def features(b, tmp, scheme, width):
     said = lambda parts, finish="STOP": {"status": 200, "json": {"candidates": [{"finishReason": finish, "content": {"parts": parts}}]}}
     for r, want in ((err(400, "API key not valid."), "didn't accept your"), (err(404, "x"), "doesn't offer the model"), (err(429, "x"), "free limit"), (err(503, "x"), "busy or down"),
                     ({"offline": 1}, "Couldn't reach Google"), (said([{"text": "not json"}]), "couldn't be used"), (said([{"text": "{"}], "MAX_TOKENS"), "too much on this page"),
-                    (said([{"text": '{"title":"x","items":[]}'}]), "No readable text"), ({"status": 200, "json": {"promptFeedback": {"blockReason": "OTHER"}}}, "declined")):
+                    (said([{"text": '{"title":"x","page_number":"","items":[]}'}]), "No readable text"), ({"status": 200, "json": {"promptFeedback": {"blockReason": "OTHER"}}}, "declined")):
         reply.clear(); reply.update(r); pg.click("#readBtn")
         expect(pg.locator("#photoMsg")).to_contain_text(want)
         assert KEY not in msg.inner_text() and docs() == []
@@ -72,6 +123,7 @@ def features(b, tmp, scheme, width):
     d = docs()[0]; assert len(d["items"]) == 2 and not d["checked"] and d["type"] == "image/jpeg" and d["photo"] > 1000
     assert pg.locator("#items img").count() == 0 and pg.locator("#items textarea").nth(4).input_value() == EVIL and fits(); shot("doc")
     pg.click("#original"); assert pg.locator("#bigPhoto").evaluate("i => i.decode().then(() => i.naturalHeight)") == 2400; shot("original"); pg.click("#photoView [data-close]")
+    n = pg.locator("#docPageNo"); assert n.input_value() == "42"; n.fill("43"); n.press("Tab"); pg.wait_for_timeout(100); assert docs()[0]["page"] == "43"; n.fill("42"); n.press("Tab")
     # Correct, delete, undo, add, save
     a = pg.locator("#items textarea").nth(1); a.fill("100 degrees C"); a.press("Tab"); pg.wait_for_timeout(100); assert docs()[0]["items"][0]["answer"] == "100 degrees C"
     pg.click("#items .item:first-child button"); pg.wait_for_timeout(100); assert len(docs()[0]["items"]) == 1
@@ -79,7 +131,7 @@ def features(b, tmp, scheme, width):
     pg.click("#addItem"); pg.click("#saveDoc"); assert "Item 3 needs" in pg.locator("#toastText").inner_text() and not docs()[0]["checked"]
     pg.locator("#items .item").nth(2).get_by_role("button").click(); pg.click("#saveDoc")
     pg.wait_for_selector("#listPage:not([hidden])"); assert docs()[0]["checked"]; pg.reload(); pg.wait_for_selector("#docList li"); assert fits(); shot("list")
-    row = pg.locator("#docList li").inner_text(); assert "2 questions" in row and "Not checked" not in row
+    row = pg.locator("#docList li").inner_text(); assert "Page 42 · 2 questions" in row and "Not checked" not in row
     # Backup holds the photo and not the key; deleting undoes; restore never replaces
     def settings(n): pg.click("#setBtn"); assert pg.locator("#settings .sect[open]").count() == 0; pg.locator("#settings summary").nth(n).click()
     settings(1)
@@ -97,9 +149,10 @@ def features(b, tmp, scheme, width):
     pg.click("#settings [data-close]")
     # Camera (Chrome's pretend one): take, retake goes back to the camera, leaving the page turns it off
     pg.click("text=New from photo"); pg.click("#camBtn"); pg.wait_for_selector("#shutter:not([hidden])"); expect(pg.locator("#video")).not_to_have_js_property("videoWidth", 0); shot("camera")
-    pg.click("#shutter"); pg.wait_for_selector("#still:not([hidden])"); assert pg.evaluate("video.srcObject === null")
-    pg.click("#retake"); pg.wait_for_selector("#shutter:not([hidden])"); pg.evaluate("window.t = video.srcObject.getTracks()[0]")
+    pg.click("#shutter"); pg.wait_for_selector("#still:not([hidden])"); assert pg.locator("#cropBtn").is_visible(); assert pg.evaluate("video.srcObject === null")
+    pg.click("#cropRetake"); pg.wait_for_selector("#shutter:not([hidden])"); pg.evaluate("window.t = video.srcObject.getTracks()[0]")
     pg.click("#back"); pg.wait_for_selector("#listPage:not([hidden])"); assert pg.evaluate("t.readyState") == "ended"
+    spread(b, pg, tmp, sent, reply, docs, shot, fits)
     # Chrome itself blocks every other outside address
     assert pg.evaluate("fetch('https://example.com/').then(() => 'let through', () => 'blocked')") == "blocked"
     assert not errors, errors

@@ -30,22 +30,35 @@
   <div id="newPage" hidden>
     <div id="photoBox">
       <video id="video" playsinline muted hidden></video>
-      <img id="still" alt="Your photo of the page" hidden>
+      <canvas id="still" role="img" aria-label="Your photo" hidden></canvas>
+      <svg id="cropLines" aria-hidden="true" hidden><path class="edge"/><path/></svg>
+      <div id="corners" hidden></div>
+      <canvas id="loupe" width="240" height="240" aria-hidden="true" hidden></canvas>
+      <div id="results" hidden></div>
       <div id="startBtns"><button type="button" id="camBtn">Start camera</button><button type="button" id="pickBtn">Use a photo</button></div>
       <button type="button" id="retake" hidden>Retake</button>
+      <button type="button" id="adjust" hidden>Adjust</button>
       <button type="button" id="torch" aria-pressed="false" hidden>Flash</button>
       <button type="button" id="shutter" aria-label="Take photo" hidden></button>
     </div>
     <input type="file" id="pick" accept="image/*" hidden>
+    <div id="cropBtns" hidden>
+      <p class="muted">Drag the corners onto the page's corners.</p>
+      <div class="row gap"><button type="button" id="oneBtn" aria-pressed="true">One page</button><button type="button" id="twoBtn" aria-pressed="false">Two pages</button><button type="button" id="rotateBtn">Rotate</button></div>
+      <div class="row gap"><button type="button" id="cropRetake">Retake</button><button type="button" class="primary" id="cropBtn">Crop</button></div>
+    </div>
+    <div id="readBox" hidden>
     <p class="warn">No work or private pages. The photo goes to Google, which can use it, and people there may read it.</p>
-    <button type="button" class="primary wide" id="readBtn" disabled>Read this page</button>
+    <button type="button" class="primary wide" id="readBtn">Read this page</button>
     <button type="button" class="wide" id="cancelBtn" hidden>Cancel</button>
+    </div>
     <p id="photoMsg" role="status"></p>
   </div>
 
   <div id="docPage" hidden>
     <p class="warn" id="checkNote">Check each answer against the original, then tap Save. Gemini can get things wrong.</p>
     <label>Title<input type="text" id="docTitle" maxlength="120"></label>
+    <label>Page number<input type="text" id="docPageNo" maxlength="12" autocomplete="off" placeholder="None found"></label>
     <div class="row gap"><button type="button" id="original">View original</button><button type="button" id="deleteDoc">Delete document</button></div>
     <div id="items"></div>
     <button type="button" class="wide" id="addItem">Add a question</button>
@@ -63,12 +76,15 @@
 <dialog id="help" aria-labelledby="helpTitle">
   <div class="dhead"><h2 id="helpTitle">Help</h2><button type="button" data-close>Close</button></div>
   <ul>
-    <li><b>New from photo</b>: take a photo of a page with <b>Start camera</b>, or pick one with <b>Use a photo</b>. Fill the square with the page, in good light. Tap the picture to focus.</li>
+    <li><b>New from photo</b>: take a photo of a page with <b>Start camera</b>, or pick one with <b>Use a photo</b>. Use good light, and tap the camera picture to focus.</li>
+    <li><b>Crop</b>: drag the four corners onto the page's corners. A magnified view shows what's under your finger, and moving slowly gives finer control. The page is cut out and straightened. It can't flatten a curved page, so press the book open.</li>
+    <li><b>Two pages</b>: for an open book. Drag the two middle points onto the fold, and it becomes a left and a right page, each saved separately. <b>Rotate</b> turns a sideways photo. <b>Adjust</b> goes back to the corners.</li>
     <li><b>Retake</b> goes back to whichever you used last.</li>
-    <li><b>Read this page</b> sends the photo to Google's Gemini, which writes the questions and answers. Nothing is sent until you tap it. It needs your key in Settings.</li>
+    <li><b>Read this page</b> sends the cropped page to Google's Gemini, which writes the questions and answers. Nothing is sent until you tap it. It needs your key in Settings.</li>
     <li><b>What not to photograph</b>: work, private or personal pages. On the free service Google can use what you send to improve its products, and people there may read it.</li>
     <li><b>Checking</b>: compare each question, answer and key point with the original and correct anything that's wrong. A change is kept when you leave the box. <b>Save</b> marks the document as checked.</li>
-    <li><b>View original</b> shows your photo. Tap it to make it bigger or smaller.</li>
+    <li><b>Page number</b>: Gemini fills this in if it can see one printed on the page. Check it, or type it yourself.</li>
+    <li><b>View original</b> shows the cropped page. The rest of the photo isn't kept. Tap it to make it bigger or smaller.</li>
     <li><b>Delete</b> happens straight away. <b>Undo</b> shows for a few seconds.</li>
     <li><b>Back up</b>, in Settings: documents are kept only in Chrome on this phone, so clearing Chrome's site data deletes them. Save a backup file now and then. Restoring adds what's missing and never replaces a document that's already here.</li>
     <li><b>Gemini model</b>, in Settings: leave this alone unless Google stops offering the model.</li>
@@ -112,6 +128,7 @@
 <script src="gemini_key.js"></script>
 <script src="gemini.js"></script>
 <script src="docs_store.js"></script>
+<script src="straighten.js"></script>
 <script src="photo.js"></script>
 <script src="app.js"></script>
 </body>
